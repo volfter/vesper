@@ -1,0 +1,375 @@
+import dayjs, { type Dayjs } from 'dayjs';
+
+import type {
+  IntervalUnit,
+  PaydayEvent,
+  PaydayRule,
+  Payment,
+  PaymentOccurrence,
+} from '@/types';
+
+/** Canonical storage format for a calendar day. */
+export const ISO_DATE = 'YYYY-MM-DD';
+
+/** Safety valve for pathological ranges (e.g. a daily bill over decades). */
+const MAX_OCCURRENCES = 1000;
+
+export type ISODate = string;
+
+export interface DateRange {
+  /** Inclusive lower bound, ISO date. */
+  start: ISODate;
+  /** Inclusive upper bound, ISO date. */
+  end: ISODate;
+}
+
+/** An occurrence joined with the payment that produced it. */
+export interface ScheduledPayment {
+  payment: Payment;
+  occurrence: PaymentOccurrence;
+}
+
+export interface OccurrenceSummary {
+  totalCount: number;
+  paidCount: number;
+  remainingCount: number;
+  /** Sum of unpaid occurrences with a known amount. */
+  remainingTotal: number;
+  /** Lower bound of `remainingTotal` once ± variances are applied. */
+  remainingMin: number;
+  /** Upper bound of `remainingTotal` once ± variances are applied. */
+  remainingMax: number;
+  /** Sum of already paid occurrences with a known amount. */
+  paidTotal: number;
+  /** True when a remaining payment is approximate or has a variance. */
+  hasApproximateAmounts: boolean;
+  /** True when at least one unpaid payment carries a ± variance. */
+  hasVariances: boolean;
+  /** Titles of unpaid payments without an amount ("+ коммуналка"). */
+  unpricedTitles: string[];
+}
+
+export function toDay(value: string | number | Date | Dayjs): Dayjs {
+  return dayjs(value).startOf('day');
+}
+
+export function toISODate(value: string | number | Date | Dayjs): ISODate {
+  return dayjs(value).format(ISO_DATE);
+}
+
+export function todayISO(): ISODate {
+  return toISODate(new Date());
+}
+
+export function daysInMonth(reference: string | number | Date | Dayjs): number {
+  return dayjs(reference).daysInMonth();
+}
+
+/**
+ * Bank end-of-month rule: a payment anchored to the 31st lands on the 30th
+ * in a 30-day month and on the 28th/29th in February.
+ */
+export function clampDayOfMonth(
+  reference: string | number | Date | Dayjs,
+  dayOfMonth: number,
+): number {
+  const upper = daysInMonth(reference);
+  const normalized = Math.trunc(dayOfMonth);
+  return Math.min(Math.max(Number.isFinite(normalized) ? normalized : 1, 1), upper);
+}
+
+/** The due date inside the month of `reference`, clamped to its last day. */
+export function dueDateForDay(
+  reference: string | number | Date | Dayjs,
+  dayOfMonth: number,
+): Dayjs {
+  const month = dayjs(reference);
+  return month.date(clampDayOfMonth(month, dayOfMonth)).startOf('day');
+}
+
+/** Anchor day of the month: explicit `dayOfMonth` or the start date's day. */
+export function resolveScheduleDay(payment: Payment): number {
+  if (payment.scheduleType === 'monthly_date') {
+    return payment.dayOfMonth ?? toDay(payment.startDate).date();
+  }
+  return toDay(payment.startDate).date();
+}
+
+export function occurrenceId(paymentId: string, dueDate: ISODate): string {
+  return `${paymentId}@${dueDate}`;
+}
+
+export function isWithinRange(date: ISODate, range: DateRange): boolean {
+  return date >= range.start && date <= range.end;
+}
+
+/** Whole days between two ISO dates (end − start). */
+export function daysBetween(start: ISODate, end: ISODate): number {
+  return toDay(end).diff(toDay(start), 'day');
+}
+
+/** Shifts an ISO date by whole days; negative values go back in time. */
+export function shiftISODate(iso: ISODate, days: number): ISODate {
+  return toISODate(toDay(iso).add(days, 'day'));
+}
+
+export function createOccurrence(payment: Payment, due: Dayjs): PaymentOccurrence {
+  const dueDate = toISODate(due);
+  return {
+    id: occurrenceId(payment.id, dueDate),
+    paymentId: payment.id,
+    dueDate,
+    actualAmount: payment.amount,
+    isPaid: false,
+    paidAt: null,
+  };
+}
+
+function addMonthsClamped(anchor: Dayjs, months: number): Dayjs {
+  const target = anchor.add(months, 'month');
+  // `add` already clamps Feb from the 31st; clamping again keeps longer
+  // chains (Jan 31 → Mar 31) honest.
+  return target.date(Math.min(anchor.date(), target.daysInMonth())).startOf('day');
+}
+
+function addUnits(anchor: Dayjs, amount: number, unit: IntervalUnit): Dayjs {
+  switch (unit) {
+    case 'day':
+      return anchor.add(amount, 'day');
+    case 'week':
+      return anchor.add(amount, 'week');
+    case 'month':
+      return addMonthsClamped(anchor, amount);
+    case 'year':
+      return addMonthsClamped(anchor, amount * 12);
+    default:
+      return anchor;
+  }
+}
+
+function unitDiff(from: Dayjs, anchor: Dayjs, unit: IntervalUnit): number {
+  switch (unit) {
+    case 'day':
+      return from.diff(anchor, 'day');
+    case 'week':
+      return from.diff(anchor, 'week');
+    case 'month':
+      return from.diff(anchor, 'month');
+    case 'year':
+      return from.diff(anchor, 'year');
+    default:
+      return 0;
+  }
+}
+
+function collectMonthlyDates(payment: Payment, anchor: Dayjs, from: Dayjs, to: Dayjs): Dayjs[] {
+  const day = resolveScheduleDay(payment);
+  const dates: Dayjs[] = [];
+  let cursor = anchor.startOf('month').isBefore(from.startOf('month'))
+    ? from.startOf('month')
+    : anchor.startOf('month');
+
+  while (!cursor.isAfter(to, 'day') && dates.length < MAX_OCCURRENCES) {
+    const due = dueDateForDay(cursor, day);
+    if (!due.isBefore(from, 'day') && !due.isBefore(anchor, 'day') && !due.isAfter(to, 'day')) {
+      dates.push(due);
+    }
+    cursor = cursor.add(1, 'month');
+  }
+
+  return dates;
+}
+
+function collectIntervalDates(payment: Payment, anchor: Dayjs, from: Dayjs, to: Dayjs): Dayjs[] {
+  const step = Math.max(1, Math.trunc(payment.intervalValue) || 1);
+  const unit = payment.intervalUnit;
+  const estimate = Math.max(0, Math.floor(unitDiff(from, anchor, unit) / step) - 1);
+
+  const dates: Dayjs[] = [];
+  let index = estimate;
+  while (dates.length < MAX_OCCURRENCES) {
+    const due = addUnits(anchor, index * step, unit);
+    if (due.isAfter(to, 'day')) {
+      break;
+    }
+    if (!due.isBefore(from, 'day') && !due.isBefore(anchor, 'day')) {
+      dates.push(due);
+    }
+    index += 1;
+  }
+
+  return dates;
+}
+
+/**
+ * All due dates of a payment inside `[range.start, range.end]`, both inclusive.
+ * Pure: depends only on the payment definition and the range.
+ */
+export function scheduleDueDates(payment: Payment, range: DateRange): Dayjs[] {
+  if (!payment.isActive) {
+    return [];
+  }
+
+  const from = toDay(range.start);
+  const to = toDay(range.end);
+  if (to.isBefore(from, 'day')) {
+    return [];
+  }
+
+  const anchor = toDay(payment.startDate);
+  let dates: Dayjs[];
+
+  switch (payment.scheduleType) {
+    case 'once':
+      dates =
+        !anchor.isBefore(from, 'day') && !anchor.isAfter(to, 'day') ? [anchor] : [];
+      break;
+    case 'monthly_date':
+      dates = collectMonthlyDates(payment, anchor, from, to);
+      break;
+    case 'interval':
+      dates = collectIntervalDates(payment, anchor, from, to);
+      break;
+    default:
+      dates = [];
+  }
+
+  const seen = new Set<ISODate>();
+  return dates
+    .filter((date) => {
+      const iso = toISODate(date);
+      if (seen.has(iso)) {
+        return false;
+      }
+      seen.add(iso);
+      return true;
+    })
+    .sort((a, b) => a.valueOf() - b.valueOf());
+}
+
+/**
+ * Occurrences for a whole workspace, sorted by due date.
+ * Paid state is not known here — it lives in storage and is merged by the UI.
+ */
+export function collectOccurrences(
+  payments: readonly Payment[],
+  range: DateRange,
+): PaymentOccurrence[] {
+  const occurrences: PaymentOccurrence[] = [];
+
+  for (const payment of payments) {
+    for (const due of scheduleDueDates(payment, range)) {
+      occurrences.push(createOccurrence(payment, due));
+    }
+  }
+
+  return occurrences.sort(
+    (a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id),
+  );
+}
+
+/** Joins occurrences with their payments and keeps the schedule order. */
+export function schedulePayments(
+  payments: readonly Payment[],
+  range: DateRange,
+): ScheduledPayment[] {
+  const byId = new Map(payments.map((payment) => [payment.id, payment]));
+  const result: ScheduledPayment[] = [];
+
+  for (const occurrence of collectOccurrences(payments, range)) {
+    const payment = byId.get(occurrence.paymentId);
+    if (payment) {
+      result.push({ payment, occurrence });
+    }
+  }
+
+  return result;
+}
+
+export function summarizeOccurrences(rows: readonly ScheduledPayment[]): OccurrenceSummary {
+  let paidCount = 0;
+  let knownRemaining = 0;
+  let remainingMin = 0;
+  let remainingMax = 0;
+  let knownPaid = 0;
+  let hasApproximateAmounts = false;
+  let hasVariances = false;
+  const unpriced = new Set<string>();
+
+  for (const { payment, occurrence } of rows) {
+    const amount = occurrence.actualAmount ?? payment.amount;
+
+    if (occurrence.isPaid) {
+      paidCount += 1;
+      if (amount !== null) {
+        knownPaid += amount;
+      }
+      continue;
+    }
+
+    if (amount === null) {
+      unpriced.add(payment.title);
+      continue;
+    }
+
+    const variance = Math.max(0, payment.variance ?? 0);
+    knownRemaining += amount;
+    remainingMin += Math.max(0, amount - variance);
+    remainingMax += amount + variance;
+    if (variance > 0) {
+      hasVariances = true;
+    }
+    if (payment.isApproximate || variance > 0) {
+      hasApproximateAmounts = true;
+    }
+  }
+
+  return {
+    totalCount: rows.length,
+    paidCount,
+    remainingCount: rows.length - paidCount,
+    remainingTotal: knownRemaining,
+    remainingMin,
+    remainingMax,
+    paidTotal: knownPaid,
+    hasApproximateAmounts,
+    hasVariances,
+    unpricedTitles: [...unpriced],
+  };
+}
+
+/**
+ * Nearest enabled payday at or after `from`.
+ * Monthly rules clamp to the last day of the month (bank rule).
+ */
+export function nextPayday(rules: readonly PaydayRule[], from: string | Date | Dayjs): PaydayEvent | null {
+  const today = toDay(from);
+  let best: { date: Dayjs; rule: PaydayRule } | null = null;
+
+  for (const rule of rules) {
+    if (!rule.isEnabled) {
+      continue;
+    }
+
+    let candidate: Dayjs | null = null;
+
+    if (rule.type === 'once') {
+      candidate = rule.exactDate ? toDay(rule.exactDate) : null;
+    } else if (rule.dayOfMonth !== null) {
+      const thisMonth = dueDateForDay(today, rule.dayOfMonth);
+      candidate = thisMonth.isBefore(today, 'day')
+        ? dueDateForDay(today.add(1, 'month'), rule.dayOfMonth)
+        : thisMonth;
+    }
+
+    if (!candidate || candidate.isBefore(today, 'day')) {
+      continue;
+    }
+
+    if (!best || candidate.isBefore(best.date, 'day')) {
+      best = { date: candidate, rule };
+    }
+  }
+
+  return best ? { ruleId: best.rule.id, date: toISODate(best.date), time: best.rule.time } : null;
+}

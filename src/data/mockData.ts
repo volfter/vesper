@@ -1,0 +1,157 @@
+import dayjs from 'dayjs';
+
+import type { PaydayRule, Payment } from '@/types';
+import { toISODate } from '@/utils/dateEngine';
+
+export const DEMO_WORKSPACE_ID = 'ws_vesper_personal';
+export const DEMO_USER_ID = 'user_rajan';
+
+const now = dayjs();
+
+/** Start of the month `monthsAgo` back, moved to `day` (kept ≤ 28 to stay safe). */
+function monthsAgo(months: number, day: number): string {
+  return toISODate(now.subtract(months, 'month').startOf('month').date(day));
+}
+
+function inDays(days: number): string {
+  return toISODate(now.add(days, 'day'));
+}
+
+/**
+ * Demo workspace. Dates are relative to "today" so the screen always has
+ * something to show right after install.
+ */
+export const DEMO_PAYMENTS: Payment[] = [
+  {
+    id: 'pay_rent',
+    workspaceId: DEMO_WORKSPACE_ID,
+    userId: DEMO_USER_ID,
+    title: 'Аренда квартиры',
+    amount: 42_000,
+    variance: null,
+    isApproximate: false,
+    scheduleType: 'monthly_date',
+    intervalValue: 1,
+    intervalUnit: 'month',
+    dayOfMonth: 5,
+    startDate: monthsAgo(8, 5),
+    isActive: true,
+  },
+  {
+    id: 'pay_utilities',
+    workspaceId: DEMO_WORKSPACE_ID,
+    userId: DEMO_USER_ID,
+    title: 'Коммуналка',
+    amount: null,
+    variance: null,
+    isApproximate: true,
+    scheduleType: 'monthly_date',
+    intervalValue: 1,
+    intervalUnit: 'month',
+    dayOfMonth: 10,
+    startDate: monthsAgo(12, 10),
+    isActive: true,
+  },
+  {
+    id: 'pay_internet',
+    workspaceId: DEMO_WORKSPACE_ID,
+    userId: DEMO_USER_ID,
+    title: 'Домашний интернет',
+    amount: 890,
+    variance: null,
+    isApproximate: false,
+    scheduleType: 'monthly_date',
+    intervalValue: 1,
+    intervalUnit: 'month',
+    dayOfMonth: 3,
+    startDate: monthsAgo(14, 3),
+    isActive: true,
+  },
+  {
+    id: 'pay_mobile',
+    workspaceId: DEMO_WORKSPACE_ID,
+    userId: DEMO_USER_ID,
+    title: 'Мобильная связь',
+    amount: 650,
+    variance: 100,
+    isApproximate: false,
+    scheduleType: 'monthly_date',
+    intervalValue: 1,
+    intervalUnit: 'month',
+    dayOfMonth: 28,
+    startDate: monthsAgo(9, 28),
+    isActive: true,
+  },
+  {
+    id: 'pay_english',
+    workspaceId: DEMO_WORKSPACE_ID,
+    userId: DEMO_USER_ID,
+    title: 'Курс английского',
+    amount: 8_000,
+    variance: 500,
+    isApproximate: true,
+    scheduleType: 'interval',
+    intervalValue: 2,
+    intervalUnit: 'week',
+    dayOfMonth: null,
+    startDate: inDays(-9),
+    isActive: true,
+  },
+  {
+    id: 'pay_osago',
+    workspaceId: DEMO_WORKSPACE_ID,
+    userId: DEMO_USER_ID,
+    title: 'ОСАГО',
+    amount: 11_200,
+    variance: null,
+    isApproximate: false,
+    scheduleType: 'once',
+    intervalValue: 1,
+    intervalUnit: 'year',
+    dayOfMonth: null,
+    startDate: inDays(9),
+    isActive: true,
+  },
+  {
+    id: 'pay_plus',
+    workspaceId: DEMO_WORKSPACE_ID,
+    userId: DEMO_USER_ID,
+    title: 'Яндекс Плюс',
+    amount: 399,
+    variance: null,
+    isApproximate: false,
+    scheduleType: 'monthly_date',
+    intervalValue: 1,
+    intervalUnit: 'month',
+    dayOfMonth: 1,
+    startDate: monthsAgo(18, 1),
+    isActive: true,
+  },
+];
+
+export const DEMO_PAYDAY_RULES: PaydayRule[] = [
+  {
+    id: 'payday_salary',
+    type: 'monthly_date',
+    dayOfMonth: 10,
+    exactDate: null,
+    time: '09:00',
+    isEnabled: true,
+  },
+  {
+    id: 'payday_advance',
+    type: 'monthly_date',
+    dayOfMonth: 25,
+    exactDate: null,
+    time: '12:00',
+    isEnabled: true,
+  },
+  {
+    id: 'payday_refund',
+    type: 'once',
+    dayOfMonth: null,
+    exactDate: inDays(6),
+    time: '19:00',
+    isEnabled: true,
+  },
+];
