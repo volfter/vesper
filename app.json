@@ -33,6 +33,17 @@
     "web": {
       "bundler": "metro",
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "1f2ae0a3-2448-4ba2-b3ec-2a1103a00eb7"
+      }
+    },
+    "owner": "volfter"
   }
 }
