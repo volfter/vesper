@@ -1,7 +1,7 @@
 import type { ViewStyle } from 'react-native';
 
 import { darkColors, lightColors, type Colors } from './colors';
-import { radius, spacing } from './layout';
+import { MIN_TOUCH, radius, spacing } from './layout';
 import { typography } from './typography';
 
 /** Indigo → violet light used for filled controls and progress. */
@@ -9,6 +9,10 @@ const accentGradients = {
   accent: ['#6D8BFF', '#A78BFA'] as const,
   accentRich: ['#5666F5', '#8B5CF6', '#C4B5FD'] as const,
   progress: ['#7C8CFF', '#A78BFA', '#6EE7F9'] as const,
+  /** Overdue progress and other "needs attention" fills (#14). */
+  danger: ['#FF7A8A', '#FF9F6E'] as const,
+  /** Closed periods and paid progress (#1). */
+  paid: ['#34D399', '#6EE7F9'] as const,
   /** Top-edge sheen that sells the "glass" material. */
   sheen: ['rgba(255, 255, 255, 0.10)', 'rgba(255, 255, 255, 0.00)'] as const,
 };
@@ -57,6 +61,6 @@ export function buildTheme(isDark: boolean): Theme {
   };
 }
 
-export { darkColors, lightColors, spacing, radius, typography };
+export { darkColors, lightColors, spacing, radius, typography, MIN_TOUCH };
 export type { Colors, ColorToken } from './colors';
 export type { TypographyToken } from './typography';

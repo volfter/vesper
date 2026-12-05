@@ -8,6 +8,9 @@ export const DEMO_USER_ID = 'user_rajan';
 
 const now = dayjs();
 
+/** Seeded records are created "now", so sync sees them as the oldest edits. */
+const DEMO_UPDATED_AT = now.toISOString();
+
 /** Start of the month `monthsAgo` back, moved to `day` (kept ≤ 28 to stay safe). */
 function monthsAgo(months: number, day: number): string {
   return toISODate(now.subtract(months, 'month').startOf('month').date(day));
@@ -35,7 +38,9 @@ export const DEMO_PAYMENTS: Payment[] = [
     intervalUnit: 'month',
     dayOfMonth: 5,
     startDate: monthsAgo(8, 5),
+    endDate: null,
     isActive: true,
+    updatedAt: DEMO_UPDATED_AT,
   },
   {
     id: 'pay_utilities',
@@ -50,7 +55,9 @@ export const DEMO_PAYMENTS: Payment[] = [
     intervalUnit: 'month',
     dayOfMonth: 10,
     startDate: monthsAgo(12, 10),
+    endDate: null,
     isActive: true,
+    updatedAt: DEMO_UPDATED_AT,
   },
   {
     id: 'pay_internet',
@@ -65,7 +72,9 @@ export const DEMO_PAYMENTS: Payment[] = [
     intervalUnit: 'month',
     dayOfMonth: 3,
     startDate: monthsAgo(14, 3),
+    endDate: null,
     isActive: true,
+    updatedAt: DEMO_UPDATED_AT,
   },
   {
     id: 'pay_mobile',
@@ -80,7 +89,9 @@ export const DEMO_PAYMENTS: Payment[] = [
     intervalUnit: 'month',
     dayOfMonth: 28,
     startDate: monthsAgo(9, 28),
+    endDate: null,
     isActive: true,
+    updatedAt: DEMO_UPDATED_AT,
   },
   {
     id: 'pay_english',
@@ -95,7 +106,9 @@ export const DEMO_PAYMENTS: Payment[] = [
     intervalUnit: 'week',
     dayOfMonth: null,
     startDate: inDays(-9),
+    endDate: null,
     isActive: true,
+    updatedAt: DEMO_UPDATED_AT,
   },
   {
     id: 'pay_osago',
@@ -110,7 +123,9 @@ export const DEMO_PAYMENTS: Payment[] = [
     intervalUnit: 'year',
     dayOfMonth: null,
     startDate: inDays(9),
+    endDate: null,
     isActive: true,
+    updatedAt: DEMO_UPDATED_AT,
   },
   {
     id: 'pay_plus',
@@ -125,7 +140,9 @@ export const DEMO_PAYMENTS: Payment[] = [
     intervalUnit: 'month',
     dayOfMonth: 1,
     startDate: monthsAgo(18, 1),
+    endDate: null,
     isActive: true,
+    updatedAt: DEMO_UPDATED_AT,
   },
 ];
 

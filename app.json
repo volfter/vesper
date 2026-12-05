@@ -6,7 +6,7 @@
     "scheme": "vesper",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#0B0E17",
     "plugins": [
       "expo-router",

@@ -31,6 +31,7 @@ import {
   type OnboardingFlags,
   type PaidOverride,
   type PaidRegistry,
+  type StoredPeriod,
 } from '@/storage/localStore';
 import {
   markAllPaymentsDirty,
@@ -42,6 +43,7 @@ import type { Payment, PaymentFormValues } from '@/types';
 import {
   daysBetween,
   schedulePayments,
+  shiftISODate,
   summarizeOccurrences,
   toISODate,
   todayISO,
@@ -187,99 +189,113 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   });
 
   const dataRef = useRef(data);
-  dataRef.current = data;
+  const todayRef = useRef(today);
 
-  const hydrate = useCallback(async () => {
-    const [storedPayments, storedPeriod, storedPaid, storedAmounts, demoFlag, storedHints] =
-      await Promise.all([
-        loadPayments(),
-        loadPeriod(),
-        loadPaidRegistry(),
-        loadOccurrenceAmounts(),
-        loadDemoFlag(),
-        loadOnboardingFlags(),
-      ]);
+  // Callbacks read the latest state through refs; mirroring happens in an
+  // effect because writing refs during render is not allowed.
+  useEffect(() => {
+    dataRef.current = data;
+    todayRef.current = today;
+  }, [data, today]);
 
-    const start = todayISO();
-    let range: DateRange = { start, end: defaultRangeEnd(start) };
-    if (storedPeriod?.start && storedPeriod.end && storedPeriod.start <= storedPeriod.end) {
-      range = { start: storedPeriod.start, end: storedPeriod.end };
-    } else if (storedPeriod?.end) {
-      range = {
-        start,
-        end: storedPeriod.end >= start ? storedPeriod.end : defaultRangeEnd(start),
-      };
-    }
-
-    // One batched write: no intermediate frame with default or demo data (#17).
-    setData({
-      payments: storedPayments ?? [],
-      range,
-      paid: storedPaid,
-      amounts: storedAmounts,
-      awaitingChoice: storedPayments === null,
-      isDemoData: demoFlag,
-    });
-    setHints(storedHints);
-    setHydrated(true);
+  const loadSnapshot = useCallback(async () => {
+    const [payments, period, paid, amounts, demoFlag, hints] = await Promise.all([
+      loadPayments(),
+      loadPeriod(),
+      loadPaidRegistry(),
+      loadOccurrenceAmounts(),
+      loadDemoFlag(),
+      loadOnboardingFlags(),
+    ]);
+    return { payments, period, paid, amounts, demoFlag, hints };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const [storedPayments, storedPeriod, storedPaid, storedAmounts, demoFlag, storedHints] =
-        await Promise.all([
-          loadPayments(),
-          loadPeriod(),
-          loadPaidRegistry(),
-          loadOccurrenceAmounts(),
-          loadDemoFlag(),
-          loadOnboardingFlags(),
-        ]);
-      if (cancelled) {
-        return;
-      }
-
+  const applySnapshot = useCallback(
+    (snapshot: {
+      payments: Payment[] | null;
+      period: StoredPeriod | null;
+      paid: PaidRegistry;
+      amounts: AmountRegistry;
+      demoFlag: boolean;
+      hints: OnboardingFlags;
+    }) => {
       const start = todayISO();
       let range: DateRange = { start, end: defaultRangeEnd(start) };
-      if (storedPeriod?.start && storedPeriod.end && storedPeriod.start <= storedPeriod.end) {
-        range = { start: storedPeriod.start, end: storedPeriod.end };
-      } else if (storedPeriod?.end) {
+      if (
+        snapshot.period?.start &&
+        snapshot.period.end &&
+        snapshot.period.start <= snapshot.period.end
+      ) {
+        range = { start: snapshot.period.start, end: snapshot.period.end };
+      } else if (snapshot.period?.end) {
         range = {
           start,
-          end: storedPeriod.end >= start ? storedPeriod.end : defaultRangeEnd(start),
+          end: snapshot.period.end >= start ? snapshot.period.end : defaultRangeEnd(start),
         };
       }
 
+      // One batched write: no intermediate frame with default or demo data (#17).
       setData({
-        payments: storedPayments ?? [],
+        payments: snapshot.payments ?? [],
         range,
-        paid: storedPaid,
-        amounts: storedAmounts,
-        awaitingChoice: storedPayments === null,
-        isDemoData: demoFlag,
+        paid: snapshot.paid,
+        amounts: snapshot.amounts,
+        awaitingChoice: snapshot.payments === null,
+        isDemoData: snapshot.demoFlag,
       });
-      setHints(storedHints);
+      setHints(snapshot.hints);
       setToday(start);
+      todayRef.current = start;
       setHydrated(true);
-    })();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    loadSnapshot().then((snapshot) => {
+      if (!cancelled) {
+        applySnapshot(snapshot);
+      }
+    });
     return () => {
       cancelled = true;
     };
+  }, [applySnapshot, loadSnapshot]);
+
+  /**
+   * Re-reads the calendar day and keeps an untouched window anchored to it,
+   * so the header and the schedule never keep yesterday (#2, #17).
+   */
+  const refreshToday = useCallback(() => {
+    const previous = todayRef.current;
+    const next = todayISO();
+    if (next === previous) {
+      return;
+    }
+    const delta = daysBetween(previous, next);
+    todayRef.current = next;
+    setToday(next);
+    setData((current) =>
+      current.range.start === previous
+        ? { ...current, range: { start: next, end: shiftISODate(current.range.end, delta) } }
+        : current,
+    );
   }, []);
 
-  // "Today" must follow the calendar across midnight and app resumes (#17).
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        setToday((current) => {
-          const next = todayISO();
-          return current === next ? current : next;
-        });
+        refreshToday();
       }
     });
-    return () => subscription.remove();
-  }, []);
+    // A timer covers the app being left open across midnight.
+    const timer = setInterval(refreshToday, 60_000);
+    return () => {
+      subscription.remove();
+      clearInterval(timer);
+    };
+  }, [refreshToday]);
 
   useEffect(() => {
     if (isHydrated && !data.awaitingChoice) {
@@ -525,8 +541,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reloadFromStorage = useCallback(async () => {
-    await hydrate();
-  }, [hydrate]);
+    applySnapshot(await loadSnapshot());
+  }, [applySnapshot, loadSnapshot]);
 
   const attachOwner = useCallback((userId: string) => {
     setData((current) => {

@@ -10,6 +10,12 @@ export const spacing = {
   xxxl: 40,
 } as const;
 
+/**
+ * Smallest comfortable finger target (#5). Applied through `minWidth` /
+ * `minHeight` or, where the visual size must stay small, through `hitSlop`.
+ */
+export const MIN_TOUCH = 44;
+
 /** Corner radii. `pill` is used for capsules and chips. */
 export const radius = {
   xs: 8,

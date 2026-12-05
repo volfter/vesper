@@ -9,58 +9,53 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, gradients, radius, shadows, spacing, typography } from '@/theme';
+import type { Theme } from '@/theme';
+import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type {
   IntervalUnit,
   Payment,
   PaymentFormValues,
-  PaymentOccurrence,
   ScheduleType,
 } from '@/types';
-import { dueDateForDay, toISODate } from '@/utils/dateEngine';
-import { formatAmountLabel, formatDayWithWeekday, parseAmountInput } from '@/utils/format';
+import { confirmAction } from '@/utils/confirm';
+import { formatAmountLabel, parseAmountInput } from '@/utils/format';
+import { hapticImpactLight, hapticWarning } from '@/utils/haptics';
 
 import { DateField } from './DateField';
 import { ChoiceChips, SegmentedControl, type SegmentOption } from './SegmentedControl';
 
-type AmountMode = 'exact' | 'approximate' | 'none';
+type RepeatMode = 'once' | 'recurring';
+type RepeatUnit = 'month' | 'week' | 'day' | 'year';
 
-const AMOUNT_OPTIONS: readonly SegmentOption<AmountMode>[] = [
-  { value: 'exact', label: 'Точная' },
-  { value: 'approximate', label: 'Примерная' },
-  { value: 'none', label: 'Без суммы' },
-];
-
-const SCHEDULE_OPTIONS: readonly SegmentOption<ScheduleType>[] = [
+const REPEAT_OPTIONS: readonly SegmentOption<RepeatMode>[] = [
   { value: 'once', label: 'Разовый' },
-  { value: 'monthly_date', label: 'По числу' },
-  { value: 'interval', label: 'Каждые N' },
+  { value: 'recurring', label: 'Повторяющийся' },
 ];
 
-const UNIT_OPTIONS: readonly SegmentOption<IntervalUnit>[] = [
+const UNIT_OPTIONS: readonly SegmentOption<RepeatUnit>[] = [
+  { value: 'month', label: 'Мес.' },
+  { value: 'week', label: 'Нед.' },
   { value: 'day', label: 'Дни' },
-  { value: 'week', label: 'Недели' },
-  { value: 'month', label: 'Месяцы' },
   { value: 'year', label: 'Годы' },
 ];
 
 const QUICK_DATES = [
   { label: 'Сегодня', offset: 0 },
+  { label: 'Завтра', offset: 1 },
   { label: '+7 дней', offset: 7 },
-  { label: '+30 дней', offset: 30 },
 ] as const;
 
 interface PaymentFormSheetProps {
   /** `null` opens the form in create mode. */
   initialPayment: Payment | null;
-  /** Occurrence opened from the list; unlocks the confirmed-sum field. */
-  occurrence: PaymentOccurrence | null;
   /** Pre-selected date for new payments (picked day or today). */
   defaultDate: string;
   onClose: () => void;
@@ -69,45 +64,52 @@ interface PaymentFormSheetProps {
   onDelete: (() => void) | null;
 }
 
+interface FormErrors {
+  title?: string;
+  amount?: string;
+  variance?: string;
+  step?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
 function digitsOnly(text: string, limit: number): string {
   return text.replace(/[^\d]/g, '').slice(0, limit);
 }
 
-/** First due date for a new monthly payment anchored to `day`. */
-function anchorForDay(day: number): string {
-  const base = dayjs().startOf('day');
-  const thisMonth = dueDateForDay(base, day);
-  return toISODate(thisMonth.isBefore(base, 'day') ? dueDateForDay(base.add(1, 'month'), day) : thisMonth);
+function initialUnit(payment: Payment | null): RepeatUnit {
+  if (payment === null || payment.scheduleType === 'once') {
+    return 'month';
+  }
+  return payment.scheduleType === 'monthly_date' ? 'month' : payment.intervalUnit;
 }
 
-function resolveInitialAmountMode(payment: Payment | null): AmountMode {
-  if (payment === null) {
-    return 'exact';
+function initialStep(payment: Payment | null): number {
+  if (payment === null || payment.scheduleType !== 'interval') {
+    return 1;
   }
-  if (payment.amount === null) {
-    return 'none';
-  }
-  if (payment.isApproximate || (payment.variance ?? 0) > 0) {
-    return 'approximate';
-  }
-  return 'exact';
+  return Math.max(1, payment.intervalValue);
 }
 
+/**
+ * Single payment form (#10): the amount is just a field — empty means "без
+ * суммы" — and the schedule is binary, with units behind "Ещё". Confirmed
+ * occurrence sums live in `OccurrenceAmountModal`, pause and stop date in
+ * here (#12). Validation messages appear on save, not as a dead button.
+ */
 export function PaymentFormSheet({
   initialPayment,
-  occurrence,
   defaultDate,
   onClose,
   onSubmit,
   onDelete,
 }: PaymentFormSheetProps) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const isEditing = initialPayment !== null;
 
   const [title, setTitle] = useState(initialPayment?.title ?? '');
-  const [amountMode, setAmountMode] = useState<AmountMode>(() =>
-    resolveInitialAmountMode(initialPayment),
-  );
   const [amountText, setAmountText] = useState(() =>
     initialPayment?.amount !== null && initialPayment?.amount !== undefined
       ? String(initialPayment.amount)
@@ -116,113 +118,150 @@ export function PaymentFormSheet({
   const [varianceText, setVarianceText] = useState(() =>
     initialPayment?.variance ? String(initialPayment.variance) : '',
   );
-  const [schedule, setSchedule] = useState<ScheduleType>(initialPayment?.scheduleType ?? 'once');
+  const [isApproximate, setApproximate] = useState(initialPayment?.isApproximate ?? false);
+  const [repeat, setRepeat] = useState<RepeatMode>(
+    initialPayment === null || initialPayment.scheduleType === 'once' ? 'once' : 'recurring',
+  );
+  const [unit, setUnit] = useState<RepeatUnit>(() => initialUnit(initialPayment));
+  const [showAllUnits, setShowAllUnits] = useState(() => {
+    const current = initialUnit(initialPayment);
+    return current === 'day' || current === 'year';
+  });
+  const [stepText, setStepText] = useState(() => String(initialStep(initialPayment)));
   const [onceDate, setOnceDate] = useState(
     initialPayment?.scheduleType === 'once' ? initialPayment.startDate : defaultDate,
   );
   const [isOnceDateValid, setOnceDateValid] = useState(true);
-  const [dayText, setDayText] = useState(() =>
-    initialPayment?.scheduleType === 'monthly_date'
-      ? String(initialPayment.dayOfMonth ?? dayjs(initialPayment.startDate).date())
-      : String(dayjs(defaultDate).date()),
+  const [startDate, setStartDate] = useState(
+    initialPayment !== null && initialPayment.scheduleType !== 'once'
+      ? initialPayment.startDate
+      : defaultDate,
   );
-  const [intervalText, setIntervalText] = useState(() =>
-    initialPayment?.scheduleType === 'interval' ? String(initialPayment.intervalValue) : '1',
-  );
-  const [intervalUnit, setIntervalUnit] = useState<IntervalUnit>(
-    initialPayment?.intervalUnit ?? 'month',
-  );
-  const [intervalStart, setIntervalStart] = useState(
-    initialPayment?.scheduleType === 'interval' ? initialPayment.startDate : defaultDate,
-  );
-  const [isIntervalStartValid, setIntervalStartValid] = useState(true);
-  const [actualText, setActualText] = useState(() =>
-    occurrence?.actualAmount !== null && occurrence?.actualAmount !== undefined
-      ? String(occurrence.actualAmount)
-      : '',
-  );
-  const [isConfirmingDelete, setConfirmingDelete] = useState(false);
+  const [isStartDateValid, setStartDateValid] = useState(true);
+  const [hasEndDate, setHasEndDate] = useState(initialPayment?.endDate != null);
+  const [endDate, setEndDate] = useState(initialPayment?.endDate ?? '');
+  const [isEndDateValid, setEndDateValid] = useState(true);
+  const [isActive, setActive] = useState(initialPayment?.isActive ?? true);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [isDirtyNow, setDirtyNow] = useState(false);
 
   const trimmedTitle = title.trim();
   const amountValue = parseAmountInput(amountText);
   const varianceValue = parseAmountInput(varianceText);
-  const actualValue = parseAmountInput(actualText);
-
-  const isAmountValid =
-    amountMode === 'none' || (amountValue !== null && amountValue > 0);
-  const isVarianceValid =
-    amountMode !== 'approximate' || varianceText.trim() === '' || (varianceValue ?? 0) > 0;
-  const isActualValid = actualText.trim() === '' || actualValue !== null;
-
-  const dayNumber = Number(dayText);
-  const intervalNumber = Number(intervalText);
-  const isDayValid = Number.isInteger(dayNumber) && dayNumber >= 1 && dayNumber <= 31;
-  const isIntervalValid = Number.isInteger(intervalNumber) && intervalNumber >= 1;
-
-  const isScheduleValid =
-    schedule === 'once'
-      ? isOnceDateValid
-      : schedule === 'monthly_date'
-        ? isDayValid
-        : isIntervalValid && isIntervalStartValid;
-
-  const canSave =
-    trimmedTitle.length > 0 &&
-    isAmountValid &&
-    isVarianceValid &&
-    isActualValid &&
-    isScheduleValid;
+  const step = Number(stepText);
+  const hasAmount = amountValue !== null;
 
   const amountPreview =
-    amountMode === 'none'
-      ? `В расчётах: «+ ${trimmedTitle || 'название'}»`
-      : amountValue === null
-        ? amountMode === 'approximate'
-          ? 'Введите базовую сумму, чтобы увидеть диапазон'
-          : 'Введите сумму, чтобы увидеть, как она попадёт в расчёты'
-        : formatAmountLabel(amountValue, {
-            variance: amountMode === 'approximate' ? varianceValue : null,
-            isApproximate: amountMode === 'approximate',
-          });
+    amountValue === null
+      ? null
+      : formatAmountLabel(amountValue, {
+          variance: varianceValue,
+          isApproximate,
+        });
 
-  const handleSave = () => {
-    if (!canSave) {
+  const resolveScheduleType = (): ScheduleType => {
+    if (repeat === 'once') {
+      return 'once';
+    }
+    return unit === 'month' && step === 1 ? 'monthly_date' : 'interval';
+  };
+
+  const buildValues = (): PaymentFormValues => {
+    const scheduleType = resolveScheduleType();
+    const start = repeat === 'once' ? onceDate : startDate;
+    return {
+      title: trimmedTitle,
+      amount: amountValue,
+      variance: amountValue === null ? null : varianceValue,
+      isApproximate: amountValue !== null && isApproximate,
+      scheduleType,
+      dayOfMonth: scheduleType === 'monthly_date' ? dayjs(start).date() : null,
+      intervalValue: scheduleType === 'interval' ? Math.max(1, Math.trunc(step) || 1) : 1,
+      intervalUnit: (scheduleType === 'interval' ? unit : 'month') as IntervalUnit,
+      startDate: start,
+      endDate: repeat === 'once' || !hasEndDate || endDate === '' ? null : endDate,
+      isActive,
+    };
+  };
+
+  const [baseline] = useState(() => JSON.stringify(buildValues()));
+  const isDirty = isDirtyNow || JSON.stringify(buildValues()) !== baseline;
+
+  const validate = (): FormErrors => {
+    const next: FormErrors = {};
+    if (trimmedTitle.length === 0) {
+      next.title = 'Введите название платежа';
+    }
+    if (amountText.trim() !== '' && (amountValue === null || amountValue <= 0)) {
+      next.amount = 'Сумма должна быть больше нуля';
+    }
+    if (varianceText.trim() !== '' && (varianceValue === null || varianceValue <= 0)) {
+      next.variance = 'Вилка должна быть больше нуля';
+    }
+    if (!hasAmount && varianceText.trim() !== '') {
+      next.variance = 'Сначала введите сумму';
+    }
+    if (repeat === 'once') {
+      if (!isOnceDateValid) {
+        next.startDate = 'Введите дату в формате ДД.ММ.ГГГГ';
+      }
+    } else {
+      if (!isStartDateValid) {
+        next.startDate = 'Введите дату в формате ДД.ММ.ГГГГ';
+      }
+      if (!Number.isInteger(step) || step < 1) {
+        next.step = 'Шаг должен быть не меньше 1';
+      }
+      if (hasEndDate) {
+        if (!isEndDateValid || endDate === '') {
+          next.endDate = 'Введите дату в формате ДД.ММ.ГГГГ';
+        } else if (endDate < startDate) {
+          next.endDate = 'Дата окончания раньше начала';
+        }
+      }
+    }
+    return next;
+  };
+
+  const requestClose = () => {
+    if (!isDirty) {
+      onClose();
       return;
     }
-
-    let startDate = onceDate;
-    let dayOfMonth: number | null = null;
-
-    if (schedule === 'monthly_date') {
-      dayOfMonth = dayNumber;
-      startDate =
-        initialPayment?.scheduleType === 'monthly_date'
-          ? initialPayment.startDate
-          : anchorForDay(dayNumber);
-    } else if (schedule === 'interval') {
-      startDate = intervalStart;
-    }
-
-    onSubmit({
-      title: trimmedTitle,
-      amount: amountMode === 'none' ? null : amountValue,
-      variance: amountMode === 'approximate' ? varianceValue : null,
-      isApproximate: amountMode === 'approximate',
-      scheduleType: schedule,
-      dayOfMonth,
-      intervalValue: schedule === 'interval' ? intervalNumber : 1,
-      intervalUnit: schedule === 'interval' ? intervalUnit : 'month',
-      startDate,
-      actualAmount: occurrence ? parseAmountInput(actualText) : null,
+    void confirmAction({
+      title: 'Отменить изменения?',
+      message: 'Введённые данные не сохранятся.',
+      confirmLabel: 'Не сохранять',
+      cancelLabel: 'Продолжить',
+      destructive: true,
+    }).then((confirmed) => {
+      if (confirmed) {
+        onClose();
+      }
     });
   };
 
+  const handleSave = () => {
+    const nextErrors = validate();
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      hapticWarning();
+      return;
+    }
+    hapticImpactLight();
+    onSubmit(buildValues());
+  };
+
+  const visibleUnits = showAllUnits
+    ? UNIT_OPTIONS
+    : UNIT_OPTIONS.filter((option) => option.value === 'month' || option.value === 'week');
+
   return (
-    <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={requestClose}>
       <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
-          onPress={onClose}
+          onPress={requestClose}
           accessibilityRole="button"
           accessibilityLabel="Закрыть форму платежа"
         />
@@ -233,29 +272,29 @@ export function PaymentFormSheet({
         >
           <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
             <LinearGradient
-              colors={gradients.sheen}
+              colors={theme.gradients.sheen}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={StyleSheet.absoluteFill}
               pointerEvents="none"
             />
-            <View style={styles.grabber} />
 
             <View style={styles.header}>
               <View style={styles.headerText}>
-                <Text style={styles.overline}>{isEditing ? 'РЕДАКТИРОВАНИЕ' : 'НОВЫЙ ПЛАТЁЖ'}</Text>
+                <Text style={styles.overline}>
+                  {isEditing ? 'РЕДАКТИРОВАНИЕ' : 'НОВЫЙ ПЛАТЁЖ'}
+                </Text>
                 <Text style={styles.sheetTitle}>
                   {isEditing ? 'Изменить платёж' : 'Добавить платёж'}
                 </Text>
               </View>
               <Pressable
-                onPress={onClose}
-                hitSlop={8}
+                onPress={requestClose}
                 accessibilityRole="button"
                 accessibilityLabel="Закрыть"
                 style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
               >
-                <X size={16} color={colors.textSecondary} strokeWidth={2.4} />
+                <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
               </Pressable>
             </View>
 
@@ -269,160 +308,265 @@ export function PaymentFormSheet({
                 <Text style={styles.fieldLabel}>Название</Text>
                 <TextInput
                   value={title}
-                  onChangeText={setTitle}
+                  onChangeText={(text) => {
+                    setTitle(text);
+                    setDirtyNow(true);
+                    if (errors.title) {
+                      setErrors((current) => ({ ...current, title: undefined }));
+                    }
+                  }}
                   placeholder="Например, аренда квартиры"
-                  placeholderTextColor={colors.textMuted}
+                  placeholderTextColor={theme.colors.textMuted}
                   maxLength={64}
                   autoCorrect={false}
                   accessibilityLabel="Название платежа"
-                  style={styles.input}
+                  style={[styles.input, errors.title ? styles.inputError : null]}
                 />
+                {errors.title ? <Text style={styles.error}>{errors.title}</Text> : null}
               </View>
 
               <View style={styles.section}>
-                <Text style={styles.fieldLabel}>Тип суммы</Text>
-                <SegmentedControl
-                  options={AMOUNT_OPTIONS}
-                  value={amountMode}
-                  onChange={setAmountMode}
-                />
+                <Text style={styles.fieldLabel}>Сумма</Text>
+                <View style={styles.moneyRow}>
+                  <View
+                    style={[
+                      styles.inputShell,
+                      styles.flex,
+                      errors.amount ? styles.inputError : null,
+                    ]}
+                  >
+                    <TextInput
+                      value={amountText}
+                      onChangeText={(text) => {
+                        setAmountText(digitsOnly(text, 9));
+                        setDirtyNow(true);
+                        if (errors.amount) {
+                          setErrors((current) => ({ ...current, amount: undefined }));
+                        }
+                      }}
+                      placeholder="Можно оставить пустым"
+                      placeholderTextColor={theme.colors.textMuted}
+                      keyboardType="number-pad"
+                      accessibilityLabel="Сумма платежа"
+                      style={[styles.input, styles.inputBare]}
+                    />
+                    <Text style={styles.inputSuffix}>₽</Text>
+                    {hasAmount ? (
+                      <Pressable
+                        onPress={() => {
+                          setApproximate((value) => !value);
+                          setDirtyNow(true);
+                        }}
+                        accessibilityRole="switch"
+                        accessibilityState={{ checked: isApproximate }}
+                        accessibilityLabel="Примерная сумма"
+                        style={[
+                          styles.approxButton,
+                          isApproximate && styles.approxButtonActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.approxMark,
+                            isApproximate && styles.approxMarkActive,
+                          ]}
+                        >
+                          ≈
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+                {errors.amount ? <Text style={styles.error}>{errors.amount}</Text> : null}
 
-                {amountMode === 'none' ? (
-                  <Text style={styles.hint}>
-                    В итоге периода платёж покажется как «+ {trimmedTitle || 'название'}».
-                  </Text>
-                ) : (
+                {hasAmount ? (
                   <>
                     <View style={styles.moneyRow}>
-                      <View style={[styles.inputShell, styles.flex]}>
-                        {amountMode === 'approximate' ? (
-                          <Text style={styles.inputPrefix}>≈</Text>
-                        ) : null}
+                      <View
+                        style={[
+                          styles.varianceShell,
+                          errors.variance ? styles.inputError : null,
+                        ]}
+                      >
+                        <Text style={styles.inputPrefix}>±</Text>
                         <TextInput
-                          value={amountText}
-                          onChangeText={(text) => setAmountText(digitsOnly(text, 9))}
+                          value={varianceText}
+                          onChangeText={(text) => {
+                            setVarianceText(digitsOnly(text, 7));
+                            setDirtyNow(true);
+                            if (errors.variance) {
+                              setErrors((current) => ({ ...current, variance: undefined }));
+                            }
+                          }}
                           placeholder="0"
-                          placeholderTextColor={colors.textMuted}
+                          placeholderTextColor={theme.colors.textMuted}
                           keyboardType="number-pad"
-                          accessibilityLabel="Сумма платежа"
+                          accessibilityLabel="Вилка отклонения в рублях"
                           style={[styles.input, styles.inputBare]}
                         />
                         <Text style={styles.inputSuffix}>₽</Text>
                       </View>
-
-                      {amountMode === 'approximate' ? (
-                        <View style={[styles.inputShell, styles.varianceShell]}>
-                          <Text style={styles.inputPrefix}>±</Text>
-                          <TextInput
-                            value={varianceText}
-                            onChangeText={(text) => setVarianceText(digitsOnly(text, 7))}
-                            placeholder="0"
-                            placeholderTextColor={colors.textMuted}
-                            keyboardType="number-pad"
-                            accessibilityLabel="Вилка отклонения в рублях"
-                            style={[styles.input, styles.inputBare]}
-                          />
-                          <Text style={styles.inputSuffix}>₽</Text>
-                        </View>
-                      ) : null}
+                      <Text style={styles.hintInline}>вилка, если сумма плавает</Text>
                     </View>
-                    <Text style={styles.preview}>{amountPreview}</Text>
+                    {errors.variance ? <Text style={styles.error}>{errors.variance}</Text> : null}
+                    {amountPreview ? <Text style={styles.preview}>{amountPreview}</Text> : null}
                   </>
+                ) : (
+                  <Text style={styles.hint}>
+                    Без суммы — в итоге будет «+ {trimmedTitle || 'название'}» и не войдёт в
+                    сумму периода.
+                  </Text>
                 )}
               </View>
 
               <View style={styles.section}>
                 <Text style={styles.fieldLabel}>Расписание</Text>
                 <SegmentedControl
-                  options={SCHEDULE_OPTIONS}
-                  value={schedule}
-                  onChange={setSchedule}
+                  options={REPEAT_OPTIONS}
+                  value={repeat}
+                  onChange={(value) => {
+                    setRepeat(value);
+                    setDirtyNow(true);
+                    setErrors({});
+                  }}
                 />
 
-                {schedule === 'once' ? (
+                {repeat === 'once' ? (
                   <DateField
                     label="Дата платежа"
                     value={onceDate}
-                    onChange={setOnceDate}
+                    onChange={(iso) => {
+                      setOnceDate(iso);
+                      setDirtyNow(true);
+                    }}
                     onValidityChange={setOnceDateValid}
                     quickPicks={QUICK_DATES}
+                    error={errors.startDate}
                   />
-                ) : null}
-
-                {schedule === 'monthly_date' ? (
-                  <>
-                    <View style={styles.inlineRow}>
-                      <Text style={styles.inlineLabel}>Число месяца</Text>
-                      <View style={styles.dayShell}>
-                        <TextInput
-                          value={dayText}
-                          onChangeText={(text) => setDayText(digitsOnly(text, 2))}
-                          placeholder="1–31"
-                          placeholderTextColor={colors.textMuted}
-                          keyboardType="number-pad"
-                          accessibilityLabel="Число месяца"
-                          style={[styles.input, styles.dayInput]}
-                        />
-                      </View>
-                    </View>
-                    <Text style={styles.hint}>
-                      Если в месяце меньше дней, платёж переносится на последний день.
-                    </Text>
-                  </>
-                ) : null}
-
-                {schedule === 'interval' ? (
+                ) : (
                   <>
                     <View style={styles.inlineRow}>
                       <Text style={styles.inlineLabel}>Каждые</Text>
-                      <View style={styles.dayShell}>
+                      <View style={styles.stepShell}>
                         <TextInput
-                          value={intervalText}
-                          onChangeText={(text) => setIntervalText(digitsOnly(text, 3))}
+                          value={stepText}
+                          onChangeText={(text) => {
+                            setStepText(digitsOnly(text, 3));
+                            setDirtyNow(true);
+                            if (errors.step) {
+                              setErrors((current) => ({ ...current, step: undefined }));
+                            }
+                          }}
                           placeholder="1"
-                          placeholderTextColor={colors.textMuted}
+                          placeholderTextColor={theme.colors.textMuted}
                           keyboardType="number-pad"
                           accessibilityLabel="Шаг расписания"
-                          style={[styles.input, styles.dayInput]}
+                          style={[
+                            styles.input,
+                            styles.stepInput,
+                            errors.step ? styles.inputError : null,
+                          ]}
                         />
                       </View>
+                      <Text style={styles.inlineLabel}>раз в</Text>
+                      {visibleUnits.length === 4 ? (
+                        <Pressable
+                          onPress={() => setShowAllUnits(false)}
+                          accessibilityRole="button"
+                          accessibilityLabel="Скрыть дни и годы"
+                          style={({ pressed }) => [styles.moreButton, pressed && styles.pressed]}
+                        >
+                          <Text style={styles.moreLabel}>Меньше</Text>
+                        </Pressable>
+                      ) : null}
                     </View>
+                    {errors.step ? <Text style={styles.error}>{errors.step}</Text> : null}
+
                     <ChoiceChips
-                      options={UNIT_OPTIONS}
-                      value={intervalUnit}
-                      onChange={setIntervalUnit}
+                      options={visibleUnits}
+                      value={unit}
+                      onChange={(value) => {
+                        setUnit(value);
+                        setDirtyNow(true);
+                      }}
                     />
+                    {!showAllUnits ? (
+                      <Pressable
+                        onPress={() => setShowAllUnits(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Показать дни, недели и годы"
+                        style={({ pressed }) => [styles.moreRow, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.moreLabel}>Ещё: дни и годы</Text>
+                      </Pressable>
+                    ) : null}
+
                     <DateField
-                      label="Дата начала"
-                      value={intervalStart}
-                      onChange={setIntervalStart}
-                      onValidityChange={setIntervalStartValid}
+                      label="Начиная с"
+                      value={startDate}
+                      onChange={(iso) => {
+                        setStartDate(iso);
+                        setDirtyNow(true);
+                      }}
+                      onValidityChange={setStartDateValid}
                       quickPicks={QUICK_DATES}
+                      error={errors.startDate}
                     />
+
+                    <View style={styles.switchRow}>
+                      <View style={styles.switchText}>
+                        <Text style={styles.switchTitle}>Ограничить датой окончания</Text>
+                        <Text style={styles.hint}>
+                          Вхождения после неё не создаются, история оплат остаётся
+                        </Text>
+                      </View>
+                      <Switch
+                        value={hasEndDate}
+                        onValueChange={(value) => {
+                          setHasEndDate(value);
+                          setDirtyNow(true);
+                        }}
+                        trackColor={{ true: theme.colors.accent, false: theme.colors.glassStrong }}
+                        thumbColor={theme.colors.textPrimary}
+                      />
+                    </View>
+
+                    {hasEndDate ? (
+                      <DateField
+                        label="До"
+                        value={endDate === '' ? startDate : endDate}
+                        onChange={(iso) => {
+                          setEndDate(iso);
+                          setDirtyNow(true);
+                        }}
+                        onValidityChange={setEndDateValid}
+                        minimumDate={startDate}
+                        error={errors.endDate}
+                      />
+                    ) : null}
                   </>
-                ) : null}
+                )}
               </View>
 
-              {occurrence ? (
+              {isEditing ? (
                 <View style={styles.section}>
-                  <Text style={styles.fieldLabel}>
-                    Фактическая сумма · {formatDayWithWeekday(occurrence.dueDate)}
-                  </Text>
-                  <View style={styles.inputShell}>
-                    <TextInput
-                      value={actualText}
-                      onChangeText={(text) => setActualText(digitsOnly(text, 9))}
-                      placeholder="Сумма из платежа"
-                      placeholderTextColor={colors.textMuted}
-                      keyboardType="number-pad"
-                      accessibilityLabel="Фактическая сумма этой оплаты"
-                      style={[styles.input, styles.inputBare]}
+                  <View style={styles.switchRow}>
+                    <View style={styles.switchText}>
+                      <Text style={styles.switchTitle}>Пауза</Text>
+                      <Text style={styles.hint}>
+                        Платёж не попадает в период, напоминания и точки календаря
+                      </Text>
+                    </View>
+                    <Switch
+                      value={!isActive}
+                      onValueChange={(value) => {
+                        setActive(!value);
+                        setDirtyNow(true);
+                      }}
+                      trackColor={{ true: theme.colors.warning, false: theme.colors.glassStrong }}
+                      thumbColor={theme.colors.textPrimary}
                     />
-                    <Text style={styles.inputSuffix}>₽</Text>
                   </View>
-                  <Text style={styles.hint}>
-                    Оставьте пустым, чтобы использовать сумму платежа.
-                  </Text>
                 </View>
               ) : null}
             </ScrollView>
@@ -430,17 +574,12 @@ export function PaymentFormSheet({
             <View style={styles.footer}>
               <Pressable
                 onPress={handleSave}
-                disabled={!canSave}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: !canSave }}
-                style={({ pressed }) => [
-                  styles.saveWrap,
-                  !canSave && styles.disabled,
-                  pressed && canSave && styles.pressed,
-                ]}
+                accessibilityLabel={isEditing ? 'Сохранить платёж' : 'Создать платёж'}
+                style={({ pressed }) => [styles.saveWrap, pressed && styles.pressed]}
               >
                 <LinearGradient
-                  colors={gradients.accent}
+                  colors={theme.gradients.accent}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.saveButton}
@@ -454,30 +593,15 @@ export function PaymentFormSheet({
               {onDelete ? (
                 <Pressable
                   onPress={() => {
-                    if (isConfirmingDelete) {
-                      onDelete();
-                    } else {
-                      setConfirmingDelete(true);
-                    }
+                    hapticImpactLight();
+                    onDelete();
                   }}
                   accessibilityRole="button"
                   accessibilityLabel="Удалить платёж"
-                  style={({ pressed }) => [
-                    styles.deleteButton,
-                    isConfirmingDelete && styles.deleteConfirm,
-                    pressed && styles.pressed,
-                  ]}
+                  style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
                 >
-                  <Trash2
-                    size={13}
-                    color={isConfirmingDelete ? colors.danger : colors.textMuted}
-                    strokeWidth={2.2}
-                  />
-                  <Text
-                    style={[styles.deleteText, isConfirmingDelete && styles.deleteConfirmText]}
-                  >
-                    {isConfirmingDelete ? 'Удалить навсегда' : 'Удалить платёж'}
-                  </Text>
+                  <Trash2 size={14} color={theme.colors.danger} strokeWidth={2.2} />
+                  <Text style={styles.deleteText}>Удалить платёж</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -488,218 +612,284 @@ export function PaymentFormSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(5, 7, 12, 0.66)',
-  },
-  keyboard: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    maxHeight: '92%',
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.glassBorderStrong,
-    backgroundColor: 'rgba(15, 19, 33, 0.99)',
-    overflow: 'hidden',
-    ...shadows.card,
-  },
-  grabber: {
-    alignSelf: 'center',
-    width: 38,
-    height: 4,
-    marginTop: spacing.xs,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-  headerText: {
-    flex: 1,
-    gap: 2,
-  },
-  overline: {
-    ...typography.overline,
-    fontSize: 10,
-    letterSpacing: 1.2,
-  },
-  sheetTitle: {
-    ...typography.headline,
-    fontSize: 19,
-  },
-  closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  scroll: {
-    flexGrow: 0,
-    flexShrink: 1,
-  },
-  scrollContent: {
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.md,
-  },
-  section: {
-    gap: spacing.sm,
-  },
-  fieldLabel: {
-    ...typography.label,
-    fontSize: 11,
-    letterSpacing: 0.6,
-  },
-  input: {
-    height: 42,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    color: colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  moneyRow: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-  },
-  flex: {
-    flex: 1,
-  },
-  varianceShell: {
-    width: 128,
-  },
-  inputShell: {
-    height: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  inputBare: {
-    flex: 1,
-    // Without `minWidth: 0` the input's intrinsic width pushes the ₽ suffix
-    // past the shell border on web.
-    minWidth: 0,
-    height: 40,
-    paddingHorizontal: spacing.xxs,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    fontSize: 16,
-  },
-  inputPrefix: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textSecondary,
-    marginRight: 2,
-    flexShrink: 0,
-  },
-  inputSuffix: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textMuted,
-    marginLeft: 2,
-    flexShrink: 0,
-  },
-  preview: {
-    ...typography.caption,
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  hint: {
-    ...typography.caption,
-    fontSize: 11.5,
-    lineHeight: 15,
-  },
-  inlineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  inlineLabel: {
-    ...typography.body,
-    fontSize: 13.5,
-    color: colors.textSecondary,
-  },
-  dayShell: {
-    width: 72,
-  },
-  dayInput: {
-    height: 40,
-    textAlign: 'center',
-    fontSize: 15,
-  },
-  footer: {
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-  },
-  saveWrap: {
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-    ...shadows.pill,
-  },
-  saveButton: {
-    height: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveText: {
-    fontSize: 14.5,
-    fontWeight: '800',
-    letterSpacing: 0.2,
-    color: colors.textOnAccent,
-  },
-  deleteButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 38,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  deleteConfirm: {
-    borderColor: 'rgba(255, 122, 138, 0.4)',
-    backgroundColor: 'rgba(255, 122, 138, 0.10)',
-  },
-  deleteText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: colors.textMuted,
-  },
-  deleteConfirmText: {
-    color: colors.danger,
-    fontWeight: '700',
-  },
-  disabled: {
-    opacity: 0.4,
-  },
-  pressed: {
-    opacity: 0.75,
-  },
-});
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    overlay: {
+      flex: 1,
+      justifyContent: 'flex-end',
+      backgroundColor: theme.colors.overlay,
+    },
+    keyboard: {
+      flex: 1,
+      justifyContent: 'flex-end',
+    },
+    sheet: {
+      maxHeight: '92%',
+      borderTopLeftRadius: radius.xl,
+      borderTopRightRadius: radius.xl,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorderStrong,
+      backgroundColor: theme.colors.sheetSurface,
+      overflow: 'hidden',
+      ...theme.shadows.card,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xs,
+    },
+    headerText: {
+      flex: 1,
+      gap: 2,
+    },
+    overline: {
+      ...typography.overline,
+      fontSize: 10,
+      letterSpacing: 1.2,
+      color: theme.colors.textMuted,
+    },
+    sheetTitle: {
+      ...typography.headline,
+      fontSize: 19,
+      color: theme.colors.textPrimary,
+    },
+    closeButton: {
+      width: MIN_TOUCH,
+      height: MIN_TOUCH,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+    },
+    scroll: {
+      flexGrow: 0,
+      flexShrink: 1,
+    },
+    scrollContent: {
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.xs,
+      paddingBottom: spacing.md,
+    },
+    section: {
+      gap: spacing.sm,
+    },
+    fieldLabel: {
+      ...typography.label,
+      fontSize: 11,
+      letterSpacing: 0.6,
+      color: theme.colors.textSecondary,
+    },
+    input: {
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+      color: theme.colors.textPrimary,
+      fontSize: 15,
+      fontWeight: '600',
+    },
+    inputError: {
+      borderColor: theme.colors.danger,
+    },
+    moneyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    flex: {
+      flex: 1,
+    },
+    varianceShell: {
+      flex: 1,
+      minHeight: MIN_TOUCH,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+    },
+    hintInline: {
+      ...typography.caption,
+      flexShrink: 1,
+      fontSize: 11.5,
+      color: theme.colors.textMuted,
+    },
+    inputShell: {
+      minHeight: MIN_TOUCH,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingLeft: spacing.sm,
+      paddingRight: 2,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+    },
+    inputBare: {
+      flex: 1,
+      // Without `minWidth: 0` the input's intrinsic width pushes the ₽ suffix
+      // past the shell border on web.
+      minWidth: 0,
+      minHeight: MIN_TOUCH - 2,
+      paddingHorizontal: spacing.xxs,
+      paddingVertical: 0,
+      borderWidth: 0,
+      backgroundColor: 'transparent',
+      fontSize: 16,
+    },
+    inputPrefix: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.colors.textSecondary,
+      marginRight: 2,
+      flexShrink: 0,
+    },
+    inputSuffix: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.textMuted,
+      marginLeft: 2,
+      marginRight: spacing.xs,
+      flexShrink: 0,
+    },
+    approxButton: {
+      width: MIN_TOUCH,
+      height: MIN_TOUCH,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    approxButtonActive: {
+      borderColor: theme.colors.accentBorder,
+      backgroundColor: theme.colors.accentSoft,
+    },
+    approxMark: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: theme.colors.textMuted,
+    },
+    approxMarkActive: {
+      color: theme.colors.accent,
+    },
+    preview: {
+      ...typography.caption,
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+    },
+    hint: {
+      ...typography.caption,
+      fontSize: 11.5,
+      lineHeight: 15,
+      color: theme.colors.textSecondary,
+    },
+    error: {
+      ...typography.caption,
+      fontSize: 11.5,
+      fontWeight: '600',
+      color: theme.colors.danger,
+    },
+    inlineRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    inlineLabel: {
+      ...typography.body,
+      fontSize: 13.5,
+      color: theme.colors.textSecondary,
+    },
+    stepShell: {
+      width: 64,
+    },
+    stepInput: {
+      textAlign: 'center',
+      fontSize: 15,
+    },
+    moreRow: {
+      alignSelf: 'flex-start',
+      justifyContent: 'center',
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: spacing.xxs,
+    },
+    moreButton: {
+      marginLeft: 'auto',
+      justifyContent: 'center',
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: spacing.xxs,
+    },
+    moreLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.accent,
+    },
+    switchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      minHeight: MIN_TOUCH,
+    },
+    switchText: {
+      flex: 1,
+      gap: 2,
+    },
+    switchTitle: {
+      ...typography.body,
+      fontSize: 14,
+      color: theme.colors.textPrimary,
+    },
+    footer: {
+      gap: spacing.xs,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.divider,
+      backgroundColor: theme.colors.backgroundElevated,
+    },
+    saveWrap: {
+      borderRadius: radius.pill,
+      overflow: 'hidden',
+      ...theme.shadows.pill,
+    },
+    saveButton: {
+      minHeight: MIN_TOUCH + 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: spacing.xs,
+    },
+    saveText: {
+      fontSize: 14.5,
+      fontWeight: '800',
+      letterSpacing: 0.2,
+      color: theme.colors.textOnAccent,
+    },
+    deleteButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      minHeight: MIN_TOUCH,
+      borderRadius: radius.pill,
+    },
+    deleteText: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: theme.colors.danger,
+    },
+    pressed: {
+      opacity: 0.75,
+    },
+  });

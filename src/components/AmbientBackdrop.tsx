@@ -1,10 +1,12 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, gradients } from '@/theme';
+import { useTheme } from '@/theme/ThemeProvider';
 
 /** Ambient indigo/violet light behind the content. Purely decorative. */
 export function AmbientBackdrop() {
+  const { colors, gradients } = useTheme();
+
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.root]}>
       <LinearGradient

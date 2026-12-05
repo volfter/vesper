@@ -1,0 +1,287 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { X } from 'lucide-react-native';
+import { useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { Theme } from '@/theme';
+import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import type { Payment, PaymentOccurrence } from '@/types';
+import { formatMoney, parseAmountInput } from '@/utils/format';
+import { hapticImpactLight } from '@/utils/haptics';
+
+interface OccurrenceAmountModalProps {
+  payment: Payment;
+  occurrence: PaymentOccurrence;
+  /** Stored confirmed sum, `null` falls back to the payment amount. */
+  actualAmount: number | null;
+  onSave: (amount: number | null) => void;
+  onClose: () => void;
+}
+
+/**
+ * Micro-window for the confirmed sum of one charge (#10). Editing the actual
+ * bill no longer overwrites the payment definition.
+ */
+export function OccurrenceAmountModal({
+  payment,
+  occurrence,
+  actualAmount,
+  onSave,
+  onClose,
+}: OccurrenceAmountModalProps) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const insets = useSafeAreaInsets();
+
+  const [text, setText] = useState(() =>
+    actualAmount !== null ? String(actualAmount) : '',
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  const value = parseAmountInput(text);
+  const fallback = payment.amount;
+
+  const handleSave = () => {
+    if (text.trim() !== '' && (value === null || value <= 0)) {
+      setError('Сумма должна быть больше нуля');
+      return;
+    }
+    hapticImpactLight();
+    onSave(text.trim() === '' ? null : value);
+  };
+
+  return (
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={styles.overlay}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Закрыть окно суммы"
+        />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.center}
+        >
+          <View style={[styles.card, { marginBottom: insets.bottom }]}>
+            <View style={styles.header}>
+              <View style={styles.headerText}>
+                <Text style={styles.overline}>СУММА ОПЛАТЫ</Text>
+                <Text style={styles.title} numberOfLines={2}>
+                  {payment.title}
+                </Text>
+              </View>
+              <Pressable
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Закрыть"
+                style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+              >
+                <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
+              </Pressable>
+            </View>
+
+            <View style={styles.inputShell}>
+              <TextInput
+                value={text}
+                onChangeText={(next) => {
+                  setText(next.replace(/[^\d]/g, '').slice(0, 9));
+                  setError(null);
+                }}
+                placeholder={fallback !== null ? String(fallback) : '0'}
+                placeholderTextColor={theme.colors.textMuted}
+                keyboardType="number-pad"
+                autoFocus
+                accessibilityLabel="Фактическая сумма этой оплаты"
+                style={styles.input}
+              />
+              <Text style={styles.suffix}>₽</Text>
+            </View>
+            {error ? (
+              <Text style={styles.error}>{error}</Text>
+            ) : (
+              <Text style={styles.hint}>
+                {fallback !== null
+                  ? `Пустое поле — используем сумму платежа ${formatMoney(fallback)}`
+                  : 'Пустое поле — сумма платежа не задана'}
+              </Text>
+            )}
+
+            <View style={styles.actions}>
+              <Pressable
+                onPress={() => {
+                  hapticImpactLight();
+                  onSave(null);
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
+              >
+                <Text style={styles.resetText}>Сбросить</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleSave}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.saveWrap, pressed && styles.pressed]}
+              >
+                <LinearGradient
+                  colors={theme.gradients.accent}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.save}
+                >
+                  <Text style={styles.saveText}>Сохранить</Text>
+                </LinearGradient>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}
+
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: theme.colors.overlay,
+    },
+    center: {
+      flex: 1,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+    },
+    card: {
+      gap: spacing.sm,
+      padding: spacing.lg,
+      borderRadius: radius.xl,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorderStrong,
+      backgroundColor: theme.colors.sheetSurface,
+      ...theme.shadows.card,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+    },
+    headerText: {
+      flex: 1,
+      gap: 2,
+    },
+    overline: {
+      ...typography.overline,
+      fontSize: 10,
+      letterSpacing: 1.2,
+      color: theme.colors.textMuted,
+    },
+    title: {
+      ...typography.headline,
+      fontSize: 18,
+      color: theme.colors.textPrimary,
+    },
+    close: {
+      width: MIN_TOUCH,
+      height: MIN_TOUCH,
+      marginTop: -spacing.xs,
+      marginRight: -spacing.xs,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+    },
+    inputShell: {
+      minHeight: MIN_TOUCH + 4,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+    },
+    input: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: MIN_TOUCH,
+      fontSize: 22,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+    },
+    suffix: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: theme.colors.textMuted,
+      marginLeft: 2,
+    },
+    hint: {
+      ...typography.caption,
+      fontSize: 11.5,
+      color: theme.colors.textSecondary,
+    },
+    error: {
+      ...typography.caption,
+      fontSize: 11.5,
+      fontWeight: '600',
+      color: theme.colors.danger,
+    },
+    actions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.xxs,
+    },
+    reset: {
+      minHeight: MIN_TOUCH,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+    },
+    resetText: {
+      ...typography.label,
+      fontSize: 12.5,
+      color: theme.colors.textSecondary,
+    },
+    saveWrap: {
+      flex: 1,
+      borderRadius: radius.pill,
+      overflow: 'hidden',
+      ...theme.shadows.pill,
+    },
+    save: {
+      minHeight: MIN_TOUCH,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    saveText: {
+      fontSize: 14,
+      fontWeight: '800',
+      letterSpacing: 0.2,
+      color: theme.colors.textOnAccent,
+    },
+    pressed: {
+      opacity: 0.75,
+    },
+  });

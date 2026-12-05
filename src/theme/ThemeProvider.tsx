@@ -30,3 +30,12 @@ export function useTheme(): Theme {
 export function useColors(): Colors {
   return useTheme().colors;
 }
+
+/**
+ * Styles that depend on the palette are built per theme and memoized.
+ * `factory` must be a module-level constant so the memo stays stable.
+ */
+export function useThemedStyles<T>(factory: (theme: Theme) => T): T {
+  const theme = useTheme();
+  return useMemo(() => factory(theme), [factory, theme]);
+}

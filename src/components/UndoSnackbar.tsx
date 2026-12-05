@@ -1,0 +1,104 @@
+import { useEffect } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { Theme } from '@/theme';
+import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { useThemedStyles } from '@/theme/ThemeProvider';
+
+interface UndoSnackbarProps {
+  message: string;
+  actionLabel: string;
+  onAction: () => void;
+  /** Called after the action and when the timeout elapses. */
+  onDismiss: () => void;
+  durationMs?: number;
+}
+
+/**
+ * Bottom snackbar with a single undo action (#19). Lives on the screen, so it
+ * survives closing the form that produced the change.
+ */
+export function UndoSnackbar({
+  message,
+  actionLabel,
+  onAction,
+  onDismiss,
+  durationMs = 5000,
+}: UndoSnackbarProps) {
+  const styles = useThemedStyles(createStyles);
+  const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    const timer = setTimeout(onDismiss, durationMs);
+    return () => clearTimeout(timer);
+  }, [onDismiss, durationMs]);
+
+  return (
+    <View
+      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}
+      pointerEvents="box-none"
+    >
+      <View style={styles.bar} accessibilityLiveRegion="polite">
+        <Text style={styles.message} numberOfLines={2}>
+          {message}
+        </Text>
+        <Pressable
+          onPress={() => {
+            onAction();
+            onDismiss();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+        >
+          <Text style={styles.actionText}>{actionLabel}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    wrap: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      paddingHorizontal: spacing.md,
+    },
+    bar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      minHeight: MIN_TOUCH + 8,
+      paddingLeft: spacing.md,
+      paddingRight: spacing.xs,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorderStrong,
+      backgroundColor: theme.colors.backgroundElevated,
+      ...theme.shadows.card,
+    },
+    message: {
+      ...typography.body,
+      flex: 1,
+      fontSize: 13.5,
+      color: theme.colors.textPrimary,
+    },
+    action: {
+      minHeight: MIN_TOUCH,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.md,
+    },
+    actionText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: theme.colors.accent,
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });
