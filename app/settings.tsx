@@ -3,9 +3,11 @@ import { router } from 'expo-router';
 import {
   Bell,
   ChevronLeft,
+  CloudCheck,
   CloudOff,
   Download,
   LogOut,
+  RefreshCw,
   Trash2,
   Upload,
   UserRound,
@@ -29,6 +31,7 @@ import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
 import { useAuth } from '@/hooks/useAuth';
 import { usePeriodPayments } from '@/hooks/usePeriodPayments';
+import type { SyncStatus } from '@/hooks/usePaymentSync';
 import { useSettings } from '@/hooks/useSettings';
 import {
   clearAllData,
@@ -39,7 +42,7 @@ import {
   type RemindDaysBefore,
   type ThemeSetting,
 } from '@/storage/settingsStore';
-import { loadSyncMeta, type SyncMeta } from '@/storage/syncStore';
+import { loadSyncMeta, resetSyncMeta, type SyncMeta } from '@/storage/syncStore';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
@@ -72,6 +75,15 @@ const TIME_OPTIONS: readonly SegmentOption<'09:00' | '12:00' | '18:00' | '20:00'
   { value: '20:00', label: '20:00' },
 ];
 
+const SYNC_STATUS_TEXT: Record<SyncStatus, string> = {
+  synced: 'Синхронизировано',
+  syncing: 'Синхронизация…',
+  offline: 'Офлайн',
+  disabled: 'Выключена',
+  local: 'Только на устройстве',
+  error: 'Ошибка синхронизации',
+};
+
 function pendingChanges(meta: SyncMeta): number {
   return (
     Object.keys(meta.dirty).length +
@@ -85,7 +97,7 @@ export default function SettingsScreen() {
   const styles = useThemedStyles(createStyles);
   const { settings, updateSettings } = useSettings();
   const { user, signOut } = useAuth();
-  const { payments, applyBundle, reloadFromStorage } = usePeriodPayments();
+  const { payments, applyBundle, reloadFromStorage, sync } = usePeriodPayments();
 
   const [syncMeta, setSyncMeta] = useState<SyncMeta | null>(null);
   const [reminderStatus, setReminderStatus] = useState<string | null>(null);
@@ -171,7 +183,10 @@ export default function SettingsScreen() {
   const handleClearData = async () => {
     const confirmed = await confirmAction({
       title: 'Очистить локальные данные?',
-      message: 'Платежи, отметки об оплате и суммы будут удалены с этого устройства.',
+      message:
+        user !== null && settings.syncEnabled
+          ? 'Платежи, отметки об оплате и суммы будут удалены с этого устройства. Облачная копия останется и вернётся при следующей синхронизации.'
+          : 'Платежи, отметки об оплате и суммы будут удалены с этого устройства.',
       confirmLabel: 'Очистить',
       destructive: true,
     });
@@ -180,14 +195,17 @@ export default function SettingsScreen() {
     }
     await cancelReminders();
     await clearAllData();
+    // Dropping the queue too: otherwise the wiped payments would be pushed as
+    // deletions and empty the cloud workspace on the next sync.
+    await resetSyncMeta();
     await reloadFromStorage();
     hapticImpactLight();
     router.replace('/');
   };
 
   const totalPending = syncMeta ? pendingChanges(syncMeta) : 0;
-  const lastSynced = syncMeta?.lastSyncedAt
-    ? dayjs(syncMeta.lastSyncedAt).format('D MMM, HH:mm')
+  const lastSynced = sync.lastSyncedAt
+    ? dayjs(sync.lastSyncedAt).format('D MMM, HH:mm')
     : 'ещё не было';
 
   return (
@@ -285,7 +303,7 @@ export default function SettingsScreen() {
               <View style={styles.switchText}>
                 <Text style={styles.switchTitle}>Включена</Text>
                 <Text style={styles.hint}>
-                  Изменения копятся в очереди и уйдут на сервер, когда он появится
+                  Платежи уходят в облако фоном; без сети изменения ждут в очереди
                 </Text>
               </View>
               <Switch
@@ -303,9 +321,22 @@ export default function SettingsScreen() {
               <View style={styles.statusCell}>
                 <Text style={styles.statusLabel}>Состояние</Text>
                 <View style={styles.statusLine}>
-                  <CloudOff size={13} color={theme.colors.warning} strokeWidth={2.2} />
-                  <Text style={styles.statusValue}>
-                    {settings.syncEnabled ? 'Сервер не подключён' : 'Выключена'}
+                  {sync.status === 'synced' ? (
+                    <CloudCheck size={13} color={theme.colors.positive} strokeWidth={2.2} />
+                  ) : (
+                    <CloudOff
+                      size={13}
+                      color={sync.status === 'error' ? theme.colors.danger : theme.colors.warning}
+                      strokeWidth={2.2}
+                    />
+                  )}
+                  <Text
+                    style={[
+                      styles.statusValue,
+                      sync.status === 'error' ? styles.dangerText : null,
+                    ]}
+                  >
+                    {SYNC_STATUS_TEXT[sync.status]}
                   </Text>
                 </View>
               </View>
@@ -320,15 +351,25 @@ export default function SettingsScreen() {
                 </Text>
               </View>
             </View>
+            {sync.error ? <Text style={styles.error}>{sync.error}</Text> : null}
             <Pressable
               onPress={() => {
                 hapticSelection();
+                sync.syncNow();
                 void refreshSync();
               }}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.rowButton, pressed && styles.pressed]}
+              accessibilityState={{ disabled: sync.isSyncing }}
+              style={({ pressed }) => [
+                styles.rowButton,
+                sync.isSyncing && styles.disabled,
+                pressed && styles.pressed,
+              ]}
             >
-              <Text style={styles.rowButtonText}>Обновить состояние</Text>
+              <RefreshCw size={14} color={theme.colors.textSecondary} strokeWidth={2.2} />
+              <Text style={styles.rowButtonText}>
+                {sync.isSyncing ? 'Синхронизация…' : 'Синхронизировать сейчас'}
+              </Text>
             </Pressable>
           </View>
 
@@ -619,6 +660,9 @@ const createStyles = (theme: Theme) =>
     },
     dangerText: {
       color: theme.colors.danger,
+    },
+    disabled: {
+      opacity: 0.5,
     },
     statusGrid: {
       gap: spacing.xs,

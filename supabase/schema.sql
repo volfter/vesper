@@ -1,0 +1,392 @@
+-- Vesper · Supabase schema, policies and Realtime wiring.
+--
+-- Run this file once in the Supabase SQL Editor (Dashboard > SQL Editor > New query).
+-- It is idempotent: safe to run again after later changes.
+--
+-- Why it is required: the deployed project already has the four tables, but the
+-- row-level-security policies on `workspace_members` reference the same table,
+-- so every request fails with `42P17 infinite recursion detected in policy`.
+-- This script drops the existing policies, replaces them with policies built on
+-- a SECURITY DEFINER helper, adds the "join by invite code" RPC and publishes
+-- `payments` / `payment_occurrences` to Realtime.
+
+create extension if not exists pgcrypto;
+
+-- --------------------------------------------------------------------------
+-- Tables (guarded: the linked project already has them)
+-- --------------------------------------------------------------------------
+create table if not exists public.workspaces (
+  id uuid primary key default gen_random_uuid(),
+  name text not null default 'Личный бюджет',
+  invite_code text not null,
+  created_by uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.workspace_members (
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  role text not null default 'member',
+  primary key (workspace_id, user_id)
+);
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  user_id uuid,
+  title text not null,
+  category text,
+  amount numeric,
+  variance numeric,
+  is_approximate boolean not null default false,
+  schedule_type text not null,
+  interval_value integer not null default 1,
+  interval_unit text not null default 'month',
+  day_of_month integer,
+  start_date text not null,
+  end_date text,
+  is_active boolean not null default true,
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+create table if not exists public.payment_occurrences (
+  id uuid primary key default gen_random_uuid(),
+  payment_id uuid not null references public.payments (id) on delete cascade,
+  workspace_id uuid not null references public.workspaces (id) on delete cascade,
+  due_date text not null,
+  is_paid boolean not null default false,
+  paid_at timestamptz,
+  actual_amount numeric,
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists workspaces_invite_code_key on public.workspaces (invite_code);
+create index if not exists payments_workspace_idx on public.payments (workspace_id);
+create index if not exists payment_occurrences_workspace_idx on public.payment_occurrences (workspace_id);
+create index if not exists payment_occurrences_payment_idx on public.payment_occurrences (payment_id);
+create index if not exists workspace_members_user_idx on public.workspace_members (user_id);
+
+-- --------------------------------------------------------------------------
+-- Membership helpers (SECURITY DEFINER: breaks the policy recursion)
+-- --------------------------------------------------------------------------
+create or replace function public.is_workspace_member(target_workspace uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.workspace_members m
+    where m.workspace_id = target_workspace
+      and m.user_id = auth.uid()
+  );
+$$;
+
+create or replace function public.is_workspace_owner(target_workspace uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.workspace_members m
+    where m.workspace_id = target_workspace
+      and m.user_id = auth.uid()
+      and m.role = 'owner'
+  );
+$$;
+
+revoke all on function public.is_workspace_member(uuid) from public;
+revoke all on function public.is_workspace_owner(uuid) from public;
+grant execute on function public.is_workspace_member(uuid) to authenticated;
+grant execute on function public.is_workspace_owner(uuid) to authenticated;
+
+-- --------------------------------------------------------------------------
+-- Replace every policy on the four tables
+-- --------------------------------------------------------------------------
+do $$
+declare
+  existing record;
+begin
+  for existing in
+    select schemaname, tablename, policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename in ('workspaces', 'workspace_members', 'payments', 'payment_occurrences')
+  loop
+    execute format('drop policy if exists %I on %I.%I',
+      existing.policyname, existing.schemaname, existing.tablename);
+  end loop;
+end $$;
+
+alter table public.workspaces enable row level security;
+alter table public.workspace_members enable row level security;
+alter table public.payments enable row level security;
+alter table public.payment_occurrences enable row level security;
+
+-- workspaces
+create policy workspaces_select_member on public.workspaces
+  for select to authenticated
+  using (public.is_workspace_member(workspaces.id));
+
+create policy workspaces_insert_own on public.workspaces
+  for insert to authenticated
+  with check (workspaces.created_by = auth.uid());
+
+create policy workspaces_update_member on public.workspaces
+  for update to authenticated
+  using (public.is_workspace_member(workspaces.id))
+  with check (public.is_workspace_member(workspaces.id));
+
+create policy workspaces_delete_owner on public.workspaces
+  for delete to authenticated
+  using (public.is_workspace_owner(workspaces.id));
+
+-- workspace_members
+create policy workspace_members_select on public.workspace_members
+  for select to authenticated
+  using (
+    workspace_members.user_id = auth.uid()
+    or public.is_workspace_member(workspace_members.workspace_id)
+  );
+
+create policy workspace_members_insert_self on public.workspace_members
+  for insert to authenticated
+  with check (workspace_members.user_id = auth.uid());
+
+create policy workspace_members_update_owner on public.workspace_members
+  for update to authenticated
+  using (public.is_workspace_owner(workspace_members.workspace_id))
+  with check (public.is_workspace_owner(workspace_members.workspace_id));
+
+create policy workspace_members_delete on public.workspace_members
+  for delete to authenticated
+  using (
+    workspace_members.user_id = auth.uid()
+    or public.is_workspace_owner(workspace_members.workspace_id)
+  );
+
+-- payments
+create policy payments_select_member on public.payments
+  for select to authenticated
+  using (public.is_workspace_member(payments.workspace_id));
+
+create policy payments_insert_member on public.payments
+  for insert to authenticated
+  with check (public.is_workspace_member(payments.workspace_id));
+
+create policy payments_update_member on public.payments
+  for update to authenticated
+  using (public.is_workspace_member(payments.workspace_id))
+  with check (public.is_workspace_member(payments.workspace_id));
+
+create policy payments_delete_member on public.payments
+  for delete to authenticated
+  using (public.is_workspace_member(payments.workspace_id));
+
+-- payment_occurrences
+create policy payment_occurrences_select_member on public.payment_occurrences
+  for select to authenticated
+  using (public.is_workspace_member(payment_occurrences.workspace_id));
+
+create policy payment_occurrences_insert_member on public.payment_occurrences
+  for insert to authenticated
+  with check (public.is_workspace_member(payment_occurrences.workspace_id));
+
+create policy payment_occurrences_update_member on public.payment_occurrences
+  for update to authenticated
+  using (public.is_workspace_member(payment_occurrences.workspace_id))
+  with check (public.is_workspace_member(payment_occurrences.workspace_id));
+
+create policy payment_occurrences_delete_member on public.payment_occurrences
+  for delete to authenticated
+  using (public.is_workspace_member(payment_occurrences.workspace_id));
+
+grant select, insert, update, delete on public.payments to authenticated;
+grant select, insert, update, delete on public.payment_occurrences to authenticated;
+grant select, insert, update, delete on public.workspace_members to authenticated;
+grant select, insert, update, delete on public.workspaces to authenticated;
+
+-- --------------------------------------------------------------------------
+-- Join a shared budget by invite code
+-- Reading a foreign workspace is impossible under RLS before membership, and
+-- inserting a membership for a workspace you cannot read is equally blocked;
+-- this SECURITY DEFINER function performs the lookup + join atomically.
+-- --------------------------------------------------------------------------
+create or replace function public.join_workspace_by_code(code text)
+returns table (workspace_id uuid, invite_code text, role text, name text)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+#variable_conflict use_column
+-- The OUT columns above also exist as real column names: on any unqualified
+-- reference the column wins, and every column below is qualified with an alias
+-- as well. `ON CONFLICT` is avoided because its index list is ambiguous too.
+declare
+  v_uid uuid := auth.uid();
+  v_target public.workspaces%rowtype;
+  v_role text;
+begin
+  if v_uid is null then
+    raise exception 'Требуется вход в аккаунт' using errcode = '28000';
+  end if;
+
+  select w.*
+    into v_target
+  from public.workspaces w
+  where upper(w.invite_code) = upper(btrim(join_workspace_by_code.code))
+  limit 1;
+
+  if v_target.id is null then
+    raise exception 'Код приглашения не найден' using errcode = 'P0002';
+  end if;
+
+  -- No ON CONFLICT here: its index list would be ambiguous with the OUT column
+  -- `workspace_id`, so the membership is checked and inserted explicitly.
+  if not exists (
+    select 1
+    from public.workspace_members wm
+    where wm.workspace_id = v_target.id
+      and wm.user_id = v_uid
+  ) then
+    begin
+      insert into public.workspace_members (workspace_id, user_id, role)
+      values (v_target.id, v_uid, 'member');
+    exception
+      when unique_violation then null;
+    end;
+  end if;
+
+  select wm.role
+    into v_role
+  from public.workspace_members wm
+  where wm.workspace_id = v_target.id
+    and wm.user_id = v_uid;
+
+  workspace_id := v_target.id;
+  invite_code := v_target.invite_code;
+  role := coalesce(v_role, 'member');
+  name := v_target.name;
+  return next;
+end;
+$$;
+
+revoke all on function public.join_workspace_by_code(text) from public;
+grant execute on function public.join_workspace_by_code(text) to authenticated;
+
+-- --------------------------------------------------------------------------
+-- Personal workspace bootstrap
+-- A plain client-side insert cannot read its own new workspace through RLS
+-- (the membership row that grants visibility does not exist yet), so the
+-- workspace and its owner membership are created atomically here.
+-- --------------------------------------------------------------------------
+create or replace function public.generate_invite_code()
+returns text
+language plpgsql
+volatile
+as $$
+declare
+  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  code text := '';
+  step integer;
+begin
+  for step in 1..8 loop
+    code := code || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
+  end loop;
+  return code;
+end;
+$$;
+
+create or replace function public.ensure_workspace()
+returns table (workspace_id uuid, invite_code text, role text, name text)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+#variable_conflict use_column
+-- Same guard as join_workspace_by_code(): the returned column names also exist
+-- on the tables below, and an unqualified reference would be ambiguous.
+declare
+  v_uid uuid := auth.uid();
+  v_workspace uuid;
+  v_role text;
+  v_created public.workspaces%rowtype;
+  v_attempts integer := 0;
+begin
+  if v_uid is null then
+    raise exception 'Требуется вход в аккаунт' using errcode = '28000';
+  end if;
+
+  select wm.workspace_id, wm.role
+    into v_workspace, v_role
+  from public.workspace_members wm
+  where wm.user_id = v_uid
+  order by (wm.role = 'owner') desc
+  limit 1;
+
+  if v_workspace is not null then
+    return query
+      select w.id, w.invite_code, coalesce(v_role, 'member'), w.name
+      from public.workspaces w
+      where w.id = v_workspace;
+    return;
+  end if;
+
+  loop
+    v_attempts := v_attempts + 1;
+    begin
+      insert into public.workspaces (name, invite_code, created_by)
+      values ('Личный бюджет', public.generate_invite_code(), v_uid)
+      returning * into v_created;
+      exit;
+    exception
+      when unique_violation then
+        if v_attempts >= 5 then
+          raise;
+        end if;
+    end;
+  end loop;
+
+  begin
+    insert into public.workspace_members (workspace_id, user_id, role)
+    values (v_created.id, v_uid, 'owner');
+  exception
+    when unique_violation then null;
+  end;
+
+  workspace_id := v_created.id;
+  invite_code := v_created.invite_code;
+  role := 'owner';
+  name := v_created.name;
+  return next;
+end;
+$$;
+
+revoke all on function public.ensure_workspace() from public;
+grant execute on function public.ensure_workspace() to authenticated;
+
+-- --------------------------------------------------------------------------
+-- Realtime: push partner edits to every device
+-- --------------------------------------------------------------------------
+do $$
+begin
+  begin
+    alter publication supabase_realtime add table public.payments;
+  exception
+    when duplicate_object then null;
+  end;
+  begin
+    alter publication supabase_realtime add table public.payment_occurrences;
+  exception
+    when duplicate_object then null;
+  end;
+end $$;
+
+alter table public.payments replica identity full;
+alter table public.payment_occurrences replica identity full;

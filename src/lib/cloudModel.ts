@@ -1,0 +1,234 @@
+import type { AmountRegistry, PaidOverride, PaidRegistry } from '@/storage/localStore';
+import type { IntervalUnit, Payment, ScheduleType } from '@/types';
+import { isUUID, uuidFromString } from '@/utils/uuid';
+
+/** Row shape of `public.payments` (snake_case, server-owned). */
+export interface PaymentRow {
+  id: string;
+  workspace_id: string;
+  user_id: string | null;
+  title: string;
+  category: string | null;
+  amount: number | null;
+  variance: number | null;
+  is_approximate: boolean;
+  schedule_type: ScheduleType;
+  interval_value: number;
+  interval_unit: IntervalUnit;
+  day_of_month: number | null;
+  start_date: string;
+  end_date: string | null;
+  is_active: boolean;
+  updated_at: string;
+  deleted_at?: string | null;
+}
+
+/** Row shape of `public.payment_occurrences`. */
+export interface OccurrenceRow {
+  id: string;
+  payment_id: string;
+  workspace_id: string;
+  due_date: string;
+  is_paid: boolean;
+  paid_at: string | null;
+  actual_amount: number | null;
+  updated_at: string;
+}
+
+const SCHEDULE_TYPES: readonly ScheduleType[] = ['once', 'interval', 'monthly_date'];
+const INTERVAL_UNITS: readonly IntervalUnit[] = ['day', 'week', 'month', 'year'];
+
+function toNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+/** Server dates arrive as `YYYY-MM-DD` or as an ISO timestamp for timestamptz. */
+function toISODate(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length < 10) {
+    return null;
+  }
+  const date = value.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+}
+
+/** Local occurrence id: `${paymentId}@${dueDate}`. */
+export function occurrenceLocalId(paymentId: string, dueDate: string): string {
+  return `${paymentId}@${dueDate}`;
+}
+
+export function splitOccurrenceId(id: string): { paymentId: string; dueDate: string } | null {
+  const separator = id.lastIndexOf('@');
+  if (separator <= 0) {
+    return null;
+  }
+  const dueDate = id.slice(separator + 1);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    return null;
+  }
+  return { paymentId: id.slice(0, separator), dueDate };
+}
+
+/** Occurrence rows need a uuid key; a stable hash keeps upserts idempotent. */
+function occurrenceRowId(localId: string): string {
+  return uuidFromString(`vesper:occurrence:${localId}`);
+}
+
+export function buildPaymentRow(
+  payment: Payment,
+  workspaceId: string,
+  userId: string | null,
+  deletedAt: string | null = null,
+): PaymentRow {
+  return {
+    id: payment.id,
+    workspace_id: workspaceId,
+    user_id: userId,
+    title: payment.title,
+    category: payment.category ?? null,
+    amount: payment.amount,
+    variance: payment.variance,
+    is_approximate: payment.isApproximate,
+    schedule_type: payment.scheduleType,
+    interval_value: payment.intervalValue,
+    interval_unit: payment.intervalUnit,
+    day_of_month: payment.dayOfMonth,
+    start_date: payment.startDate,
+    end_date: payment.endDate,
+    is_active: payment.isActive,
+    updated_at: payment.updatedAt,
+    deleted_at: deletedAt,
+  };
+}
+
+export function rowToPayment(row: PaymentRow): Payment | null {
+  if (typeof row.id !== 'string' || row.id === '' || !isUUID(row.id)) {
+    return null;
+  }
+  if (typeof row.title !== 'string' || typeof row.workspace_id !== 'string') {
+    return null;
+  }
+  const startDate = toISODate(row.start_date);
+  if (startDate === null) {
+    return null;
+  }
+  const scheduleType = SCHEDULE_TYPES.includes(row.schedule_type)
+    ? row.schedule_type
+    : 'monthly_date';
+  const intervalUnit = INTERVAL_UNITS.includes(row.interval_unit) ? row.interval_unit : 'month';
+
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    userId: row.user_id ?? '',
+    title: row.title,
+    category: typeof row.category === 'string' && row.category !== '' ? row.category : undefined,
+    amount: toNumber(row.amount),
+    variance: toNumber(row.variance),
+    isApproximate: row.is_approximate === true,
+    scheduleType,
+    intervalValue: Math.max(1, Math.trunc(toNumber(row.interval_value) ?? 1)),
+    intervalUnit,
+    dayOfMonth: toNumber(row.day_of_month),
+    startDate,
+    endDate: toISODate(row.end_date),
+    isActive: row.is_active !== false,
+    updatedAt: typeof row.updated_at === 'string' ? row.updated_at : new Date(0).toISOString(),
+  };
+}
+
+/**
+ * Occurrence rows only exist for user decisions (paid flag, confirmed sum):
+ * unpaid occurrences without an override stay derivable from the schedule.
+ * `clearedIds` lists rows the cloud still has but the user just reset locally;
+ * they are pushed back with empty values so the reset reaches other devices.
+ */
+export function buildOccurrenceRows(
+  paid: PaidRegistry,
+  amounts: AmountRegistry,
+  payments: ReadonlyMap<string, Payment>,
+  workspaceId: string,
+  clearedIds: readonly string[] = [],
+): OccurrenceRow[] {
+  const now = new Date().toISOString();
+  const ids = new Set([...Object.keys(paid), ...Object.keys(amounts), ...clearedIds]);
+  const rows: OccurrenceRow[] = [];
+
+  for (const localId of ids) {
+    const parts = splitOccurrenceId(localId);
+    if (!parts || !payments.has(parts.paymentId)) {
+      // The payment is unknown locally (or was deleted): never push orphans.
+      continue;
+    }
+    const override = paid[localId];
+    const amount = amounts[localId];
+    rows.push({
+      id: occurrenceRowId(localId),
+      payment_id: parts.paymentId,
+      workspace_id: workspaceId,
+      due_date: parts.dueDate,
+      is_paid: override?.isPaid ?? false,
+      paid_at: override?.paidAt ?? null,
+      actual_amount: amount ?? null,
+      updated_at: now,
+    });
+  }
+
+  return rows;
+}
+
+/** Local ids of every occurrence row the cloud holds for these payments. */
+export function occurrenceLocalIds(
+  rows: readonly OccurrenceRow[],
+  paymentIds: ReadonlySet<string>,
+): string[] {
+  const ids: string[] = [];
+  for (const row of rows) {
+    if (!paymentIds.has(row.payment_id)) {
+      continue;
+    }
+    const dueDate = toISODate(row.due_date);
+    if (dueDate !== null) {
+      ids.push(occurrenceLocalId(row.payment_id, dueDate));
+    }
+  }
+  return ids;
+}
+
+export function registriesFromRows(
+  rows: readonly OccurrenceRow[],
+  paymentIds: ReadonlySet<string>,
+): { paid: PaidRegistry; amounts: AmountRegistry } {
+  const paid: PaidRegistry = {};
+  const amounts: AmountRegistry = {};
+
+  for (const row of rows) {
+    if (!paymentIds.has(row.payment_id)) {
+      continue;
+    }
+    const dueDate = toISODate(row.due_date);
+    if (dueDate === null) {
+      continue;
+    }
+    const localId = occurrenceLocalId(row.payment_id, dueDate);
+    if (row.is_paid || row.paid_at !== null) {
+      const override: PaidOverride = {
+        isPaid: row.is_paid === true,
+        paidAt: typeof row.paid_at === 'string' ? row.paid_at : null,
+      };
+      paid[localId] = override;
+    }
+    const amount = toNumber(row.actual_amount);
+    if (amount !== null && amount >= 0) {
+      amounts[localId] = amount;
+    }
+  }
+
+  return { paid, amounts };
+}

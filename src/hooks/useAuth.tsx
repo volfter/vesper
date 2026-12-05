@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import type { Session, User } from '@supabase/supabase-js';
 import {
   createContext,
   useCallback,
@@ -8,13 +8,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Platform } from 'react-native';
+
+import { describeError } from '@/lib/errors';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
 /**
- * Guest-first identity (#7). The app is fully usable without an account;
- * signing in only attaches the local workspace to a stable owner id so a
- * future sync backend can address it. The session lives in the secure
- * keychain — never in AsyncStorage.
+ * Real identity through Supabase Auth (#7). The app stays fully usable without
+ * an account: no session simply means "guest" and the payments live only in
+ * the local cache. Signing in attaches that cache to a cloud workspace.
  */
 export interface AuthUser {
   id: string;
@@ -24,122 +25,137 @@ export interface AuthUser {
 
 export type AuthStatus = 'loading' | 'guest' | 'signedIn';
 
+export interface SignUpResult {
+  /** True when the project requires the user to confirm the e-mail first. */
+  needsConfirmation: boolean;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   status: AuthStatus;
   isReady: boolean;
-  signIn: (email: string) => Promise<AuthUser>;
+  /** False when `.env` has no Supabase credentials. */
+  isConfigured: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
 }
 
-const SESSION_KEY = 'vesper.session.v1';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 6;
+const CONFIG_ERROR = 'Облако не настроено: добавьте ключи Supabase в .env';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-/** Small, stable, non-cryptographic id derived from the e-mail. */
-function ownerIdForEmail(email: string): string {
-  let hash = 5381;
-  const normalized = email.trim().toLowerCase();
-  for (let index = 0; index < normalized.length; index += 1) {
-    hash = (hash * 33) ^ normalized.charCodeAt(index);
-  }
-  return `user_${(hash >>> 0).toString(36)}`;
+function toAuthUser(user: User): AuthUser {
+  const email = user.email ?? '';
+  const metadataName = user.user_metadata?.name;
+  const name =
+    typeof metadataName === 'string' && metadataName.trim() !== ''
+      ? metadataName.trim()
+      : (email.split('@')[0] ?? email) || 'Аккаунт';
+  return { id: user.id, email, name };
 }
 
-function isAuthUser(value: unknown): value is AuthUser {
-  if (typeof value !== 'object' || value === null) {
-    return false;
+function validateCredentials(email: string, password: string): void {
+  if (!EMAIL_PATTERN.test(email)) {
+    throw new Error('Введите e-mail в формате name@example.com');
   }
-  const candidate = value as Partial<AuthUser>;
-  return (
-    typeof candidate.id === 'string' &&
-    candidate.id.length > 0 &&
-    typeof candidate.email === 'string' &&
-    typeof candidate.name === 'string'
-  );
-}
-
-async function readSession(): Promise<AuthUser | null> {
-  // `expo-secure-store` has no web implementation; the guest session simply
-  // stays in memory there.
-  if (Platform.OS === 'web') {
-    return null;
-  }
-  try {
-    const raw = await SecureStore.getItemAsync(SESSION_KEY);
-    if (raw === null) {
-      return null;
-    }
-    const parsed: unknown = JSON.parse(raw);
-    return isAuthUser(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-async function writeSession(user: AuthUser | null): Promise<void> {
-  if (Platform.OS === 'web') {
-    return;
-  }
-  try {
-    if (user === null) {
-      await SecureStore.deleteItemAsync(SESSION_KEY);
-    } else {
-      await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(user));
-    }
-  } catch {
-    // A failed keychain write only costs the session on the next launch.
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов`);
   }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [isReady, setReady] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [isReady, setReady] = useState(!isSupabaseConfigured);
 
   useEffect(() => {
+    if (!isSupabaseConfigured) {
+      return;
+    }
     let cancelled = false;
-    void readSession().then((stored) => {
-      if (!cancelled) {
-        setUser(stored);
-        setReady(true);
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (cancelled) {
+        return;
       }
+      setSession(data.session ?? null);
+      setReady(true);
     });
+
+    // Fires on sign-in, sign-out and token refresh; keeps the UI in sync with
+    // the persisted session without polling.
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      setReady(true);
+    });
+
     return () => {
       cancelled = true;
+      listener.subscription.unsubscribe();
     };
   }, []);
 
-  const signIn = useCallback(async (email: string): Promise<AuthUser> => {
-    const normalized = email.trim().toLowerCase();
-    if (!EMAIL_PATTERN.test(normalized)) {
-      throw new Error('Введите e-mail в формате name@example.com');
+  const signIn = useCallback(async (email: string, password: string) => {
+    if (!isSupabaseConfigured) {
+      throw new Error(CONFIG_ERROR);
     }
-    const localPart = normalized.split('@')[0] ?? normalized;
-    const next: AuthUser = {
-      id: ownerIdForEmail(normalized),
+    const normalized = email.trim().toLowerCase();
+    validateCredentials(normalized, password);
+    const { error } = await supabase.auth.signInWithPassword({
       email: normalized,
-      name: localPart,
-    };
-    await writeSession(next);
-    setUser(next);
-    return next;
+      password,
+    });
+    if (error) {
+      throw new Error(describeError(error));
+    }
   }, []);
+
+  const signUp = useCallback(
+    async (email: string, password: string): Promise<SignUpResult> => {
+      if (!isSupabaseConfigured) {
+        throw new Error(CONFIG_ERROR);
+      }
+      const normalized = email.trim().toLowerCase();
+      validateCredentials(normalized, password);
+      const { data, error } = await supabase.auth.signUp({
+        email: normalized,
+        password,
+      });
+      if (error) {
+        throw new Error(describeError(error));
+      }
+      return { needsConfirmation: data.session === null && data.user !== null };
+    },
+    [],
+  );
 
   const signOut = useCallback(async () => {
-    await writeSession(null);
-    setUser(null);
+    if (isSupabaseConfigured) {
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Offline: drop the local session so the device becomes a guest again.
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      }
+    }
+    setSession(null);
   }, []);
+
+  const user = useMemo(() => (session?.user ? toAuthUser(session.user) : null), [session]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       status: isReady ? (user ? 'signedIn' : 'guest') : 'loading',
       isReady,
+      isConfigured: isSupabaseConfigured,
       signIn,
+      signUp,
       signOut,
     }),
-    [user, isReady, signIn, signOut],
+    [user, isReady, signIn, signUp, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

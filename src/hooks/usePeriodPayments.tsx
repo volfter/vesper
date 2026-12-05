@@ -13,6 +13,8 @@ import { AppState } from 'react-native';
 
 import { DEMO_PAYMENTS, DEMO_USER_ID, DEMO_WORKSPACE_ID } from '@/data/mockData';
 import { useAuth } from '@/hooks/useAuth';
+import { usePaymentSync, type PaymentSync, type SyncSnapshot } from '@/hooks/usePaymentSync';
+import { useSettings } from '@/hooks/useSettings';
 import {
   loadDemoFlag,
   loadOccurrenceAmounts,
@@ -40,6 +42,7 @@ import {
   markStateDirty,
 } from '@/storage/syncStore';
 import type { Payment, PaymentFormValues } from '@/types';
+import { isUUID, randomUUID } from '@/utils/uuid';
 import {
   daysBetween,
   schedulePayments,
@@ -119,8 +122,10 @@ export interface PeriodState {
   applyBundle: (bundle: ExportBundle) => void;
   /** Re-read storage after an external write (sync pull). */
   reloadFromStorage: () => Promise<void>;
-  /** Attach guest/demo records to a signed-in account (#7). */
-  attachOwner: (userId: string) => void;
+  /** Cloud status, workspace and manual sync actions (#7). */
+  sync: PaymentSync;
+  /** Upload local/demo records into the personal cloud workspace (#7). */
+  migrateLocalToCloud: () => void;
 }
 
 interface DataState {
@@ -137,7 +142,8 @@ function defaultRangeEnd(today: string): string {
 }
 
 function createPaymentId(): string {
-  return `pay_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  // Supabase stores ids as uuid, so every new record is born cloud-ready.
+  return randomUUID();
 }
 
 /** Drops every registry entry that belongs to a deleted payment. */
@@ -152,6 +158,50 @@ function purgeKeys<T>(registry: Record<string, T>, prefix: string): Record<strin
     next[key] = value;
   }
   return changed ? next : registry;
+}
+
+/**
+ * Supabase stores ids as uuid. Demo fixtures and older JSON exports carry
+ * readable ids, so they are re-keyed before they can reach the cloud, with
+ * every occurrence override following its payment.
+ */
+function rekeyLegacyIds(
+  payments: readonly Payment[],
+  paid: PaidRegistry,
+  amounts: AmountRegistry,
+): { payments: Payment[]; paid: PaidRegistry; amounts: AmountRegistry; changed: boolean } {
+  const remap = new Map<string, string>();
+  const nextPayments = payments.map((payment) => {
+    if (isUUID(payment.id)) {
+      return payment;
+    }
+    const id = randomUUID();
+    remap.set(payment.id, id);
+    return { ...payment, id };
+  });
+
+  if (remap.size === 0) {
+    return { payments: nextPayments, paid, amounts, changed: false };
+  }
+
+  const remapKey = (key: string): string => {
+    const separator = key.lastIndexOf('@');
+    if (separator <= 0) {
+      return key;
+    }
+    const next = remap.get(key.slice(0, separator));
+    return next === undefined ? key : `${next}${key.slice(separator)}`;
+  };
+
+  const nextPaid: PaidRegistry = {};
+  for (const [key, value] of Object.entries(paid)) {
+    nextPaid[remapKey(key)] = value;
+  }
+  const nextAmounts: AmountRegistry = {};
+  for (const [key, value] of Object.entries(amounts)) {
+    nextAmounts[remapKey(key)] = value;
+  }
+  return { payments: nextPayments, paid: nextPaid, amounts: nextAmounts, changed: true };
 }
 
 function clampDayOfMonth(day: number | null): number | null {
@@ -172,6 +222,7 @@ const PeriodContext = createContext<PeriodState | null>(null);
  */
 export function PaymentsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { settings } = useSettings();
   const [today, setToday] = useState(todayISO);
   const [data, setData] = useState<DataState>(() => ({
     payments: [],
@@ -262,6 +313,64 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [applySnapshot, loadSnapshot]);
+
+  /**
+   * Re-stamps local records with the cloud workspace id and re-keys legacy
+   * ids to uuid. Returns the stamped data so the sync engine can merge against
+   * it without waiting for a React commit.
+   */
+  const bindWorkspace = useCallback(
+    (workspaceId: string, userId: string): SyncSnapshot | null => {
+      const current = dataRef.current;
+      const rekeyed = rekeyLegacyIds(current.payments, current.paid, current.amounts);
+      let changed = rekeyed.changed;
+
+      const payments = rekeyed.payments.map((payment) => {
+        if (payment.workspaceId === workspaceId && payment.userId === userId) {
+          return payment;
+        }
+        changed = true;
+        return { ...payment, workspaceId, userId };
+      });
+
+      if (!changed) {
+        return null;
+      }
+
+      void markAllPaymentsDirty(payments.map((payment) => payment.id));
+
+      const stamped: SyncSnapshot = {
+        payments,
+        paid: rekeyed.paid,
+        amounts: rekeyed.amounts,
+      };
+      setData((state) => ({ ...state, ...stamped, awaitingChoice: false }));
+      return stamped;
+    },
+    [],
+  );
+
+  /** The cloud snapshot is already merged; adopt it without re-marking dirty. */
+  const applyRemote = useCallback((next: SyncSnapshot) => {
+    setData((state) => ({
+      ...state,
+      payments: next.payments,
+      paid: next.paid,
+      amounts: next.amounts,
+      awaitingChoice: false,
+      isDemoData: false,
+    }));
+  }, []);
+
+  const sync = usePaymentSync({
+    userId: user?.id ?? null,
+    syncEnabled: settings.syncEnabled,
+    isHydrated,
+    isDemoData: data.isDemoData,
+    data: { payments: data.payments, paid: data.paid, amounts: data.amounts },
+    applyRemote,
+    bindWorkspace,
+  });
 
   /**
    * Re-reads the calendar day and keeps an untouched window anchored to it,
@@ -396,7 +505,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       const existing = dataRef.current.payments.find((payment) => payment.id === id);
       const next: Payment = {
         id,
-        workspaceId: existing?.workspaceId ?? (user ? `ws_${user.id}` : DEMO_WORKSPACE_ID),
+        workspaceId:
+          existing?.workspaceId ?? sync.workspaceId ?? (user ? `ws_${user.id}` : DEMO_WORKSPACE_ID),
         userId: existing?.userId ?? user?.id ?? DEMO_USER_ID,
         title: values.title.trim(),
         category: values.category?.trim() || undefined,
@@ -429,7 +539,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         return { ...current, payments: copy };
       });
     },
-    [user],
+    [user, sync.workspaceId],
   );
 
   const deletePayment = useCallback((paymentId: string): PaymentDeletionSnapshot | null => {
@@ -475,7 +585,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
 
   const seedDemo = useCallback(() => {
     void saveDemoFlag(true);
-    void markAllPaymentsDirty(DEMO_PAYMENTS.map((payment) => payment.id));
+    // Demo fixtures are never uploaded, so they never enter the pending queue.
     setData((current) => ({
       ...current,
       payments: [...DEMO_PAYMENTS],
@@ -497,7 +607,10 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   const clearDemo = useCallback(() => {
     void saveDemoFlag(false);
     for (const id of DEMO_IDS) {
-      void markPaymentDeleted(id);
+      // Legacy fixture ids were never in the cloud: nothing to tombstone.
+      if (isUUID(id)) {
+        void markPaymentDeleted(id);
+      }
     }
     void markStateDirty();
     setData((current) => {
@@ -529,12 +642,15 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const applyBundle = useCallback((bundle: ExportBundle) => {
-    void markAllPaymentsDirty(bundle.payments.map((payment) => payment.id));
+    const rekeyed = rekeyLegacyIds(bundle.payments, bundle.paid, bundle.amounts);
+    void markAllPaymentsDirty(rekeyed.payments.map((payment) => payment.id));
+    // Imported overrides are the newest local truth: keep them through a pull.
+    void markStateDirty();
     setData((current) => ({
       ...current,
-      payments: bundle.payments,
-      paid: bundle.paid,
-      amounts: bundle.amounts,
+      payments: rekeyed.payments,
+      paid: rekeyed.paid,
+      amounts: rekeyed.amounts,
       range: bundle.period ?? current.range,
       awaitingChoice: false,
       isDemoData: false,
@@ -545,19 +661,18 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     applySnapshot(await loadSnapshot());
   }, [applySnapshot, loadSnapshot]);
 
-  const attachOwner = useCallback((userId: string) => {
-    setData((current) => {
-      const payments = current.payments.map((payment) => ({
-        ...payment,
-        userId,
-        workspaceId: `ws_${userId}`,
-        updatedAt: new Date().toISOString(),
-      }));
-      void markAllPaymentsDirty(payments.map((payment) => payment.id));
-      return { ...current, payments, isDemoData: false };
-    });
+  const migrateLocalToCloud = useCallback(() => {
+    const workspaceId = sync.workspaceId;
+    if (!user || !workspaceId) {
+      return;
+    }
     void saveDemoFlag(false);
-  }, []);
+    setData((state) => ({ ...state, isDemoData: false }));
+    // Binds (and re-keys) every local record and queues it for upload.
+    bindWorkspace(workspaceId, user.id);
+    void sync.markAllDirty();
+    sync.syncNow();
+  }, [bindWorkspace, sync, user]);
 
   const rows = useMemo(() => {
     return schedulePayments(data.payments, data.range).map(({ payment, occurrence }) => {
@@ -633,7 +748,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       markHintShown,
       applyBundle,
       reloadFromStorage,
-      attachOwner,
+      sync,
+      migrateLocalToCloud,
     }),
     [
       today,
@@ -661,7 +777,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       markHintShown,
       applyBundle,
       reloadFromStorage,
-      attachOwner,
+      sync,
+      migrateLocalToCloud,
     ],
   );
 
