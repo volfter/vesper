@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,7 +17,8 @@ interface UndoSnackbarProps {
 
 /**
  * Bottom snackbar with a single undo action (#19). Lives on the screen, so it
- * survives closing the form that produced the change.
+ * survives closing the form that produced the change. While the pointer or
+ * keyboard focus sits on it the countdown pauses (#23).
  */
 export function UndoSnackbar({
   message,
@@ -28,18 +29,30 @@ export function UndoSnackbar({
 }: UndoSnackbarProps) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const [isPaused, setPaused] = useState(false);
 
   useEffect(() => {
+    if (isPaused) {
+      // Reading or tabbing through the bar must not race the timer (#23).
+      return;
+    }
     const timer = setTimeout(onDismiss, durationMs);
     return () => clearTimeout(timer);
-  }, [onDismiss, durationMs]);
+  }, [onDismiss, durationMs, isPaused]);
 
   return (
     <View
       style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}
       pointerEvents="box-none"
     >
-      <View style={styles.bar} accessibilityLiveRegion="polite">
+      <View
+        style={styles.bar}
+        accessibilityLiveRegion="polite"
+        onPointerEnter={() => setPaused(true)}
+        onPointerLeave={() => setPaused(false)}
+        onFocus={() => setPaused(true)}
+        onBlur={() => setPaused(false)}
+      >
         <Text style={styles.message} numberOfLines={2}>
           {message}
         </Text>

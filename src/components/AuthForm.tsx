@@ -1,5 +1,5 @@
 import { Lock, Mail } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
@@ -9,6 +9,7 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSuccess, hapticWarning } from '@/utils/haptics';
+import { assessPassword, MIN_PASSWORD_LENGTH } from '@/utils/password';
 
 type AuthMode = 'signIn' | 'signUp';
 
@@ -38,8 +39,25 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
 
+  const passwordCheck = useMemo(() => assessPassword(password, email), [email, password]);
+  const passwordInvalid = mode === 'signUp' && password.length > 0 && !passwordCheck.isValid;
+  const strengthColor = !passwordCheck.isValid
+    ? theme.colors.danger
+    : passwordCheck.score >= 3
+      ? theme.colors.positive
+      : passwordCheck.score === 2
+        ? theme.colors.accent
+        : theme.colors.warning;
+
   const handleSubmit = useCallback(async () => {
     if (isBusy) {
+      return;
+    }
+    // The same rule guards the submit below and `signUp()` in useAuth (#20):
+    // the field can never send a password the policy rejects.
+    if (mode === 'signUp' && !passwordCheck.isValid) {
+      setError(passwordCheck.hint ?? `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов`);
+      hapticWarning();
       return;
     }
     setBusy(true);
@@ -65,7 +83,7 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
     } finally {
       setBusy(false);
     }
-  }, [email, isBusy, mode, onSignedIn, password, signIn, signUp]);
+  }, [email, isBusy, mode, onSignedIn, password, passwordCheck, signIn, signUp]);
 
   const submitLabel =
     mode === 'signIn' ? (isBusy ? 'Входим…' : 'Войти') : isBusy ? 'Создаём…' : 'Создать аккаунт';
@@ -107,7 +125,7 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
 
       <View style={styles.field}>
         <Text style={styles.label}>Пароль</Text>
-        <View style={styles.inputWrap}>
+        <View style={[styles.inputWrap, passwordInvalid ? styles.inputWrapError : null]}>
           <Lock size={15} color={theme.colors.textMuted} strokeWidth={2.2} />
           <TextInput
             value={password}
@@ -115,7 +133,7 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
               setPassword(text);
               setError(null);
             }}
-            placeholder="не короче 6 символов"
+            placeholder={mode === 'signIn' ? 'пароль' : 'не короче 8 символов'}
             placeholderTextColor={theme.colors.textMuted}
             secureTextEntry
             autoCapitalize="none"
@@ -127,6 +145,31 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
             onSubmitEditing={() => void handleSubmit()}
           />
         </View>
+
+        {mode === 'signUp' && password.length > 0 ? (
+          <View
+            style={styles.strengthRow}
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={`Сложность пароля: ${passwordCheck.hint ?? ''}`}
+          >
+            <View style={styles.strengthTrack}>
+              {[1, 2, 3].map((step) => (
+                <View
+                  key={step}
+                  style={[
+                    styles.strengthSegment,
+                    step <= (passwordCheck.isValid ? passwordCheck.score : 0) && {
+                      backgroundColor: strengthColor,
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+            <Text style={[styles.strengthHint, { color: strengthColor }]}>
+              {passwordCheck.hint}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -186,6 +229,24 @@ const createStyles = (theme: Theme) =>
       paddingVertical: spacing.xs,
       color: theme.colors.textPrimary,
       fontSize: 15,
+    },
+    strengthRow: {
+      gap: spacing.xxs,
+    },
+    strengthTrack: {
+      flexDirection: 'row',
+      gap: 4,
+    },
+    strengthSegment: {
+      flex: 1,
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: theme.colors.glassBorder,
+    },
+    strengthHint: {
+      ...typography.caption,
+      fontSize: 11,
+      fontWeight: '600',
     },
     error: {
       ...typography.caption,

@@ -23,6 +23,7 @@ import type {
   IntervalUnit,
   Payment,
   PaymentFormValues,
+  RepeatMode,
   ScheduleType,
 } from '@/types';
 import { CATEGORY_PRESETS } from '@/utils/categories';
@@ -31,21 +32,12 @@ import { formatAmountLabel, parseAmountInput } from '@/utils/format';
 import { hapticImpactLight, hapticWarning } from '@/utils/haptics';
 
 import { DateField } from './DateField';
+import { RepeatStepFields, type RepeatUnit } from './RepeatStepFields';
 import { ChoiceChips, SegmentedControl, type SegmentOption } from './SegmentedControl';
-
-type RepeatMode = 'once' | 'recurring';
-type RepeatUnit = 'month' | 'week' | 'day' | 'year';
 
 const REPEAT_OPTIONS: readonly SegmentOption<RepeatMode>[] = [
   { value: 'once', label: 'Разовый' },
   { value: 'recurring', label: 'Повторяющийся' },
-];
-
-const UNIT_OPTIONS: readonly SegmentOption<RepeatUnit>[] = [
-  { value: 'month', label: 'Мес.' },
-  { value: 'week', label: 'Нед.' },
-  { value: 'day', label: 'Дни' },
-  { value: 'year', label: 'Годы' },
 ];
 
 const QUICK_DATES = [
@@ -59,7 +51,7 @@ interface PaymentFormSheetProps {
   initialPayment: Payment | null;
   /** Pre-selected date for new payments (picked day or today). */
   defaultDate: string;
-  /** Starting schedule for new payments; the FAB's long press sends `recurring`. */
+  /** Starting schedule for new payments; the add menu sends `recurring`. */
   initialRepeat?: RepeatMode;
   /** Categories offered in the chip row (presets plus already used ones). */
   categories?: readonly string[];
@@ -135,10 +127,6 @@ export function PaymentFormSheet({
         : 'recurring',
   );
   const [unit, setUnit] = useState<RepeatUnit>(() => initialUnit(initialPayment));
-  const [showAllUnits, setShowAllUnits] = useState(() => {
-    const current = initialUnit(initialPayment);
-    return current === 'day' || current === 'year';
-  });
   const [stepText, setStepText] = useState(() => String(initialStep(initialPayment)));
   const [onceDate, setOnceDate] = useState(
     initialPayment?.scheduleType === 'once' ? initialPayment.startDate : defaultDate,
@@ -182,6 +170,7 @@ export function PaymentFormSheet({
     const scheduleType = resolveScheduleType();
     const start = repeat === 'once' ? onceDate : startDate;
     return {
+      kind: initialPayment?.kind ?? 'expense',
       title: trimmedTitle,
       category: category ?? undefined,
       amount: amountValue,
@@ -194,6 +183,7 @@ export function PaymentFormSheet({
       startDate: start,
       endDate: repeat === 'once' || !hasEndDate || endDate === '' ? null : endDate,
       isActive,
+      remindOnDate: initialPayment?.remindOnDate ?? false,
     };
   };
 
@@ -265,10 +255,6 @@ export function PaymentFormSheet({
     onSubmit(buildValues());
   };
 
-  const visibleUnits = showAllUnits
-    ? UNIT_OPTIONS
-    : UNIT_OPTIONS.filter((option) => option.value === 'month' || option.value === 'week');
-
   const categoryOptions: readonly SegmentOption<string>[] = [
     { value: '', label: 'Без категории' },
     ...categories.map((item) => ({ value: item, label: item })),
@@ -289,14 +275,6 @@ export function PaymentFormSheet({
           style={styles.keyboard}
         >
           <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-            <LinearGradient
-              colors={theme.gradients.sheen}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="none"
-            />
-
             <View style={styles.header}>
               <View style={styles.headerText}>
                 <Text style={styles.overline}>
@@ -479,61 +457,23 @@ export function PaymentFormSheet({
                   />
                 ) : (
                   <>
-                    <View style={styles.inlineRow}>
-                      <Text style={styles.inlineLabel}>Каждые</Text>
-                      <View style={styles.stepShell}>
-                        <TextInput
-                          value={stepText}
-                          onChangeText={(text) => {
-                            setStepText(digitsOnly(text, 3));
-                            setDirtyNow(true);
-                            if (errors.step) {
-                              setErrors((current) => ({ ...current, step: undefined }));
-                            }
-                          }}
-                          placeholder="1"
-                          placeholderTextColor={theme.colors.textMuted}
-                          keyboardType="number-pad"
-                          accessibilityLabel="Шаг расписания"
-                          style={[
-                            styles.input,
-                            styles.stepInput,
-                            errors.step ? styles.inputError : null,
-                          ]}
-                        />
-                      </View>
-                      <Text style={styles.inlineLabel}>раз в</Text>
-                      {visibleUnits.length === 4 ? (
-                        <Pressable
-                          onPress={() => setShowAllUnits(false)}
-                          accessibilityRole="button"
-                          accessibilityLabel="Скрыть дни и годы"
-                          style={({ pressed }) => [styles.moreButton, pressed && styles.pressed]}
-                        >
-                          <Text style={styles.moreLabel}>Меньше</Text>
-                        </Pressable>
-                      ) : null}
-                    </View>
-                    {errors.step ? <Text style={styles.error}>{errors.step}</Text> : null}
-
-                    <ChoiceChips
-                      options={visibleUnits}
-                      value={unit}
-                      onChange={(value) => {
+                    <RepeatStepFields
+                      stepText={stepText}
+                      unit={unit}
+                      error={errors.step}
+                      collapsible
+                      onStepChange={(text) => {
+                        setStepText(text);
+                        setDirtyNow(true);
+                        if (errors.step) {
+                          setErrors((current) => ({ ...current, step: undefined }));
+                        }
+                      }}
+                      onUnitChange={(value) => {
                         setUnit(value);
                         setDirtyNow(true);
                       }}
                     />
-                    {!showAllUnits ? (
-                      <Pressable
-                        onPress={() => setShowAllUnits(true)}
-                        accessibilityRole="button"
-                        accessibilityLabel="Показать дни, недели и годы"
-                        style={({ pressed }) => [styles.moreRow, pressed && styles.pressed]}
-                      >
-                        <Text style={styles.moreLabel}>Ещё: дни и годы</Text>
-                      </Pressable>
-                    ) : null}
 
                     <DateField
                       label="Начиная с"
@@ -835,40 +775,6 @@ const createStyles = (theme: Theme) =>
       fontSize: 11.5,
       fontWeight: '600',
       color: theme.colors.danger,
-    },
-    inlineRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-    },
-    inlineLabel: {
-      ...typography.body,
-      fontSize: 13.5,
-      color: theme.colors.textSecondary,
-    },
-    stepShell: {
-      width: 64,
-    },
-    stepInput: {
-      textAlign: 'center',
-      fontSize: 15,
-    },
-    moreRow: {
-      alignSelf: 'flex-start',
-      justifyContent: 'center',
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.xxs,
-    },
-    moreButton: {
-      marginLeft: 'auto',
-      justifyContent: 'center',
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.xxs,
-    },
-    moreLabel: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: theme.colors.accent,
     },
     switchRow: {
       flexDirection: 'row',

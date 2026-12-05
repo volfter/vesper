@@ -8,7 +8,9 @@
 -- so every request fails with `42P17 infinite recursion detected in policy`.
 -- This script drops the existing policies, replaces them with policies built on
 -- a SECURITY DEFINER helper, adds the "join by invite code" RPC and publishes
--- `payments` / `payment_occurrences` to Realtime.
+-- `payments` / `payment_occurrences` to Realtime. Memberships are written only
+-- by the SECURITY DEFINER functions below: clients get no INSERT on
+-- `workspace_members` and no way to rewrite `created_by` (#24).
 
 create extension if not exists pgcrypto;
 
@@ -34,6 +36,7 @@ create table if not exists public.payments (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references public.workspaces (id) on delete cascade,
   user_id uuid,
+  kind text not null default 'expense',
   title text not null,
   category text,
   amount numeric,
@@ -46,6 +49,7 @@ create table if not exists public.payments (
   start_date text not null,
   end_date text,
   is_active boolean not null default true,
+  remind_on_date boolean not null default false,
   updated_at timestamptz not null default now(),
   deleted_at timestamptz
 );
@@ -66,6 +70,11 @@ create index if not exists payments_workspace_idx on public.payments (workspace_
 create index if not exists payment_occurrences_workspace_idx on public.payment_occurrences (workspace_id);
 create index if not exists payment_occurrences_payment_idx on public.payment_occurrences (payment_id);
 create index if not exists workspace_members_user_idx on public.workspace_members (user_id);
+
+-- Columns that arrived after the first release. `create table if not exists`
+-- above is a no-op on an existing project, so they are added here as well.
+alter table public.payments add column if not exists kind text not null default 'expense';
+alter table public.payments add column if not exists remind_on_date boolean not null default false;
 
 -- --------------------------------------------------------------------------
 -- Membership helpers (SECURITY DEFINER: breaks the policy recursion)
@@ -106,6 +115,27 @@ revoke all on function public.is_workspace_owner(uuid) from public;
 grant execute on function public.is_workspace_member(uuid) to authenticated;
 grant execute on function public.is_workspace_owner(uuid) to authenticated;
 
+-- A row's `payment_id` must point at a payment of the same budget (#24). The
+-- policy below only saw the row's own `workspace_id`, so an occurrence could
+-- be attached to a foreign payment.
+create or replace function public.is_payment_in_workspace(target_payment uuid, target_workspace uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.payments p
+    where p.id = target_payment
+      and p.workspace_id = target_workspace
+  );
+$$;
+
+revoke all on function public.is_payment_in_workspace(uuid, uuid) from public;
+grant execute on function public.is_payment_in_workspace(uuid, uuid) to authenticated;
+
 -- --------------------------------------------------------------------------
 -- Replace every policy on the four tables
 -- --------------------------------------------------------------------------
@@ -138,10 +168,13 @@ create policy workspaces_insert_own on public.workspaces
   for insert to authenticated
   with check (workspaces.created_by = auth.uid());
 
-create policy workspaces_update_member on public.workspaces
+-- Owner only (#24): a plain member could rotate the invite code. `created_by`
+-- and `id` are additionally kept out of every update by the column grants
+-- further down.
+create policy workspaces_update_owner on public.workspaces
   for update to authenticated
-  using (public.is_workspace_member(workspaces.id))
-  with check (public.is_workspace_member(workspaces.id));
+  using (public.is_workspace_owner(workspaces.id))
+  with check (public.is_workspace_owner(workspaces.id));
 
 create policy workspaces_delete_owner on public.workspaces
   for delete to authenticated
@@ -155,9 +188,10 @@ create policy workspace_members_select on public.workspace_members
     or public.is_workspace_member(workspace_members.workspace_id)
   );
 
-create policy workspace_members_insert_self on public.workspace_members
-  for insert to authenticated
-  with check (workspace_members.user_id = auth.uid());
+-- No INSERT policy on purpose (#24): it only checked that the row was about
+-- the caller, so any signed-in user could join a foreign budget directly with
+-- `role: 'owner'`, skipping the invite code. Memberships are created solely by
+-- the SECURITY DEFINER functions `ensure_workspace()` / `join_workspace_by_code()`.
 
 create policy workspace_members_update_owner on public.workspace_members
   for update to authenticated
@@ -196,12 +230,24 @@ create policy payment_occurrences_select_member on public.payment_occurrences
 
 create policy payment_occurrences_insert_member on public.payment_occurrences
   for insert to authenticated
-  with check (public.is_workspace_member(payment_occurrences.workspace_id));
+  with check (
+    public.is_workspace_member(payment_occurrences.workspace_id)
+    and public.is_payment_in_workspace(
+      payment_occurrences.payment_id,
+      payment_occurrences.workspace_id
+    )
+  );
 
 create policy payment_occurrences_update_member on public.payment_occurrences
   for update to authenticated
   using (public.is_workspace_member(payment_occurrences.workspace_id))
-  with check (public.is_workspace_member(payment_occurrences.workspace_id));
+  with check (
+    public.is_workspace_member(payment_occurrences.workspace_id)
+    and public.is_payment_in_workspace(
+      payment_occurrences.payment_id,
+      payment_occurrences.workspace_id
+    )
+  );
 
 create policy payment_occurrences_delete_member on public.payment_occurrences
   for delete to authenticated
@@ -209,8 +255,17 @@ create policy payment_occurrences_delete_member on public.payment_occurrences
 
 grant select, insert, update, delete on public.payments to authenticated;
 grant select, insert, update, delete on public.payment_occurrences to authenticated;
-grant select, insert, update, delete on public.workspace_members to authenticated;
-grant select, insert, update, delete on public.workspaces to authenticated;
+
+-- Memberships: read, plus leaving / owner-removal. INSERT is deliberately not
+-- granted (#24); the SECURITY DEFINER functions write as their owner, so they
+-- are unaffected by the revoke.
+revoke insert on public.workspace_members from authenticated;
+grant select, update, delete on public.workspace_members to authenticated;
+
+-- `id` and `created_by` are never editable, not even by the owner (#24).
+revoke update on public.workspaces from authenticated;
+grant select, insert, delete on public.workspaces to authenticated;
+grant update (name, invite_code) on public.workspaces to authenticated;
 
 -- --------------------------------------------------------------------------
 -- Join a shared budget by invite code

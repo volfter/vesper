@@ -47,8 +47,9 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { confirmAction, notifyAction } from '@/utils/confirm';
-import { formatMoney } from '@/utils/format';
+import { formatMoney, pluralRu } from '@/utils/format';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
+import { goBackOrHome } from '@/utils/navigation';
 import {
   cancelReminders,
   requestNotificationPermission,
@@ -139,7 +140,7 @@ export default function SettingsScreen() {
       setReminderStatus('Напоминания выключены');
     } else if (count > 0) {
       setReminderStatus(
-        `Запланировано напоминаний: ${count}. Приходят за ${next.remindDaysBefore} дн. в ${next.reminderTime}.`,
+        `Запланировано напоминаний: ${count}. Платежи — за ${next.remindDaysBefore} дн. в ${next.reminderTime}, поступления — в день зачисления.`,
       );
     } else {
       setReminderStatus(
@@ -207,6 +208,14 @@ export default function SettingsScreen() {
   const lastSynced = sync.lastSyncedAt
     ? dayjs(sync.lastSyncedAt).format('D MMM, HH:mm')
     : 'ещё не было';
+  const expenseTotal = payments.reduce(
+    (sum, payment) => (payment.kind === 'income' ? sum : sum + (payment.amount ?? 0)),
+    0,
+  );
+  const incomeTotal = payments.reduce(
+    (sum, payment) => (payment.kind === 'income' ? sum + (payment.amount ?? 0) : sum),
+    0,
+  );
 
   return (
     <View style={styles.root}>
@@ -214,7 +223,7 @@ export default function SettingsScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={goBackOrHome}
             accessibilityRole="button"
             accessibilityLabel="Назад"
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}
@@ -377,10 +386,11 @@ export default function SettingsScreen() {
             <Text style={styles.cardTitle}>Напоминания</Text>
             <View style={styles.switchRow}>
               <View style={styles.switchText}>
-                <Text style={styles.switchTitle}>Напоминать о платежах</Text>
+                <Text style={styles.switchTitle}>Напоминать о платежах и поступлениях</Text>
                 <Text style={styles.hint}>
                   Локальные уведомления на 60 дней вперёд; оплаченные и платежи на паузе
-                  молчат
+                  молчат. Поступления напоминают только в день зачисления и только если
+                  включён их переключатель.
                 </Text>
               </View>
               <Switch
@@ -390,7 +400,7 @@ export default function SettingsScreen() {
                 thumbColor={theme.colors.textPrimary}
               />
             </View>
-            <Text style={styles.subLabel}>Напомнить</Text>
+            <Text style={styles.subLabel}>Напомнить о платеже</Text>
             <SegmentedControl
               options={REMIND_OPTIONS}
               value={String(settings.remindDaysBefore) as '1' | '3' | '7'}
@@ -421,7 +431,7 @@ export default function SettingsScreen() {
               accessibilityRole="button"
               style={({ pressed }) => [styles.rowButton, pressed && styles.pressed]}
             >
-              <Text style={styles.rowButtonText}>Все платежи</Text>
+              <Text style={styles.rowButtonText}>Все записи</Text>
             </Pressable>
             <Pressable
               onPress={() => void handleExport()}
@@ -451,11 +461,11 @@ export default function SettingsScreen() {
             </Pressable>
             <Text style={styles.hint}>
               Суммарно в хранилище: {payments.length}{' '}
-              {payments.length === 1 ? 'платёж' : 'платежей'}
+              {pluralRu(payments.length, ['запись', 'записи', 'записей'])}
               {payments.length > 0
-                ? ` · ${formatMoney(
-                    payments.reduce((sum, payment) => sum + (payment.amount ?? 0), 0),
-                  )} по определениям`
+                ? ` · ${formatMoney(expenseTotal)} по платежам · +${formatMoney(
+                    incomeTotal,
+                  )} по поступлениям`
                 : ''}
             </Text>
           </View>
@@ -554,7 +564,7 @@ const createStyles = (theme: Theme) =>
     card: {
       gap: spacing.sm,
       padding: spacing.md,
-      borderRadius: radius.lg,
+      borderRadius: radius.card,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.glass,

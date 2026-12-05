@@ -1,6 +1,5 @@
 import dayjs from 'dayjs';
 import * as Clipboard from 'expo-clipboard';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import {
   ChevronRight,
@@ -173,13 +172,6 @@ export function AccountSheet({ onClose }: AccountSheetProps) {
           pointerEvents="box-none"
         >
           <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
-            <LinearGradient
-              colors={theme.gradients.sheen}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="none"
-            />
             <View style={styles.grabber} />
 
             <View style={styles.header}>

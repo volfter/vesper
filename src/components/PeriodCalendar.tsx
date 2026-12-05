@@ -12,7 +12,7 @@ import { formatDayMonth, pluralRu, WEEKDAYS_SHORT } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
 interface PeriodCalendarProps {
-  /** Day the week strip is showing; the grid opens on its month. */
+  /** Month to render; the calendar sheet owns the navigation. */
   anchor: string;
   today: string;
   range: DateRange;
@@ -28,7 +28,7 @@ function toMonth(iso: string): Dayjs {
   return dayjs(iso).startOf('month');
 }
 
-/** Screen-reader text with the day's payment state (#1, #14). */
+/** Screen-reader text with the day's charges and receipts (#1, #14). */
 function dayAccessibilityLabel(iso: string, mark: DateMark | undefined): string {
   const parts = [formatDayMonth(iso)];
   if (mark && mark.total > 0) {
@@ -39,13 +39,18 @@ function dayAccessibilityLabel(iso: string, mark: DateMark | undefined): string 
       parts.push(`просрочено ${mark.overdue}`);
     }
   }
+  if (mark && mark.income > 0) {
+    parts.push(
+      `${mark.income} ${pluralRu(mark.income, ['поступление', 'поступления', 'поступлений'])}`,
+    );
+  }
   return parts.join(', ');
 }
 
 /**
- * The month grid the day row unfolds into: no second title and no month
- * arrows — the strip above already names the month and owns navigation.
- * Paid days read green, overdue red, the start of the period cyan.
+ * The month grid behind the calendar button. The sheet header names the month
+ * and owns navigation; the grid only marks the days: paid days read green,
+ * overdue red, the period bounds cyan and receipts emerald.
  */
 export function PeriodCalendar({
   anchor,
@@ -117,8 +122,13 @@ export function PeriodCalendar({
           </View>
         )}
 
-        {mark && !isSelected && !isEnd && !isFullyPaid ? (
-          <View style={[styles.dot, isOverdue ? styles.dotOverdue : styles.dotPending]} />
+        {mark ? (
+          <View style={styles.dots}>
+            {mark.total > 0 && !isFullyPaid ? (
+              <View style={[styles.dot, isOverdue ? styles.dotOverdue : styles.dotPending]} />
+            ) : null}
+            {mark.income > 0 ? <View style={[styles.dot, styles.dotIncome]} /> : null}
+          </View>
         ) : null}
       </Pressable>
     );
@@ -256,9 +266,14 @@ const createStyles = (theme: Theme) =>
       letterSpacing: -0.2,
       color: theme.colors.textPrimary,
     },
-    dot: {
+    dots: {
       position: 'absolute',
       bottom: 2,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+    },
+    dot: {
       width: 4,
       height: 4,
       borderRadius: 2,
@@ -268,5 +283,9 @@ const createStyles = (theme: Theme) =>
     },
     dotOverdue: {
       backgroundColor: theme.colors.danger,
+    },
+    /** Money in: emerald, exactly like the receipt line of the stats card. */
+    dotIncome: {
+      backgroundColor: theme.colors.emerald,
     },
   });

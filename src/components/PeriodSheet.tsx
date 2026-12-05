@@ -168,14 +168,6 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
           accessibilityLabel="Закрыть редактирование периода"
         />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-          <LinearGradient
-            colors={theme.gradients.sheen}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
-
           <View style={styles.header}>
             <View style={styles.headerText}>
               <Text style={styles.overline}>ПЕРИОД</Text>

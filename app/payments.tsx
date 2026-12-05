@@ -1,9 +1,7 @@
-import { router } from 'expo-router';
 import {
   ChevronLeft,
   Pause,
   Play,
-  Plus,
   Search,
   Trash2,
   Wallet,
@@ -19,14 +17,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AddEntryFab, type AddEntryChoice } from '@/components/AddEntryFab';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { UndoSnackbar } from '@/components/UndoSnackbar';
 import { usePeriodPayments, type PaymentDeletionSnapshot } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import type { Payment } from '@/types';
+import type { Payment, PaymentFormValues, PaymentKind, RepeatMode } from '@/types';
 import { categoryChoices } from '@/utils/categories';
 import {
   monthlyEquivalent,
@@ -40,6 +40,7 @@ import {
   pluralRu,
 } from '@/utils/format';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
+import { goBackOrHome } from '@/utils/navigation';
 import { toFormValues } from '@/utils/paymentValues';
 
 interface DefinitionEntry {
@@ -49,6 +50,15 @@ interface DefinitionEntry {
   monthly: number | null;
 }
 
+interface EditorTarget {
+  /** `null` when creating a new entry. */
+  payment: Payment | null;
+  /** Money direction chosen in the add menu. */
+  kind: PaymentKind;
+  /** Schedule the create form starts on. */
+  repeat: RepeatMode;
+}
+
 export default function AllPaymentsScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -56,8 +66,7 @@ export default function AllPaymentsScreen() {
     usePeriodPayments();
 
   const [query, setQuery] = useState('');
-  const [editor, setEditor] = useState<Payment | null>(null);
-  const [isCreating, setCreating] = useState(false);
+  const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [deleted, setDeleted] = useState<PaymentDeletionSnapshot | null>(null);
 
   const editorCategories = useMemo(() => categoryChoices(payments), [payments]);
@@ -82,15 +91,20 @@ export default function AllPaymentsScreen() {
   }, [entries, query]);
 
   const totals = useMemo(() => {
-    let monthly = 0;
+    let expenseMonthly = 0;
+    let incomeMonthly = 0;
     let paused = 0;
     for (const entry of entries) {
       if (!entry.payment.isActive) {
         paused += 1;
       }
-      monthly += entry.monthly ?? 0;
+      if (entry.payment.kind === 'income') {
+        incomeMonthly += entry.monthly ?? 0;
+      } else {
+        expenseMonthly += entry.monthly ?? 0;
+      }
     }
-    return { monthly, paused };
+    return { expenseMonthly, incomeMonthly, paused };
   }, [entries]);
 
   const dismissUndo = useCallback(() => setDeleted(null), []);
@@ -111,31 +125,46 @@ export default function AllPaymentsScreen() {
     }
   };
 
+  /** Editing keeps the direction of the record: a receipt stays a receipt. */
+  const openEditor = (payment: Payment) =>
+    setEditor({
+      payment,
+      kind: payment.kind,
+      repeat: payment.scheduleType === 'once' ? 'once' : 'recurring',
+    });
+
+  const startCreating = (choice: AddEntryChoice) => setEditor({ payment: null, ...choice });
+
+  const submitEditor = (values: PaymentFormValues) => {
+    const editingId = editor?.payment?.id;
+    savePayment(values, editingId === undefined ? undefined : { id: editingId });
+    setEditor(null);
+  };
+
+  const deleteFromEditor = () => {
+    const payment = editor?.payment;
+    if (!payment) {
+      return;
+    }
+    handleDelete(payment);
+    setEditor(null);
+  };
+
   return (
     <View style={styles.root}>
       <AmbientBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={goBackOrHome}
             accessibilityRole="button"
             accessibilityLabel="Назад"
             style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
           >
             <ChevronLeft size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />
           </Pressable>
-          <Text style={styles.headerTitle}>Все платежи</Text>
-          <Pressable
-            onPress={() => {
-              hapticImpactLight();
-              setCreating(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Добавить платёж"
-            style={({ pressed }) => [styles.iconButton, styles.addButton, pressed && styles.pressed]}
-          >
-            <Plus size={20} color={theme.colors.accent} strokeWidth={2.8} />
-          </Pressable>
+          <Text style={styles.headerTitle}>Все записи</Text>
+          <View style={styles.headerSpacer} />
         </View>
 
         <ScrollView
@@ -149,13 +178,18 @@ export default function AllPaymentsScreen() {
             </View>
             <View style={styles.summaryText}>
               <Text style={styles.summaryValue}>
-                {formatMoney(Math.round(totals.monthly))} в месяц
+                {formatMoney(Math.round(totals.expenseMonthly))} в месяц
               </Text>
               <Text style={styles.summaryHint}>
                 {entries.length}{' '}
                 {pluralRu(entries.length, ['определение', 'определения', 'определений'])}
                 {totals.paused > 0 ? ` · ${totals.paused} на паузе` : ''}
               </Text>
+              {totals.incomeMonthly > 0 ? (
+                <Text style={styles.summaryIncome}>
+                  + {formatMoney(Math.round(totals.incomeMonthly))} в месяц поступлений
+                </Text>
+              ) : null}
             </View>
           </View>
 
@@ -174,11 +208,11 @@ export default function AllPaymentsScreen() {
           {visible.length === 0 ? (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>
-                {entries.length === 0 ? 'Пока нет платежей' : 'Ничего не нашлось'}
+                {entries.length === 0 ? 'Пока нет записей' : 'Ничего не нашлось'}
               </Text>
               <Text style={styles.emptyText}>
                 {entries.length === 0
-                  ? 'Добавьте первый платёж кнопкой «+» в шапке'
+                  ? 'Добавьте платёж или поступление кнопкой «+» в правом нижнем углу'
                   : 'Попробуйте другое название'}
               </Text>
             </View>
@@ -186,23 +220,25 @@ export default function AllPaymentsScreen() {
             visible.map((entry) => {
               const { payment, next, monthly } = entry;
               const isPaused = !payment.isActive;
+              const isIncome = payment.kind === 'income';
               return (
                 <View key={payment.id} style={styles.row}>
                   <Pressable
                     onPress={() => {
                       hapticSelection();
-                      setEditor(payment);
+                      openEditor(payment);
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={[
                       payment.title,
+                      isIncome ? 'поступление' : 'платёж',
                       formatScheduleLabel(payment),
                       next ? `ближайшая дата ${formatDayMonth(next)}` : 'дат больше нет',
                       isPaused ? 'на паузе' : null,
                     ]
                       .filter((part): part is string => Boolean(part))
                       .join(', ')}
-                    accessibilityHint="Открыть форму платежа"
+                    accessibilityHint="Открыть форму"
                     style={({ pressed }) => [styles.rowBody, pressed && styles.rowPressed]}
                   >
                     <View style={styles.rowText}>
@@ -210,6 +246,11 @@ export default function AllPaymentsScreen() {
                         <Text style={styles.title} numberOfLines={1}>
                           {payment.title}
                         </Text>
+                        {isIncome ? (
+                          <View style={styles.incomeBadge}>
+                            <Text style={styles.incomeBadgeText}>поступление</Text>
+                          </View>
+                        ) : null}
                         {isPaused ? (
                           <View style={styles.pauseBadge}>
                             <Text style={styles.pauseBadgeText}>пауза</Text>
@@ -231,7 +272,10 @@ export default function AllPaymentsScreen() {
                       </Text>
                     </View>
                     <View style={styles.amountColumn}>
-                      <Text style={styles.amount} numberOfLines={1}>
+                      <Text
+                        style={[styles.amount, isIncome ? styles.amountIncome : null]}
+                        numberOfLines={1}
+                      >
                         {formatPaymentAmount(payment)}
                       </Text>
                       {monthly !== null ? (
@@ -272,34 +316,34 @@ export default function AllPaymentsScreen() {
         </ScrollView>
       </SafeAreaView>
 
-      {editor || isCreating ? (
+      <AddEntryFab onSelect={startCreating} />
+
+      {editor?.kind === 'income' ? (
+        <IncomeFormSheet
+          initialIncome={editor.payment}
+          initialRepeat={editor.repeat}
+          defaultDate={today}
+          onClose={() => setEditor(null)}
+          onSubmit={submitEditor}
+          onDelete={editor.payment ? deleteFromEditor : null}
+        />
+      ) : null}
+
+      {editor?.kind === 'expense' ? (
         <PaymentFormSheet
-          initialPayment={editor}
+          initialPayment={editor.payment}
+          initialRepeat={editor.repeat}
           categories={editorCategories}
           defaultDate={today}
-          onClose={() => {
-            setEditor(null);
-            setCreating(false);
-          }}
-          onSubmit={(values) => {
-            savePayment(values, editor ? { id: editor.id } : undefined);
-            setEditor(null);
-            setCreating(false);
-          }}
-          onDelete={
-            editor
-              ? () => {
-                  handleDelete(editor);
-                  setEditor(null);
-                }
-              : null
-          }
+          onClose={() => setEditor(null)}
+          onSubmit={submitEditor}
+          onDelete={editor.payment ? deleteFromEditor : null}
         />
       ) : null}
 
       {deleted ? (
         <UndoSnackbar
-          message="Платёж удалён"
+          message={deleted.payment.kind === 'income' ? 'Поступление удалено' : 'Платёж удалён'}
           actionLabel="Отменить"
           onAction={() => restorePayment(deleted)}
           onDismiss={dismissUndo}
@@ -342,21 +386,22 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.inputFill,
     },
-    addButton: {
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
+    /** Balances the back button so the title stays centred. */
+    headerSpacer: {
+      width: MIN_TOUCH,
+      height: MIN_TOUCH,
     },
     content: {
       gap: spacing.sm,
       paddingHorizontal: spacing.lg,
-      paddingBottom: spacing.xxl,
+      paddingBottom: spacing.xxxl + spacing.xxl,
     },
     summary: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
       padding: spacing.md,
-      borderRadius: radius.lg,
+      borderRadius: radius.card,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.glass,
@@ -382,6 +427,12 @@ const createStyles = (theme: Theme) =>
       ...typography.caption,
       fontSize: 12,
       color: theme.colors.textSecondary,
+    },
+    summaryIncome: {
+      ...typography.caption,
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.paid,
     },
     searchShell: {
       flexDirection: 'row',
@@ -453,6 +504,20 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.3,
       color: theme.colors.textMuted,
     },
+    incomeBadge: {
+      paddingHorizontal: 5,
+      paddingVertical: 1,
+      borderRadius: radius.xs,
+      borderWidth: 1,
+      borderColor: theme.colors.paidBorder,
+      backgroundColor: theme.colors.paidSoft,
+    },
+    incomeBadgeText: {
+      fontSize: 9.5,
+      fontWeight: '700',
+      letterSpacing: 0.3,
+      color: theme.colors.paid,
+    },
     meta: {
       ...typography.caption,
       fontSize: 12,
@@ -470,6 +535,9 @@ const createStyles = (theme: Theme) =>
       fontSize: 13.5,
       fontWeight: '700',
       color: theme.colors.textPrimary,
+    },
+    amountIncome: {
+      color: theme.colors.paid,
     },
     monthly: {
       fontSize: 10.5,

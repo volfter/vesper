@@ -46,9 +46,11 @@ import type { Payment, PaymentFormValues } from '@/types';
 import { isUUID, randomUUID } from '@/utils/uuid';
 import {
   daysBetween,
+  scheduleOverdue,
   schedulePayments,
   shiftISODate,
   summarizeOccurrences,
+  TAIL_HORIZON_DAYS,
   toISODate,
   todayISO,
   type DateRange,
@@ -60,10 +62,20 @@ import {
 export const DEFAULT_PERIOD_DAYS = 14;
 
 export interface DateMark {
+  /** Charges due that day; receipts are counted apart. */
   total: number;
   paid: number;
   /** Unpaid occurrences due before today (#14). */
   overdue: number;
+  /** Receipts landing that day — money in, never a debt. */
+  income: number;
+}
+
+/** Nearest receipt the user has not received yet, shown by the stats card. */
+export interface NextIncome {
+  dueDate: string;
+  /** Declared sum; `null` when the receipt is an amountless "Зачисление". */
+  amount: number | null;
 }
 
 export interface SavePaymentOptions {
@@ -88,10 +100,12 @@ export interface PeriodState {
   /** Date picked in view mode, `null` shows the whole period. */
   selectedDate: string | null;
   payments: readonly Payment[];
-  /** All occurrences inside the period. */
+  /** All occurrences inside the period, charges and receipts alike. */
   rows: ScheduledPayment[];
   /** `rows` narrowed to `selectedDate` when a day is picked. */
   visibleRows: ScheduledPayment[];
+  /** Nearest unreceived income from today on, kept out of the expense totals. */
+  nextIncome: NextIncome | null;
   summary: OccurrenceSummary;
   /** Per-day payment marks for the calendar. */
   marks: ReadonlyMap<string, DateMark>;
@@ -475,6 +489,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         workspaceId:
           existing?.workspaceId ?? sync.workspaceId ?? (user ? `ws_${user.id}` : DEMO_WORKSPACE_ID),
         userId: existing?.userId ?? user?.id ?? DEMO_USER_ID,
+        kind: values.kind,
         title: values.title.trim(),
         category: values.category?.trim() || undefined,
         amount: values.amount,
@@ -492,6 +507,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         endDate: values.scheduleType === 'once' ? null : values.endDate,
         // Pause survives editing (#12): the form owns the switch.
         isActive: values.isActive,
+        remindOnDate: values.remindOnDate,
         updatedAt: new Date().toISOString(),
       };
 
@@ -641,22 +657,64 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     sync.syncNow();
   }, [bindWorkspace, sync, user]);
 
-  const rows = useMemo(() => {
-    return schedulePayments(data.payments, data.range).map(({ payment, occurrence }) => {
+  /** True for occurrences the user already settled, used by the tail queries. */
+  const isPaidOccurrence = useCallback(
+    (occurrenceId: string) => data.paid[occurrenceId]?.isPaid === true,
+    [data.paid],
+  );
+
+  /** Applies the local paid/amount overrides to a scheduled row. */
+  const decorate = useCallback(
+    ({ payment, occurrence }: ScheduledPayment): ScheduledPayment => {
       const paidOverride = data.paid[occurrence.id];
       const confirmedAmount = data.amounts[occurrence.id];
-      const nextOccurrence =
-        paidOverride || confirmedAmount !== undefined
-          ? {
-              ...occurrence,
-              isPaid: paidOverride?.isPaid ?? occurrence.isPaid,
-              paidAt: paidOverride?.paidAt ?? occurrence.paidAt,
-              actualAmount: confirmedAmount ?? occurrence.actualAmount,
-            }
-          : occurrence;
-      return { payment, occurrence: nextOccurrence };
-    });
-  }, [data.payments, data.range, data.paid, data.amounts]);
+      if (!paidOverride && confirmedAmount === undefined) {
+        return { payment, occurrence };
+      }
+      return {
+        payment,
+        occurrence: {
+          ...occurrence,
+          isPaid: paidOverride?.isPaid ?? occurrence.isPaid,
+          paidAt: paidOverride?.paidAt ?? occurrence.paidAt,
+          actualAmount: confirmedAmount ?? occurrence.actualAmount,
+        },
+      };
+    },
+    [data.paid, data.amounts],
+  );
+
+  /** Every occurrence of the window, receipts included: the calendar shows both. */
+  const periodRows = useMemo(
+    () => schedulePayments(data.payments, data.range).map(decorate),
+    [data.payments, data.range, decorate],
+  );
+
+  /**
+   * Charges only: income is money in, so it never becomes a debt and never
+   * joins the "осталось оплатить" tail queries or the period totals.
+   */
+  const expensePayments = useMemo(
+    () => data.payments.filter((payment) => payment.kind !== 'income'),
+    [data.payments],
+  );
+
+  /**
+   * Unpaid charges behind the period start (#21). The window itself is not
+   * widened: these rows are an extra selection appended to the feed, so the
+   * header, the summary window and `refreshToday` keep their behaviour while a
+   * debt can no longer drop out of sight when "today" advances.
+   */
+  const overdueRows = useMemo(
+    () => scheduleOverdue(expensePayments, data.range, today, isPaidOccurrence).map(decorate),
+    [expensePayments, data.range, today, isPaidOccurrence, decorate],
+  );
+
+  /** The feed is charges only: receipts live in the stats card and the calendar. */
+  const rows = useMemo(
+    () => [...overdueRows, ...periodRows.filter(({ payment }) => payment.kind !== 'income')],
+    [overdueRows, periodRows],
+  );
 
   const visibleRows = useMemo(() => {
     if (selectedDate === null) {
@@ -669,17 +727,50 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
 
   const marks = useMemo(() => {
     const result = new Map<string, DateMark>();
-    for (const { occurrence } of rows) {
-      const current = result.get(occurrence.dueDate) ?? { total: 0, paid: 0, overdue: 0 };
+    for (const { payment, occurrence } of [...overdueRows, ...periodRows]) {
+      const current =
+        result.get(occurrence.dueDate) ?? { total: 0, paid: 0, overdue: 0, income: 0 };
+      if (payment.kind === 'income') {
+        // Receipts get their own marker and never turn a day red.
+        result.set(occurrence.dueDate, { ...current, income: current.income + 1 });
+        continue;
+      }
+      const isOverdue = !occurrence.isPaid && occurrence.dueDate < today;
       result.set(occurrence.dueDate, {
         total: current.total + 1,
         paid: current.paid + (occurrence.isPaid ? 1 : 0),
-        overdue:
-          current.overdue + (!occurrence.isPaid && occurrence.dueDate < today ? 1 : 0),
+        overdue: current.overdue + (isOverdue ? 1 : 0),
+        income: current.income,
       });
     }
     return result;
-  }, [rows, today]);
+  }, [overdueRows, periodRows, today]);
+
+  /**
+   * Nearest receipt still ahead of the user, starting today. It is resolved
+   * apart from `rows` on purpose: the stats card must never mix money in with
+   * the remaining expense total.
+   */
+  const nextIncome = useMemo<NextIncome | null>(() => {
+    const incomes = data.payments.filter(
+      (payment) => payment.kind === 'income' && payment.isActive,
+    );
+    if (incomes.length === 0) {
+      return null;
+    }
+    const horizon: DateRange = { start: today, end: shiftISODate(today, TAIL_HORIZON_DAYS) };
+    const next = schedulePayments(incomes, horizon)
+      .map(decorate)
+      .filter((row) => !row.occurrence.isPaid)
+      .sort((left, right) => left.occurrence.dueDate.localeCompare(right.occurrence.dueDate))[0];
+    if (!next) {
+      return null;
+    }
+    return {
+      dueDate: next.occurrence.dueDate,
+      amount: next.occurrence.actualAmount ?? next.payment.amount,
+    };
+  }, [data.payments, today, decorate]);
 
   const value = useMemo<PeriodState>(
     () => ({
@@ -692,6 +783,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       payments: data.payments,
       rows,
       visibleRows,
+      nextIncome,
       summary,
       marks,
       remainingDays: Math.max(1, daysBetween(data.range.start, data.range.end) + 1),
@@ -724,6 +816,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       selectedDate,
       rows,
       visibleRows,
+      nextIncome,
       summary,
       marks,
       isHydrated,

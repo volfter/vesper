@@ -23,10 +23,12 @@ interface PaymentRowProps {
 }
 
 /**
- * One charge of the period as a narrow feed strip: "Аренда · 10 дек" on the
+ * One occurrence of the period as a narrow feed strip: "Аренда · 10 дек" on the
  * left, the sum and a compact check on the right. Tactile matte plates: open
  * charges sit on graphite with a slim accent bar, paid ones settle into a
- * muted emerald plate.
+ * muted emerald plate. Receipts ("поступление") read the same way but never
+ * grow a debt: no overdue plate, a "+" on the sum and "получено" as the
+ * closing state.
  */
 export function PaymentRow({
   payment,
@@ -39,16 +41,28 @@ export function PaymentRow({
   const styles = useThemedStyles(createStyles);
 
   const isPaid = occurrence.isPaid;
+  const isIncome = payment.kind === 'income';
   const effectiveAmount = occurrence.actualAmount ?? payment.amount;
-  const isOverdue = !isPaid && occurrence.dueDate < today;
+  const isOverdue = !isIncome && !isPaid && occurrence.dueDate < today;
   const overdueDays = isOverdue ? Math.max(1, daysBetween(occurrence.dueDate, today)) : 0;
   const isPaused = !payment.isActive;
   const dayLabel = formatDayMonth(occurrence.dueDate);
-  const statusLabel = isPaid
-    ? 'оплачено'
-    : isOverdue
-      ? `просрочено ${overdueDays} ${pluralRu(overdueDays, ['день', 'дня', 'дней'])}`
-      : null;
+  const statusLabel = isIncome
+    ? isPaid
+      ? 'получено'
+      : null
+    : isPaid
+      ? 'оплачено'
+      : isOverdue
+        ? `просрочено ${overdueDays} ${pluralRu(overdueDays, ['день', 'дня', 'дней'])}`
+        : null;
+  const stateLabel = isIncome
+    ? isPaid
+      ? 'получено'
+      : 'не получено'
+    : isPaid
+      ? 'оплачено'
+      : 'не оплачено';
 
   return (
     <View
@@ -66,6 +80,7 @@ export function PaymentRow({
         accessibilityRole="button"
         accessibilityLabel={[
           payment.title,
+          isIncome ? 'поступление' : null,
           dayLabel,
           effectiveAmount === null ? 'без суммы' : formatMoney(effectiveAmount),
           statusLabel,
@@ -73,13 +88,13 @@ export function PaymentRow({
         ]
           .filter((part): part is string => Boolean(part))
           .join(', ')}
-        accessibilityHint="Открыть форму платежа"
+        accessibilityHint={isIncome ? 'Открыть форму поступления' : 'Открыть форму платежа'}
         style={({ pressed }) => [styles.body, pressed && styles.bodyPressed]}
       >
         <View
           style={[
             styles.accent,
-            isPaid ? styles.accentPaid : styles.accentUnpaid,
+            isIncome ? styles.accentIncome : isPaid ? styles.accentPaid : styles.accentUnpaid,
             isOverdue ? styles.accentOverdue : null,
           ]}
         />
@@ -97,15 +112,16 @@ export function PaymentRow({
             onEditAmount(payment, occurrence);
           }}
           accessibilityRole="button"
-          accessibilityLabel={`Изменить сумму этой оплаты: ${formatMoney(effectiveAmount)}`}
+          accessibilityLabel={`Изменить сумму этого ${isIncome ? 'поступления' : 'платежа'}: ${formatMoney(effectiveAmount)}`}
           style={({ pressed }) => [styles.amountHit, pressed && styles.pressed]}
         >
           <Text
-            style={[styles.amount, isPaid ? styles.amountPaid : null]}
+            style={[styles.amount, isIncome ? styles.amountIncome : isPaid ? styles.amountPaid : null]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.75}
           >
+            {isIncome ? '+' : ''}
             {payment.isApproximate ? '≈\u00A0' : ''}
             {formatMoney(effectiveAmount)}
           </Text>
@@ -118,8 +134,16 @@ export function PaymentRow({
         onPress={() => onToggle(occurrence.id)}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: isPaid }}
-        accessibilityLabel={`${payment.title}: ${isPaid ? 'оплачено' : 'не оплачено'}`}
-        accessibilityHint={isPaid ? 'Снять отметку об оплате' : 'Отметить как оплаченный'}
+        accessibilityLabel={`${payment.title}: ${stateLabel}`}
+        accessibilityHint={
+          isIncome
+            ? isPaid
+              ? 'Снять отметку о получении'
+              : 'Отметить как получено'
+            : isPaid
+              ? 'Снять отметку об оплате'
+              : 'Отметить как оплаченный'
+        }
         style={({ pressed }) => [styles.checkHit, pressed && styles.pressed]}
       >
         <PaidCheckbox checked={isPaid} />
@@ -172,6 +196,10 @@ const createStyles = (theme: Theme) =>
     accentUnpaid: {
       backgroundColor: theme.colors.accent,
     },
+    /** Money in keeps the emerald bar in both states. */
+    accentIncome: {
+      backgroundColor: theme.colors.paid,
+    },
     accentPaid: {
       backgroundColor: theme.colors.paid,
     },
@@ -223,6 +251,9 @@ const createStyles = (theme: Theme) =>
     amountPaid: {
       color: theme.colors.paid,
       fontWeight: '600',
+    },
+    amountIncome: {
+      color: theme.colors.paid,
     },
     checkHit: {
       width: 40,

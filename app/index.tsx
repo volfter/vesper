@@ -5,18 +5,18 @@ import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountSheet } from '@/components/AccountSheet';
-import { AddPaymentFab } from '@/components/AddPaymentFab';
+import { AddEntryFab, type AddEntryChoice } from '@/components/AddEntryFab';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AppHeader } from '@/components/AppHeader';
-import { CalendarSection } from '@/components/CalendarSection';
+import { CalendarSheet } from '@/components/CalendarSheet';
 import { CategoryTabs, type FeedTab } from '@/components/CategoryTabs';
+import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { OccurrenceAmountModal } from '@/components/OccurrenceAmountModal';
 import { OnboardingSheet } from '@/components/OnboardingSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { PaymentsPanel } from '@/components/PaymentsPanel';
 import { PeriodSheet } from '@/components/PeriodSheet';
-import { PeriodStatsCard } from '@/components/PeriodStatsCard';
-import { PeriodSummaryBar } from '@/components/PeriodSummaryBar';
+import { PeriodWidget } from '@/components/PeriodWidget';
 import { UndoSnackbar } from '@/components/UndoSnackbar';
 import { quoteForDate } from '@/data/quotes';
 import { useAuth } from '@/hooks/useAuth';
@@ -29,27 +29,41 @@ import type { PaidOverride } from '@/storage/localStore';
 import type { Theme } from '@/theme';
 import { radius, spacing } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
-import type { Payment, PaymentFormValues, PaymentOccurrence } from '@/types';
+import type {
+  Payment,
+  PaymentFormValues,
+  PaymentKind,
+  PaymentOccurrence,
+  RepeatMode,
+} from '@/types';
 import {
   ALL_CATEGORY_TAB,
   categoryChoices,
   collectCategories,
   paymentCategory,
 } from '@/utils/categories';
-import { nextDueDate } from '@/utils/dateEngine';
+import {
+  nextDueDate,
+  scheduleDueDates,
+  shiftISODate,
+  TAIL_HORIZON_DAYS,
+  toISODate,
+  type DateRange,
+} from '@/utils/dateEngine';
 import { formatDayMonth } from '@/utils/format';
 import { hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { rescheduleReminders } from '@/utils/reminders';
 
-type RepeatMode = 'once' | 'recurring';
-
-/** From this width on, the statistics get their own column next to the feed. */
+/** From this width on the feed stays a readable column instead of stretching. */
 const WIDE_BREAKPOINT = 768;
+const WIDE_CONTENT_MAX = 760;
 
-interface PaymentEditorTarget {
-  /** `null` when creating a new payment. */
+interface EditorTarget {
+  /** `null` when creating a new entry. */
   payment: Payment | null;
-  /** Schedule the create form starts on; the FAB decides it. */
+  /** Money direction; the add menu decides it, editing follows the record. */
+  kind: PaymentKind;
+  /** Schedule the create form starts on; the add menu decides it. */
   repeat: RepeatMode;
 }
 
@@ -59,9 +73,17 @@ interface AmountTarget {
 }
 
 type UndoEntry =
-  | { kind: 'paid'; occurrenceId: string; previous: PaidOverride | null; wasPaid: boolean }
+  | {
+      kind: 'paid';
+      occurrenceId: string;
+      previous: PaidOverride | null;
+      wasPaid: boolean;
+    }
   | { kind: 'deleted'; snapshot: PaymentDeletionSnapshot }
-  | { kind: 'outside'; date: string };
+  /** Saved, but too far ahead (or too old) to be in the feed: keep the way out. */
+  | { kind: 'outside'; date: string }
+  /** Saved outside the feed: the message names what happened, the exit stays. */
+  | { kind: 'saved'; message: string };
 
 function previewPayment(values: PaymentFormValues): Payment {
   return {
@@ -83,6 +105,7 @@ export default function HomeScreen() {
     rows,
     payments,
     visibleRows,
+    nextIncome,
     isHydrated,
     awaitingChoice,
     isDemoData,
@@ -106,7 +129,8 @@ export default function HomeScreen() {
   const { width } = useWindowDimensions();
   const isWide = width >= WIDE_BREAKPOINT;
 
-  const [editor, setEditor] = useState<PaymentEditorTarget | null>(null);
+  const [editor, setEditor] = useState<EditorTarget | null>(null);
+  const [isCalendarOpen, setCalendarOpen] = useState(false);
   const [amountTarget, setAmountTarget] = useState<AmountTarget | null>(null);
   const [isPeriodOpen, setPeriodOpen] = useState(false);
   const [isAccountOpen, setAccountOpen] = useState(false);
@@ -118,7 +142,7 @@ export default function HomeScreen() {
   const tabs = useMemo<FeedTab[]>(() => {
     const categories = collectCategories(rows.map((row) => row.payment));
     return [
-      { key: ALL_CATEGORY_TAB, label: 'Платежи' },
+      { key: ALL_CATEGORY_TAB, label: 'Все' },
       ...categories.map((category) => ({ key: category, label: category })),
     ];
   }, [rows]);
@@ -202,12 +226,41 @@ export default function HomeScreen() {
     const editingId = editor?.payment?.id;
     savePayment(values, editingId ? { id: editingId } : undefined);
     setEditor(null);
+
+    // Receipts never enter the feed, so no date is promised for them: the stats
+    // card already shows the new nearest receipt.
+    if (values.kind === 'income') {
+      hapticSuccess();
+      setUndo({ kind: 'saved', message: 'Поступление сохранено' });
+      return;
+    }
+
     if (editingId !== undefined || !values.isActive) {
       return;
     }
-    const next = nextDueDate(previewPayment(values), today);
-    if (next === null || next < range.start || next > range.end) {
-      setUndo({ kind: 'outside', date: next ?? values.startDate });
+
+    // A saved charge is either visible right away (inside the period, or as an
+    // overdue tail — #21) or it is not, and then the snackbar must say the
+    // truth: a date in the past is never a promise (#21, #23).
+    const preview = previewPayment(values);
+    const around: DateRange = {
+      start: shiftISODate(today, -TAIL_HORIZON_DAYS),
+      end: shiftISODate(today, TAIL_HORIZON_DAYS),
+    };
+    const visibleNow = scheduleDueDates(preview, around).some((due) => {
+      const iso = toISODate(due);
+      return (iso >= range.start && iso <= range.end) || iso < today;
+    });
+    if (visibleNow) {
+      hapticSuccess();
+      return;
+    }
+
+    const next = nextDueDate(preview, today);
+    if (next !== null && next > range.end) {
+      setUndo({ kind: 'outside', date: next });
+    } else {
+      setUndo({ kind: 'saved', message: 'Сохранено' });
     }
   };
 
@@ -223,7 +276,20 @@ export default function HomeScreen() {
     }
   };
 
-  const openCreateForm = (repeat: RepeatMode) => setEditor({ payment: null, repeat });
+  /** Editing keeps the direction of the record: a receipt stays a receipt. */
+  const openEditor = (payment: Payment) =>
+    setEditor({
+      payment,
+      kind: payment.kind,
+      repeat: payment.scheduleType === 'once' ? 'once' : 'recurring',
+    });
+
+  const startCreating = (choice: AddEntryChoice) =>
+    setEditor({ payment: null, ...choice });
+
+  /** The empty receipt line of the stats card opens a fresh receipt. */
+  const startCreatingIncome = () =>
+    setEditor({ payment: null, kind: 'income', repeat: 'once' });
 
   const undoMessage =
     undo === null
@@ -233,12 +299,25 @@ export default function HomeScreen() {
           ? 'Отметка об оплате снята'
           : 'Оплачено'
         : undo.kind === 'deleted'
-          ? 'Платёж удалён'
-          : `Сохранено, появится ${formatDayMonth(undo.date)}`;
+          ? undo.snapshot.payment.kind === 'income'
+            ? 'Поступление удалено'
+            : 'Платёж удалён'
+          : undo.kind === 'outside'
+            ? `Сохранено, появится ${formatDayMonth(undo.date)}`
+            : undo.message;
 
-  const undoAction = undo?.kind === 'outside' ? 'Показать' : 'Отменить';
+  const undoAction =
+    undo !== null && (undo.kind === 'outside' || undo.kind === 'saved')
+      ? undo.kind === 'outside'
+        ? 'Показать'
+        : 'Все записи'
+      : 'Отменить';
 
-  /** Feed + quote; the wide layout only wraps it into the left column. */
+  // The "will appear later" snackbar explains a payment the feed cannot show,
+  // so it stays twice as long as an undo (#23).
+  const undoDuration = undo?.kind === 'outside' ? 10_000 : 5000;
+
+  /** Feed + quote, rendered once for every width. */
   const feedContent = (
     <>
       <PaymentsPanel
@@ -247,7 +326,7 @@ export default function HomeScreen() {
         selectedDate={selectedDate}
         isDemoData={isDemoData}
         onToggle={handleToggle}
-        onEdit={(payment) => setEditor({ payment, repeat: 'once' })}
+        onEdit={(payment) => openEditor(payment)}
         onEditAmount={(payment, occurrence) => setAmountTarget({ payment, occurrence })}
         onClearSelection={clearSelectedDate}
         onOpenAllPayments={() => router.push('/payments')}
@@ -270,27 +349,10 @@ export default function HomeScreen() {
           <View style={styles.skeletonContent}>
             <View style={[styles.skeleton, styles.skeletonHeader]} />
             <View style={[styles.skeleton, styles.skeletonTabs]} />
-            <View style={styles.skeletonTopRow}>
-              <View style={[styles.skeleton, styles.skeletonPeriod]} />
-              {isWide ? null : <View style={[styles.skeleton, styles.skeletonSummary]} />}
-            </View>
-            <View style={[styles.skeleton, styles.skeletonStrip]} />
-            {isWide ? (
-              <View style={styles.skeletonColumns}>
-                <View style={styles.skeletonFeed}>
-                  <View style={[styles.skeleton, styles.skeletonCard]} />
-                  <View style={[styles.skeleton, styles.skeletonRow]} />
-                  <View style={[styles.skeleton, styles.skeletonRow]} />
-                </View>
-                <View style={[styles.skeleton, styles.skeletonStats]} />
-              </View>
-            ) : (
-              <>
-                <View style={[styles.skeleton, styles.skeletonCard]} />
-                <View style={[styles.skeleton, styles.skeletonRow]} />
-                <View style={[styles.skeleton, styles.skeletonRow]} />
-              </>
-            )}
+            <View style={[styles.skeleton, styles.skeletonWidget]} />
+            <View style={[styles.skeleton, styles.skeletonRow]} />
+            <View style={[styles.skeleton, styles.skeletonRow]} />
+            <View style={[styles.skeleton, styles.skeletonRow]} />
           </View>
         </SafeAreaView>
       </View>
@@ -302,7 +364,7 @@ export default function HomeScreen() {
       <AmbientBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, isWide && styles.contentWide]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -314,41 +376,48 @@ export default function HomeScreen() {
 
           <CategoryTabs tabs={tabs} value={currentTab} onChange={setActiveTab} />
 
-          <PeriodSummaryBar
+          <PeriodWidget
             startDate={range.start}
             endDate={range.end}
             days={remainingDays}
             summary={summary}
-            showSummary={!isWide}
+            nextIncome={nextIncome}
             onEditPeriod={() => setPeriodOpen(true)}
+            onOpenCalendar={() => setCalendarOpen(true)}
+            onAddIncome={startCreatingIncome}
+            isDayFiltered={selectedDate !== null}
           />
 
-          <CalendarSection
-            today={today}
-            range={range}
-            marks={marks}
-            selectedDate={selectedDate}
-            onSelectDate={selectDate}
-            onClearSelection={clearSelectedDate}
-          />
-
-          {isWide ? (
-            <View style={styles.columns}>
-              <View style={styles.feedColumn}>{feedContent}</View>
-              <PeriodStatsCard summary={summary} />
-            </View>
-          ) : (
-            feedContent
-          )}
+          {feedContent}
         </ScrollView>
       </SafeAreaView>
 
-      <AddPaymentFab
-        onPress={() => openCreateForm('once')}
-        onLongPress={() => openCreateForm('recurring')}
-      />
+      <AddEntryFab onSelect={startCreating} />
 
-      {editor ? (
+      {isCalendarOpen ? (
+        <CalendarSheet
+          today={today}
+          range={range}
+          marks={marks}
+          selectedDate={selectedDate}
+          onSelectDate={selectDate}
+          onClearSelection={clearSelectedDate}
+          onClose={() => setCalendarOpen(false)}
+        />
+      ) : null}
+
+      {editor?.kind === 'income' ? (
+        <IncomeFormSheet
+          initialIncome={editor.payment}
+          initialRepeat={editor.repeat}
+          defaultDate={selectedDate ?? today}
+          onClose={() => setEditor(null)}
+          onSubmit={submitEditor}
+          onDelete={editor.payment ? handleDeleteEditor : null}
+        />
+      ) : null}
+
+      {editor?.kind === 'expense' ? (
         <PaymentFormSheet
           initialPayment={editor.payment}
           initialRepeat={editor.repeat}
@@ -392,6 +461,7 @@ export default function HomeScreen() {
         <UndoSnackbar
           message={undoMessage}
           actionLabel={undoAction}
+          durationMs={undoDuration}
           onAction={handleUndo}
           onDismiss={dismissUndo}
         />
@@ -419,16 +489,11 @@ const createStyles = (theme: Theme) =>
       paddingBottom: spacing.xxxl + spacing.xxl,
       gap: spacing.sm,
     },
-    /** Wide layout: the feed keeps `flex: 1`, stats stay a fixed column. */
-    columns: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: spacing.lg,
-    },
-    feedColumn: {
-      flex: 1,
-      minWidth: 0,
-      gap: spacing.sm,
+    /** Tablets and desktop keep the feed a column instead of a wide canvas. */
+    contentWide: {
+      width: '100%',
+      maxWidth: WIDE_CONTENT_MAX,
+      alignSelf: 'center',
     },
     quote: {
       paddingHorizontal: spacing.xxs,
@@ -456,43 +521,11 @@ const createStyles = (theme: Theme) =>
       height: 26,
       borderRadius: radius.pill,
     },
-    skeletonTopRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.xs,
-    },
-    skeletonPeriod: {
-      width: 178,
-      height: 34,
-      borderRadius: radius.pill,
-    },
-    skeletonSummary: {
-      width: 128,
-      height: 34,
-      borderRadius: radius.pill,
-    },
-    skeletonStrip: {
-      height: 72,
-    },
-    skeletonCard: {
-      height: 56,
+    skeletonWidget: {
+      height: 238,
+      borderRadius: radius.xl,
     },
     skeletonRow: {
       height: 46,
-    },
-    skeletonColumns: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: spacing.lg,
-    },
-    skeletonFeed: {
-      flex: 1,
-      minWidth: 0,
-      gap: spacing.md,
-    },
-    skeletonStats: {
-      width: 300,
-      height: 232,
     },
   });

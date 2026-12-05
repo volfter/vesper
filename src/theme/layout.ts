@@ -23,5 +23,7 @@ export const radius = {
   md: 16,
   lg: 22,
   xl: 28,
+  /** Matte content cards (stats, settings sections, summaries). */
+  card: 24,
   pill: 999,
 } as const;

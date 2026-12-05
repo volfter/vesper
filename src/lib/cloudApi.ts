@@ -10,7 +10,7 @@ import { describeError, errorCode } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { AmountRegistry, PaidRegistry } from '@/storage/localStore';
 import type { Payment } from '@/types';
-import { randomUUID, isUUID } from '@/utils/uuid';
+import { isUUID } from '@/utils/uuid';
 
 /** Workspace the signed-in user reads and writes. */
 export interface WorkspaceInfo {
@@ -26,17 +26,6 @@ export interface WorkspaceSnapshot {
   amounts: AmountRegistry;
   /** Local ids of the occurrence rows the cloud holds right now. */
   occurrenceIds: string[];
-}
-
-const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const INVITE_LENGTH = 8;
-
-function randomInviteCode(): string {
-  let code = '';
-  for (let index = 0; index < INVITE_LENGTH; index += 1) {
-    code += INVITE_ALPHABET.charAt(Math.floor(Math.random() * INVITE_ALPHABET.length));
-  }
-  return code;
 }
 
 async function fetchMembership(userId: string): Promise<{ workspaceId: string; role: string } | null> {
@@ -85,42 +74,6 @@ export async function fetchWorkspace(userId: string): Promise<WorkspaceInfo | nu
   return fetchWorkspaceInfo(membership.workspaceId, membership.role);
 }
 
-async function createWorkspace(userId: string): Promise<WorkspaceInfo> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    // The id is generated here: `insert().select()` returns nothing until the
-    // membership row makes the workspace visible through RLS.
-    const workspaceId = randomUUID();
-    const inviteCode = randomInviteCode();
-    const name = 'Личный бюджет';
-    const { error } = await supabase.from('workspaces').insert({
-      id: workspaceId,
-      name,
-      invite_code: inviteCode,
-      created_by: userId,
-    });
-
-    if (error) {
-      // `23505` = invite code collision: try another code.
-      if (errorCode(error) === '23505') {
-        continue;
-      }
-      throw new Error(describeError(error));
-    }
-
-    const { error: memberError } = await supabase
-      .from('workspace_members')
-      .insert({ workspace_id: workspaceId, user_id: userId, role: 'owner' });
-
-    if (memberError && errorCode(memberError) !== '23505') {
-      throw new Error(describeError(memberError));
-    }
-
-    return { workspaceId, role: 'owner', inviteCode, name };
-  }
-
-  throw new Error('Не удалось создать рабочее пространство: коды заняты');
-}
-
 /** `ensure_workspace()` from schema.sql: workspace + owner membership atomically. */
 async function ensureWorkspaceWithRpc(): Promise<WorkspaceInfo | null> {
   const { data, error } = await supabase.rpc('ensure_workspace');
@@ -155,7 +108,12 @@ export async function ensureWorkspace(userId: string): Promise<WorkspaceInfo> {
   if (existing !== null) {
     return existing;
   }
-  return createWorkspace(userId);
+  // #24: the client may not insert into `workspace_members` any more — the only
+  // creation path is the SECURITY DEFINER function above. Without it a fresh
+  // account has no budget, which means the SQL was never applied.
+  throw new Error(
+    'Не удалось создать бюджет: примените supabase/schema.sql в проекте Supabase',
+  );
 }
 
 export async function joinWorkspaceByCode(code: string): Promise<WorkspaceInfo> {

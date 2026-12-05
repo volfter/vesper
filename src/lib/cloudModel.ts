@@ -1,5 +1,5 @@
 import type { AmountRegistry, PaidOverride, PaidRegistry } from '@/storage/localStore';
-import type { IntervalUnit, Payment, ScheduleType } from '@/types';
+import type { IntervalUnit, Payment, PaymentKind, ScheduleType } from '@/types';
 import { isUUID, uuidFromString } from '@/utils/uuid';
 
 /** Row shape of `public.payments` (snake_case, server-owned). */
@@ -7,6 +7,7 @@ export interface PaymentRow {
   id: string;
   workspace_id: string;
   user_id: string | null;
+  kind: PaymentKind;
   title: string;
   category: string | null;
   amount: number | null;
@@ -19,6 +20,7 @@ export interface PaymentRow {
   start_date: string;
   end_date: string | null;
   is_active: boolean;
+  remind_on_date: boolean;
   updated_at: string;
   deleted_at?: string | null;
 }
@@ -90,6 +92,7 @@ export function buildPaymentRow(
     id: payment.id,
     workspace_id: workspaceId,
     user_id: userId,
+    kind: payment.kind,
     title: payment.title,
     category: payment.category ?? null,
     amount: payment.amount,
@@ -102,6 +105,7 @@ export function buildPaymentRow(
     start_date: payment.startDate,
     end_date: payment.endDate,
     is_active: payment.isActive,
+    remind_on_date: payment.remindOnDate,
     updated_at: payment.updatedAt,
     deleted_at: deletedAt,
   };
@@ -127,6 +131,7 @@ export function rowToPayment(row: PaymentRow): Payment | null {
     id: row.id,
     workspaceId: row.workspace_id,
     userId: row.user_id ?? '',
+    kind: row.kind === 'income' ? 'income' : 'expense',
     title: row.title,
     category: typeof row.category === 'string' && row.category !== '' ? row.category : undefined,
     amount: toNumber(row.amount),
@@ -139,6 +144,7 @@ export function rowToPayment(row: PaymentRow): Payment | null {
     startDate,
     endDate: toISODate(row.end_date),
     isActive: row.is_active !== false,
+    remindOnDate: row.remind_on_date === true,
     updatedAt: typeof row.updated_at === 'string' ? row.updated_at : new Date(0).toISOString(),
   };
 }

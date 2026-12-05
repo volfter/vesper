@@ -6,6 +6,7 @@ import type { Payment, PaymentFormValues } from '@/types';
  */
 export function toFormValues(payment: Payment): PaymentFormValues {
   return {
+    kind: payment.kind,
     title: payment.title,
     category: payment.category,
     amount: payment.amount,
@@ -18,5 +19,6 @@ export function toFormValues(payment: Payment): PaymentFormValues {
     startDate: payment.startDate,
     endDate: payment.endDate,
     isActive: payment.isActive,
+    remindOnDate: payment.remindOnDate,
   };
 }

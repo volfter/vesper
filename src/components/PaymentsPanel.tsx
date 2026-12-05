@@ -98,10 +98,10 @@ export function PaymentsPanel({
           <Pressable
             onPress={onOpenAllPayments}
             accessibilityRole="button"
-            accessibilityLabel="Все платежи"
+            accessibilityLabel="Все записи"
             style={({ pressed }) => [styles.allButton, pressed && styles.pressed]}
           >
-            <Text style={styles.allButtonText}>Все</Text>
+            <Text style={styles.allButtonText}>Все записи</Text>
           </Pressable>
         </View>
       </View>
@@ -113,7 +113,7 @@ export function PaymentsPanel({
           </View>
           <View style={styles.emptyText}>
             <Text style={styles.emptyTitle}>
-              {selectedDate ? 'На эту дату платежей нет' : 'На этот период платежей нет'}
+              {selectedDate ? 'На эту дату платежей нет' : 'В этом периоде платежей нет'}
             </Text>
             <Text style={styles.emptyHint}>
               {selectedDate

@@ -11,6 +11,7 @@ import {
 
 import { describeError } from '@/lib/errors';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { assessPassword, MIN_PASSWORD_LENGTH } from '@/utils/password';
 
 /**
  * Real identity through Supabase Auth (#7). The app stays fully usable without
@@ -42,7 +43,6 @@ interface AuthContextValue {
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 6;
 const CONFIG_ERROR = 'Облако не настроено: добавьте ключи Supabase в .env';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -57,12 +57,26 @@ function toAuthUser(user: User): AuthUser {
   return { id: user.id, email, name };
 }
 
-function validateCredentials(email: string, password: string): void {
+function validateCredentials(
+  email: string,
+  password: string,
+  mode: 'signIn' | 'signUp',
+): void {
   if (!EMAIL_PATTERN.test(email)) {
     throw new Error('Введите e-mail в формате name@example.com');
   }
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(`Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов`);
+  if (password.length === 0) {
+    throw new Error('Введите пароль');
+  }
+  // The rules only guard new passwords (#20): an old account may hold a
+  // shorter or a leaked one, and rejecting it would lock the owner out.
+  if (mode === 'signUp') {
+    const assessment = assessPassword(password, email);
+    if (!assessment.isValid) {
+      throw new Error(
+        assessment.hint ?? `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов`,
+      );
+    }
   }
 }
 
@@ -102,7 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(CONFIG_ERROR);
     }
     const normalized = email.trim().toLowerCase();
-    validateCredentials(normalized, password);
+    validateCredentials(normalized, password, 'signIn');
     const { error } = await supabase.auth.signInWithPassword({
       email: normalized,
       password,
@@ -118,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error(CONFIG_ERROR);
       }
       const normalized = email.trim().toLowerCase();
-      validateCredentials(normalized, password);
+      validateCredentials(normalized, password, 'signUp');
       const { data, error } = await supabase.auth.signUp({
         email: normalized,
         password,

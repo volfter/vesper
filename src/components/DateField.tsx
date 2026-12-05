@@ -10,6 +10,8 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { toISODate } from '@/utils/dateEngine';
 import { formatDateInput, parseDateInput } from '@/utils/format';
 
+import { DayGridPicker } from './DayGridPicker';
+
 interface DateFieldProps {
   label: string;
   value: string;
@@ -86,6 +88,8 @@ export function DateField({
       });
       return;
     }
+    // iOS shows the inline native picker in the modal below; web has no native
+    // build, so the same modal hosts `DayGridPicker` instead (#22).
     setPickerOpen(true);
   };
 
@@ -148,20 +152,31 @@ export function DateField({
             />
             <View style={styles.pickerCard}>
               <Text style={styles.pickerTitle}>{label}</Text>
-              <DateTimePicker
-                value={dayjs(value).toDate()}
-                mode="date"
-                display="inline"
-                themeVariant={theme.isDark ? 'dark' : 'light'}
-                accentColor={theme.colors.accent}
-                minimumDate={minimumDate ? dayjs(minimumDate).toDate() : undefined}
-                onChange={(event, date) => {
-                  if (event.type === 'set' && date) {
-                    commitDate(date);
+              {Platform.OS === 'web' ? (
+                <DayGridPicker
+                  value={value}
+                  minimumDate={minimumDate}
+                  onSelect={(iso) => {
+                    commitDate(dayjs(iso).toDate());
                     setPickerOpen(false);
-                  }
-                }}
-              />
+                  }}
+                />
+              ) : (
+                <DateTimePicker
+                  value={dayjs(value).toDate()}
+                  mode="date"
+                  display="inline"
+                  themeVariant={theme.isDark ? 'dark' : 'light'}
+                  accentColor={theme.colors.accent}
+                  minimumDate={minimumDate ? dayjs(minimumDate).toDate() : undefined}
+                  onChange={(event, date) => {
+                    if (event.type === 'set' && date) {
+                      commitDate(date);
+                      setPickerOpen(false);
+                    }
+                  }}
+                />
+              )}
               <Pressable
                 onPress={() => setPickerOpen(false)}
                 accessibilityRole="button"

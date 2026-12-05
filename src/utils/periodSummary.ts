@@ -70,7 +70,7 @@ export function describePeriodSummary(summary: OccurrenceSummary): PeriodSummary
   const spoken = isEmpty
     ? 'В периоде нет платежей'
     : allPaid
-      ? 'Все платежи периода закрыты, осталось 0 ₽'
+      ? 'Все платежи закрыты, осталось 0 ₽'
       : `Осталось ${remainingLabel}${extrasTag ? ` и ${extras}` : ''}`;
 
   return {

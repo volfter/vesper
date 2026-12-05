@@ -37,8 +37,6 @@ const MONTHS_FULL = [
 /** Monday-first weekday labels. */
 export const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const;
 
-const WEEKDAYS_BY_DOW = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'] as const;
-
 /** "14 500" — grouped digits without a currency sign. */
 export function formatNumber(value: number): string {
   const rounded = Math.round(value);
@@ -82,28 +80,19 @@ export function formatAmountLabel(
   return `${approx}${formatMoney(amount)}${variance}`;
 }
 
-/** Money label for a whole payment definition. */
+/** Money label for a whole payment definition; income is marked with "+". */
 export function formatPaymentAmount(payment: Payment): string {
-  return formatAmountLabel(payment.amount, {
+  const label = formatAmountLabel(payment.amount, {
     variance: payment.variance,
     isApproximate: payment.isApproximate,
   });
+  return payment.kind === 'income' && payment.amount !== null ? `+${label}` : label;
 }
 
 /** "12 дек" */
 export function formatDayMonth(iso: string): string {
   const date = dayjs(iso);
   return `${date.date()}\u00A0${MONTHS_SHORT[date.month()] ?? ''}`;
-}
-
-/** "чт" */
-export function formatWeekday(iso: string): string {
-  return WEEKDAYS_BY_DOW[dayjs(iso).day()] ?? '';
-}
-
-/** "12 дек, чт" */
-export function formatDayWithWeekday(iso: string): string {
-  return `${formatDayMonth(iso)}, ${formatWeekday(iso)}`;
 }
 
 /** "декабрь 2026" */
@@ -174,25 +163,6 @@ export function parseAmountInput(text: string): number | null {
   }
   const value = Number(digits);
   return Number.isFinite(value) ? value : null;
-}
-
-/**
- * "Сегодня — 10 дек • 15 дней" while the period starts today,
- * "21 ноя — 5 дек • 15 дней" once it was shifted.
- * Duration is inclusive of both bounds (#11).
- */
-export function formatPeriodLabel(start: string, end: string, today: string): string {
-  const startLabel = start === today ? 'Сегодня' : formatDayMonth(start);
-  if (start === end) {
-    return `${startLabel} • 1 день`;
-  }
-  const days = Math.max(1, dayjs(end).diff(dayjs(start), 'day') + 1);
-  return `${startLabel} — ${formatDayMonth(end)} • ${formatDays(days)}`;
-}
-
-/** "5 дек, сб" — the short today line for the header (#4). */
-export function formatTodayLine(iso: string): string {
-  return formatDayWithWeekday(iso);
 }
 
 /** Human schedule summary for the "Все платежи" list (#16). */

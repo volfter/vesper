@@ -4,14 +4,23 @@ export type ScheduleType = 'once' | 'interval' | 'monthly_date';
 /** Step size for `interval` schedules. */
 export type IntervalUnit = 'day' | 'week' | 'month' | 'year';
 
+/** Money direction of an entry: a charge to pay or money coming in. */
+export type PaymentKind = 'expense' | 'income';
+
+/** Binary schedule switch shared by both entry forms. */
+export type RepeatMode = 'once' | 'recurring';
+
 /**
- * A recurring obligation inside a workspace ("Аренда", "Коммуналка").
+ * A scheduled money entry inside a workspace: an obligation to pay
+ * ("Аренда", "Коммуналка") or money coming in ("Зарплата").
  * Amounts are stored in the smallest display unit — whole rubles.
  */
 export interface Payment {
   id: string;
   workspaceId: string;
   userId: string;
+  /** `expense` is a charge, `income` is a receipt ("поступление"). */
+  kind: PaymentKind;
   title: string;
   /**
    * Optional feed grouping ("Кредиты", "Подписки", "Коммуналка").
@@ -40,6 +49,11 @@ export interface Payment {
   endDate: string | null;
   /** Paused payments produce no occurrences. */
   isActive: boolean;
+  /**
+   * Remind on the due day itself instead of `remindDaysBefore` days earlier.
+   * Income receipts use it; expenses keep the global lead time.
+   */
+  remindOnDate: boolean;
   /** ISO datetime of the last edit — last-write-wins marker for sync (#7). */
   updatedAt: string;
 }
@@ -49,6 +63,7 @@ export interface Payment {
  * by the store, so the form stays independent from persistence details.
  */
 export interface PaymentFormValues {
+  kind: PaymentKind;
   title: string;
   /** Optional category; omitted keeps the payment uncategorised. */
   category?: string;
@@ -66,4 +81,6 @@ export interface PaymentFormValues {
   endDate: string | null;
   /** Pause switch state; editing a paused payment keeps it paused (#12). */
   isActive: boolean;
+  /** Reminder on the due day itself, set by the income form. */
+  remindOnDate: boolean;
 }

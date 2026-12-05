@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { ChevronLeft, CloudOff } from 'lucide-react-native';
 import {
   KeyboardAvoidingView,
@@ -17,6 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import { goBackOrHome } from '@/utils/navigation';
 
 /**
  * Guest-first sign-in (#7). The account is optional: without a session every
@@ -34,7 +34,7 @@ export default function SignInScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={goBackOrHome}
             accessibilityRole="button"
             accessibilityLabel="Назад"
             style={({ pressed }) => [styles.back, pressed && styles.pressed]}
@@ -66,7 +66,7 @@ export default function SignInScreen() {
             </View>
 
             <View style={styles.card}>
-              <AuthForm onSignedIn={() => router.back()} />
+              <AuthForm onSignedIn={goBackOrHome} />
             </View>
 
             <View style={styles.note}>

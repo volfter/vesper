@@ -181,11 +181,13 @@ function normalizePayment(value: unknown): Payment | null {
   const candidate = value as unknown as Payment;
   return {
     ...candidate,
+    kind: value.kind === 'income' ? 'income' : 'expense',
     category:
       typeof value.category === 'string' && value.category.trim() !== ''
         ? value.category.trim()
         : undefined,
     endDate: isISODate(value.endDate) ? value.endDate : null,
+    remindOnDate: value.remindOnDate === true,
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : EPOCH_ISO,
   };
 }

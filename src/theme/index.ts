@@ -10,37 +10,24 @@ import { typography } from './typography';
  */
 type GradientSet = {
   accent: readonly [string, string];
-  accentRich: readonly [string, string, string];
-  progress: readonly [string, string, string];
-  danger: readonly [string, string];
   paid: readonly [string, string];
-  sheen: readonly [string, string];
 };
 
 const lightGradients: GradientSet = {
   accent: ['#0D86BA', '#4FB7E4'],
-  accentRich: ['#0D86BA', '#4FB7E4', '#A9E2F8'],
-  progress: ['#0D86BA', '#4FB7E4', '#A9E2F8'],
-  danger: ['#DC2626', '#FF8A6B'],
   paid: ['#0E9F6E', '#34D399'],
-  sheen: ['rgba(255, 255, 255, 0.06)', 'rgba(255, 255, 255, 0.00)'],
 };
 
 const darkGradients: GradientSet = {
   accent: ['#3FA9D8', '#6CC1F2'],
-  accentRich: ['#2C7E9E', '#4FAED8', '#A6DFF8'],
-  progress: ['#3FA9D8', '#6CC1F2', '#B7E6FA'],
-  danger: ['#A87276', '#C99CA2'],
   paid: ['#3C7A63', '#6FBF9B'],
-  sheen: ['rgba(255, 255, 255, 0.03)', 'rgba(255, 255, 255, 0.00)'],
 };
 
 export interface Theme {
   isDark: boolean;
   colors: Colors;
-  gradients: GradientSet & { backdrop: readonly [string, string] };
+  gradients: GradientSet;
   shadows: { card: ViewStyle; pill: ViewStyle };
-  glass: { intensity: number; fill: string; border: string; borderWidth: number };
 }
 
 export function buildTheme(isDark: boolean): Theme {
@@ -48,10 +35,7 @@ export function buildTheme(isDark: boolean): Theme {
   return {
     isDark,
     colors,
-    gradients: {
-      ...(isDark ? darkGradients : lightGradients),
-      backdrop: ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'],
-    },
+    gradients: isDark ? darkGradients : lightGradients,
     shadows: {
       card: {
         shadowColor: colors.shadow,
@@ -67,12 +51,6 @@ export function buildTheme(isDark: boolean): Theme {
         shadowRadius: 12,
         elevation: 5,
       },
-    },
-    glass: {
-      intensity: 0,
-      fill: colors.glass,
-      border: colors.glassBorder,
-      borderWidth: 1,
     },
   };
 }

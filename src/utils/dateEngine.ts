@@ -2,8 +2,6 @@ import dayjs, { type Dayjs } from 'dayjs';
 
 import type {
   IntervalUnit,
-  PaydayEvent,
-  PaydayRule,
   Payment,
   PaymentOccurrence,
 } from '@/types';
@@ -13,6 +11,13 @@ export const ISO_DATE = 'YYYY-MM-DD';
 
 /** Safety valve for pathological ranges (e.g. a daily bill over decades). */
 const MAX_OCCURRENCES = 1000;
+
+/**
+ * How far outside the period unpaid charges are inspected (#21, #23): overdue
+ * tails behind `range.start`, next receipts and future occurrences ahead of
+ * `range.end`. One number keeps both ends symmetrical.
+ */
+export const TAIL_HORIZON_DAYS = 60;
 
 export type ISODate = string;
 
@@ -297,6 +302,52 @@ export function schedulePayments(
   return result;
 }
 
+/**
+ * Unpaid occurrences due before the period starts, bounded by the horizon
+ * (#21). The period itself keeps its meaning: these rows are an extra
+ * selection appended to the feed, so a debt never silently drops out of sight
+ * when the default window slides to today.
+ */
+export function scheduleOverdue(
+  payments: readonly Payment[],
+  range: DateRange,
+  today: ISODate,
+  isPaid: (occurrenceId: string) => boolean,
+): ScheduledPayment[] {
+  const horizon = shiftISODate(today, -TAIL_HORIZON_DAYS);
+  const periodEnd = shiftISODate(range.start, -1);
+  // The tail stops at the day before the period, or at yesterday when the
+  // period is still ahead: either way it never overlaps the feed itself.
+  const last = periodEnd < today ? periodEnd : shiftISODate(today, -1);
+  if (last < horizon) {
+    return [];
+  }
+  return schedulePayments(payments, { start: horizon, end: last }).filter(
+    (row) => !isPaid(row.occurrence.id),
+  );
+}
+
+/**
+ * Nearest unpaid occurrences after the period ends, inside the horizon (#23).
+ * Paused payments are excluded by `scheduleDueDates`, paid ones here.
+ */
+export function scheduleUpcoming(
+  payments: readonly Payment[],
+  range: DateRange,
+  today: ISODate,
+  isPaid: (occurrenceId: string) => boolean,
+): ScheduledPayment[] {
+  // A period that already ended: everything from today on is "next up".
+  const start = range.end < today ? today : shiftISODate(range.end, 1);
+  const end = shiftISODate(today, TAIL_HORIZON_DAYS);
+  if (end < start) {
+    return [];
+  }
+  return schedulePayments(payments, { start, end }).filter(
+    (row) => !isPaid(row.occurrence.id),
+  );
+}
+
 export function summarizeOccurrences(
   rows: readonly ScheduledPayment[],
   today: string,
@@ -395,40 +446,4 @@ export function monthlyEquivalent(payment: Payment): number | null {
     default:
       return null;
   }
-}
-
-/**
- * Nearest enabled payday at or after `from`.
- * Monthly rules clamp to the last day of the month (bank rule).
- */
-export function nextPayday(rules: readonly PaydayRule[], from: string | Date | Dayjs): PaydayEvent | null {
-  const today = toDay(from);
-  let best: { date: Dayjs; rule: PaydayRule } | null = null;
-
-  for (const rule of rules) {
-    if (!rule.isEnabled) {
-      continue;
-    }
-
-    let candidate: Dayjs | null = null;
-
-    if (rule.type === 'once') {
-      candidate = rule.exactDate ? toDay(rule.exactDate) : null;
-    } else if (rule.dayOfMonth !== null) {
-      const thisMonth = dueDateForDay(today, rule.dayOfMonth);
-      candidate = thisMonth.isBefore(today, 'day')
-        ? dueDateForDay(today.add(1, 'month'), rule.dayOfMonth)
-        : thisMonth;
-    }
-
-    if (!candidate || candidate.isBefore(today, 'day')) {
-      continue;
-    }
-
-    if (!best || candidate.isBefore(best.date, 'day')) {
-      best = { date: candidate, rule };
-    }
-  }
-
-  return best ? { ruleId: best.rule.id, date: toISODate(best.date), time: best.rule.time } : null;
 }

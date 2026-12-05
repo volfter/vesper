@@ -39,7 +39,7 @@ export function configureNotifications(): void {
     });
     if (Platform.OS === 'android') {
       void Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-        name: 'Напоминания о платежах',
+        name: 'Напоминания',
         importance: AndroidImportance.DEFAULT,
       });
     }
@@ -76,8 +76,9 @@ export async function cancelReminders(): Promise<void> {
 }
 
 /**
- * Rebuilds the reminder queue: unpaid occurrences in the next 60 days, each
- * announced `remindDaysBefore` days before the due date at `reminderTime`.
+ * Rebuilds the reminder queue for unpaid charges in the next 60 days and for
+ * receipts that asked for a nudge. Charges are announced `remindDaysBefore`
+ * days before the due date; income is announced on the receipt day itself.
  * Returns how many notifications were scheduled.
  */
 export async function rescheduleReminders(
@@ -115,26 +116,30 @@ export async function rescheduleReminders(
     if (!payment.isActive) {
       continue;
     }
+    const isIncome = payment.kind === 'income';
+    // Income is opt-in per receipt; charges follow the global switch only.
+    if (isIncome && !payment.remindOnDate) {
+      continue;
+    }
     for (const due of scheduleDueDates(payment, range)) {
       const dueDate = toISODate(due);
       if (paid[occurrenceId(payment.id, dueDate)]?.isPaid) {
         continue;
       }
-      const notifyAt = due
-        .subtract(settings.remindDaysBefore, 'day')
-        .hour(hour)
-        .minute(minute)
-        .second(0);
+      const day = isIncome ? due : due.subtract(settings.remindDaysBefore, 'day');
+      const notifyAt = day.hour(hour).minute(minute).second(0);
       if (!notifyAt.isAfter(dayjs())) {
         continue;
       }
+      const amountLabel =
+        payment.amount !== null
+          ? ` · ${isIncome ? '+' : ''}${formatMoney(payment.amount)}`
+          : '';
       try {
         await Notifications.scheduleNotificationAsync({
           content: {
-            title: 'Скоро платёж',
-            body: `${payment.title} — ${formatDayMonth(dueDate)}${
-              payment.amount !== null ? ` · ${formatMoney(payment.amount)}` : ''
-            }`,
+            title: isIncome ? 'Сегодня поступление' : 'Скоро платёж',
+            body: `${payment.title} — ${formatDayMonth(dueDate)}${amountLabel}`,
             data: { dueDate },
           },
           trigger: {

@@ -34,7 +34,6 @@ export const darkColors = {
   sparkleSoft: '#97A6BF',
 
   positive: '#6FBF9B',
-  positiveSoft: 'rgba(111, 191, 155, 0.12)',
   /** Reserved "paid" green (#1): calendar days, checks, closed periods. */
   paid: '#6FBF9B',
   paidSoft: 'rgba(111, 191, 155, 0.12)',
@@ -63,11 +62,6 @@ export const darkColors = {
   fabSurface: '#181A1F',
   fabBorder: '#2E3138',
 
-  /** Ambient light blobs are retired with the glass look. */
-  blobIndigo: 'rgba(0, 0, 0, 0)',
-  blobViolet: 'rgba(0, 0, 0, 0)',
-  blobSky: 'rgba(0, 0, 0, 0)',
-
   /** Neutral black used for elevation shadows. */
   shadow: '#000000',
   /** Hairline separators. */
@@ -77,11 +71,8 @@ export const darkColors = {
   overlay: 'rgba(5, 6, 8, 0.72)',
   /** Opaque sheet surface (forms, period editor). */
   sheetSurface: '#121316',
-  /** Card base used by `GlassCard`. */
-  cardSurface: '#141517',
   /** Fill for text inputs and quiet buttons. */
   inputFill: '#1C1E22',
-  pressedFill: '#181A1F',
   grabber: '#3A3D42',
   trackFill: '#26282C',
 } as const;
@@ -113,7 +104,6 @@ export const lightColors: Colors = {
   sparkleSoft: '#7CCBF0',
 
   positive: '#0E9F6E',
-  positiveSoft: 'rgba(14, 159, 110, 0.12)',
   paid: '#0E9F6E',
   paidSoft: 'rgba(14, 159, 110, 0.14)',
   paidSurface: '#EAF6F0',
@@ -133,18 +123,12 @@ export const lightColors: Colors = {
   fabSurface: '#FFFFFF',
   fabBorder: '#D6DCE5',
 
-  blobIndigo: 'rgba(0, 0, 0, 0)',
-  blobViolet: 'rgba(0, 0, 0, 0)',
-  blobSky: 'rgba(0, 0, 0, 0)',
-
   shadow: '#000000',
   divider: 'rgba(18, 20, 26, 0.08)',
 
   overlay: 'rgba(18, 20, 26, 0.32)',
   sheetSurface: '#FFFFFF',
-  cardSurface: '#FFFFFF',
   inputFill: '#F2F4F8',
-  pressedFill: '#EDF0F5',
   grabber: 'rgba(18, 20, 26, 0.18)',
   trackFill: 'rgba(18, 20, 26, 0.07)',
 };
