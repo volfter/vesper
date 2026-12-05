@@ -162,8 +162,9 @@ export function buildOccurrenceRows(
 
   for (const localId of ids) {
     const parts = splitOccurrenceId(localId);
-    if (!parts || !payments.has(parts.paymentId)) {
-      // The payment is unknown locally (or was deleted): never push orphans.
+    if (!parts || !payments.has(parts.paymentId) || !isUUID(parts.paymentId)) {
+      // The payment is unknown locally (or still carries a legacy slug id):
+      // never push orphans, Postgres would reject the row with 22P02.
       continue;
     }
     const override = paid[localId];

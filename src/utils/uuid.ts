@@ -1,8 +1,9 @@
 /**
  * UUID helpers. Supabase stores ids as `uuid`, so every record that can be
- * pushed to the cloud needs a valid v4-looking identifier — local ids such as
- * `pay_1k2j3` are re-keyed on the first sync (see `bindWorkspace`).
+ * pushed to the cloud needs a valid identifier — legacy local ids such as
+ * `pay_rent` are re-keyed before they reach the queue (see `rekeyPaymentIds`).
  */
+import * as Crypto from 'expo-crypto';
 
 interface CryptoLike {
   getRandomValues?: (target: Uint8Array) => Uint8Array;
@@ -34,13 +35,20 @@ function format(bytes: Uint8Array): string {
   ].join('-');
 }
 
-/** RFC 4122 version 4 identifier; only identity, never security, depends on it. */
+/**
+ * RFC 4122 version 4 identifier from the platform CSPRNG (`expo-crypto`).
+ * The manual path only covers environments where the native module is absent.
+ */
 export function randomUUID(): string {
-  const bytes = new Uint8Array(16);
-  fillRandom(bytes);
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-  return format(bytes);
+  try {
+    return Crypto.randomUUID();
+  } catch {
+    const bytes = new Uint8Array(16);
+    fillRandom(bytes);
+    bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+    bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+    return format(bytes);
+  }
 }
 
 /** xmur3: tiny deterministic seed generator used for stable occurrence ids. */

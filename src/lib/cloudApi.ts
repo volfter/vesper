@@ -10,7 +10,7 @@ import { describeError, errorCode } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { AmountRegistry, PaidRegistry } from '@/storage/localStore';
 import type { Payment } from '@/types';
-import { randomUUID } from '@/utils/uuid';
+import { randomUUID, isUUID } from '@/utils/uuid';
 
 /** Workspace the signed-in user reads and writes. */
 export interface WorkspaceInfo {
@@ -215,10 +215,14 @@ export async function fetchWorkspaceSnapshot(workspaceId: string): Promise<Works
 }
 
 export async function pushPayments(rows: readonly PaymentRow[]): Promise<void> {
-  if (rows.length === 0) {
+  // Guard rail: a single non-uuid id fails the whole upsert with 22P02, and the
+  // queue would then never drain. Callers re-key ids first; anything left over
+  // is skipped here instead of blocking every other payment.
+  const valid = rows.filter((row) => isUUID(row.id));
+  if (valid.length === 0) {
     return;
   }
-  const { error } = await supabase.from('payments').upsert([...rows], { onConflict: 'id' });
+  const { error } = await supabase.from('payments').upsert([...valid], { onConflict: 'id' });
   if (error) {
     throw new Error(describeError(error));
   }
@@ -228,13 +232,14 @@ export async function softDeletePayments(
   ids: readonly string[],
   workspaceId: string,
 ): Promise<void> {
-  if (ids.length === 0) {
+  const valid = ids.filter((id) => isUUID(id));
+  if (valid.length === 0) {
     return;
   }
   const { error } = await supabase
     .from('payments')
     .update({ deleted_at: new Date().toISOString() })
-    .in('id', [...ids])
+    .in('id', [...valid])
     .eq('workspace_id', workspaceId);
   if (error) {
     throw new Error(describeError(error));

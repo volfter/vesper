@@ -15,6 +15,7 @@ import { DEMO_PAYMENTS, DEMO_USER_ID, DEMO_WORKSPACE_ID } from '@/data/mockData'
 import { useAuth } from '@/hooks/useAuth';
 import { usePaymentSync, type PaymentSync, type SyncSnapshot } from '@/hooks/usePaymentSync';
 import { useSettings } from '@/hooks/useSettings';
+import { rekeyPaymentIds } from '@/lib/ids';
 import {
   loadDemoFlag,
   loadOccurrenceAmounts,
@@ -165,45 +166,6 @@ function purgeKeys<T>(registry: Record<string, T>, prefix: string): Record<strin
  * readable ids, so they are re-keyed before they can reach the cloud, with
  * every occurrence override following its payment.
  */
-function rekeyLegacyIds(
-  payments: readonly Payment[],
-  paid: PaidRegistry,
-  amounts: AmountRegistry,
-): { payments: Payment[]; paid: PaidRegistry; amounts: AmountRegistry; changed: boolean } {
-  const remap = new Map<string, string>();
-  const nextPayments = payments.map((payment) => {
-    if (isUUID(payment.id)) {
-      return payment;
-    }
-    const id = randomUUID();
-    remap.set(payment.id, id);
-    return { ...payment, id };
-  });
-
-  if (remap.size === 0) {
-    return { payments: nextPayments, paid, amounts, changed: false };
-  }
-
-  const remapKey = (key: string): string => {
-    const separator = key.lastIndexOf('@');
-    if (separator <= 0) {
-      return key;
-    }
-    const next = remap.get(key.slice(0, separator));
-    return next === undefined ? key : `${next}${key.slice(separator)}`;
-  };
-
-  const nextPaid: PaidRegistry = {};
-  for (const [key, value] of Object.entries(paid)) {
-    nextPaid[remapKey(key)] = value;
-  }
-  const nextAmounts: AmountRegistry = {};
-  for (const [key, value] of Object.entries(amounts)) {
-    nextAmounts[remapKey(key)] = value;
-  }
-  return { payments: nextPayments, paid: nextPaid, amounts: nextAmounts, changed: true };
-}
-
 function clampDayOfMonth(day: number | null): number | null {
   if (day === null) {
     return null;
@@ -286,11 +248,16 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       }
 
       // One batched write: no intermediate frame with default or demo data (#17).
+      // Stored legacy ids are re-keyed here so the very first push is valid.
+      const storedPayments = snapshot.payments ?? [];
+      const normalized = snapshot.demoFlag
+        ? { payments: storedPayments, paid: snapshot.paid, amounts: snapshot.amounts }
+        : rekeyPaymentIds(storedPayments, snapshot.paid, snapshot.amounts);
       setData({
-        payments: snapshot.payments ?? [],
+        payments: normalized.payments,
         range,
-        paid: snapshot.paid,
-        amounts: snapshot.amounts,
+        paid: normalized.paid,
+        amounts: normalized.amounts,
         awaitingChoice: snapshot.payments === null,
         isDemoData: snapshot.demoFlag,
       });
@@ -322,7 +289,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   const bindWorkspace = useCallback(
     (workspaceId: string, userId: string): SyncSnapshot | null => {
       const current = dataRef.current;
-      const rekeyed = rekeyLegacyIds(current.payments, current.paid, current.amounts);
+      const rekeyed = rekeyPaymentIds(current.payments, current.paid, current.amounts);
       let changed = rekeyed.changed;
 
       const payments = rekeyed.payments.map((payment) => {
@@ -642,7 +609,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const applyBundle = useCallback((bundle: ExportBundle) => {
-    const rekeyed = rekeyLegacyIds(bundle.payments, bundle.paid, bundle.amounts);
+    const rekeyed = rekeyPaymentIds(bundle.payments, bundle.paid, bundle.amounts);
     void markAllPaymentsDirty(rekeyed.payments.map((payment) => payment.id));
     // Imported overrides are the newest local truth: keep them through a pull.
     void markStateDirty();

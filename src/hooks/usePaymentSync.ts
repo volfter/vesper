@@ -14,6 +14,7 @@ import {
 import { buildPaymentRow } from '@/lib/cloudModel';
 import { mergeRemote, type CloudData } from '@/lib/cloudMerge';
 import { describeError } from '@/lib/errors';
+import { rekeyPaymentIds } from '@/lib/ids';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import {
   applyPushResult,
@@ -25,6 +26,7 @@ import {
   type CloudLink,
 } from '@/storage/syncStore';
 import type { Payment } from '@/types';
+import { isUUID } from '@/utils/uuid';
 
 export type SyncStatus = 'local' | 'disabled' | 'offline' | 'syncing' | 'synced' | 'error';
 
@@ -137,7 +139,22 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     const workspaceId = activeLink.workspaceId;
     const remote = await fetchWorkspaceSnapshot(workspaceId);
     const metaBefore = await loadSyncMeta();
-    const merged = mergeRemote(localData, remote, metaBefore);
+    let merged = mergeRemote(localData, remote, metaBefore);
+
+    // Last stop before the network: a single non-uuid id (a legacy demo slug
+    // or an old JSON export) makes Postgres reject the whole batch with
+    // `22P02 invalid input syntax for type uuid`. Re-keyed records are adopted
+    // locally as well, so occurrence keys stay consistent everywhere.
+    const rekeyed = rekeyPaymentIds(merged.payments, merged.paid, merged.amounts);
+    if (rekeyed.changed) {
+      merged = {
+        ...merged,
+        payments: rekeyed.payments,
+        paid: rekeyed.paid,
+        amounts: rekeyed.amounts,
+      };
+      await markAllPaymentsDirty(rekeyed.payments.map((payment) => payment.id));
+    }
     optionsRef.current.applyRemote(merged);
 
     if (merged.forceUpload.length > 0) {
@@ -152,7 +169,11 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
       .filter((payment): payment is Payment => payment !== undefined)
       .map((payment) => buildPaymentRow(payment, workspaceId, userId));
     await pushPayments(paymentRows);
-    await softDeletePayments(Object.keys(pushMeta.tombstones), workspaceId);
+    // Legacy tombstones cannot address a cloud row: the ids were never valid
+    // uuids, so sending them would fail the same way. `applyPushResult` below
+    // still drops them from the queue.
+    const tombstoneIds = Object.keys(pushMeta.tombstones).filter((id) => isUUID(id));
+    await softDeletePayments(tombstoneIds, workspaceId);
 
     if (pushMeta.stateDirty) {
       // Occurrence rows the cloud still has but the user reset locally must be
