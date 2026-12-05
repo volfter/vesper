@@ -172,14 +172,54 @@ export function parseAmountInput(text: string): number | null {
 }
 
 /**
- * "Сегодня — 10 дек • 14 дней" while the period starts today,
- * "21 ноя — 5 дек • 14 дней" once it was shifted.
+ * "Сегодня — 10 дек • 15 дней" while the period starts today,
+ * "21 ноя — 5 дек • 15 дней" once it was shifted.
+ * Duration is inclusive of both bounds (#11).
  */
 export function formatPeriodLabel(start: string, end: string, today: string): string {
   const startLabel = start === today ? 'Сегодня' : formatDayMonth(start);
   if (start === end) {
-    return startLabel;
+    return `${startLabel} • 1 день`;
   }
-  const days = Math.max(0, dayjs(end).diff(dayjs(start), 'day'));
+  const days = Math.max(1, dayjs(end).diff(dayjs(start), 'day') + 1);
   return `${startLabel} — ${formatDayMonth(end)} • ${formatDays(days)}`;
+}
+
+/** "5 дек, сб" — the short today line for the header (#4). */
+export function formatTodayLine(iso: string): string {
+  return formatDayWithWeekday(iso);
+}
+
+/** Human schedule summary for the "Все платежи" list (#16). */
+export function formatScheduleLabel(payment: Payment): string {
+  const day = payment.dayOfMonth ?? dayjs(payment.startDate).date();
+  switch (payment.scheduleType) {
+    case 'once':
+      return `разовый · ${formatDayMonth(payment.startDate)}`;
+    case 'monthly_date':
+      return `${day}-го числа`;
+    case 'interval': {
+      const step = Math.max(1, payment.intervalValue);
+      if (step === 1) {
+        return payment.intervalUnit === 'day'
+          ? 'каждый день'
+          : payment.intervalUnit === 'week'
+            ? 'каждую неделю'
+            : payment.intervalUnit === 'month'
+              ? 'каждый месяц'
+              : 'каждый год';
+      }
+      const unit =
+        payment.intervalUnit === 'day'
+          ? pluralRu(step, ['день', 'дня', 'дней'])
+          : payment.intervalUnit === 'week'
+            ? pluralRu(step, ['неделя', 'недели', 'недель'])
+            : payment.intervalUnit === 'month'
+              ? pluralRu(step, ['месяц', 'месяца', 'месяцев'])
+              : pluralRu(step, ['год', 'года', 'лет']);
+      return `каждые ${step} ${unit}`;
+    }
+    default:
+      return '';
+  }
 }

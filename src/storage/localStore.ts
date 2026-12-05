@@ -19,18 +19,38 @@ export interface StoredPeriod {
   end: string | null;
 }
 
+/** One-time onboarding hints already shown to the user (#9, #3). */
+export interface OnboardingFlags {
+  rangeHintShown: boolean;
+  rowEditHintShown: boolean;
+}
+
+/** Shape of the JSON export/import payload (#6). */
+export interface ExportBundle {
+  version: 1;
+  payments: Payment[];
+  paid: PaidRegistry;
+  amounts: AmountRegistry;
+  period: { start: string; end: string } | null;
+}
+
 const KEYS = {
   period: 'vesper/period/v2',
   legacyPeriodEnd: 'vesper/period-end/v1',
   paid: 'vesper/paid-occurrences/v1',
   amounts: 'vesper/occurrence-amounts/v1',
   payments: 'vesper/payments/v1',
+  demo: 'vesper/demo/v1',
+  onboarding: 'vesper/onboarding/v1',
 } as const;
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const SCHEDULE_TYPES: readonly ScheduleType[] = ['once', 'interval', 'monthly_date'];
 const INTERVAL_UNITS: readonly IntervalUnit[] = ['day', 'week', 'month', 'year'];
+
+/** Records saved before `updatedAt` existed sort as "oldest" in sync. */
+export const EPOCH_ISO = '1970-01-01T00:00:00.000Z';
 
 async function readJSON(key: string): Promise<unknown> {
   try {
@@ -131,11 +151,15 @@ export async function saveOccurrenceAmounts(registry: AmountRegistry): Promise<v
   await writeJSON(KEYS.amounts, registry);
 }
 
-function isPayment(value: unknown): value is Payment {
+/**
+ * Validates the core fields strictly and the newer fields softly (#12):
+ * records saved before `endDate`/`updatedAt` existed must keep loading.
+ */
+function normalizePayment(value: unknown): Payment | null {
   if (!isRecord(value)) {
-    return false;
+    return null;
   }
-  return (
+  const coreValid =
     typeof value.id === 'string' &&
     value.id.length > 0 &&
     typeof value.workspaceId === 'string' &&
@@ -149,8 +173,17 @@ function isPayment(value: unknown): value is Payment {
     SCHEDULE_TYPES.includes(value.scheduleType as ScheduleType) &&
     INTERVAL_UNITS.includes(value.intervalUnit as IntervalUnit) &&
     typeof value.intervalValue === 'number' &&
-    (value.dayOfMonth === null || typeof value.dayOfMonth === 'number')
-  );
+    (value.dayOfMonth === null || typeof value.dayOfMonth === 'number');
+  if (!coreValid) {
+    return null;
+  }
+
+  const candidate = value as unknown as Payment;
+  return {
+    ...candidate,
+    endDate: isISODate(value.endDate) ? value.endDate : null,
+    updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : EPOCH_ISO,
+  };
 }
 
 /**
@@ -162,9 +195,110 @@ export async function loadPayments(): Promise<Payment[] | null> {
   if (!Array.isArray(raw)) {
     return null;
   }
-  return raw.filter(isPayment);
+  const result: Payment[] = [];
+  for (const item of raw) {
+    const payment = normalizePayment(item);
+    if (payment) {
+      result.push(payment);
+    }
+  }
+  return result;
 }
 
 export async function savePayments(payments: readonly Payment[]): Promise<void> {
   await writeJSON(KEYS.payments, payments);
+}
+
+/** True while the stored list is the seeded demo workspace (#13). */
+export async function loadDemoFlag(): Promise<boolean> {
+  return (await readJSON(KEYS.demo)) === true;
+}
+
+export async function saveDemoFlag(value: boolean): Promise<void> {
+  await writeJSON(KEYS.demo, value);
+}
+
+export async function loadOnboardingFlags(): Promise<OnboardingFlags> {
+  const raw = await readJSON(KEYS.onboarding);
+  if (!isRecord(raw)) {
+    return { rangeHintShown: false, rowEditHintShown: false };
+  }
+  return {
+    rangeHintShown: raw.rangeHintShown === true,
+    rowEditHintShown: raw.rowEditHintShown === true,
+  };
+}
+
+export async function saveOnboardingFlags(flags: OnboardingFlags): Promise<void> {
+  await writeJSON(KEYS.onboarding, flags);
+}
+
+/** Wipes user data but keeps settings and onboarding flags (#6). */
+export async function clearAllData(): Promise<void> {
+  await AsyncStorage.multiRemove([
+    KEYS.payments,
+    KEYS.paid,
+    KEYS.amounts,
+    KEYS.period,
+    KEYS.legacyPeriodEnd,
+    KEYS.demo,
+  ]);
+}
+
+export async function buildExportBundle(): Promise<ExportBundle> {
+  const [payments, paid, amounts, period] = await Promise.all([
+    loadPayments(),
+    loadPaidRegistry(),
+    loadOccurrenceAmounts(),
+    loadPeriod(),
+  ]);
+  return {
+    version: 1,
+    payments: payments ?? [],
+    paid,
+    amounts,
+    period:
+      period?.start && period.end ? { start: period.start, end: period.end } : null,
+  };
+}
+
+/** Parses and validates an import payload; returns `null` when unusable. */
+export function parseImportBundle(text: string): ExportBundle | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed) || parsed.version !== 1 || !Array.isArray(parsed.payments)) {
+    return null;
+  }
+  const payments: Payment[] = [];
+  for (const item of parsed.payments) {
+    const payment = normalizePayment(item);
+    if (payment) {
+      payments.push(payment);
+    }
+  }
+  const paid: PaidRegistry = {};
+  if (isRecord(parsed.paid)) {
+    for (const [key, value] of Object.entries(parsed.paid)) {
+      if (isPaidOverride(value)) {
+        paid[key] = value;
+      }
+    }
+  }
+  const amounts: AmountRegistry = {};
+  if (isRecord(parsed.amounts)) {
+    for (const [key, value] of Object.entries(parsed.amounts)) {
+      const amount = toFiniteNumber(value);
+      if (amount !== null && amount >= 0) {
+        amounts[key] = amount;
+      }
+    }
+  }
+  const period = isRecord(parsed.period) && isISODate(parsed.period.start) && isISODate(parsed.period.end)
+    ? { start: parsed.period.start, end: parsed.period.end }
+    : null;
+  return { version: 1, payments, paid, amounts, period };
 }

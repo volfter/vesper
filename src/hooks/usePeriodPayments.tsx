@@ -1,0 +1,660 @@
+import dayjs from 'dayjs';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AppState } from 'react-native';
+
+import { DEMO_PAYMENTS, DEMO_USER_ID, DEMO_WORKSPACE_ID } from '@/data/mockData';
+import { useAuth } from '@/hooks/useAuth';
+import {
+  loadDemoFlag,
+  loadOccurrenceAmounts,
+  loadOnboardingFlags,
+  loadPaidRegistry,
+  loadPayments,
+  loadPeriod,
+  saveDemoFlag,
+  saveOccurrenceAmounts,
+  saveOnboardingFlags,
+  savePaidRegistry,
+  savePayments,
+  savePeriod,
+  type AmountRegistry,
+  type ExportBundle,
+  type OnboardingFlags,
+  type PaidOverride,
+  type PaidRegistry,
+} from '@/storage/localStore';
+import {
+  markAllPaymentsDirty,
+  markPaymentDeleted,
+  markPaymentDirty,
+  markStateDirty,
+} from '@/storage/syncStore';
+import type { Payment, PaymentFormValues } from '@/types';
+import {
+  daysBetween,
+  schedulePayments,
+  summarizeOccurrences,
+  toISODate,
+  todayISO,
+  type DateRange,
+  type OccurrenceSummary,
+  type ScheduledPayment,
+} from '@/utils/dateEngine';
+
+/** Default window: today plus two weeks. */
+export const DEFAULT_PERIOD_DAYS = 14;
+
+export interface DateMark {
+  total: number;
+  paid: number;
+  /** Unpaid occurrences due before today (#14). */
+  overdue: number;
+}
+
+export interface SavePaymentOptions {
+  /** Existing payment to update; omit to create a new one. */
+  id?: string;
+}
+
+/** Everything needed to bring a deleted payment back (#19). */
+export interface PaymentDeletionSnapshot {
+  payment: Payment;
+  paid: PaidRegistry;
+  amounts: AmountRegistry;
+}
+
+export interface PeriodState {
+  today: string;
+  range: DateRange;
+  startDate: string;
+  endDate: string;
+  /** True once the user moved the start away from today. */
+  isStartShifted: boolean;
+  /** Date picked in view mode, `null` shows the whole period. */
+  selectedDate: string | null;
+  payments: readonly Payment[];
+  /** All occurrences inside the period. */
+  rows: ScheduledPayment[];
+  /** `rows` narrowed to `selectedDate` when a day is picked. */
+  visibleRows: ScheduledPayment[];
+  summary: OccurrenceSummary;
+  /** Per-day payment marks for the calendar. */
+  marks: ReadonlyMap<string, DateMark>;
+  /** Inclusive day count of the period (#11). */
+  remainingDays: number;
+  isHydrated: boolean;
+  /** First launch: the user must choose demo vs empty start (#13). */
+  awaitingChoice: boolean;
+  /** Stored list is still the seeded demo workspace (#13). */
+  isDemoData: boolean;
+  hints: OnboardingFlags;
+  selectDate: (iso: string) => void;
+  clearSelectedDate: () => void;
+  setPeriod: (start: string, end: string) => void;
+  resetToToday: () => void;
+  togglePaid: (occurrenceId: string) => void;
+  /** Direct override write, used by undo (#19). */
+  setPaidOverride: (occurrenceId: string, override: PaidOverride | null) => void;
+  /** Confirmed sum of one occurrence, edited outside the payment form (#10). */
+  setOccurrenceAmount: (occurrenceId: string, amount: number | null) => void;
+  savePayment: (values: PaymentFormValues, options?: SavePaymentOptions) => void;
+  deletePayment: (paymentId: string) => PaymentDeletionSnapshot | null;
+  restorePayment: (snapshot: PaymentDeletionSnapshot) => void;
+  seedDemo: () => void;
+  startEmpty: () => void;
+  clearDemo: () => void;
+  markHintShown: (hint: keyof OnboardingFlags) => void;
+  /** Replace everything from an import/sync bundle and mark it for push. */
+  applyBundle: (bundle: ExportBundle) => void;
+  /** Re-read storage after an external write (sync pull). */
+  reloadFromStorage: () => Promise<void>;
+  /** Attach guest/demo records to a signed-in account (#7). */
+  attachOwner: (userId: string) => void;
+}
+
+interface DataState {
+  payments: Payment[];
+  range: DateRange;
+  paid: PaidRegistry;
+  amounts: AmountRegistry;
+  awaitingChoice: boolean;
+  isDemoData: boolean;
+}
+
+function defaultRangeEnd(today: string): string {
+  return toISODate(dayjs(today).add(DEFAULT_PERIOD_DAYS, 'day'));
+}
+
+function createPaymentId(): string {
+  return `pay_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Drops every registry entry that belongs to a deleted payment. */
+function purgeKeys<T>(registry: Record<string, T>, prefix: string): Record<string, T> {
+  let changed = false;
+  const next: Record<string, T> = {};
+  for (const [key, value] of Object.entries(registry)) {
+    if (key.startsWith(prefix)) {
+      changed = true;
+      continue;
+    }
+    next[key] = value;
+  }
+  return changed ? next : registry;
+}
+
+function clampDayOfMonth(day: number | null): number | null {
+  if (day === null) {
+    return null;
+  }
+  return Math.min(31, Math.max(1, Math.trunc(day)));
+}
+
+const DEMO_IDS = new Set(DEMO_PAYMENTS.map((payment) => payment.id));
+
+const PeriodContext = createContext<PeriodState | null>(null);
+
+/**
+ * Single source of truth for payments, period and per-occurrence overrides,
+ * shared by every screen. The schedule is always recomputed from the pure
+ * date engine; only user decisions are persisted.
+ */
+export function PaymentsProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const [today, setToday] = useState(todayISO);
+  const [data, setData] = useState<DataState>(() => ({
+    payments: [],
+    range: { start: todayISO(), end: defaultRangeEnd(todayISO()) },
+    paid: {},
+    amounts: {},
+    awaitingChoice: false,
+    isDemoData: false,
+  }));
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [isHydrated, setHydrated] = useState(false);
+  const [hints, setHints] = useState<OnboardingFlags>({
+    rangeHintShown: false,
+    rowEditHintShown: false,
+  });
+
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  const hydrate = useCallback(async () => {
+    const [storedPayments, storedPeriod, storedPaid, storedAmounts, demoFlag, storedHints] =
+      await Promise.all([
+        loadPayments(),
+        loadPeriod(),
+        loadPaidRegistry(),
+        loadOccurrenceAmounts(),
+        loadDemoFlag(),
+        loadOnboardingFlags(),
+      ]);
+
+    const start = todayISO();
+    let range: DateRange = { start, end: defaultRangeEnd(start) };
+    if (storedPeriod?.start && storedPeriod.end && storedPeriod.start <= storedPeriod.end) {
+      range = { start: storedPeriod.start, end: storedPeriod.end };
+    } else if (storedPeriod?.end) {
+      range = {
+        start,
+        end: storedPeriod.end >= start ? storedPeriod.end : defaultRangeEnd(start),
+      };
+    }
+
+    // One batched write: no intermediate frame with default or demo data (#17).
+    setData({
+      payments: storedPayments ?? [],
+      range,
+      paid: storedPaid,
+      amounts: storedAmounts,
+      awaitingChoice: storedPayments === null,
+      isDemoData: demoFlag,
+    });
+    setHints(storedHints);
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [storedPayments, storedPeriod, storedPaid, storedAmounts, demoFlag, storedHints] =
+        await Promise.all([
+          loadPayments(),
+          loadPeriod(),
+          loadPaidRegistry(),
+          loadOccurrenceAmounts(),
+          loadDemoFlag(),
+          loadOnboardingFlags(),
+        ]);
+      if (cancelled) {
+        return;
+      }
+
+      const start = todayISO();
+      let range: DateRange = { start, end: defaultRangeEnd(start) };
+      if (storedPeriod?.start && storedPeriod.end && storedPeriod.start <= storedPeriod.end) {
+        range = { start: storedPeriod.start, end: storedPeriod.end };
+      } else if (storedPeriod?.end) {
+        range = {
+          start,
+          end: storedPeriod.end >= start ? storedPeriod.end : defaultRangeEnd(start),
+        };
+      }
+
+      setData({
+        payments: storedPayments ?? [],
+        range,
+        paid: storedPaid,
+        amounts: storedAmounts,
+        awaitingChoice: storedPayments === null,
+        isDemoData: demoFlag,
+      });
+      setHints(storedHints);
+      setToday(start);
+      setHydrated(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // "Today" must follow the calendar across midnight and app resumes (#17).
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        setToday((current) => {
+          const next = todayISO();
+          return current === next ? current : next;
+        });
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (isHydrated && !data.awaitingChoice) {
+      void savePayments(data.payments);
+    }
+  }, [data.payments, data.awaitingChoice, isHydrated]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      void savePeriod(data.range);
+    }
+  }, [data.range, isHydrated]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      void savePaidRegistry(data.paid);
+    }
+  }, [data.paid, isHydrated]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      void saveOccurrenceAmounts(data.amounts);
+    }
+  }, [data.amounts, isHydrated]);
+
+  const selectDate = useCallback((iso: string) => {
+    setSelectedDate((current) => (current === iso ? null : iso));
+  }, []);
+
+  const clearSelectedDate = useCallback(() => setSelectedDate(null), []);
+
+  const setPeriod = useCallback((start: string, end: string) => {
+    void markStateDirty();
+    setData((current) => {
+      const next: DateRange = start <= end ? { start, end } : { start: end, end: start };
+      if (next.start === current.range.start && next.end === current.range.end) {
+        return current;
+      }
+      return { ...current, range: next };
+    });
+  }, []);
+
+  const resetToToday = useCallback(() => {
+    void markStateDirty();
+    setData((current) => {
+      const start = todayISO();
+      const end =
+        current.range.end >= start ? current.range.end : defaultRangeEnd(start);
+      if (current.range.start === start && current.range.end === end) {
+        return current;
+      }
+      return { ...current, range: { start, end } };
+    });
+  }, []);
+
+  const setPaidOverride = useCallback((occurrenceId: string, override: PaidOverride | null) => {
+    void markStateDirty();
+    setData((current) => {
+      const paid: PaidRegistry = { ...current.paid };
+      if (override === null) {
+        delete paid[occurrenceId];
+      } else {
+        paid[occurrenceId] = override;
+      }
+      return { ...current, paid };
+    });
+  }, []);
+
+  const togglePaid = useCallback((occurrenceId: string) => {
+    void markStateDirty();
+    setData((current) => {
+      const paid: PaidRegistry = { ...current.paid };
+      if (paid[occurrenceId]?.isPaid) {
+        delete paid[occurrenceId];
+      } else {
+        paid[occurrenceId] = { isPaid: true, paidAt: new Date().toISOString() };
+      }
+      return { ...current, paid };
+    });
+  }, []);
+
+  const setOccurrenceAmount = useCallback((occurrenceId: string, amount: number | null) => {
+    void markStateDirty();
+    setData((current) => {
+      const amounts: AmountRegistry = { ...current.amounts };
+      if (amount === null) {
+        delete amounts[occurrenceId];
+      } else {
+        amounts[occurrenceId] = amount;
+      }
+      return { ...current, amounts };
+    });
+  }, []);
+
+  const savePayment = useCallback(
+    (values: PaymentFormValues, options: SavePaymentOptions = {}) => {
+      const id = options.id ?? createPaymentId();
+      const existing = dataRef.current.payments.find((payment) => payment.id === id);
+      const next: Payment = {
+        id,
+        workspaceId: existing?.workspaceId ?? (user ? `ws_${user.id}` : DEMO_WORKSPACE_ID),
+        userId: existing?.userId ?? user?.id ?? DEMO_USER_ID,
+        title: values.title.trim(),
+        amount: values.amount,
+        variance: values.variance,
+        isApproximate: values.isApproximate,
+        scheduleType: values.scheduleType,
+        intervalValue:
+          values.scheduleType === 'interval'
+            ? Math.max(1, Math.trunc(values.intervalValue) || 1)
+            : 1,
+        intervalUnit: values.scheduleType === 'interval' ? values.intervalUnit : 'month',
+        dayOfMonth:
+          values.scheduleType === 'monthly_date' ? clampDayOfMonth(values.dayOfMonth) : null,
+        startDate: values.startDate,
+        endDate: values.scheduleType === 'once' ? null : values.endDate,
+        // Pause survives editing (#12): the form owns the switch.
+        isActive: values.isActive,
+        updatedAt: new Date().toISOString(),
+      };
+
+      void markPaymentDirty(id);
+      setData((current) => {
+        const index = current.payments.findIndex((payment) => payment.id === id);
+        if (index === -1) {
+          return { ...current, payments: [...current.payments, next] };
+        }
+        const copy = current.payments.slice();
+        copy[index] = next;
+        return { ...current, payments: copy };
+      });
+    },
+    [user],
+  );
+
+  const deletePayment = useCallback((paymentId: string): PaymentDeletionSnapshot | null => {
+    const current = dataRef.current;
+    const payment = current.payments.find((item) => item.id === paymentId);
+    if (!payment) {
+      return null;
+    }
+    const prefix = `${paymentId}@`;
+    const snapshot: PaymentDeletionSnapshot = {
+      payment,
+      paid: Object.fromEntries(
+        Object.entries(current.paid).filter(([key]) => key.startsWith(prefix)),
+      ),
+      amounts: Object.fromEntries(
+        Object.entries(current.amounts).filter(([key]) => key.startsWith(prefix)),
+      ),
+    };
+
+    void markPaymentDeleted(paymentId);
+    void markStateDirty();
+    setData((state) => ({
+      ...state,
+      payments: state.payments.filter((item) => item.id !== paymentId),
+      paid: purgeKeys(state.paid, prefix),
+      amounts: purgeKeys(state.amounts, prefix),
+    }));
+    return snapshot;
+  }, []);
+
+  const restorePayment = useCallback((snapshot: PaymentDeletionSnapshot) => {
+    void markPaymentDirty(snapshot.payment.id);
+    void markStateDirty();
+    setData((current) => ({
+      ...current,
+      payments: current.payments.some((item) => item.id === snapshot.payment.id)
+        ? current.payments
+        : [...current.payments, snapshot.payment],
+      paid: { ...current.paid, ...snapshot.paid },
+      amounts: { ...current.amounts, ...snapshot.amounts },
+    }));
+  }, []);
+
+  const seedDemo = useCallback(() => {
+    void saveDemoFlag(true);
+    void markAllPaymentsDirty(DEMO_PAYMENTS.map((payment) => payment.id));
+    setData((current) => ({
+      ...current,
+      payments: [...DEMO_PAYMENTS],
+      awaitingChoice: false,
+      isDemoData: true,
+    }));
+  }, []);
+
+  const startEmpty = useCallback(() => {
+    void saveDemoFlag(false);
+    setData((current) => ({
+      ...current,
+      payments: [],
+      awaitingChoice: false,
+      isDemoData: false,
+    }));
+  }, []);
+
+  const clearDemo = useCallback(() => {
+    void saveDemoFlag(false);
+    for (const id of DEMO_IDS) {
+      void markPaymentDeleted(id);
+    }
+    void markStateDirty();
+    setData((current) => {
+      let paid = current.paid;
+      let amounts = current.amounts;
+      for (const id of DEMO_IDS) {
+        paid = purgeKeys(paid, `${id}@`);
+        amounts = purgeKeys(amounts, `${id}@`);
+      }
+      return {
+        ...current,
+        payments: current.payments.filter((payment) => !DEMO_IDS.has(payment.id)),
+        paid,
+        amounts,
+        isDemoData: false,
+      };
+    });
+  }, []);
+
+  const markHintShown = useCallback((hint: keyof OnboardingFlags) => {
+    setHints((current) => {
+      if (current[hint]) {
+        return current;
+      }
+      const next = { ...current, [hint]: true };
+      void saveOnboardingFlags(next);
+      return next;
+    });
+  }, []);
+
+  const applyBundle = useCallback((bundle: ExportBundle) => {
+    void markAllPaymentsDirty(bundle.payments.map((payment) => payment.id));
+    setData((current) => ({
+      ...current,
+      payments: bundle.payments,
+      paid: bundle.paid,
+      amounts: bundle.amounts,
+      range: bundle.period ?? current.range,
+      awaitingChoice: false,
+      isDemoData: false,
+    }));
+  }, []);
+
+  const reloadFromStorage = useCallback(async () => {
+    await hydrate();
+  }, [hydrate]);
+
+  const attachOwner = useCallback((userId: string) => {
+    setData((current) => {
+      const payments = current.payments.map((payment) => ({
+        ...payment,
+        userId,
+        workspaceId: `ws_${userId}`,
+        updatedAt: new Date().toISOString(),
+      }));
+      void markAllPaymentsDirty(payments.map((payment) => payment.id));
+      return { ...current, payments, isDemoData: false };
+    });
+    void saveDemoFlag(false);
+  }, []);
+
+  const rows = useMemo(() => {
+    return schedulePayments(data.payments, data.range).map(({ payment, occurrence }) => {
+      const paidOverride = data.paid[occurrence.id];
+      const confirmedAmount = data.amounts[occurrence.id];
+      const nextOccurrence =
+        paidOverride || confirmedAmount !== undefined
+          ? {
+              ...occurrence,
+              isPaid: paidOverride?.isPaid ?? occurrence.isPaid,
+              paidAt: paidOverride?.paidAt ?? occurrence.paidAt,
+              actualAmount: confirmedAmount ?? occurrence.actualAmount,
+            }
+          : occurrence;
+      return { payment, occurrence: nextOccurrence };
+    });
+  }, [data.payments, data.range, data.paid, data.amounts]);
+
+  const visibleRows = useMemo(() => {
+    if (selectedDate === null) {
+      return rows;
+    }
+    return rows.filter((row) => row.occurrence.dueDate === selectedDate);
+  }, [rows, selectedDate]);
+
+  const summary = useMemo(() => summarizeOccurrences(rows, today), [rows, today]);
+
+  const marks = useMemo(() => {
+    const result = new Map<string, DateMark>();
+    for (const { occurrence } of rows) {
+      const current = result.get(occurrence.dueDate) ?? { total: 0, paid: 0, overdue: 0 };
+      result.set(occurrence.dueDate, {
+        total: current.total + 1,
+        paid: current.paid + (occurrence.isPaid ? 1 : 0),
+        overdue:
+          current.overdue + (!occurrence.isPaid && occurrence.dueDate < today ? 1 : 0),
+      });
+    }
+    return result;
+  }, [rows, today]);
+
+  const value = useMemo<PeriodState>(
+    () => ({
+      today,
+      range: data.range,
+      startDate: data.range.start,
+      endDate: data.range.end,
+      isStartShifted: data.range.start !== today,
+      selectedDate,
+      payments: data.payments,
+      rows,
+      visibleRows,
+      summary,
+      marks,
+      remainingDays: Math.max(1, daysBetween(data.range.start, data.range.end) + 1),
+      isHydrated,
+      awaitingChoice: data.awaitingChoice,
+      isDemoData: data.isDemoData,
+      hints,
+      selectDate,
+      clearSelectedDate,
+      setPeriod,
+      resetToToday,
+      togglePaid,
+      setPaidOverride,
+      setOccurrenceAmount,
+      savePayment,
+      deletePayment,
+      restorePayment,
+      seedDemo,
+      startEmpty,
+      clearDemo,
+      markHintShown,
+      applyBundle,
+      reloadFromStorage,
+      attachOwner,
+    }),
+    [
+      today,
+      data,
+      selectedDate,
+      rows,
+      visibleRows,
+      summary,
+      marks,
+      isHydrated,
+      hints,
+      selectDate,
+      clearSelectedDate,
+      setPeriod,
+      resetToToday,
+      togglePaid,
+      setPaidOverride,
+      setOccurrenceAmount,
+      savePayment,
+      deletePayment,
+      restorePayment,
+      seedDemo,
+      startEmpty,
+      clearDemo,
+      markHintShown,
+      applyBundle,
+      reloadFromStorage,
+      attachOwner,
+    ],
+  );
+
+  return <PeriodContext.Provider value={value}>{children}</PeriodContext.Provider>;
+}
+
+export function usePeriodPayments(): PeriodState {
+  const context = useContext(PeriodContext);
+  if (!context) {
+    throw new Error('usePeriodPayments must be used inside PaymentsProvider');
+  }
+  return context;
+}

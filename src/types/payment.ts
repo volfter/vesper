@@ -31,8 +31,12 @@ export interface Payment {
   dayOfMonth: number | null;
   /** ISO date (YYYY-MM-DD). First possible occurrence, used as schedule anchor. */
   startDate: string;
+  /** ISO date (YYYY-MM-DD). No occurrences are generated after it; `null` = open-ended (#12). */
+  endDate: string | null;
   /** Paused payments produce no occurrences. */
   isActive: boolean;
+  /** ISO datetime of the last edit — last-write-wins marker for sync (#7). */
+  updatedAt: string;
 }
 
 /**
@@ -51,6 +55,8 @@ export interface PaymentFormValues {
   intervalValue: number;
   intervalUnit: IntervalUnit;
   startDate: string;
-  /** Confirmed sum for the occurrence being edited, `null` to clear it. */
-  actualAmount: number | null;
+  /** Optional stop date for recurring schedules (#12). */
+  endDate: string | null;
+  /** Pause switch state; editing a paused payment keeps it paused (#12). */
+  isActive: boolean;
 }

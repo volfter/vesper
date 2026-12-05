@@ -47,6 +47,10 @@ export interface OccurrenceSummary {
   hasVariances: boolean;
   /** Titles of unpaid payments without an amount ("+ коммуналка"). */
   unpricedTitles: string[];
+  /** Unpaid occurrences due before `today` (#14). */
+  overdueCount: number;
+  /** Sum of overdue occurrences with a known amount (#14). */
+  overdueTotal: number;
 }
 
 export function toDay(value: string | number | Date | Dayjs): Dayjs {
@@ -211,7 +215,14 @@ export function scheduleDueDates(payment: Payment, range: DateRange): Dayjs[] {
   }
 
   const from = toDay(range.start);
-  const to = toDay(range.end);
+  let to = toDay(range.end);
+  // "До даты" stops the schedule without deleting payment history (#12).
+  if (payment.endDate !== null) {
+    const stop = toDay(payment.endDate);
+    if (stop.isBefore(to, 'day')) {
+      to = stop;
+    }
+  }
   if (to.isBefore(from, 'day')) {
     return [];
   }
@@ -286,12 +297,17 @@ export function schedulePayments(
   return result;
 }
 
-export function summarizeOccurrences(rows: readonly ScheduledPayment[]): OccurrenceSummary {
+export function summarizeOccurrences(
+  rows: readonly ScheduledPayment[],
+  today: string,
+): OccurrenceSummary {
   let paidCount = 0;
   let knownRemaining = 0;
   let remainingMin = 0;
   let remainingMax = 0;
   let knownPaid = 0;
+  let overdueCount = 0;
+  let overdueTotal = 0;
   let hasApproximateAmounts = false;
   let hasVariances = false;
   const unpriced = new Set<string>();
@@ -305,6 +321,13 @@ export function summarizeOccurrences(rows: readonly ScheduledPayment[]): Occurre
         knownPaid += amount;
       }
       continue;
+    }
+
+    if (occurrence.dueDate < today) {
+      overdueCount += 1;
+      if (amount !== null) {
+        overdueTotal += amount;
+      }
     }
 
     if (amount === null) {
@@ -335,7 +358,43 @@ export function summarizeOccurrences(rows: readonly ScheduledPayment[]): Occurre
     hasApproximateAmounts,
     hasVariances,
     unpricedTitles: [...unpriced],
+    overdueCount,
+    overdueTotal,
   };
+}
+
+/**
+ * Next due date at or after `from`, looking a year ahead.
+ * Paused payments are inspected too so "Все платежи" can show their schedule (#16).
+ */
+export function nextDueDate(payment: Payment, from: ISODate): ISODate | null {
+  const range: DateRange = { start: from, end: shiftISODate(from, 366) };
+  const dates = scheduleDueDates({ ...payment, isActive: true }, range);
+  const first = dates[0];
+  return first ? toISODate(first) : null;
+}
+
+/**
+ * Rough monthly load of a payment definition for the "Все платежи" header.
+ * `null` for unpriced payments; one-off payments contribute nothing recurring.
+ */
+export function monthlyEquivalent(payment: Payment): number | null {
+  if (payment.amount === null || !payment.isActive || payment.scheduleType === 'once') {
+    return null;
+  }
+  const step = Math.max(1, payment.intervalValue);
+  switch (payment.scheduleType === 'monthly_date' ? 'month' : payment.intervalUnit) {
+    case 'day':
+      return (payment.amount * 30) / step;
+    case 'week':
+      return (payment.amount * 52) / 12 / step;
+    case 'month':
+      return payment.amount / step;
+    case 'year':
+      return payment.amount / 12 / step;
+    default:
+      return null;
+  }
 }
 
 /**
