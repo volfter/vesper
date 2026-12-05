@@ -1,26 +1,19 @@
 import dayjs, { type Dayjs } from 'dayjs';
-import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { DateMark } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
-import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import { radius, spacing } from '@/theme';
+import { useThemedStyles } from '@/theme/ThemeProvider';
 import { buildMonthWeeks, type CalendarDay } from '@/utils/calendar';
 import type { DateRange } from '@/utils/dateEngine';
-import {
-  formatDayMonth,
-  formatMonthTitle,
-  pluralRu,
-  WEEKDAYS_SHORT,
-} from '@/utils/format';
+import { formatDayMonth, pluralRu, WEEKDAYS_SHORT } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
-import { GlassCard } from './GlassCard';
-
 interface PeriodCalendarProps {
+  /** Day the week strip is showing; the grid opens on its month. */
+  anchor: string;
   today: string;
   range: DateRange;
   marks: ReadonlyMap<string, DateMark>;
@@ -50,29 +43,21 @@ function dayAccessibilityLabel(iso: string, mark: DateMark | undefined): string 
 }
 
 /**
- * View-only month grid (#11): a tap picks a day for the list filter.
- * Period bounds are edited in `PeriodSheet`, so the editing chrome, drag
- * handles and the legend are gone (#1). Paid days read green, overdue red.
+ * The month grid the day row unfolds into: no second title and no month
+ * arrows — the strip above already names the month and owns navigation.
+ * Paid days read green, overdue red, the start of the period cyan.
  */
 export function PeriodCalendar({
+  anchor,
   today,
   range,
   marks,
   selectedDate,
   onSelectDate,
 }: PeriodCalendarProps) {
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [monthOverride, setMonthOverride] = useState<Dayjs | null>(null);
 
-  const startMonth = useMemo(() => toMonth(range.start), [range.start]);
-  const visibleMonth = monthOverride ?? startMonth;
-  const weeks = useMemo(() => buildMonthWeeks(visibleMonth), [visibleMonth]);
-
-  const goToMonth = (delta: number) => {
-    hapticSelection();
-    setMonthOverride(visibleMonth.add(delta, 'month'));
-  };
+  const weeks = useMemo(() => buildMonthWeeks(toMonth(anchor)), [anchor]);
 
   const handleDayPress = (iso: string) => {
     hapticSelection();
@@ -102,14 +87,9 @@ export function PeriodCalendar({
         {inRange ? <View style={styles.band} /> : null}
 
         {isEnd ? (
-          <LinearGradient
-            colors={theme.gradients.accent}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.day, styles.endCapsule, isSelected && styles.selectedRing]}
-          >
-            <Text style={styles.dayTextOnAccent}>{cell.day}</Text>
-          </LinearGradient>
+          <View style={[styles.day, styles.endCapsule, isSelected && styles.selectedRing]}>
+            <Text style={styles.dayTextEnd}>{cell.day}</Text>
+          </View>
         ) : (
           <View
             style={[
@@ -125,6 +105,7 @@ export function PeriodCalendar({
               style={[
                 styles.dayText,
                 inRange && styles.dayTextActive,
+                isToday && styles.dayTextToday,
                 isStart && styles.dayTextStart,
                 isFullyPaid && styles.dayTextPaid,
                 isOverdue && styles.dayTextOverdue,
@@ -144,44 +125,7 @@ export function PeriodCalendar({
   };
 
   return (
-    <GlassCard cornerRadius={radius.xl} contentStyle={styles.content}>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text style={styles.overline}>ПЕРИОД</Text>
-          <Pressable
-            onPress={() => {
-              hapticSelection();
-              setMonthOverride(null);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Вернуться к месяцу начала периода"
-            style={styles.monthPress}
-          >
-            <Text style={styles.monthTitle}>
-              {formatMonthTitle(visibleMonth.format('YYYY-MM-DD'))}
-            </Text>
-          </Pressable>
-        </View>
-        <View style={styles.navGroup}>
-          <Pressable
-            onPress={() => goToMonth(-1)}
-            accessibilityRole="button"
-            accessibilityLabel="Предыдущий месяц"
-            style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-          >
-            <ChevronLeft size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />
-          </Pressable>
-          <Pressable
-            onPress={() => goToMonth(1)}
-            accessibilityRole="button"
-            accessibilityLabel="Следующий месяц"
-            style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-          >
-            <ChevronRight size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />
-          </Pressable>
-        </View>
-      </View>
-
+    <View>
       <View style={styles.weekdays}>
         {WEEKDAYS_SHORT.map((label) => (
           <Text key={label} style={styles.weekdayLabel}>
@@ -203,56 +147,12 @@ export function PeriodCalendar({
           </View>
         ))}
       </View>
-    </GlassCard>
+    </View>
   );
 }
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    content: {
-      padding: spacing.lg,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
-      marginBottom: spacing.xs,
-    },
-    headerText: {
-      flex: 1,
-    },
-    overline: {
-      ...typography.overline,
-      fontSize: 10.5,
-      letterSpacing: 1.2,
-      color: theme.colors.textMuted,
-    },
-    monthPress: {
-      minHeight: MIN_TOUCH,
-      justifyContent: 'center',
-    },
-    monthTitle: {
-      ...typography.headline,
-      color: theme.colors.textPrimary,
-    },
-    navGroup: {
-      flexDirection: 'row',
-      gap: spacing.xs,
-    },
-    navButton: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.glass,
-    },
-    pressed: {
-      opacity: 0.65,
-    },
     weekdays: {
       flexDirection: 'row',
       marginBottom: spacing.xxs,
@@ -299,26 +199,28 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.accent,
     },
     dayToday: {
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorderStrong,
+      borderWidth: 1.5,
+      borderColor: theme.colors.accent,
     },
     dayPaid: {
       backgroundColor: theme.colors.paidSoft,
     },
     daySelected: {
-      borderWidth: 2,
-      borderColor: theme.colors.accent,
-      backgroundColor: theme.colors.accentSoft,
+      borderWidth: 1.5,
+      borderColor: theme.colors.outline,
+      backgroundColor: theme.colors.glass,
     },
     dayPast: {
       opacity: 0.5,
     },
     endCapsule: {
-      ...theme.shadows.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorderStrong,
+      backgroundColor: theme.colors.glassStrong,
     },
     selectedRing: {
       borderWidth: 2,
-      borderColor: theme.colors.textPrimary,
+      borderColor: theme.colors.outline,
     },
     dayText: {
       fontSize: 14,
@@ -327,6 +229,10 @@ const createStyles = (theme: Theme) =>
     },
     dayTextActive: {
       color: theme.colors.textPrimary,
+    },
+    dayTextToday: {
+      color: theme.isDark ? '#FFFFFF' : theme.colors.accent,
+      fontWeight: '800',
     },
     dayTextStart: {
       color: theme.colors.accent,
@@ -341,14 +247,14 @@ const createStyles = (theme: Theme) =>
       fontWeight: '800',
     },
     dayTextSelected: {
-      color: theme.colors.accent,
+      color: theme.colors.textPrimary,
       fontWeight: '800',
     },
-    dayTextOnAccent: {
+    dayTextEnd: {
       fontSize: 14,
       fontWeight: '800',
-      color: theme.colors.textOnAccent,
       letterSpacing: -0.2,
+      color: theme.colors.textPrimary,
     },
     dot: {
       position: 'absolute',

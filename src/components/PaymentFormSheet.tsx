@@ -25,6 +25,7 @@ import type {
   PaymentFormValues,
   ScheduleType,
 } from '@/types';
+import { CATEGORY_PRESETS } from '@/utils/categories';
 import { confirmAction } from '@/utils/confirm';
 import { formatAmountLabel, parseAmountInput } from '@/utils/format';
 import { hapticImpactLight, hapticWarning } from '@/utils/haptics';
@@ -58,6 +59,10 @@ interface PaymentFormSheetProps {
   initialPayment: Payment | null;
   /** Pre-selected date for new payments (picked day or today). */
   defaultDate: string;
+  /** Starting schedule for new payments; the FAB's long press sends `recurring`. */
+  initialRepeat?: RepeatMode;
+  /** Categories offered in the chip row (presets plus already used ones). */
+  categories?: readonly string[];
   onClose: () => void;
   onSubmit: (values: PaymentFormValues) => void;
   /** Only present when an existing payment is being edited. */
@@ -100,6 +105,8 @@ function initialStep(payment: Payment | null): number {
 export function PaymentFormSheet({
   initialPayment,
   defaultDate,
+  initialRepeat = 'once',
+  categories = CATEGORY_PRESETS,
   onClose,
   onSubmit,
   onDelete,
@@ -110,6 +117,7 @@ export function PaymentFormSheet({
   const isEditing = initialPayment !== null;
 
   const [title, setTitle] = useState(initialPayment?.title ?? '');
+  const [category, setCategory] = useState<string | null>(initialPayment?.category ?? null);
   const [amountText, setAmountText] = useState(() =>
     initialPayment?.amount !== null && initialPayment?.amount !== undefined
       ? String(initialPayment.amount)
@@ -120,7 +128,11 @@ export function PaymentFormSheet({
   );
   const [isApproximate, setApproximate] = useState(initialPayment?.isApproximate ?? false);
   const [repeat, setRepeat] = useState<RepeatMode>(
-    initialPayment === null || initialPayment.scheduleType === 'once' ? 'once' : 'recurring',
+    initialPayment === null
+      ? initialRepeat
+      : initialPayment.scheduleType === 'once'
+        ? 'once'
+        : 'recurring',
   );
   const [unit, setUnit] = useState<RepeatUnit>(() => initialUnit(initialPayment));
   const [showAllUnits, setShowAllUnits] = useState(() => {
@@ -171,6 +183,7 @@ export function PaymentFormSheet({
     const start = repeat === 'once' ? onceDate : startDate;
     return {
       title: trimmedTitle,
+      category: category ?? undefined,
       amount: amountValue,
       variance: amountValue === null ? null : varianceValue,
       isApproximate: amountValue !== null && isApproximate,
@@ -256,6 +269,11 @@ export function PaymentFormSheet({
     ? UNIT_OPTIONS
     : UNIT_OPTIONS.filter((option) => option.value === 'month' || option.value === 'week');
 
+  const categoryOptions: readonly SegmentOption<string>[] = [
+    { value: '', label: 'Без категории' },
+    ...categories.map((item) => ({ value: item, label: item })),
+  ];
+
   return (
     <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={requestClose}>
       <View style={styles.overlay}>
@@ -323,6 +341,22 @@ export function PaymentFormSheet({
                   style={[styles.input, errors.title ? styles.inputError : null]}
                 />
                 {errors.title ? <Text style={styles.error}>{errors.title}</Text> : null}
+              </View>
+
+              <View style={styles.section}>
+                <Text style={styles.fieldLabel}>Категория</Text>
+                <ChoiceChips
+                  options={categoryOptions}
+                  value={category ?? ''}
+                  onChange={(value) => {
+                    setCategory(value === '' ? null : value);
+                    setDirtyNow(true);
+                  }}
+                />
+                <Text style={styles.hint}>
+                  Категория становится вкладкой ленты. Без категории платёж виден во вкладке
+                  «Платежи».
+                </Text>
               </View>
 
               <View style={styles.section}>

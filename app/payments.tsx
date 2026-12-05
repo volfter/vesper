@@ -27,6 +27,7 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment } from '@/types';
+import { categoryChoices } from '@/utils/categories';
 import {
   monthlyEquivalent,
   nextDueDate,
@@ -58,6 +59,8 @@ export default function AllPaymentsScreen() {
   const [editor, setEditor] = useState<Payment | null>(null);
   const [isCreating, setCreating] = useState(false);
   const [deleted, setDeleted] = useState<PaymentDeletionSnapshot | null>(null);
+
+  const editorCategories = useMemo(() => categoryChoices(payments), [payments]);
 
   const entries = useMemo<DefinitionEntry[]>(
     () =>
@@ -272,6 +275,7 @@ export default function AllPaymentsScreen() {
       {editor || isCreating ? (
         <PaymentFormSheet
           initialPayment={editor}
+          categories={editorCategories}
           defaultDate={today}
           onClose={() => {
             setEditor(null);

@@ -1,5 +1,5 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { Info, LayoutGrid, Plus, Receipt, X } from 'lucide-react-native';
+import { Info, Receipt, X } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
@@ -7,9 +7,9 @@ import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentOccurrence } from '@/types';
 import type { ScheduledPayment } from '@/utils/dateEngine';
+import { sortFeedRows } from '@/utils/feed';
 import { formatDayMonth } from '@/utils/format';
 
-import { GlassCard } from './GlassCard';
 import { PaymentRow } from './PaymentRow';
 
 interface PaymentsPanelProps {
@@ -23,16 +23,16 @@ interface PaymentsPanelProps {
   onToggle: (occurrenceId: string) => void;
   onEdit: (payment: Payment, occurrence: PaymentOccurrence) => void;
   onEditAmount: (payment: Payment, occurrence: PaymentOccurrence) => void;
-  onAdd: () => void;
   onClearSelection: () => void;
   onOpenAllPayments: () => void;
   onClearDemo: () => void;
 }
 
 /**
- * Period list. The add button is a real finger target (#5), the day filter is
- * an explicit chip with "×" (#1), demo data carries a one-tap banner (#13)
- * and "Все" opens the full definition list (#16).
+ * Feed of the period: narrow matte graphite strips, open charges on top with
+ * a slim accent bar, paid ones below on a muted emerald plate. Sorting lives
+ * in `sortFeedRows` so the screen only decides which rows belong to the
+ * active tab.
  */
 export function PaymentsPanel({
   rows,
@@ -42,7 +42,6 @@ export function PaymentsPanel({
   onToggle,
   onEdit,
   onEditAmount,
-  onAdd,
   onClearSelection,
   onOpenAllPayments,
   onClearDemo,
@@ -50,11 +49,13 @@ export function PaymentsPanel({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
+  const sorted = useMemo(() => sortFeedRows(rows), [rows]);
+
   return (
     <View style={styles.root}>
       {isDemoData ? (
         <View style={styles.demoBanner}>
-          <Info size={14} color={theme.colors.warning} strokeWidth={2.4} />
+          <Info size={13} color={theme.colors.warning} strokeWidth={2.4} />
           <Text style={styles.demoText}>Это примеры данных</Text>
           <Pressable
             onPress={onClearDemo}
@@ -67,23 +68,24 @@ export function PaymentsPanel({
         </View>
       ) : null}
 
-      <View style={styles.sectionHeader}>
+      <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.overline} numberOfLines={1}>
-            ПЛАТЕЖИ ПЕРИОДА
+            {selectedDate ? 'ДЕНЬ' : 'ПЛАТЕЖИ ПЕРИОДА'}
           </Text>
           {selectedDate ? (
             <Pressable
               onPress={onClearSelection}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={`Показать весь период, сейчас выбран день ${formatDayMonth(selectedDate)}`}
+              accessibilityLabel={`Показать весь период, сейчас выбран день ${formatDayMonth(
+                selectedDate,
+              )}`}
               style={({ pressed }) => [styles.filterChip, pressed && styles.pressed]}
             >
-              <LayoutGrid size={12} color={theme.colors.accent} strokeWidth={2.4} />
               <Text style={styles.filterChipText}>{formatDayMonth(selectedDate)}</Text>
               <View style={styles.filterClose}>
-                <X size={11} color={theme.colors.accent} strokeWidth={3} />
+                <X size={10} color={theme.colors.accent} strokeWidth={3} />
               </View>
             </Pressable>
           ) : null}
@@ -101,56 +103,40 @@ export function PaymentsPanel({
           >
             <Text style={styles.allButtonText}>Все</Text>
           </Pressable>
-          <Pressable
-            onPress={onAdd}
-            accessibilityRole="button"
-            accessibilityLabel="Добавить платёж"
-            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
-          >
-            <LinearGradient
-              colors={theme.gradients.accent}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="none"
-            />
-            <View style={styles.addIcon} pointerEvents="none">
-              <Plus size={22} color={theme.colors.textOnAccent} strokeWidth={2.8} />
-            </View>
-          </Pressable>
         </View>
       </View>
 
-      <GlassCard contentStyle={styles.card}>
-        {rows.length === 0 ? (
-          <View style={styles.empty}>
-            <View style={styles.emptyIcon}>
-              <Receipt size={18} color={theme.colors.textMuted} strokeWidth={2} />
-            </View>
+      {sorted.length === 0 ? (
+        <View style={styles.empty}>
+          <View style={styles.emptyIcon}>
+            <Receipt size={16} color={theme.colors.textMuted} strokeWidth={2} />
+          </View>
+          <View style={styles.emptyText}>
             <Text style={styles.emptyTitle}>
               {selectedDate ? 'На эту дату платежей нет' : 'На этот период платежей нет'}
             </Text>
-            <Text style={styles.emptyText}>
+            <Text style={styles.emptyHint}>
               {selectedDate
-                ? 'Нажмите на чип с датой, чтобы вернуться ко всему периоду'
-                : 'Добавьте платёж кнопкой «+» в правом верхнем углу списка'}
+                ? 'Нажмите на дату ещё раз, чтобы вернуться ко всему периоду'
+                : 'Добавьте платёж кнопкой «+» в правом нижнем углу'}
             </Text>
           </View>
-        ) : (
-          rows.map((row, index) => (
+        </View>
+      ) : (
+        <View style={styles.list}>
+          {sorted.map((row) => (
             <PaymentRow
               key={row.occurrence.id}
               payment={row.payment}
               occurrence={row.occurrence}
               today={today}
-              isLast={index === rows.length - 1}
               onToggle={onToggle}
               onEdit={onEdit}
               onEditAmount={onEditAmount}
             />
-          ))
-        )}
-      </GlassCard>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -188,7 +174,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '800',
       color: theme.colors.warning,
     },
-    sectionHeader: {
+    header: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -212,7 +198,8 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      minHeight: 28,
+      minHeight: 26,
+      marginBottom: spacing.sm,
       paddingLeft: spacing.xs,
       paddingRight: 4,
       borderRadius: radius.pill,
@@ -227,9 +214,9 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.2,
     },
     filterClose: {
-      width: 20,
-      height: 20,
-      borderRadius: 10,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.colors.inputFill,
@@ -255,10 +242,9 @@ const createStyles = (theme: Theme) =>
     },
     allButton: {
       minHeight: MIN_TOUCH,
-      minWidth: MIN_TOUCH,
       justifyContent: 'center',
       alignItems: 'center',
-      paddingHorizontal: spacing.xxs,
+      paddingHorizontal: spacing.xs,
       borderRadius: radius.pill,
     },
     allButtonText: {
@@ -266,56 +252,43 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
       color: theme.colors.accent,
     },
-    addButton: {
-      width: 48,
-      height: 48,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      overflow: 'hidden',
-      backgroundColor: theme.colors.accentSoft,
-      borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
-    },
-    addIcon: {
-      // The gradient is an absolutely positioned sibling; lifting the icon keeps
-      // it above that layer on both native and web.
-      zIndex: 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    pressed: {
-      opacity: 0.7,
-    },
-    card: {
-      paddingVertical: spacing.xxs,
+    list: {
+      gap: spacing.xs,
     },
     empty: {
+      flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xxs,
-      paddingVertical: spacing.xxl,
-      paddingHorizontal: spacing.lg,
-    },
-    emptyIcon: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.colors.glass,
+      gap: spacing.sm,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.md,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
-      marginBottom: spacing.xs,
+      backgroundColor: theme.colors.glass,
     },
-    emptyTitle: {
-      ...typography.headline,
-      fontSize: 15,
-      color: theme.colors.textSecondary,
-      textAlign: 'center',
+    emptyIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.colors.inputFill,
     },
     emptyText: {
-      ...typography.caption,
+      flex: 1,
+      gap: 2,
+    },
+    emptyTitle: {
+      ...typography.label,
+      fontSize: 13,
       color: theme.colors.textSecondary,
-      textAlign: 'center',
+    },
+    emptyHint: {
+      ...typography.caption,
+      fontSize: 11.5,
+      color: theme.colors.textMuted,
+    },
+    pressed: {
+      opacity: 0.65,
     },
   });

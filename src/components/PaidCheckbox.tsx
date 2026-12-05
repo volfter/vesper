@@ -41,7 +41,7 @@ export function PaidCheckbox({ checked }: { checked: boolean }) {
           end={{ x: 1, y: 1 }}
           style={styles.fill}
         >
-          <Check size={14} color={theme.colors.textOnAccent} strokeWidth={3.4} />
+          <Check size={14} color={theme.colors.textPrimary} strokeWidth={3.2} />
         </LinearGradient>
       </Animated.View>
     </View>

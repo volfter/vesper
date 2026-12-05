@@ -7,6 +7,7 @@ import type { Payment, PaymentFormValues } from '@/types';
 export function toFormValues(payment: Payment): PaymentFormValues {
   return {
     title: payment.title,
+    category: payment.category,
     amount: payment.amount,
     variance: payment.variance,
     isApproximate: payment.isApproximate,

@@ -399,6 +399,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         workspaceId: existing?.workspaceId ?? (user ? `ws_${user.id}` : DEMO_WORKSPACE_ID),
         userId: existing?.userId ?? user?.id ?? DEMO_USER_ID,
         title: values.title.trim(),
+        category: values.category?.trim() || undefined,
         amount: values.amount,
         variance: values.variance,
         isApproximate: values.isApproximate,

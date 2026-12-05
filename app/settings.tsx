@@ -17,7 +17,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Switch,
   Text,
@@ -32,7 +31,6 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePeriodPayments } from '@/hooks/usePeriodPayments';
 import { useSettings } from '@/hooks/useSettings';
 import {
-  buildExportBundle,
   clearAllData,
   parseImportBundle,
 } from '@/storage/localStore';
@@ -53,6 +51,7 @@ import {
   requestNotificationPermission,
   rescheduleReminders,
 } from '@/utils/reminders';
+import { shareExportBundle } from '@/utils/shareExport';
 
 const THEME_OPTIONS: readonly SegmentOption<ThemeSetting>[] = [
   { value: 'dark', label: 'Тёмная' },
@@ -152,21 +151,7 @@ export default function SettingsScreen() {
 
   const handleExport = async () => {
     hapticImpactLight();
-    const bundle = await buildExportBundle();
-    const payload = JSON.stringify(bundle, null, 2);
-    if (Platform.OS === 'web') {
-      const clipboard = globalThis.navigator?.clipboard;
-      if (clipboard) {
-        try {
-          await clipboard.writeText(payload);
-        } catch {
-          // Clipboard access can be denied; the notice still explains the export.
-        }
-      }
-      notifyAction('Экспорт готов', 'JSON скопирован в буфер обмена.');
-      return;
-    }
-    await Share.share({ message: payload, title: 'Vesper · экспорт данных' });
+    await shareExportBundle();
   };
 
   const handleImport = () => {

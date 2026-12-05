@@ -133,6 +133,11 @@ export function formatDays(count: number): string {
   return `${count} ${pluralRu(count, ['день', 'дня', 'дней'])}`;
 }
 
+/** "21 дн." — the compact duration used by the period capsule. */
+export function formatDaysShort(count: number): string {
+  return `${count}\u00A0дн.`;
+}
+
 /** "26.11.2026" — the shape used by manual date inputs. */
 export function formatDateInput(iso: string): string {
   return dayjs(iso).format('DD.MM.YYYY');

@@ -1,13 +1,9 @@
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { Theme } from '@/theme';
 import { radius } from '@/theme';
-import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-
-import { useGlassTarget } from './GlassTarget';
+import { useThemedStyles } from '@/theme/ThemeProvider';
 
 interface GlassCardProps {
   children: ReactNode;
@@ -15,51 +11,28 @@ interface GlassCardProps {
   /** Padding applied to the inner content box. */
   contentStyle?: StyleProp<ViewStyle>;
   cornerRadius?: number;
-  intensity?: number;
+  /** Adds the soft elevation shadow; off by default for flat matte plates. */
   elevated?: boolean;
 }
 
 /**
- * Frosted surface: blur underlay + translucent tint + top sheen + hairline.
- * The layers are ordered so the card still looks like glass when the native
- * blur is unavailable (older Android).
+ * Matte graphite plate: `#141517` fill with a hairline `#26282C` border.
+ * Named `GlassCard` for continuity, but the frosted blur is gone — the
+ * tactile system builds depth with tone and hairlines, not light.
  */
 export function GlassCard({
   children,
   style,
   contentStyle,
   cornerRadius = radius.lg,
-  intensity,
-  elevated = true,
+  elevated = false,
 }: GlassCardProps) {
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const blurTarget = useGlassTarget();
 
   return (
     <View
-      style={[
-        styles.shell,
-        { borderRadius: cornerRadius },
-        elevated ? theme.shadows.card : null,
-        style,
-      ]}
+      style={[styles.shell, { borderRadius: cornerRadius }, elevated ? styles.elevated : null, style]}
     >
-      <BlurView
-        intensity={intensity ?? theme.glass.intensity}
-        tint={theme.isDark ? 'dark' : 'light'}
-        blurMethod="dimezisBlurViewSdk31Plus"
-        blurTarget={blurTarget ?? undefined}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={[StyleSheet.absoluteFill, styles.tint]} />
-      <LinearGradient
-        colors={theme.gradients.sheen}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
       <View style={contentStyle}>{children}</View>
     </View>
   );
@@ -69,11 +42,11 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     shell: {
       overflow: 'hidden',
-      borderWidth: theme.glass.borderWidth,
-      borderColor: theme.glass.border,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.cardSurface,
     },
-    tint: {
-      backgroundColor: theme.colors.glass,
+    elevated: {
+      ...theme.shadows.card,
     },
   });

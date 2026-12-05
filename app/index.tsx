@@ -1,21 +1,23 @@
-import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AccountSheet } from '@/components/AccountSheet';
+import { AddPaymentFab } from '@/components/AddPaymentFab';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AppHeader } from '@/components/AppHeader';
-import { GlassTargetProvider } from '@/components/GlassTarget';
+import { CalendarSection } from '@/components/CalendarSection';
+import { CategoryTabs, type FeedTab } from '@/components/CategoryTabs';
 import { OccurrenceAmountModal } from '@/components/OccurrenceAmountModal';
 import { OnboardingSheet } from '@/components/OnboardingSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { PaymentsPanel } from '@/components/PaymentsPanel';
-import { PeriodCalendar } from '@/components/PeriodCalendar';
 import { PeriodSheet } from '@/components/PeriodSheet';
-import { SummaryCard } from '@/components/SummaryCard';
+import { PeriodStatsCard } from '@/components/PeriodStatsCard';
+import { PeriodSummaryBar } from '@/components/PeriodSummaryBar';
 import { UndoSnackbar } from '@/components/UndoSnackbar';
-import { DEMO_PAYDAY_RULES } from '@/data/mockData';
 import { quoteForDate } from '@/data/quotes';
 import { useAuth } from '@/hooks/useAuth';
 import {
@@ -23,19 +25,32 @@ import {
   type PaymentDeletionSnapshot,
 } from '@/hooks/usePeriodPayments';
 import { useSettings } from '@/hooks/useSettings';
+import type { PaidOverride } from '@/storage/localStore';
 import type { Theme } from '@/theme';
 import { radius, spacing } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, PaymentOccurrence } from '@/types';
-import type { PaidOverride } from '@/storage/localStore';
-import { nextDueDate, nextPayday } from '@/utils/dateEngine';
-import { formatDayMonth, formatTodayLine } from '@/utils/format';
+import {
+  ALL_CATEGORY_TAB,
+  categoryChoices,
+  collectCategories,
+  paymentCategory,
+} from '@/utils/categories';
+import { nextDueDate } from '@/utils/dateEngine';
+import { formatDayMonth } from '@/utils/format';
 import { hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { rescheduleReminders } from '@/utils/reminders';
+
+type RepeatMode = 'once' | 'recurring';
+
+/** From this width on, the statistics get their own column next to the feed. */
+const WIDE_BREAKPOINT = 768;
 
 interface PaymentEditorTarget {
   /** `null` when creating a new payment. */
   payment: Payment | null;
+  /** Schedule the create form starts on; the FAB decides it. */
+  repeat: RepeatMode;
 }
 
 interface AmountTarget {
@@ -71,6 +86,7 @@ export default function HomeScreen() {
     isHydrated,
     awaitingChoice,
     isDemoData,
+    remainingDays,
     selectDate,
     clearSelectedDate,
     setPeriod,
@@ -87,18 +103,37 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const { settings } = useSettings();
   const styles = useThemedStyles(createStyles);
+  const { width } = useWindowDimensions();
+  const isWide = width >= WIDE_BREAKPOINT;
 
   const [editor, setEditor] = useState<PaymentEditorTarget | null>(null);
   const [amountTarget, setAmountTarget] = useState<AmountTarget | null>(null);
   const [isPeriodOpen, setPeriodOpen] = useState(false);
+  const [isAccountOpen, setAccountOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>(ALL_CATEGORY_TAB);
   const [undo, setUndo] = useState<UndoEntry | null>(null);
 
-  const payday = useMemo(
-    () => (isDemoData ? nextPayday(DEMO_PAYDAY_RULES, today) : null),
-    [isDemoData, today],
-  );
   const quote = settings.quotesEnabled ? quoteForDate(today) : null;
-  const greeting = user ? `Привет, ${user.name}` : 'Привет';
+
+  const tabs = useMemo<FeedTab[]>(() => {
+    const categories = collectCategories(rows.map((row) => row.payment));
+    return [
+      { key: ALL_CATEGORY_TAB, label: 'Платежи' },
+      ...categories.map((category) => ({ key: category, label: category })),
+    ];
+  }, [rows]);
+
+  // A deleted category must not leave the feed on a tab that no longer exists.
+  const currentTab = tabs.some((tab) => tab.key === activeTab) ? activeTab : ALL_CATEGORY_TAB;
+
+  const feedRows = useMemo(() => {
+    if (currentTab === ALL_CATEGORY_TAB) {
+      return visibleRows;
+    }
+    return visibleRows.filter((row) => paymentCategory(row.payment) === currentTab);
+  }, [currentTab, visibleRows]);
+
+  const editorCategories = useMemo(() => categoryChoices(payments), [payments]);
 
   const dismissUndo = useCallback(() => setUndo(null), []);
 
@@ -188,6 +223,8 @@ export default function HomeScreen() {
     }
   };
 
+  const openCreateForm = (repeat: RepeatMode) => setEditor({ payment: null, repeat });
+
   const undoMessage =
     undo === null
       ? ''
@@ -201,125 +238,169 @@ export default function HomeScreen() {
 
   const undoAction = undo?.kind === 'outside' ? 'Показать' : 'Отменить';
 
+  /** Feed + quote; the wide layout only wraps it into the left column. */
+  const feedContent = (
+    <>
+      <PaymentsPanel
+        rows={feedRows}
+        today={today}
+        selectedDate={selectedDate}
+        isDemoData={isDemoData}
+        onToggle={handleToggle}
+        onEdit={(payment) => setEditor({ payment, repeat: 'once' })}
+        onEditAmount={(payment, occurrence) => setAmountTarget({ payment, occurrence })}
+        onClearSelection={clearSelectedDate}
+        onOpenAllPayments={() => router.push('/payments')}
+        onClearDemo={clearDemo}
+      />
+
+      {quote ? (
+        <Text style={styles.quote}>
+          «{quote.text}» — {quote.author}
+        </Text>
+      ) : null}
+    </>
+  );
+
   if (!isHydrated) {
     return (
-      <GlassTargetProvider>
-        <View style={styles.root}>
-          <AmbientBackdrop />
-          <SafeAreaView style={styles.safeArea} edges={['top']} accessibilityLabel="Загрузка">
-            <View style={styles.skeletonContent}>
-              <View style={[styles.skeleton, styles.skeletonHeader]} />
-              <View style={[styles.skeleton, styles.skeletonCard]} />
-              <View style={[styles.skeleton, styles.skeletonCalendar]} />
-              <View style={[styles.skeleton, styles.skeletonRow]} />
-              <View style={[styles.skeleton, styles.skeletonRow]} />
+      <View style={styles.root}>
+        <AmbientBackdrop />
+        <SafeAreaView style={styles.safeArea} edges={['top']} accessibilityLabel="Загрузка">
+          <View style={styles.skeletonContent}>
+            <View style={[styles.skeleton, styles.skeletonHeader]} />
+            <View style={[styles.skeleton, styles.skeletonTabs]} />
+            <View style={styles.skeletonTopRow}>
+              <View style={[styles.skeleton, styles.skeletonPeriod]} />
+              {isWide ? null : <View style={[styles.skeleton, styles.skeletonSummary]} />}
             </View>
-          </SafeAreaView>
-        </View>
-      </GlassTargetProvider>
+            <View style={[styles.skeleton, styles.skeletonStrip]} />
+            {isWide ? (
+              <View style={styles.skeletonColumns}>
+                <View style={styles.skeletonFeed}>
+                  <View style={[styles.skeleton, styles.skeletonCard]} />
+                  <View style={[styles.skeleton, styles.skeletonRow]} />
+                  <View style={[styles.skeleton, styles.skeletonRow]} />
+                </View>
+                <View style={[styles.skeleton, styles.skeletonStats]} />
+              </View>
+            ) : (
+              <>
+                <View style={[styles.skeleton, styles.skeletonCard]} />
+                <View style={[styles.skeleton, styles.skeletonRow]} />
+                <View style={[styles.skeleton, styles.skeletonRow]} />
+              </>
+            )}
+          </View>
+        </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <GlassTargetProvider>
-      <View style={styles.root}>
-        <AmbientBackdrop />
-        <SafeAreaView style={styles.safeArea} edges={['top']}>
-          <ScrollView
-            contentContainerStyle={styles.content}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <AppHeader
-              todayLabel={formatTodayLine(today)}
-              greeting={greeting}
-              quote={quote}
-              onOpenSettings={() => router.push('/settings')}
-            />
-
-            <SummaryCard
-              summary={summary}
-              startDate={range.start}
-              endDate={range.end}
-              nextPayday={payday}
-              onChangePeriod={() => setPeriodOpen(true)}
-              onOpenAllPayments={() => router.push('/payments')}
-            />
-
-            <PeriodCalendar
-              today={today}
-              range={range}
-              marks={marks}
-              selectedDate={selectedDate}
-              onSelectDate={selectDate}
-            />
-
-            <PaymentsPanel
-              rows={visibleRows}
-              today={today}
-              selectedDate={selectedDate}
-              isDemoData={isDemoData}
-              onToggle={handleToggle}
-              onEdit={(payment) => setEditor({ payment })}
-              onEditAmount={(payment, occurrence) => setAmountTarget({ payment, occurrence })}
-              onAdd={() => setEditor({ payment: null })}
-              onClearSelection={clearSelectedDate}
-              onOpenAllPayments={() => router.push('/payments')}
-              onClearDemo={clearDemo}
-            />
-          </ScrollView>
-        </SafeAreaView>
-
-        {editor ? (
-          <PaymentFormSheet
-            initialPayment={editor.payment}
-            defaultDate={selectedDate ?? today}
-            onClose={() => setEditor(null)}
-            onSubmit={submitEditor}
-            onDelete={editor.payment ? handleDeleteEditor : null}
+    <View style={styles.root}>
+      <AmbientBackdrop />
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <AppHeader
+            accountInitial={user ? user.name.charAt(0).toUpperCase() : null}
+            onOpenAccount={() => setAccountOpen(true)}
+            onOpenSettings={() => router.push('/settings')}
           />
-        ) : null}
 
-        {amountTarget ? (
-          <OccurrenceAmountModal
-            payment={amountTarget.payment}
-            occurrence={amountTarget.occurrence}
-            actualAmount={amountTarget.occurrence.actualAmount}
-            onSave={(amount) => {
-              setOccurrenceAmount(amountTarget.occurrence.id, amount);
-              setAmountTarget(null);
-            }}
-            onClose={() => setAmountTarget(null)}
-          />
-        ) : null}
+          <CategoryTabs tabs={tabs} value={currentTab} onChange={setActiveTab} />
 
-        {isPeriodOpen ? (
-          <PeriodSheet
+          <PeriodSummaryBar
             startDate={range.start}
             endDate={range.end}
+            days={remainingDays}
+            summary={summary}
+            showSummary={!isWide}
+            onEditPeriod={() => setPeriodOpen(true)}
+          />
+
+          <CalendarSection
             today={today}
-            onApply={(start, end) => {
-              setPeriod(start, end);
-              setPeriodOpen(false);
-            }}
-            onClose={() => setPeriodOpen(false)}
+            range={range}
+            marks={marks}
+            selectedDate={selectedDate}
+            onSelectDate={selectDate}
+            onClearSelection={clearSelectedDate}
           />
-        ) : null}
 
-        {undo ? (
-          <UndoSnackbar
-            message={undoMessage}
-            actionLabel={undoAction}
-            onAction={handleUndo}
-            onDismiss={dismissUndo}
-          />
-        ) : null}
+          {isWide ? (
+            <View style={styles.columns}>
+              <View style={styles.feedColumn}>{feedContent}</View>
+              <PeriodStatsCard summary={summary} />
+            </View>
+          ) : (
+            feedContent
+          )}
+        </ScrollView>
+      </SafeAreaView>
 
-        {awaitingChoice ? (
-          <OnboardingSheet onChooseDemo={seedDemo} onChooseEmpty={startEmpty} />
-        ) : null}
-      </View>
-    </GlassTargetProvider>
+      <AddPaymentFab
+        onPress={() => openCreateForm('once')}
+        onLongPress={() => openCreateForm('recurring')}
+      />
+
+      {editor ? (
+        <PaymentFormSheet
+          initialPayment={editor.payment}
+          initialRepeat={editor.repeat}
+          categories={editorCategories}
+          defaultDate={selectedDate ?? today}
+          onClose={() => setEditor(null)}
+          onSubmit={submitEditor}
+          onDelete={editor.payment ? handleDeleteEditor : null}
+        />
+      ) : null}
+
+      {amountTarget ? (
+        <OccurrenceAmountModal
+          payment={amountTarget.payment}
+          occurrence={amountTarget.occurrence}
+          actualAmount={amountTarget.occurrence.actualAmount}
+          onSave={(amount) => {
+            setOccurrenceAmount(amountTarget.occurrence.id, amount);
+            setAmountTarget(null);
+          }}
+          onClose={() => setAmountTarget(null)}
+        />
+      ) : null}
+
+      {isPeriodOpen ? (
+        <PeriodSheet
+          startDate={range.start}
+          endDate={range.end}
+          today={today}
+          onApply={(start, end) => {
+            setPeriod(start, end);
+            setPeriodOpen(false);
+          }}
+          onClose={() => setPeriodOpen(false)}
+        />
+      ) : null}
+
+      {isAccountOpen ? <AccountSheet onClose={() => setAccountOpen(false)} /> : null}
+
+      {undo ? (
+        <UndoSnackbar
+          message={undoMessage}
+          actionLabel={undoAction}
+          onAction={handleUndo}
+          onDismiss={dismissUndo}
+        />
+      ) : null}
+
+      {awaitingChoice ? (
+        <OnboardingSheet onChooseDemo={seedDemo} onChooseEmpty={startEmpty} />
+      ) : null}
+    </View>
   );
 }
 
@@ -335,13 +416,31 @@ const createStyles = (theme: Theme) =>
     content: {
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.xs,
-      paddingBottom: spacing.xxxl + spacing.md,
+      paddingBottom: spacing.xxxl + spacing.xxl,
+      gap: spacing.sm,
+    },
+    /** Wide layout: the feed keeps `flex: 1`, stats stay a fixed column. */
+    columns: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
       gap: spacing.lg,
     },
+    feedColumn: {
+      flex: 1,
+      minWidth: 0,
+      gap: spacing.sm,
+    },
+    quote: {
+      paddingHorizontal: spacing.xxs,
+      fontSize: 11.5,
+      lineHeight: 16,
+      fontWeight: '500',
+      color: theme.colors.textMuted,
+    },
     skeletonContent: {
-      gap: spacing.lg,
+      gap: spacing.md,
       paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
+      paddingTop: spacing.sm,
     },
     skeleton: {
       borderRadius: radius.lg,
@@ -350,16 +449,50 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.glassBorder,
     },
     skeletonHeader: {
-      height: 56,
+      height: 44,
+      borderRadius: radius.pill,
+    },
+    skeletonTabs: {
+      height: 26,
+      borderRadius: radius.pill,
+    },
+    skeletonTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.xs,
+    },
+    skeletonPeriod: {
+      width: 178,
+      height: 34,
+      borderRadius: radius.pill,
+    },
+    skeletonSummary: {
+      width: 128,
+      height: 34,
+      borderRadius: radius.pill,
+    },
+    skeletonStrip: {
+      height: 72,
     },
     skeletonCard: {
-      height: 208,
-      borderRadius: radius.xl,
-    },
-    skeletonCalendar: {
-      height: 300,
+      height: 56,
     },
     skeletonRow: {
-      height: 64,
+      height: 46,
+    },
+    skeletonColumns: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.lg,
+    },
+    skeletonFeed: {
+      flex: 1,
+      minWidth: 0,
+      gap: spacing.md,
+    },
+    skeletonStats: {
+      width: 300,
+      height: 232,
     },
   });

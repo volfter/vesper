@@ -13,6 +13,11 @@ export interface Payment {
   workspaceId: string;
   userId: string;
   title: string;
+  /**
+   * Optional feed grouping ("Кредиты", "Подписки", "Коммуналка").
+   * `undefined` means the payment only lives in the "Платежи" tab.
+   */
+  category?: string;
   /** `null` means the exact sum is unknown ("без суммы"). */
   amount: number | null;
   /** Expected spread around `amount`, e.g. `500` renders as "± 500". */
@@ -45,6 +50,8 @@ export interface Payment {
  */
 export interface PaymentFormValues {
   title: string;
+  /** Optional category; omitted keeps the payment uncategorised. */
+  category?: string;
   /** `null` for "без суммы". */
   amount: number | null;
   /** Optional ± spread around `amount`, in rubles. */
