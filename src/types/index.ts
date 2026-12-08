@@ -1,5 +1,7 @@
 export type {
   Payment,
+  PaymentDefaults,
+  CompatiblePayment,
   PaymentFormValues,
   PaymentKind,
   RepeatMode,

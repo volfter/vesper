@@ -5,6 +5,8 @@
  */
 import * as Crypto from 'expo-crypto';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 interface CryptoLike {
   getRandomValues?: (target: Uint8Array) => Uint8Array;
 }
@@ -37,18 +39,25 @@ function format(bytes: Uint8Array): string {
 
 /**
  * RFC 4122 version 4 identifier from the platform CSPRNG (`expo-crypto`).
- * The manual path only covers environments where the native module is absent.
+ * The manual path covers environments where the native module is absent, or
+ * where it is present but returns nothing (some web/test shims do).
  */
 export function randomUUID(): string {
   try {
-    return Crypto.randomUUID();
+    const generated = Crypto.randomUUID();
+    // Never hand an empty/unshaped id to the caller: Postgres would reject it
+    // and the whole batch with it (22P02).
+    if (typeof generated === 'string' && UUID_PATTERN.test(generated)) {
+      return generated;
+    }
   } catch {
-    const bytes = new Uint8Array(16);
-    fillRandom(bytes);
-    bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
-    bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-    return format(bytes);
+    // Fall through to the manual generator below.
   }
+  const bytes = new Uint8Array(16);
+  fillRandom(bytes);
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  return format(bytes);
 }
 
 /** xmur3: tiny deterministic seed generator used for stable occurrence ids. */
@@ -84,8 +93,6 @@ export function uuidFromString(value: string): string {
   bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
   return format(bytes);
 }
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isUUID(value: string): boolean {
   return UUID_PATTERN.test(value);

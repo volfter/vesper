@@ -1,5 +1,4 @@
 import dayjs, { type Dayjs } from 'dayjs';
-import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
@@ -13,10 +12,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, glassBackdropFilter, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { buildMonthWeeks, type CalendarDay } from '@/utils/calendar';
-import { daysBetween, shiftISODate, toISODate } from '@/utils/dateEngine';
+import { inclusiveDays, periodEnd, toISODate } from '@/utils/dateEngine';
 import {
   formatDayMonth,
   formatDays,
@@ -25,6 +24,7 @@ import {
 } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { GlassBackdrop } from './GlassSurface';
 import { ChoiceChips } from './SegmentedControl';
 
 type Boundary = 'start' | 'end';
@@ -66,7 +66,7 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
   );
 
   const weeks = useMemo(() => buildMonthWeeks(visibleMonth), [visibleMonth]);
-  const days = Math.max(1, daysBetween(draftStart, draftEnd) + 1);
+  const days = inclusiveDays(draftStart, draftEnd);
   const activeValue = active === 'start' ? draftStart : draftEnd;
 
   const pickDay = (iso: string) => {
@@ -97,9 +97,9 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
     }
     // "С сегодня" keeps the current duration and only moves the window.
     const span =
-      preset === 'today' ? Math.max(1, daysBetween(draftStart, draftEnd) + 1) : Number(preset);
+      preset === 'today' ? inclusiveDays(draftStart, draftEnd) : Number(preset);
     setDraftStart(today);
-    setDraftEnd(shiftISODate(today, span - 1));
+    setDraftEnd(periodEnd(today, span));
     setVisibleMonth(dayjs(today).startOf('month'));
   };
 
@@ -125,14 +125,9 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
       >
         {inRange ? <View style={styles.band} /> : null}
         {isEnd ? (
-          <LinearGradient
-            colors={theme.gradients.accent}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.day, styles.endCapsule]}
-          >
+          <View style={[styles.day, styles.endCapsule]}>
             <Text style={styles.dayTextOnAccent}>{cell.day}</Text>
-          </LinearGradient>
+          </View>
         ) : (
           <View
             style={[
@@ -168,6 +163,7 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
           accessibilityLabel="Закрыть редактирование периода"
         />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
+          <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
           <View style={styles.header}>
             <View style={styles.headerText}>
               <Text style={styles.overline}>ПЕРИОД</Text>
@@ -220,12 +216,6 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
                 <Text style={styles.boundaryValue}>{formatDayMonth(draftEnd)}</Text>
               </Pressable>
             </View>
-
-            <Text style={styles.hint}>
-              {active === 'start'
-                ? 'Выберите дату начала — тап по дню перенесёт начало'
-                : 'Выберите дату окончания — тап по дню перенесёт конец'}
-            </Text>
 
             <View style={styles.monthRow}>
               <Pressable
@@ -298,16 +288,9 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
                   onApply(draftStart, draftEnd);
                 }}
                 accessibilityRole="button"
-                style={({ pressed }) => [styles.applyWrap, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.apply, pressed && styles.pressed]}
               >
-                <LinearGradient
-                  colors={theme.gradients.accent}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.apply}
-                >
-                  <Text style={styles.applyText}>Применить</Text>
-                </LinearGradient>
+                <Text style={styles.applyText}>Применить</Text>
               </Pressable>
             </View>
           </View>
@@ -326,12 +309,19 @@ const createStyles = (theme: Theme) =>
     },
     sheet: {
       maxHeight: '92%',
-      borderTopLeftRadius: radius.xl,
-      borderTopRightRadius: radius.xl,
+      borderTopLeftRadius: theme.variant === 'glass' ? theme.sheetRadius : radius.xl,
+      borderTopRightRadius: theme.variant === 'glass' ? theme.sheetRadius : radius.xl,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorderStrong,
-      backgroundColor: theme.colors.sheetSurface,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorderStrong,
+      backgroundColor:
+        theme.variant === 'mono'
+          ? theme.colors.monoSheet
+          : theme.variant === 'glass'
+            ? 'transparent'
+            : theme.colors.sheetSurface,
       overflow: 'hidden',
+      ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
     },
     header: {
@@ -358,14 +348,11 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
     },
     close: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: radius.pill,
+      width: 32,
+      height: 32,
+      borderRadius: radius.xs,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
     },
     scrollContent: {
       gap: spacing.sm,
@@ -378,19 +365,20 @@ const createStyles = (theme: Theme) =>
     },
     boundary: {
       flex: 1,
-      minHeight: MIN_TOUCH,
+      minHeight: 44,
       justifyContent: 'center',
       gap: 2,
       paddingHorizontal: spacing.sm,
       paddingVertical: spacing.xs,
-      borderRadius: radius.md,
+      borderRadius: radius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
     },
     boundaryActive: {
-      borderColor: theme.colors.accent,
-      backgroundColor: theme.colors.accentSoft,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoRingArc : theme.colors.accent,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.accentSoft,
     },
     boundaryLabel: {
       ...typography.overline,
@@ -403,11 +391,6 @@ const createStyles = (theme: Theme) =>
       fontSize: 16,
       color: theme.colors.textPrimary,
     },
-    hint: {
-      ...typography.caption,
-      fontSize: 12,
-      color: theme.colors.accent,
-    },
     monthRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -415,14 +398,14 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
     },
     navButton: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: radius.pill,
+      width: 44,
+      height: 44,
+      borderRadius: radius.sm,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
     },
     monthPress: {
       flex: 1,
@@ -463,7 +446,11 @@ const createStyles = (theme: Theme) =>
       right: 0,
       top: 6,
       bottom: 6,
-      backgroundColor: theme.colors.glassBand,
+      /* Monochrome keeps the range as two hairlines instead of a tint. */
+      backgroundColor: theme.variant === 'mono' ? 'transparent' : theme.colors.glassBand,
+      borderTopWidth: theme.variant === 'mono' ? 1 : 0,
+      borderBottomWidth: theme.variant === 'mono' ? 1 : 0,
+      borderColor: theme.colors.monoRowBorder,
     },
     day: {
       minWidth: 34,
@@ -475,17 +462,21 @@ const createStyles = (theme: Theme) =>
     },
     dayStart: {
       borderWidth: 1.5,
-      borderColor: theme.colors.accent,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoRingArc : theme.colors.accent,
     },
     dayToday: {
       borderWidth: 1,
-      borderColor: theme.colors.glassBorderStrong,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoRingArc : theme.colors.glassBorderStrong,
     },
     dayActive: {
-      backgroundColor: theme.colors.accentSoft,
+      backgroundColor:
+        theme.variant === 'mono' ? 'transparent' : theme.colors.accentSoft,
+      borderWidth: theme.variant === 'mono' ? 1 : 0,
+      borderColor: theme.colors.monoRingArc,
     },
     endCapsule: {
-      ...theme.shadows.pill,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
     },
     dayText: {
       fontSize: 14,
@@ -496,17 +487,17 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
     },
     dayTextStart: {
-      color: theme.colors.accent,
+      color: theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.accent,
       fontWeight: '700',
     },
     dayTextActiveStrong: {
-      color: theme.colors.accent,
+      color: theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.accent,
       fontWeight: '800',
     },
     dayTextOnAccent: {
       fontSize: 14,
       fontWeight: '800',
-      color: theme.colors.textOnAccent,
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
       letterSpacing: -0.2,
     },
     footer: {
@@ -514,8 +505,13 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.sm,
       borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.divider,
-      backgroundColor: theme.colors.backgroundElevated,
+      borderTopColor: theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.divider,
+      backgroundColor:
+        theme.variant === 'mono'
+          ? theme.colors.monoSheet
+          : theme.variant === 'glass'
+            ? 'transparent'
+            : theme.colors.backgroundElevated,
     },
     footerLabel: {
       ...typography.body,
@@ -528,35 +524,32 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
     },
     cancel: {
-      minHeight: MIN_TOUCH,
+      height: 48,
       justifyContent: 'center',
       paddingHorizontal: spacing.md,
-      borderRadius: radius.pill,
+      borderRadius: radius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
     },
     cancelText: {
       ...typography.label,
       fontSize: 13,
       color: theme.colors.textSecondary,
     },
-    applyWrap: {
-      flex: 1,
-      borderRadius: radius.pill,
-      overflow: 'hidden',
-      ...theme.shadows.pill,
-    },
     apply: {
-      minHeight: MIN_TOUCH,
+      flex: 1,
+      height: 48,
       alignItems: 'center',
       justifyContent: 'center',
+      borderRadius: radius.sm,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
     },
     applyText: {
       fontSize: 14,
       fontWeight: '800',
       letterSpacing: 0.2,
-      color: theme.colors.textOnAccent,
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     pressed: {
       opacity: 0.75,

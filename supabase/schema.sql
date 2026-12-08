@@ -50,6 +50,8 @@ create table if not exists public.payments (
   end_date text,
   is_active boolean not null default true,
   remind_on_date boolean not null default false,
+  remind_enabled boolean not null default false,
+  remind_days_before integer default 3,
   updated_at timestamptz not null default now(),
   deleted_at timestamptz
 );
@@ -75,6 +77,35 @@ create index if not exists workspace_members_user_idx on public.workspace_member
 -- above is a no-op on an existing project, so they are added here as well.
 alter table public.payments add column if not exists kind text not null default 'expense';
 alter table public.payments add column if not exists remind_on_date boolean not null default false;
+-- Per-payment reminders (#41): off unless the user turns one on for a charge.
+alter table public.payments add column if not exists remind_enabled boolean not null default false;
+alter table public.payments add column if not exists remind_days_before integer default 3;
+alter table public.payments alter column remind_days_before set default 3;
+alter table public.payments add column if not exists end_date text;
+alter table public.payments add column if not exists is_active boolean not null default true;
+alter table public.payments add column if not exists updated_at timestamptz not null default now();
+alter table public.payments add column if not exists deleted_at timestamptz;
+alter table public.payment_occurrences add column if not exists paid_updated_at timestamptz;
+alter table public.payment_occurrences add column if not exists amount_updated_at timestamptz;
+
+-- Legacy rows keep loading; new writes obey the same domains as the client.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.payments'::regclass and conname = 'payments_kind_check'
+  ) then
+    alter table public.payments add constraint payments_kind_check
+      check (kind in ('expense', 'income')) not valid;
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.payments'::regclass and conname = 'payments_remind_days_check'
+  ) then
+    alter table public.payments add constraint payments_remind_days_check
+      check (remind_days_before between 1 and 30) not valid;
+  end if;
+end $$;
 
 -- --------------------------------------------------------------------------
 -- Membership helpers (SECURITY DEFINER: breaks the policy recursion)
@@ -191,7 +222,12 @@ create policy workspace_members_select on public.workspace_members
 -- No INSERT policy on purpose (#24): it only checked that the row was about
 -- the caller, so any signed-in user could join a foreign budget directly with
 -- `role: 'owner'`, skipping the invite code. Memberships are created solely by
--- the SECURITY DEFINER functions `ensure_workspace()` / `join_workspace_by_code()`.
+-- the SECURITY DEFINER functions `ensure_workspace()` / `join_workspace_by_code()
+-- (both bypass RLS and grant nothing to the caller).
+--
+-- Roles are equally frozen for plain members: the UPDATE policy below admits
+-- only `is_workspace_owner(workspace_id)`, so nobody can promote themselves,
+-- and INSERT is revoked from every client role further down.
 
 create policy workspace_members_update_owner on public.workspace_members
   for update to authenticated
@@ -258,8 +294,9 @@ grant select, insert, update, delete on public.payment_occurrences to authentica
 
 -- Memberships: read, plus leaving / owner-removal. INSERT is deliberately not
 -- granted (#24); the SECURITY DEFINER functions write as their owner, so they
--- are unaffected by the revoke.
-revoke insert on public.workspace_members from authenticated;
+-- are unaffected by the revoke. `anon` is revoked as well: the `workspace_members_insert_self`
+-- policy of the first release is gone, and no client role may recreate a row.
+revoke insert on public.workspace_members from authenticated, anon;
 grant select, update, delete on public.workspace_members to authenticated;
 
 -- `id` and `created_by` are never editable, not even by the owner (#24).
@@ -382,7 +419,7 @@ begin
     into v_workspace, v_role
   from public.workspace_members wm
   where wm.user_id = v_uid
-  order by (wm.role = 'owner') desc
+  order by (wm.role = 'owner') desc, wm.workspace_id
   limit 1;
 
   if v_workspace is not null then
@@ -425,6 +462,101 @@ $$;
 
 revoke all on function public.ensure_workspace() from public;
 grant execute on function public.ensure_workspace() to authenticated;
+
+-- An explicitly restored selection must never fall back to a different budget.
+-- Keep the no-argument bootstrap available for new clients without a selection.
+create or replace function public.ensure_workspace(preferred_workspace uuid)
+returns table (workspace_id uuid, invite_code text, role text, name text)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+  if preferred_workspace is null then
+    return query select e.workspace_id, e.invite_code, e.role, e.name
+      from public.ensure_workspace() e;
+    return;
+  end if;
+  return query
+    select w.id, w.invite_code, wm.role, w.name
+    from public.workspaces w
+    join public.workspace_members wm on wm.workspace_id = w.id
+    where w.id = preferred_workspace and wm.user_id = auth.uid();
+  if not found then
+    raise exception 'The selected workspace is no longer accessible' using errcode = '42501';
+  end if;
+end;
+$$;
+revoke all on function public.ensure_workspace(uuid) from public;
+grant execute on function public.ensure_workspace(uuid) to authenticated;
+
+-- Per-field LWW under the row lock taken by ON CONFLICT. A client sends only
+-- clocks for fields it actually edited; omission is not a deletion. The RPC
+-- runs as the caller so all existing membership/parent-workspace RLS applies.
+create or replace function public.merge_occurrence_changes(changes jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+  change record;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+  for change in
+    select r.* from jsonb_to_recordset(changes) as r(
+      id uuid, payment_id uuid, workspace_id uuid, due_date text,
+      is_paid boolean, paid_at timestamptz, actual_amount numeric,
+      paid_updated_at timestamptz, amount_updated_at timestamptz
+    ) order by r.id
+  loop
+    if change.paid_updated_at is null and change.amount_updated_at is null then
+      continue;
+    end if;
+    insert into public.payment_occurrences as current_row (
+      id, payment_id, workspace_id, due_date, is_paid, paid_at, actual_amount,
+      paid_updated_at, amount_updated_at, updated_at
+    ) values (
+      change.id, change.payment_id, change.workspace_id, change.due_date,
+      case when change.paid_updated_at is not null then coalesce(change.is_paid, false) else false end,
+      case when change.paid_updated_at is not null then change.paid_at else null end,
+      case when change.amount_updated_at is not null then change.actual_amount else null end,
+      coalesce(change.paid_updated_at, 'epoch'::timestamptz),
+      coalesce(change.amount_updated_at, 'epoch'::timestamptz),
+      greatest(coalesce(change.paid_updated_at, 'epoch'::timestamptz),
+               coalesce(change.amount_updated_at, 'epoch'::timestamptz))
+    )
+    on conflict (id) do update set
+      workspace_id = excluded.workspace_id,
+      is_paid = case
+        when excluded.paid_updated_at > coalesce(current_row.paid_updated_at, current_row.updated_at)
+        then excluded.is_paid else current_row.is_paid end,
+      paid_at = case
+        when excluded.paid_updated_at > coalesce(current_row.paid_updated_at, current_row.updated_at)
+        then excluded.paid_at else current_row.paid_at end,
+      actual_amount = case
+        when excluded.amount_updated_at > coalesce(current_row.amount_updated_at, current_row.updated_at)
+        then excluded.actual_amount else current_row.actual_amount end,
+      paid_updated_at = greatest(excluded.paid_updated_at,
+        coalesce(current_row.paid_updated_at, current_row.updated_at)),
+      amount_updated_at = greatest(excluded.amount_updated_at,
+        coalesce(current_row.amount_updated_at, current_row.updated_at)),
+      updated_at = greatest(current_row.updated_at, excluded.updated_at)
+    where current_row.payment_id = excluded.payment_id
+      and current_row.due_date = excluded.due_date;
+    if not found then
+      raise exception 'Occurrence identity mismatch' using errcode = '23514';
+    end if;
+  end loop;
+end;
+$$;
+revoke all on function public.merge_occurrence_changes(jsonb) from public;
+grant execute on function public.merge_occurrence_changes(jsonb) to authenticated;
 
 -- --------------------------------------------------------------------------
 -- Realtime: push partner edits to every device

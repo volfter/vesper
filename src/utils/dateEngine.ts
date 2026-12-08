@@ -56,6 +56,8 @@ export interface OccurrenceSummary {
   overdueCount: number;
   /** Sum of overdue occurrences with a known amount (#14). */
   overdueTotal: number;
+  /** Overdue occurrences without an amount (#53). */
+  overdueUnpricedCount: number;
 }
 
 export function toDay(value: string | number | Date | Dayjs): Dayjs {
@@ -108,13 +110,28 @@ export function occurrenceId(paymentId: string, dueDate: ISODate): string {
   return `${paymentId}@${dueDate}`;
 }
 
-export function isWithinRange(date: ISODate, range: DateRange): boolean {
-  return date >= range.start && date <= range.end;
-}
-
 /** Whole days between two ISO dates (end − start). */
 export function daysBetween(start: ISODate, end: ISODate): number {
   return toDay(end).diff(toDay(start), 'day');
+}
+
+/**
+ * Inclusive length of a period: both bounds count, so 01.12…31.12 is 31 days.
+ * Headers, presets and totals must all use this single rule (#11).
+ */
+export function inclusiveDays(start: ISODate, end: ISODate): number {
+  return Math.max(1, daysBetween(start, end) + 1);
+}
+
+/** Last day of a window that holds `days` days inclusively from `start` (#11). */
+export function periodEnd(start: ISODate, days: number): ISODate {
+  const span = Number.isFinite(days) ? Math.max(1, Math.trunc(days)) : 1;
+  return shiftISODate(start, span - 1);
+}
+
+/** Whole days a due date is overdue, at least one (#44). */
+export function overdueDays(dueDate: ISODate, today: ISODate): number {
+  return Math.max(1, daysBetween(dueDate, today));
 }
 
 /** Shifts an ISO date by whole days; negative values go back in time. */
@@ -128,7 +145,7 @@ export function createOccurrence(payment: Payment, due: Dayjs): PaymentOccurrenc
     id: occurrenceId(payment.id, dueDate),
     paymentId: payment.id,
     dueDate,
-    actualAmount: payment.amount,
+    actualAmount: null,
     isPaid: false,
     paidAt: null,
   };
@@ -352,6 +369,7 @@ export function summarizeOccurrences(
   rows: readonly ScheduledPayment[],
   today: string,
 ): OccurrenceSummary {
+  let totalCount = 0;
   let paidCount = 0;
   let knownRemaining = 0;
   let remainingMin = 0;
@@ -359,11 +377,14 @@ export function summarizeOccurrences(
   let knownPaid = 0;
   let overdueCount = 0;
   let overdueTotal = 0;
+  let overdueUnpricedCount = 0;
   let hasApproximateAmounts = false;
   let hasVariances = false;
   const unpriced = new Set<string>();
 
   for (const { payment, occurrence } of rows) {
+    if (!payment.isActive) continue;
+    totalCount += 1;
     const amount = occurrence.actualAmount ?? payment.amount;
 
     if (occurrence.isPaid) {
@@ -378,6 +399,8 @@ export function summarizeOccurrences(
       overdueCount += 1;
       if (amount !== null) {
         overdueTotal += amount;
+      } else {
+        overdueUnpricedCount += 1;
       }
     }
 
@@ -386,22 +409,23 @@ export function summarizeOccurrences(
       continue;
     }
 
-    const variance = Math.max(0, payment.variance ?? 0);
+    const isConfirmed = occurrence.actualAmount !== null;
+    const variance = isConfirmed ? 0 : Math.max(0, payment.variance ?? 0);
     knownRemaining += amount;
     remainingMin += Math.max(0, amount - variance);
     remainingMax += amount + variance;
     if (variance > 0) {
       hasVariances = true;
     }
-    if (payment.isApproximate || variance > 0) {
+    if ((!isConfirmed && payment.isApproximate) || variance > 0) {
       hasApproximateAmounts = true;
     }
   }
 
   return {
-    totalCount: rows.length,
+    totalCount,
     paidCount,
-    remainingCount: rows.length - paidCount,
+    remainingCount: totalCount - paidCount,
     remainingTotal: knownRemaining,
     remainingMin,
     remainingMax,
@@ -411,6 +435,7 @@ export function summarizeOccurrences(
     unpricedTitles: [...unpriced],
     overdueCount,
     overdueTotal,
+    overdueUnpricedCount,
   };
 }
 

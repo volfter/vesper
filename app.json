@@ -22,6 +22,7 @@
     },
     "android": {
       "package": "com.vesper.app",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#0B0E17",
         "foregroundImage": "./assets/android-icon-foreground.png",

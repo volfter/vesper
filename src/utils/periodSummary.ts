@@ -59,12 +59,16 @@ export function describePeriodSummary(summary: OccurrenceSummary): PeriodSummary
         ? extras
         : formatMoney(0);
 
+  const overduePricedCount = summary.overdueCount - summary.overdueUnpricedCount;
+  const overduePlural = (count: number) =>
+    `${count} ${pluralRu(count, ['платёж', 'платежа', 'платежей'])}`;
   const overdueLabel =
     summary.overdueCount > 0
-      ? `Просрочено ${formatMoney(summary.overdueTotal)} · ${summary.overdueCount} ${pluralRu(
-          summary.overdueCount,
-          ['платёж', 'платежа', 'платежей'],
-        )}`
+      ? overduePricedCount > 0
+        ? `Просрочено ${formatMoney(summary.overdueTotal)} · ${overduePlural(overduePricedCount)}${
+            summary.overdueUnpricedCount > 0 ? ` + ${summary.overdueUnpricedCount} без суммы` : ''
+          }`
+        : `Просрочено ${overduePlural(summary.overdueCount)} без суммы`
       : null;
 
   const spoken = isEmpty

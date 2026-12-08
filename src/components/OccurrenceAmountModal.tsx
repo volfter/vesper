@@ -35,7 +35,6 @@ interface OccurrenceAmountModalProps {
  */
 export function OccurrenceAmountModal({
   payment,
-  occurrence,
   actualAmount,
   onSave,
   onClose,
@@ -43,6 +42,7 @@ export function OccurrenceAmountModal({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const isMono = theme.variant === 'mono';
 
   const [text, setText] = useState(() =>
     actualAmount !== null ? String(actualAmount) : '',
@@ -79,8 +79,11 @@ export function OccurrenceAmountModal({
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.center}
+          pointerEvents="box-none"
         >
-          <View style={[styles.card, { marginBottom: insets.bottom }]}>
+          <View
+            style={[styles.card, isMono ? styles.cardMono : null, { marginBottom: insets.bottom }]}
+          >
             <View style={styles.header}>
               <View style={styles.headerText}>
                 <Text style={styles.overline}>СУММА ОПЛАТЫ</Text>
@@ -140,14 +143,20 @@ export function OccurrenceAmountModal({
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.saveWrap, pressed && styles.pressed]}
               >
-                <LinearGradient
-                  colors={theme.gradients.accent}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.save}
-                >
-                  <Text style={styles.saveText}>Сохранить</Text>
-                </LinearGradient>
+                {isMono ? (
+                  <View style={[styles.save, styles.saveMono]}>
+                    <Text style={styles.saveText}>Сохранить</Text>
+                  </View>
+                ) : (
+                  <LinearGradient
+                    colors={theme.gradients.accent}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.save}
+                  >
+                    <Text style={styles.saveText}>Сохранить</Text>
+                  </LinearGradient>
+                )}
               </Pressable>
             </View>
           </View>
@@ -169,6 +178,9 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.lg,
     },
     card: {
+      width: '100%',
+      maxWidth: 400,
+      alignSelf: 'center',
       gap: spacing.sm,
       padding: spacing.lg,
       borderRadius: radius.xl,
@@ -176,6 +188,12 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.glassBorderStrong,
       backgroundColor: theme.colors.sheetSurface,
       ...theme.shadows.card,
+    },
+    /** Mono: matte plate, crisp hairline, no elevation halo. */
+    cardMono: {
+      borderRadius: theme.cardRadius,
+      borderColor: theme.colors.monoInputBorder,
+      backgroundColor: theme.colors.monoSheet,
     },
     header: {
       flexDirection: 'row',
@@ -206,8 +224,10 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
     },
     inputShell: {
       minHeight: MIN_TOUCH + 4,
@@ -216,8 +236,10 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.sm,
       borderRadius: radius.md,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
     },
     input: {
       flex: 1,
@@ -256,8 +278,10 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.md,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
     },
     resetText: {
       ...typography.label,
@@ -275,11 +299,16 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    /** Mono: a solid inverse primary instead of the accent ramp. */
+    saveMono: {
+      borderRadius: radius.pill,
+      backgroundColor: theme.colors.monoPrimary,
+    },
     saveText: {
       fontSize: 14,
       fontWeight: '800',
       letterSpacing: 0.2,
-      color: theme.colors.textOnAccent,
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     pressed: {
       opacity: 0.75,

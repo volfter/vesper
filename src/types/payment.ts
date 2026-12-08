@@ -27,9 +27,9 @@ export interface Payment {
    * `undefined` means the payment only lives in the "Платежи" tab.
    */
   category?: string;
-  /** `null` means the exact sum is unknown ("без суммы"). */
+  /** Empty form input saves `null`, with no approximate flag or variance. */
   amount: number | null;
-  /** Expected spread around `amount`, e.g. `500` renders as "± 500". */
+  /** Optional spread for an approximate amount; exact/empty form inputs save `null`. */
   variance: number | null;
   /** True when the amount is an estimate and should render with "≈". */
   isApproximate: boolean;
@@ -51,12 +51,28 @@ export interface Payment {
   isActive: boolean;
   /**
    * Remind on the due day itself instead of `remindDaysBefore` days earlier.
-   * Income receipts use it; expenses keep the global lead time.
+   * Income receipts use it; expenses keep their per-payment lead time.
    */
   remindOnDate: boolean;
+  /**
+   * Per-payment reminder (#41). Off by default: a charge is announced only
+   * when the global switch is on and this flag is true.
+   */
+  remindEnabled?: boolean;
+  /** Lead time in days (1–30); `3` when the reminder is switched on. */
+  remindDaysBefore?: number;
   /** ISO datetime of the last edit — last-write-wins marker for sync (#7). */
   updatedAt: string;
 }
+
+/** Fields absent in exports and cloud rows from older releases. */
+export type PaymentDefaults = Pick<
+  Payment,
+  'kind' | 'endDate' | 'isActive' | 'remindOnDate' | 'remindEnabled' | 'remindDaysBefore'
+>;
+
+/** Missing fields stay distinguishable from explicit false/null until merging. */
+export type CompatiblePayment = Omit<Payment, keyof PaymentDefaults> & Partial<PaymentDefaults>;
 
 /**
  * Values produced by the payment form. Ids, workspace and user are attached
@@ -67,9 +83,9 @@ export interface PaymentFormValues {
   title: string;
   /** Optional category; omitted keeps the payment uncategorised. */
   category?: string;
-  /** `null` for "без суммы". */
+  /** `null` for an empty amount input; otherwise a positive whole-ruble amount. */
   amount: number | null;
-  /** Optional ± spread around `amount`, in rubles. */
+  /** Optional ± spread in rubles; `null` when empty or not approximate. */
   variance: number | null;
   isApproximate: boolean;
   scheduleType: ScheduleType;
@@ -83,4 +99,8 @@ export interface PaymentFormValues {
   isActive: boolean;
   /** Reminder on the due day itself, set by the income form. */
   remindOnDate: boolean;
+  /** Per-payment reminder switch; omitted means `false`. */
+  remindEnabled?: boolean;
+  /** Lead time in days (1–30); omitted means `3`. */
+  remindDaysBefore?: number;
 }

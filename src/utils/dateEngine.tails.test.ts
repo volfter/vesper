@@ -1,7 +1,18 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { Payment } from '@/types';
-import { occurrenceId, scheduleOverdue, scheduleUpcoming } from '@/utils/dateEngine';
+import {
+  inclusiveDays,
+  monthlyEquivalent,
+  occurrenceId,
+  overdueDays,
+  periodEnd,
+  scheduleOverdue,
+  schedulePayments,
+  scheduleUpcoming,
+  shiftISODate,
+  summarizeOccurrences,
+} from '@/utils/dateEngine';
 
 function makePayment(overrides: Partial<Payment> = {}): Payment {
   return {
@@ -102,7 +113,12 @@ describe('scheduleUpcoming', () => {
       startDate: '2027-06-01',
       dayOfMonth: null,
     });
-    const rows = scheduleUpcoming([once], { start: '2026-12-20', end: '2027-01-19' }, today, neverPaid);
+    const rows = scheduleUpcoming(
+      [once],
+      { start: '2026-12-20', end: '2027-01-19' },
+      today,
+      neverPaid,
+    );
     expect(rows).toEqual([]);
   });
 
@@ -115,5 +131,213 @@ describe('scheduleUpcoming', () => {
       (id) => id === paid,
     );
     expect(dueDates(rows)).toEqual(['2027-02-15']);
+  });
+});
+
+describe('payment form schedule regressions', () => {
+  it('offsets future selected dates, including repeated quick-chip taps', () => {
+    const first = shiftISODate('2027-01-30', 7);
+    expect(first).toBe('2027-02-06');
+    expect(shiftISODate(first, 7)).toBe('2027-02-13');
+    expect(shiftISODate('2028-02-28', 1)).toBe('2028-02-29');
+  });
+
+  it('excludes paused definitions from the active period and monthly load', () => {
+    const payment = makePayment({ isActive: false });
+    expect(schedulePayments([payment], { start: '2026-12-01', end: '2026-12-31' })).toEqual([]);
+    expect(monthlyEquivalent(payment)).toBeNull();
+  });
+
+  it('keeps the stop date inclusive and month-end binding stable', () => {
+    const rows = schedulePayments(
+      [makePayment({ dayOfMonth: 31, startDate: '2027-01-31', endDate: '2027-03-31' })],
+      { start: '2027-01-01', end: '2027-05-01' },
+    );
+    expect(dueDates(rows)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
+  });
+
+  it('does not treat the expected rule amount as a confirmed charge amount', () => {
+    const rows = schedulePayments([makePayment({ isApproximate: true, variance: 1000 })], {
+      start: '2026-12-01',
+      end: '2027-01-31',
+    });
+    expect(rows.map((row) => row.occurrence.actualAmount)).toEqual([null, null]);
+    const firstId = rows[0]?.occurrence.id;
+    const confirmed = rows.map((row) =>
+      row.occurrence.id === firstId
+        ? { ...row, occurrence: { ...row.occurrence, actualAmount: 31000 } }
+        : row,
+    );
+    const summary = summarizeOccurrences(confirmed, '2026-12-01');
+    expect(summary.remainingTotal).toBe(61000);
+    expect(summary.remainingMin).toBe(60000);
+    expect(summary.remainingMax).toBe(62000);
+    expect(confirmed[1]?.occurrence.actualAmount).toBeNull();
+    expect(confirmed[0]?.payment.amount).toBe(30000);
+  });
+
+  it('removes approximation and spread once the only charge is confirmed', () => {
+    const rows = schedulePayments([makePayment({ isApproximate: true, variance: 1000 })], {
+      start: '2026-12-01',
+      end: '2026-12-31',
+    });
+    const first = rows[0];
+    if (!first) throw new Error('Expected a December occurrence');
+    first.occurrence.actualAmount = 32000;
+    const summary = summarizeOccurrences(rows, '2026-12-01');
+    expect(summary.hasApproximateAmounts).toBe(false);
+    expect(summary.hasVariances).toBe(false);
+    expect(summary.remainingMin).toBe(32000);
+    expect(summary.remainingMax).toBe(32000);
+    first.occurrence.actualAmount = null;
+    expect(summarizeOccurrences(rows, '2026-12-01').remainingTotal).toBe(30000);
+  });
+
+  it('never counts a paused row as debt even if supplied directly', () => {
+    const rows = schedulePayments([makePayment()], { start: '2026-12-01', end: '2026-12-31' });
+    const paused = rows.map((row) => ({ ...row, payment: { ...row.payment, isActive: false } }));
+    expect(summarizeOccurrences(paused, '2026-12-20')).toMatchObject({
+      totalCount: 0,
+      remainingCount: 0,
+      remainingTotal: 0,
+      overdueCount: 0,
+      overdueTotal: 0,
+    });
+  });
+});
+
+describe('overdueDays', () => {
+  it('counts whole days and never drops below one', () => {
+    expect(overdueDays('2026-12-07', '2026-12-08')).toBe(1);
+    expect(overdueDays('2026-11-28', '2026-12-08')).toBe(10);
+    expect(overdueDays('2026-12-08', '2026-12-08')).toBe(1);
+  });
+});
+
+describe('month-end and leap-year roll', () => {
+  it('clamps a 31st anchor to February and restores it in March', () => {
+    const rows = schedulePayments(
+      [makePayment({ dayOfMonth: 31, startDate: '2027-01-31' })],
+      { start: '2027-02-01', end: '2027-03-31' },
+    );
+    expect(dueDates(rows)).toEqual(['2027-02-28', '2027-03-31']);
+  });
+
+  it('keeps a 31st anchor on the 29th of a leap February', () => {
+    const rows = schedulePayments(
+      [makePayment({ dayOfMonth: 31, startDate: '2028-01-31' })],
+      { start: '2028-01-01', end: '2028-03-31' },
+    );
+    expect(dueDates(rows)).toEqual(['2028-01-31', '2028-02-29', '2028-03-31']);
+  });
+
+  it('does not chain the clamped day into later months of an interval', () => {
+    const rows = schedulePayments(
+      [
+        makePayment({
+          scheduleType: 'interval',
+          intervalValue: 1,
+          intervalUnit: 'month',
+          dayOfMonth: null,
+          startDate: '2026-01-31',
+        }),
+      ],
+      { start: '2026-01-01', end: '2026-04-30' },
+    );
+    // 31 → 28 → 31 → 30: the anchor day, not the previous clamp, is reused.
+    expect(dueDates(rows)).toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
+  });
+
+  it('keeps a 29 February yearly anchor on the 28th and the 29th again', () => {
+    const rows = schedulePayments(
+      [
+        makePayment({
+          scheduleType: 'interval',
+          intervalValue: 1,
+          intervalUnit: 'year',
+          dayOfMonth: null,
+          startDate: '2028-02-29',
+        }),
+      ],
+      { start: '2028-01-01', end: '2032-03-01' },
+    );
+    expect(dueDates(rows)).toEqual([
+      '2028-02-29',
+      '2029-02-28',
+      '2030-02-28',
+      '2031-02-28',
+      '2032-02-29',
+    ]);
+  });
+});
+
+describe('inclusive period bounds', () => {
+  it('counts both bounds of a period', () => {
+    expect(inclusiveDays('2026-12-09', '2026-12-09')).toBe(1);
+    expect(inclusiveDays('2026-12-09', '2026-12-22')).toBe(14);
+    expect(inclusiveDays('2026-12-01', '2026-12-31')).toBe(31);
+    expect(inclusiveDays('2028-02-01', '2028-02-29')).toBe(29);
+    expect(inclusiveDays('2026-12-22', '2026-12-09')).toBe(1);
+  });
+
+  it('lands the last day of a window inside the counted span', () => {
+    expect(periodEnd('2026-12-09', 14)).toBe('2026-12-22');
+    expect(inclusiveDays('2026-12-09', periodEnd('2026-12-09', 14))).toBe(14);
+    expect(periodEnd('2026-12-09', 1)).toBe('2026-12-09');
+    expect(periodEnd('2028-02-20', 10)).toBe('2028-02-29');
+  });
+
+  it('includes occurrences exactly on both edges of the range', () => {
+    const range = { start: '2026-12-09', end: '2026-12-22' };
+    const onStart = makePayment({
+      id: 'start',
+      scheduleType: 'once',
+      dayOfMonth: null,
+      startDate: range.start,
+    });
+    const onEnd = makePayment({
+      id: 'end',
+      scheduleType: 'once',
+      dayOfMonth: null,
+      startDate: range.end,
+    });
+    const after = makePayment({
+      id: 'after',
+      scheduleType: 'once',
+      dayOfMonth: null,
+      startDate: '2026-12-23',
+    });
+    expect(dueDates(schedulePayments([onStart, onEnd, after], range))).toEqual([
+      '2026-12-09',
+      '2026-12-22',
+    ]);
+  });
+});
+
+describe('overdue tail versus the period itself', () => {
+  const payment = makePayment({ dayOfMonth: 10, startDate: '2026-10-10' });
+  const neverPaid = () => false;
+
+  it('keeps the start day inside the period and never duplicates it', () => {
+    const range = { start: '2026-12-10', end: '2026-12-24' };
+    const overdue = scheduleOverdue([payment], range, range.start, neverPaid);
+    const period = schedulePayments([payment], range);
+    expect(dueDates(overdue)).toEqual(['2026-11-10']);
+    expect(dueDates(period)).toEqual(['2026-12-10']);
+    const ids = [...overdue, ...period].map((row) => row.occurrence.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('leaves the in-period past days to the period when its start is behind today', () => {
+    const fifth = makePayment({ id: 'pay_fifth', dayOfMonth: 5, startDate: '2026-10-05' });
+    const range = { start: '2026-12-01', end: '2026-12-24' };
+    const today = '2026-12-10';
+    const overdue = scheduleOverdue([fifth], range, today, neverPaid);
+    const period = schedulePayments([fifth], range);
+    // The tail stops the day before the period…
+    expect(dueDates(overdue)).toEqual(['2026-11-05']);
+    // …while December's own days stay in the period, past ones included.
+    expect(dueDates(period)).toEqual(['2026-12-05']);
+    expect(summarizeOccurrences(period, today).overdueCount).toBe(1);
   });
 });

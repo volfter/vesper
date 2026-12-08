@@ -12,7 +12,7 @@ import {
   subscribeToWorkspace,
 } from '@/lib/cloudApi';
 import { buildPaymentRow } from '@/lib/cloudModel';
-import { mergeRemote, type CloudData } from '@/lib/cloudMerge';
+import { assertWorkspaceBinding, mergeRemote, type CloudData } from '@/lib/cloudMerge';
 import { describeError } from '@/lib/errors';
 import { rekeyPaymentIds } from '@/lib/ids';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -21,8 +21,10 @@ import {
   loadCloudLink,
   loadSyncMeta,
   markAllPaymentsDirty,
+  rekeySyncEntries,
   saveCloudLink,
   saveRemotePayments,
+  trackOccurrences,
   type CloudLink,
 } from '@/storage/syncStore';
 import type { Payment } from '@/types';
@@ -50,7 +52,7 @@ export interface PaymentSyncOptions {
    * ids to uuid). Returns the stamped data so the caller can merge against it
    * without waiting for a React commit, or `null` when nothing changed.
    */
-  bindWorkspace: (workspaceId: string, userId: string) => CloudData | null;
+  bindWorkspace: (workspaceId: string, userId: string, explicitTransfer?: boolean) => CloudData | null;
 }
 
 export interface PaymentSync {
@@ -90,8 +92,14 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
   const runningRef = useRef(false);
   const rerunRef = useRef(false);
   const pullTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectionVersionRef = useRef(0);
+  const selectingRef = useRef(false);
 
   useEffect(() => {
+    if (optionsRef.current.userId !== options.userId || optionsRef.current.syncEnabled !== options.syncEnabled) {
+      selectionVersionRef.current += 1;
+      linkRef.current = null;
+    }
     optionsRef.current = options;
   }, [options]);
 
@@ -99,20 +107,19 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
   const performSync = useCallback(async (reason: SyncReason) => {
     const current = optionsRef.current;
     const userId = current.userId;
+    const selectionVersion = selectionVersionRef.current;
+    if (selectingRef.current) return;
+    const sessionIsCurrent = () => optionsRef.current.userId === userId &&
+      optionsRef.current.syncEnabled && selectionVersionRef.current === selectionVersion;
     if (!isSupabaseConfigured || userId === null || !current.syncEnabled || !current.isHydrated) {
       return;
     }
-    if (current.isDemoData) {
-      // Demo records are local fixtures, not user data: never uploaded.
-      return;
-    }
-
     if (reason === 'push') {
       const pending = await loadSyncMeta();
       const count =
         Object.keys(pending.dirty).length +
         Object.keys(pending.tombstones).length +
-        (pending.stateDirty ? 1 : 0);
+        (pending.stateDirty ? 1 : 0) + Object.keys(pending.occurrenceDirty).length;
       if (count === 0) {
         return;
       }
@@ -121,47 +128,93 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     setPhase('syncing');
     setError(null);
 
+    if (!sessionIsCurrent()) return;
     let activeLink = linkRef.current;
-    let localData = current.data;
     if (activeLink === null || activeLink.userId !== userId) {
-      const info = await ensureWorkspace(userId);
+      // Resolve after identity is known; an early guest render must not discard
+      // a shared workspace selection or race an owner-workspace bootstrap.
+      const cached = await loadCloudLink(userId);
+      if (!sessionIsCurrent()) return;
+      const cachedBudgets = [...new Set(optionsRef.current.data.payments
+        .map((payment) => payment.workspaceId).filter(isUUID))];
+      if (!cached && cachedBudgets.length > 1) {
+        throw new Error('The cache contains multiple workspaces. Select a workspace explicitly.');
+      }
+      const preferred = cached?.workspaceId ?? cachedBudgets[0];
+      const info = await ensureWorkspace(userId, preferred);
+      if (!sessionIsCurrent()) return;
+      if (preferred && info.workspaceId !== preferred) {
+        throw new Error('The selected workspace could not be restored.');
+      }
+      assertWorkspaceBinding(optionsRef.current.data.payments, info.workspaceId);
       activeLink = { ...info, userId };
       linkRef.current = activeLink;
       setLink(activeLink);
       await saveCloudLink(activeLink);
-      // Local records of a guest belong to this personal workspace now.
-      const bound = current.bindWorkspace(activeLink.workspaceId, userId);
-      if (bound !== null) {
-        localData = bound;
-      }
     }
 
+    if (!sessionIsCurrent() || activeLink === null) return;
+    if (optionsRef.current.isDemoData) {
+      // Restore the selection for explicit migration, without syncing demo data.
+      setPhase('idle');
+      return;
+    }
     const workspaceId = activeLink.workspaceId;
+    const isCurrent = () => sessionIsCurrent() && !optionsRef.current.isDemoData &&
+      linkRef.current === activeLink;
     const remote = await fetchWorkspaceSnapshot(workspaceId);
-    const metaBefore = await loadSyncMeta();
-    let merged = mergeRemote(localData, remote, metaBefore);
+    if (!isCurrent()) return;
 
-    // Last stop before the network: a single non-uuid id (a legacy demo slug
+    // Capture after the network wait: edits made during the pull must win.
+    const source = optionsRef.current.data;
+    assertWorkspaceBinding(source.payments, workspaceId);
+    let localData = optionsRef.current.bindWorkspace(workspaceId, userId) ?? source;
+    const sourceChanged = () => {
+      const latest = optionsRef.current.data;
+      return latest.payments !== source.payments || latest.paid !== source.paid ||
+        latest.amounts !== source.amounts;
+    };
+
+    // Before uploading: a single non-uuid id (a legacy demo slug
     // or an old JSON export) makes Postgres reject the whole batch with
-    // `22P02 invalid input syntax for type uuid`. Re-keyed records are adopted
-    // locally as well, so occurrence keys stay consistent everywhere.
-    const rekeyed = rekeyPaymentIds(merged.payments, merged.paid, merged.amounts);
+    // `22P02 invalid input syntax for type uuid`. Re-keying runs before the
+    // merge, so the queue entries that still address the old slug are rewritten
+    // as well instead of being dropped as "unknown id".
+    const rekeyed = rekeyPaymentIds(localData.payments, localData.paid, localData.amounts);
     if (rekeyed.changed) {
-      merged = {
-        ...merged,
+      localData = {
         payments: rekeyed.payments,
         paid: rekeyed.paid,
         amounts: rekeyed.amounts,
       };
+      await rekeySyncEntries(rekeyed.remap);
       await markAllPaymentsDirty(rekeyed.payments.map((payment) => payment.id));
     }
-    optionsRef.current.applyRemote(merged);
+
+    const metaBefore = await loadSyncMeta();
+    if (!isCurrent()) return;
+    if (sourceChanged()) {
+      rerunRef.current = true;
+      return;
+    }
+    const merged = mergeRemote(localData, remote, metaBefore);
 
     if (merged.forceUpload.length > 0) {
       await markAllPaymentsDirty(merged.forceUpload);
     }
 
+    await trackOccurrences(remote.occurrenceVersions ?? {}, merged.occurrenceChanges);
     const pushMeta = await loadSyncMeta();
+    if (!isCurrent()) return;
+    if (sourceChanged()) {
+      rerunRef.current = true;
+      return;
+    }
+    const occurrenceSnapshot = { ...metaBefore.occurrenceDirty };
+    for (const [id, fields] of Object.entries(merged.occurrenceChanges)) {
+      occurrenceSnapshot[id] = { ...occurrenceSnapshot[id], ...fields };
+    }
+    optionsRef.current.applyRemote(merged);
     const byId = new Map(merged.payments.map((payment) => [payment.id, payment]));
 
     const paymentRows = Object.keys(pushMeta.dirty)
@@ -169,24 +222,27 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
       .filter((payment): payment is Payment => payment !== undefined)
       .map((payment) => buildPaymentRow(payment, workspaceId, userId));
     await pushPayments(paymentRows);
+    if (!isCurrent()) return;
     // Legacy tombstones cannot address a cloud row: the ids were never valid
     // uuids, so sending them would fail the same way. `applyPushResult` below
     // still drops them from the queue.
     const tombstoneIds = Object.keys(pushMeta.tombstones).filter((id) => isUUID(id));
     await softDeletePayments(tombstoneIds, workspaceId);
+    if (!isCurrent()) return;
 
-    if (pushMeta.stateDirty) {
-      // Occurrence rows the cloud still has but the user reset locally must be
-      // re-sent with empty values, otherwise the reset never leaves the device.
-      const cleared = remote.occurrenceIds.filter(
-        (localId) => merged.paid[localId] === undefined && merged.amounts[localId] === undefined,
-      );
-      await pushOccurrences(merged.paid, merged.amounts, byId, workspaceId, cleared);
+    const hasOccurrenceChanges = Object.keys(merged.occurrenceChanges).length > 0;
+    if (hasOccurrenceChanges) {
+      await pushOccurrences(merged.paid, merged.amounts, byId, workspaceId, merged.occurrenceChanges);
     }
 
-    const finished = await applyPushResult(pushMeta, new Date().toISOString());
+    if (!isCurrent()) return;
+    const finished = await applyPushResult(
+      { ...pushMeta, occurrenceDirty: occurrenceSnapshot }, new Date().toISOString(),
+    );
     await saveRemotePayments(merged.payments.map((payment) => payment.id));
     setLastSyncedAt(finished.lastSyncedAt);
+    // Read back server conflict winners, including changes committed after our pull.
+    if (hasOccurrenceChanges) rerunRef.current = true;
     setPhase('idle');
   }, []);
 
@@ -206,12 +262,13 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
           if (!rerunRef.current) {
             break;
           }
-          nextReason = 'push';
+          nextReason = 'manual';
         }
       } catch (caught) {
         setPhase('error');
         setError(describeError(caught));
       } finally {
+        setPhase((value) => value === 'syncing' ? 'idle' : value);
         runningRef.current = false;
       }
     },
@@ -235,15 +292,8 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
   // Cached link + last sync time + connectivity.
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([loadCloudLink(), loadSyncMeta()]).then(([stored, meta]) => {
-      if (cancelled) {
-        return;
-      }
-      setLastSyncedAt(meta.lastSyncedAt);
-      if (stored !== null) {
-        linkRef.current = stored;
-        setLink(stored);
-      }
+    void loadSyncMeta().then((meta) => {
+      if (!cancelled) setLastSyncedAt(meta.lastSyncedAt);
     });
 
     const unsubscribe = NetInfo.addEventListener((state) => {
@@ -331,20 +381,30 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
       if (current.userId === null) {
         throw new Error('Сначала войдите в аккаунт');
       }
+      const selectionVersion = ++selectionVersionRef.current;
+      selectingRef.current = true;
       setPhase('syncing');
       setError(null);
       try {
         const info = await joinWorkspaceByCode(code);
+        if (optionsRef.current.userId !== current.userId || selectionVersionRef.current !== selectionVersion) {
+          throw new Error('The account changed while selecting a workspace.');
+        }
         const nextLink: CloudLink = { ...info, userId: current.userId };
+        // Joining by code is an explicit transfer; automatic sign-in never is.
+        const bound = optionsRef.current.bindWorkspace(nextLink.workspaceId, current.userId, true);
+        if (bound) optionsRef.current = { ...optionsRef.current, data: bound };
         linkRef.current = nextLink;
         setLink(nextLink);
         await saveCloudLink(nextLink);
-        current.bindWorkspace(nextLink.workspaceId, current.userId);
+        selectingRef.current = false;
         await runSync('manual');
       } catch (caught) {
         setPhase('error');
         setError(describeError(caught));
         throw caught instanceof Error ? caught : new Error(describeError(caught));
+      } finally {
+        selectingRef.current = false;
       }
     },
     [runSync],

@@ -19,13 +19,18 @@ interface OnboardingSheetProps {
 export function OnboardingSheet({ onChooseDemo, onChooseEmpty }: OnboardingSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const isMono = theme.variant === 'mono';
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent>
       <View style={styles.overlay}>
-        <View style={styles.card}>
-          <View style={styles.icon}>
-            <Sparkles size={20} color={theme.colors.accent} strokeWidth={2.2} />
+        <View style={[styles.card, isMono ? styles.cardMono : null]}>
+          <View style={[styles.icon, isMono ? styles.iconMono : null]}>
+            <Sparkles
+              size={20}
+              color={isMono ? theme.colors.monoPlateIcon : theme.colors.accent}
+              strokeWidth={2.2}
+            />
           </View>
           <Text style={styles.title}>Как начнём?</Text>
           <Text style={styles.text}>
@@ -41,14 +46,20 @@ export function OnboardingSheet({ onChooseDemo, onChooseEmpty }: OnboardingSheet
             accessibilityRole="button"
             style={({ pressed }) => [styles.primaryWrap, pressed && styles.pressed]}
           >
-            <LinearGradient
-              colors={theme.gradients.accent}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.primary}
-            >
-              <Text style={styles.primaryText}>Посмотреть на примере</Text>
-            </LinearGradient>
+            {isMono ? (
+              <View style={[styles.primary, styles.primaryMono]}>
+                <Text style={styles.primaryText}>Посмотреть на примере</Text>
+              </View>
+            ) : (
+              <LinearGradient
+                colors={theme.gradients.accent}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.primary}
+              >
+                <Text style={styles.primaryText}>Посмотреть на примере</Text>
+              </LinearGradient>
+            )}
           </Pressable>
 
           <Pressable
@@ -57,7 +68,11 @@ export function OnboardingSheet({ onChooseDemo, onChooseEmpty }: OnboardingSheet
               onChooseEmpty();
             }}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.secondary,
+              isMono ? styles.secondaryMono : null,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={styles.secondaryText}>Начать с чистого листа</Text>
           </Pressable>
@@ -84,6 +99,12 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.sheetSurface,
       ...theme.shadows.card,
     },
+    /** Mono: matte dialog plate with a crisp hairline, no light halo. */
+    cardMono: {
+      borderRadius: theme.cardRadius,
+      borderColor: theme.colors.monoInputBorder,
+      backgroundColor: theme.colors.monoSheet,
+    },
     icon: {
       width: 44,
       height: 44,
@@ -93,6 +114,10 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.accentSoft,
       borderWidth: 1,
       borderColor: theme.colors.accentBorder,
+    },
+    iconMono: {
+      borderColor: theme.colors.monoPlateBorder,
+      backgroundColor: theme.colors.monoPlate,
     },
     title: {
       ...typography.title,
@@ -116,10 +141,15 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       paddingHorizontal: spacing.lg,
     },
+    /** Mono: solid inverse primary instead of the accent ramp. */
+    primaryMono: {
+      borderRadius: radius.pill,
+      backgroundColor: theme.colors.monoPrimary,
+    },
     primaryText: {
       fontSize: 14.5,
       fontWeight: '800',
-      color: theme.colors.textOnAccent,
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     secondary: {
       minHeight: MIN_TOUCH,
@@ -129,6 +159,10 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.inputFill,
+    },
+    secondaryMono: {
+      borderColor: theme.colors.monoInputBorder,
+      backgroundColor: theme.colors.monoInput,
     },
     secondaryText: {
       fontSize: 13.5,

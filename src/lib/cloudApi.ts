@@ -9,7 +9,8 @@ import {
 import { describeError, errorCode } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { AmountRegistry, PaidRegistry } from '@/storage/localStore';
-import type { Payment } from '@/types';
+import type { OccurrenceVersions } from '@/storage/syncStore';
+import type { CompatiblePayment, Payment } from '@/types';
 import { isUUID } from '@/utils/uuid';
 
 /** Workspace the signed-in user reads and writes. */
@@ -21,20 +22,18 @@ export interface WorkspaceInfo {
 }
 
 export interface WorkspaceSnapshot {
-  payments: Payment[];
+  payments: CompatiblePayment[];
   paid: PaidRegistry;
   amounts: AmountRegistry;
   /** Local ids of the occurrence rows the cloud holds right now. */
   occurrenceIds: string[];
+  occurrenceVersions?: OccurrenceVersions;
 }
 
-async function fetchMembership(userId: string): Promise<{ workspaceId: string; role: string } | null> {
-  const { data, error } = await supabase
-    .from('workspace_members')
-    .select('workspace_id, role')
-    .eq('user_id', userId)
-    .limit(1)
-    .maybeSingle();
+async function fetchMembership(userId: string, preferredWorkspaceId?: string): Promise<{ workspaceId: string; role: string } | null> {
+  let query = supabase.from('workspace_members').select('workspace_id, role').eq('user_id', userId);
+  if (preferredWorkspaceId) query = query.eq('workspace_id', preferredWorkspaceId);
+  const { data, error } = await query.order('workspace_id').limit(1).maybeSingle();
 
   if (error) {
     throw new Error(describeError(error));
@@ -58,6 +57,7 @@ async function fetchWorkspaceInfo(
   if (error) {
     throw new Error(describeError(error));
   }
+  if (!data) throw new Error('The selected workspace is no longer accessible.');
   return {
     workspaceId,
     role,
@@ -75,8 +75,10 @@ export async function fetchWorkspace(userId: string): Promise<WorkspaceInfo | nu
 }
 
 /** `ensure_workspace()` from schema.sql: workspace + owner membership atomically. */
-async function ensureWorkspaceWithRpc(): Promise<WorkspaceInfo | null> {
-  const { data, error } = await supabase.rpc('ensure_workspace');
+async function ensureWorkspaceWithRpc(preferredWorkspaceId?: string): Promise<WorkspaceInfo | null> {
+  const { data, error } = preferredWorkspaceId
+    ? await supabase.rpc('ensure_workspace', { preferred_workspace: preferredWorkspaceId })
+    : await supabase.rpc('ensure_workspace');
   if (error) {
     const code = errorCode(error);
     if (code === 'PGRST202' || code === '42883') {
@@ -99,10 +101,15 @@ async function ensureWorkspaceWithRpc(): Promise<WorkspaceInfo | null> {
 }
 
 /** Personal workspace of the user, created on first sign-in. */
-export async function ensureWorkspace(userId: string): Promise<WorkspaceInfo> {
-  const viaRpc = await ensureWorkspaceWithRpc();
+export async function ensureWorkspace(userId: string, preferredWorkspaceId?: string): Promise<WorkspaceInfo> {
+  const viaRpc = await ensureWorkspaceWithRpc(preferredWorkspaceId);
   if (viaRpc !== null) {
     return viaRpc;
+  }
+  if (preferredWorkspaceId) {
+    const membership = await fetchMembership(userId, preferredWorkspaceId);
+    if (!membership) throw new Error('The selected workspace is no longer accessible.');
+    return fetchWorkspaceInfo(membership.workspaceId, membership.role);
   }
   const existing = await fetchWorkspace(userId);
   if (existing !== null) {
@@ -157,7 +164,7 @@ export async function fetchWorkspaceSnapshot(workspaceId: string): Promise<Works
     throw new Error(describeError(occurrencesResult.error));
   }
 
-  const payments: Payment[] = [];
+  const payments: CompatiblePayment[] = [];
   for (const row of (paymentsResult.data ?? []) as PaymentRow[]) {
     const payment = rowToPayment(row);
     if (payment !== null) {
@@ -167,9 +174,9 @@ export async function fetchWorkspaceSnapshot(workspaceId: string): Promise<Works
 
   const paymentIds = new Set(payments.map((payment) => payment.id));
   const occurrenceRows = (occurrencesResult.data ?? []) as OccurrenceRow[];
-  const { paid, amounts } = registriesFromRows(occurrenceRows, paymentIds);
+  const { paid, amounts, occurrenceVersions } = registriesFromRows(occurrenceRows, paymentIds);
 
-  return { payments, paid, amounts, occurrenceIds: occurrenceLocalIds(occurrenceRows, paymentIds) };
+  return { payments, paid, amounts, occurrenceVersions, occurrenceIds: occurrenceLocalIds(occurrenceRows, paymentIds) };
 }
 
 export async function pushPayments(rows: readonly PaymentRow[]): Promise<void> {
@@ -209,13 +216,14 @@ export async function pushOccurrences(
   amounts: AmountRegistry,
   payments: ReadonlyMap<string, Payment>,
   workspaceId: string,
-  clearedIds: readonly string[] = [],
+  changes: OccurrenceVersions,
 ): Promise<void> {
-  const rows = buildOccurrenceRows(paid, amounts, payments, workspaceId, clearedIds);
+  const rows = buildOccurrenceRows(paid, amounts, payments, workspaceId, [], changes);
   if (rows.length === 0) {
     return;
   }
-  const { error } = await supabase.from('payment_occurrences').upsert(rows, { onConflict: 'id' });
+  // No unsafe full-row fallback: an older schema must be upgraded before retry.
+  const { error } = await supabase.rpc('merge_occurrence_changes', { changes: rows });
   if (error) {
     throw new Error(describeError(error));
   }

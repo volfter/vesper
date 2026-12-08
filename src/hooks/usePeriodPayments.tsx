@@ -1,4 +1,3 @@
-import dayjs from 'dayjs';
 import {
   createContext,
   useCallback,
@@ -16,6 +15,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePaymentSync, type PaymentSync, type SyncSnapshot } from '@/hooks/usePaymentSync';
 import { useSettings } from '@/hooks/useSettings';
 import { rekeyPaymentIds } from '@/lib/ids';
+import { assertWorkspaceBinding } from '@/lib/cloudMerge';
 import {
   loadDemoFlag,
   loadOccurrenceAmounts,
@@ -40,25 +40,28 @@ import {
   markAllPaymentsDirty,
   markPaymentDeleted,
   markPaymentDirty,
-  markStateDirty,
+  markOccurrenceDirty,
+  markOccurrencesDirty,
+  rekeySyncEntries,
 } from '@/storage/syncStore';
 import type { Payment, PaymentFormValues } from '@/types';
 import { isUUID, randomUUID } from '@/utils/uuid';
 import {
   daysBetween,
+  inclusiveDays,
+  periodEnd,
   scheduleOverdue,
   schedulePayments,
   shiftISODate,
   summarizeOccurrences,
   TAIL_HORIZON_DAYS,
-  toISODate,
   todayISO,
   type DateRange,
   type OccurrenceSummary,
   type ScheduledPayment,
 } from '@/utils/dateEngine';
 
-/** Default window: today plus two weeks. */
+/** Default window: 14 days from today, both bounds counted (#11). */
 export const DEFAULT_PERIOD_DAYS = 14;
 
 export interface DateMark {
@@ -127,6 +130,10 @@ export interface PeriodState {
   /** Confirmed sum of one occurrence, edited outside the payment form (#10). */
   setOccurrenceAmount: (occurrenceId: string, amount: number | null) => void;
   savePayment: (values: PaymentFormValues, options?: SavePaymentOptions) => void;
+  /** Renames the tab and every payment filed under it. */
+  renameCategory: (from: string, to: string) => void;
+  /** Drops the tab; its payments fall back to "Без категории". */
+  clearCategory: (name: string) => void;
   deletePayment: (paymentId: string) => PaymentDeletionSnapshot | null;
   restorePayment: (snapshot: PaymentDeletionSnapshot) => void;
   seedDemo: () => void;
@@ -153,7 +160,8 @@ interface DataState {
 }
 
 function defaultRangeEnd(today: string): string {
-  return toISODate(dayjs(today).add(DEFAULT_PERIOD_DAYS, 'day'));
+  // Same inclusive rule as the period presets: 14 days, not 14 days ahead.
+  return periodEnd(today, DEFAULT_PERIOD_DAYS);
 }
 
 function createPaymentId(): string {
@@ -264,9 +272,18 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       // One batched write: no intermediate frame with default or demo data (#17).
       // Stored legacy ids are re-keyed here so the very first push is valid.
       const storedPayments = snapshot.payments ?? [];
-      const normalized = snapshot.demoFlag
-        ? { payments: storedPayments, paid: snapshot.paid, amounts: snapshot.amounts }
-        : rekeyPaymentIds(storedPayments, snapshot.paid, snapshot.amounts);
+      let normalized: { payments: Payment[]; paid: PaidRegistry; amounts: AmountRegistry };
+      if (snapshot.demoFlag) {
+        // Demo fixtures keep their readable ids: they are never uploaded.
+        normalized = { payments: storedPayments, paid: snapshot.paid, amounts: snapshot.amounts };
+      } else {
+        const rekeyed = rekeyPaymentIds(storedPayments, snapshot.paid, snapshot.amounts);
+        normalized = { payments: rekeyed.payments, paid: rekeyed.paid, amounts: rekeyed.amounts };
+        if (rekeyed.changed) {
+          // One-time migration at load: the queue may still address the slugs.
+          void rekeySyncEntries(rekeyed.remap);
+        }
+      }
       setData({
         payments: normalized.payments,
         range,
@@ -301,16 +318,19 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
    * it without waiting for a React commit.
    */
   const bindWorkspace = useCallback(
-    (workspaceId: string, userId: string): SyncSnapshot | null => {
+    (workspaceId: string, userId: string, explicitTransfer = false): SyncSnapshot | null => {
       const current = dataRef.current;
+      if (!explicitTransfer) assertWorkspaceBinding(current.payments, workspaceId);
       const rekeyed = rekeyPaymentIds(current.payments, current.paid, current.amounts);
       let changed = rekeyed.changed;
 
+      const adopted = new Set<string>();
       const payments = rekeyed.payments.map((payment) => {
-        if (payment.workspaceId === workspaceId && payment.userId === userId) {
+        if (payment.workspaceId === workspaceId) {
           return payment;
         }
         changed = true;
+        adopted.add(payment.id);
         return { ...payment, workspaceId, userId };
       });
 
@@ -318,13 +338,22 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         return null;
       }
 
-      void markAllPaymentsDirty(payments.map((payment) => payment.id));
+      if (rekeyed.changed) {
+        void rekeySyncEntries(rekeyed.remap);
+      }
+      void markAllPaymentsDirty(rekeyed.changed ? payments.map((payment) => payment.id) : [...adopted]);
+      const adoptedOccurrence = (id: string) => adopted.has(id.slice(0, id.lastIndexOf('@')));
+      void markOccurrencesDirty(
+        Object.keys(rekeyed.paid).filter(adoptedOccurrence),
+        Object.keys(rekeyed.amounts).filter(adoptedOccurrence),
+      );
 
       const stamped: SyncSnapshot = {
         payments,
         paid: rekeyed.paid,
         amounts: rekeyed.amounts,
       };
+      dataRef.current = { ...current, ...stamped, awaitingChoice: false };
       setData((state) => ({ ...state, ...stamped, awaitingChoice: false }));
       return stamped;
     },
@@ -418,7 +447,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   const clearSelectedDate = useCallback(() => setSelectedDate(null), []);
 
   const setPeriod = useCallback((start: string, end: string) => {
-    void markStateDirty();
     setData((current) => {
       const next: DateRange = start <= end ? { start, end } : { start: end, end: start };
       if (next.start === current.range.start && next.end === current.range.end) {
@@ -429,7 +457,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetToToday = useCallback(() => {
-    void markStateDirty();
     setData((current) => {
       const start = todayISO();
       const end =
@@ -442,7 +469,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setPaidOverride = useCallback((occurrenceId: string, override: PaidOverride | null) => {
-    void markStateDirty();
+    void markOccurrenceDirty(occurrenceId, 'paid');
     setData((current) => {
       const paid: PaidRegistry = { ...current.paid };
       if (override === null) {
@@ -455,7 +482,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const togglePaid = useCallback((occurrenceId: string) => {
-    void markStateDirty();
+    void markOccurrenceDirty(occurrenceId, 'paid');
     setData((current) => {
       const paid: PaidRegistry = { ...current.paid };
       if (paid[occurrenceId]?.isPaid) {
@@ -468,7 +495,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setOccurrenceAmount = useCallback((occurrenceId: string, amount: number | null) => {
-    void markStateDirty();
+    void markOccurrenceDirty(occurrenceId, 'amount');
     setData((current) => {
       const amounts: AmountRegistry = { ...current.amounts };
       if (amount === null) {
@@ -508,6 +535,12 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         // Pause survives editing (#12): the form owns the switch.
         isActive: values.isActive,
         remindOnDate: values.remindOnDate,
+        // Per-payment reminders (#41): off unless the form says otherwise.
+        remindEnabled: values.remindEnabled ?? existing?.remindEnabled ?? false,
+        remindDaysBefore: Math.min(
+          30,
+          Math.max(1, Math.trunc(values.remindDaysBefore ?? existing?.remindDaysBefore ?? 3) || 3),
+        ),
         updatedAt: new Date().toISOString(),
       };
 
@@ -524,6 +557,57 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     },
     [user, sync.workspaceId],
   );
+
+  /** Renames a tab: every payment filed under the old name moves with it. */
+  const renameCategory = useCallback((from: string, to: string) => {
+    const source = from.trim();
+    const target = to.trim();
+    if (source === '' || target === '' || source === target) {
+      return;
+    }
+    const affected = dataRef.current.payments.filter(
+      (payment) => payment.category?.trim() === source,
+    );
+    if (affected.length === 0) {
+      return;
+    }
+    const updatedAt = new Date().toISOString();
+    for (const payment of affected) {
+      void markPaymentDirty(payment.id);
+    }
+    setData((current) => ({
+      ...current,
+      payments: current.payments.map((payment) =>
+        payment.category?.trim() === source ? { ...payment, category: target, updatedAt } : payment,
+      ),
+    }));
+  }, []);
+
+  /** Deletes a tab: affected payments return to "Без категории". */
+  const clearCategory = useCallback((name: string) => {
+    const source = name.trim();
+    if (source === '') {
+      return;
+    }
+    const affected = dataRef.current.payments.filter(
+      (payment) => payment.category?.trim() === source,
+    );
+    if (affected.length === 0) {
+      return;
+    }
+    const updatedAt = new Date().toISOString();
+    for (const payment of affected) {
+      void markPaymentDirty(payment.id);
+    }
+    setData((current) => ({
+      ...current,
+      payments: current.payments.map((payment) =>
+        payment.category?.trim() === source
+          ? { ...payment, category: undefined, updatedAt }
+          : payment,
+      ),
+    }));
+  }, []);
 
   const deletePayment = useCallback((paymentId: string): PaymentDeletionSnapshot | null => {
     const current = dataRef.current;
@@ -543,7 +627,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     };
 
     void markPaymentDeleted(paymentId);
-    void markStateDirty();
     setData((state) => ({
       ...state,
       payments: state.payments.filter((item) => item.id !== paymentId),
@@ -555,7 +638,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
 
   const restorePayment = useCallback((snapshot: PaymentDeletionSnapshot) => {
     void markPaymentDirty(snapshot.payment.id);
-    void markStateDirty();
+    void markOccurrencesDirty(Object.keys(snapshot.paid), Object.keys(snapshot.amounts));
     setData((current) => ({
       ...current,
       payments: current.payments.some((item) => item.id === snapshot.payment.id)
@@ -595,7 +678,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         void markPaymentDeleted(id);
       }
     }
-    void markStateDirty();
     setData((current) => {
       let paid = current.paid;
       let amounts = current.amounts;
@@ -626,9 +708,18 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
 
   const applyBundle = useCallback((bundle: ExportBundle) => {
     const rekeyed = rekeyPaymentIds(bundle.payments, bundle.paid, bundle.amounts);
+    if (rekeyed.changed) {
+      // An old export still carries slug ids: migrate the queue with them.
+      void rekeySyncEntries(rekeyed.remap);
+    }
     void markAllPaymentsDirty(rekeyed.payments.map((payment) => payment.id));
-    // Imported overrides are the newest local truth: keep them through a pull.
-    void markStateDirty();
+    // Only explicitly imported records and known local clears become edits.
+    const importedIds = new Set(rekeyed.payments.map((payment) => payment.id));
+    const importedOccurrence = (id: string) => importedIds.has(id.slice(0, id.lastIndexOf('@')));
+    void markOccurrencesDirty(
+      [...new Set([...Object.keys(dataRef.current.paid), ...Object.keys(rekeyed.paid)])].filter(importedOccurrence),
+      [...new Set([...Object.keys(dataRef.current.amounts), ...Object.keys(rekeyed.amounts)])].filter(importedOccurrence),
+    );
     setData((current) => ({
       ...current,
       payments: rekeyed.payments,
@@ -786,7 +877,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       nextIncome,
       summary,
       marks,
-      remainingDays: Math.max(1, daysBetween(data.range.start, data.range.end) + 1),
+      remainingDays: inclusiveDays(data.range.start, data.range.end),
       isHydrated,
       awaitingChoice: data.awaitingChoice,
       isDemoData: data.isDemoData,
@@ -799,6 +890,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       setPaidOverride,
       setOccurrenceAmount,
       savePayment,
+      renameCategory,
+      clearCategory,
       deletePayment,
       restorePayment,
       seedDemo,
@@ -829,6 +922,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       setPaidOverride,
       setOccurrenceAmount,
       savePayment,
+      renameCategory,
+      clearCategory,
       deletePayment,
       restorePayment,
       seedDemo,

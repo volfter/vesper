@@ -22,12 +22,12 @@ import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { UndoSnackbar } from '@/components/UndoSnackbar';
+import { useCategories } from '@/hooks/useCategories';
 import { usePeriodPayments, type PaymentDeletionSnapshot } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, PaymentKind, RepeatMode } from '@/types';
-import { categoryChoices } from '@/utils/categories';
 import {
   monthlyEquivalent,
   nextDueDate,
@@ -62,14 +62,19 @@ interface EditorTarget {
 export default function AllPaymentsScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const isMono = theme.variant === 'mono';
   const { payments, today, savePayment, deletePayment, restorePayment } =
     usePeriodPayments();
+  const {
+    categories,
+    addCategory,
+    renameCategory,
+    removeCategory,
+  } = useCategories();
 
   const [query, setQuery] = useState('');
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [deleted, setDeleted] = useState<PaymentDeletionSnapshot | null>(null);
-
-  const editorCategories = useMemo(() => categoryChoices(payments), [payments]);
 
   const entries = useMemo<DefinitionEntry[]>(
     () =>
@@ -97,6 +102,7 @@ export default function AllPaymentsScreen() {
     for (const entry of entries) {
       if (!entry.payment.isActive) {
         paused += 1;
+        continue;
       }
       if (entry.payment.kind === 'income') {
         incomeMonthly += entry.monthly ?? 0;
@@ -159,9 +165,13 @@ export default function AllPaymentsScreen() {
             onPress={goBackOrHome}
             accessibilityRole="button"
             accessibilityLabel="Назад"
-            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.headerPlate, pressed && styles.pressed]}
           >
-            <ChevronLeft size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />
+            <ChevronLeft
+              size={20}
+              color={isMono ? theme.colors.monoPlateIcon : theme.colors.textSecondary}
+              strokeWidth={2}
+            />
           </Pressable>
           <Text style={styles.headerTitle}>Все записи</Text>
           <View style={styles.headerSpacer} />
@@ -181,8 +191,7 @@ export default function AllPaymentsScreen() {
                 {formatMoney(Math.round(totals.expenseMonthly))} в месяц
               </Text>
               <Text style={styles.summaryHint}>
-                {entries.length}{' '}
-                {pluralRu(entries.length, ['определение', 'определения', 'определений'])}
+                {entries.length} {pluralRu(entries.length, ['запись', 'записи', 'записей'])}
                 {totals.paused > 0 ? ` · ${totals.paused} на паузе` : ''}
               </Text>
               {totals.incomeMonthly > 0 ? (
@@ -217,101 +226,118 @@ export default function AllPaymentsScreen() {
               </Text>
             </View>
           ) : (
-            visible.map((entry) => {
-              const { payment, next, monthly } = entry;
-              const isPaused = !payment.isActive;
-              const isIncome = payment.kind === 'income';
-              return (
-                <View key={payment.id} style={styles.row}>
-                  <Pressable
-                    onPress={() => {
-                      hapticSelection();
-                      openEditor(payment);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={[
-                      payment.title,
-                      isIncome ? 'поступление' : 'платёж',
-                      formatScheduleLabel(payment),
-                      next ? `ближайшая дата ${formatDayMonth(next)}` : 'дат больше нет',
-                      isPaused ? 'на паузе' : null,
-                    ]
-                      .filter((part): part is string => Boolean(part))
-                      .join(', ')}
-                    accessibilityHint="Открыть форму"
-                    style={({ pressed }) => [styles.rowBody, pressed && styles.rowPressed]}
-                  >
-                    <View style={styles.rowText}>
-                      <View style={styles.titleRow}>
-                        <Text style={styles.title} numberOfLines={1}>
-                          {payment.title}
+            <View style={styles.listCard}>
+              {visible.map((entry, index) => {
+                const { payment, next, monthly } = entry;
+                const isPaused = !payment.isActive;
+                const isIncome = payment.kind === 'income';
+                const isLast = index === visible.length - 1;
+                return (
+                  <View key={payment.id} style={[styles.row, isLast ? null : styles.rowDivider]}>
+                    <Pressable
+                      onPress={() => {
+                        hapticSelection();
+                        openEditor(payment);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={[
+                        payment.title,
+                        isIncome ? 'поступление' : 'платёж',
+                        formatScheduleLabel(payment),
+                        next ? `ближайшая дата ${formatDayMonth(next)}` : 'дат больше нет',
+                        isPaused ? 'на паузе' : null,
+                      ]
+                        .filter((part): part is string => Boolean(part))
+                        .join(', ')}
+                      onLongPress={() => openEditor(payment)}
+                      accessibilityHint="Открыть форму"
+                      style={({ pressed }) => [styles.rowBody, pressed && styles.rowPressed]}
+                    >
+                      <View style={styles.rowText}>
+                        <View style={styles.titleRow}>
+                          <Text
+                            style={[styles.title, isPaused ? styles.titlePaused : null]}
+                            numberOfLines={1}
+                          >
+                            {payment.title}
+                          </Text>
+                          {isIncome ? (
+                            <View style={styles.incomeBadge}>
+                              <Text style={styles.incomeBadgeText}>поступление</Text>
+                            </View>
+                          ) : null}
+                          {isPaused ? (
+                            <View style={styles.pauseBadge}>
+                              <Text style={styles.pauseBadgeText}>На паузе</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        <Text style={styles.meta} numberOfLines={1}>
+                          {formatScheduleLabel(payment)}
+                          {next ? (
+                            <>
+                              <Text style={styles.metaMuted}> · </Text>
+                              {formatDayMonth(next)}
+                            </>
+                          ) : (
+                            <>
+                              <Text style={styles.metaMuted}> · </Text>дат больше нет
+                            </>
+                          )}
                         </Text>
-                        {isIncome ? (
-                          <View style={styles.incomeBadge}>
-                            <Text style={styles.incomeBadgeText}>поступление</Text>
-                          </View>
-                        ) : null}
-                        {isPaused ? (
-                          <View style={styles.pauseBadge}>
-                            <Text style={styles.pauseBadgeText}>пауза</Text>
-                          </View>
+                      </View>
+                      <View style={styles.amountColumn}>
+                        <Text
+                          style={[
+                            styles.amount,
+                            isIncome ? styles.amountIncome : null,
+                            isPaused ? styles.amountPaused : null,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {formatPaymentAmount(payment)}
+                        </Text>
+                        {monthly !== null ? (
+                          <Text style={styles.monthly}>
+                            ≈ {formatMoney(Math.round(monthly))}/мес
+                          </Text>
                         ) : null}
                       </View>
-                      <Text style={styles.meta} numberOfLines={1}>
-                        {formatScheduleLabel(payment)}
-                        {next ? (
-                          <>
-                            <Text style={styles.metaMuted}> · </Text>
-                            {formatDayMonth(next)}
-                          </>
-                        ) : (
-                          <>
-                            <Text style={styles.metaMuted}> · </Text>дат больше нет
-                          </>
-                        )}
-                      </Text>
-                    </View>
-                    <View style={styles.amountColumn}>
-                      <Text
-                        style={[styles.amount, isIncome ? styles.amountIncome : null]}
-                        numberOfLines={1}
+                    </Pressable>
+
+                    <View style={styles.actions}>
+                      <Pressable
+                        onPress={() => togglePause(payment)}
+                        hitSlop={6}
+                        accessibilityRole="button"
+                        accessibilityLabel={
+                          isPaused
+                            ? `Возобновить ${payment.title}`
+                            : `Приостановить ${payment.title}`
+                        }
+                        style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
                       >
-                        {formatPaymentAmount(payment)}
-                      </Text>
-                      {monthly !== null ? (
-                        <Text style={styles.monthly}>
-                          ≈ {formatMoney(Math.round(monthly))}/мес
-                        </Text>
-                      ) : null}
+                        {isPaused ? (
+                          <Play size={16} color={theme.colors.paid} strokeWidth={2.2} />
+                        ) : (
+                          <Pause size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                        )}
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => handleDelete(payment)}
+                        hitSlop={6}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Удалить ${payment.title}`}
+                        style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                      >
+                        <Trash2 size={16} color={theme.colors.danger} strokeWidth={2.2} />
+                      </Pressable>
                     </View>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => togglePause(payment)}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      isPaused ? `Возобновить ${payment.title}` : `Приостановить ${payment.title}`
-                    }
-                    style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                  >
-                    {isPaused ? (
-                      <Play size={16} color={theme.colors.paid} strokeWidth={2.2} />
-                    ) : (
-                      <Pause size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                    )}
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => handleDelete(payment)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Удалить ${payment.title}`}
-                    style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                  >
-                    <Trash2 size={16} color={theme.colors.danger} strokeWidth={2.2} />
-                  </Pressable>
-                </View>
-              );
-            })
+                  </View>
+                );
+              })}
+            </View>
           )}
         </ScrollView>
       </SafeAreaView>
@@ -333,7 +359,10 @@ export default function AllPaymentsScreen() {
         <PaymentFormSheet
           initialPayment={editor.payment}
           initialRepeat={editor.repeat}
-          categories={editorCategories}
+          categories={categories}
+          onAddCategory={addCategory}
+          onRenameCategory={renameCategory}
+          onRemoveCategory={removeCategory}
           defaultDate={today}
           onClose={() => setEditor(null)}
           onSubmit={submitEditor}
@@ -376,9 +405,10 @@ const createStyles = (theme: Theme) =>
       fontSize: 18,
       color: theme.colors.textPrimary,
     },
+    /** Quiet 36 px circle; `hitSlop` keeps the finger target at 48. */
     iconButton: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
+      width: 36,
+      height: 36,
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
@@ -386,10 +416,21 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.inputFill,
     },
+    /** Same 40px circle as the home header; balances the back plate. */
+    headerPlate: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: theme.borderWidth,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoPlateBorder : theme.colors.glassBorder,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPlate : theme.colors.inputFill,
+    },
     /** Balances the back button so the title stays centred. */
     headerSpacer: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
+      width: 40,
+      height: 40,
     },
     content: {
       gap: spacing.sm,
@@ -404,7 +445,13 @@ const createStyles = (theme: Theme) =>
       borderRadius: radius.card,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.glass,
+      /**
+       * Horizon: an opaque plate. The night card is translucent sugar over the
+       * landscape, and the backdrop crescent bled through its corner as a
+       * stray grey circle.
+       */
+      backgroundColor:
+        theme.variant === 'horizon' ? theme.colors.sheetSurface : theme.colors.glass,
     },
     summaryIcon: {
       width: 40,
@@ -452,28 +499,45 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
       fontSize: 14,
     },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 2,
-      paddingRight: spacing.xxs,
-      borderRadius: radius.md,
+    /**
+     * One plate for the whole list: open rows separated by hairlines instead of
+     * seventeen bordered boxes, so the screen reads as a ledger, not a stack of
+     * cards.
+     */
+    listCard: {
+      borderRadius: radius.card,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.glass,
+      overflow: 'hidden',
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    rowDivider: {
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.divider,
     },
     rowBody: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
+      minHeight: 60,
       paddingVertical: spacing.sm,
-      paddingLeft: spacing.sm,
-      paddingRight: spacing.xxs,
-      borderRadius: radius.md,
+      paddingLeft: spacing.md,
+      paddingRight: spacing.xs,
     },
     rowPressed: {
-      backgroundColor: theme.colors.inputFill,
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    /** Pause and delete sit apart: two 36 px circles with an 8 px breather. */
+    actions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      paddingRight: spacing.sm,
     },
     rowText: {
       flex: 1,
@@ -489,6 +553,10 @@ const createStyles = (theme: Theme) =>
       flexShrink: 1,
       fontSize: 15,
       color: theme.colors.textPrimary,
+    },
+    /** A paused record keeps its details, the ink drops to a secondary tone. */
+    titlePaused: {
+      color: theme.colors.textMuted,
     },
     pauseBadge: {
       paddingHorizontal: 5,
@@ -538,6 +606,10 @@ const createStyles = (theme: Theme) =>
     },
     amountIncome: {
       color: theme.colors.paid,
+    },
+    /** Paused sums step back with the title instead of shouting the amount. */
+    amountPaused: {
+      color: theme.colors.textMuted,
     },
     monthly: {
       fontSize: 10.5,

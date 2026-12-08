@@ -4,7 +4,8 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
-import { radius, spacing } from '@/theme';
+import { MIN_TOUCH, radius, spacing } from '@/theme';
+import { withAlpha } from '@/theme/colors';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { PaymentKind, RepeatMode } from '@/types';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
@@ -42,6 +43,7 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const isMono = theme.variant === 'mono';
 
   const [isOpen, setOpen] = useState(false);
   const [progress] = useState(() => new Animated.Value(0));
@@ -75,6 +77,8 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
       <Animated.View
         style={[StyleSheet.absoluteFill, { opacity: progress }]}
         pointerEvents={isOpen ? 'auto' : 'none'}
+        accessibilityElementsHidden={!isOpen}
+        importantForAccessibility={isOpen ? 'auto' : 'no-hide-descendants'}
       >
         <Pressable
           style={[StyleSheet.absoluteFill, styles.scrim]}
@@ -91,6 +95,8 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
         <Animated.View
           style={[styles.stack, { opacity: progress }]}
           pointerEvents={isOpen ? 'auto' : 'none'}
+          accessibilityElementsHidden={!isOpen}
+          importantForAccessibility={isOpen ? 'auto' : 'no-hide-descendants'}
         >
           {OPTIONS.map((option, index) => {
             const isIncome = option.kind === 'income';
@@ -100,36 +106,57 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
             return (
               <Animated.View
                 key={`${option.kind}-${option.repeat}`}
-                style={[
-                  styles.optionRow,
-                  {
-                    transform: [
-                      {
-                        translateY: progress.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [offset, 0],
-                        }),
-                      },
-                    ],
-                  },
-                ]}
+                style={{
+                  transform: [
+                    {
+                      translateY: progress.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [offset, 0],
+                      }),
+                    },
+                  ],
+                }}
               >
-                <View style={styles.labelPill}>
-                  <Text style={styles.labelText} numberOfLines={1}>
-                    {option.title}
-                  </Text>
-                </View>
                 <Pressable
                   onPress={() => pick(option)}
                   accessibilityRole="button"
                   accessibilityLabel={option.title}
-                  style={({ pressed }) => [styles.optionButton, pressed && styles.optionPressed]}
+                  style={({ pressed }) => [styles.optionRow, pressed && styles.optionRowPressed]}
                 >
-                  <Icon
-                    size={18}
-                    color={isIncome ? theme.colors.emerald : theme.colors.accent}
-                    strokeWidth={2.2}
-                  />
+                  {({ pressed }) => (
+                    <>
+                      <View
+                        style={[
+                          styles.labelPill,
+                          isMono ? styles.labelPillMono : null,
+                          pressed && styles.labelPillPressed,
+                        ]}
+                      >
+                        <Text style={styles.labelText} numberOfLines={1}>
+                          {option.title}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.optionButton,
+                          isMono ? styles.optionButtonMono : null,
+                          pressed && styles.optionPressed,
+                        ]}
+                      >
+                        <Icon
+                          size={18}
+                          color={
+                            isMono
+                              ? theme.colors.monoPlateIcon
+                              : isIncome
+                                ? theme.colors.emerald
+                                : theme.colors.accent
+                          }
+                          strokeWidth={isMono ? 2 : 2.2}
+                        />
+                      </View>
+                    </>
+                  )}
                 </Pressable>
               </Animated.View>
             );
@@ -143,12 +170,16 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
             accessibilityState={{ expanded: isOpen }}
             accessibilityLabel={isOpen ? 'Закрыть меню добавления' : 'Добавить запись'}
             accessibilityHint="Платёж или поступление"
-            style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+            style={({ pressed }) => [
+              styles.fab,
+              isMono ? styles.fabMono : null,
+              pressed && (isMono ? styles.fabPressedMono : styles.fabPressed),
+            ]}
           >
             <Plus
               size={24}
-              color={theme.isDark ? '#FFFFFF' : theme.colors.textPrimary}
-              strokeWidth={2.6}
+              color={isMono ? theme.colors.monoPrimaryInk : theme.colors.textPrimary}
+              strokeWidth={isMono ? 2.4 : 2.6}
             />
           </Pressable>
         </Animated.View>
@@ -160,7 +191,7 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     scrim: {
-      backgroundColor: theme.isDark ? 'rgba(5, 6, 8, 0.45)' : 'rgba(18, 20, 26, 0.18)',
+      backgroundColor: withAlpha(theme.colors.shadow, theme.isDark ? 0.45 : 0.18),
     },
     dial: {
       position: 'absolute',
@@ -176,6 +207,10 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
+      minHeight: MIN_TOUCH,
+    },
+    optionRowPressed: {
+      opacity: 0.92,
     },
     /** Dark compact caption; the circle on the right carries the icon. */
     labelPill: {
@@ -185,7 +220,16 @@ const createStyles = (theme: Theme) =>
       borderRadius: radius.pill,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.isDark ? '#0F1013' : theme.colors.glass,
+      backgroundColor: theme.colors.glass,
+    },
+    labelPillPressed: {
+      borderColor: theme.colors.glassBorderStrong,
+      backgroundColor: theme.colors.glassStrong,
+    },
+    /** Mono: the caption is a graphite plate with a crisp hairline. */
+    labelPillMono: {
+      borderColor: theme.colors.monoPlateBorder,
+      backgroundColor: theme.colors.monoPlate,
     },
     labelText: {
       fontSize: 11.5,
@@ -210,6 +254,10 @@ const createStyles = (theme: Theme) =>
     optionPressed: {
       backgroundColor: theme.colors.glassStrong,
     },
+    optionButtonMono: {
+      borderColor: theme.colors.monoPlateBorder,
+      backgroundColor: theme.colors.monoPlate,
+    },
     fab: {
       width: 56,
       height: 56,
@@ -227,5 +275,15 @@ const createStyles = (theme: Theme) =>
     },
     fabPressed: {
       backgroundColor: theme.colors.glassStrong,
+    },
+    /** Mono: the dial anchor is the inverse primary — white on OLED black. */
+    fabMono: {
+      borderColor: theme.colors.monoPrimary,
+      backgroundColor: theme.colors.monoPrimary,
+      shadowOpacity: 0,
+      elevation: 0,
+    },
+    fabPressedMono: {
+      opacity: 0.78,
     },
   });

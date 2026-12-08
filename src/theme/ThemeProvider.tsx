@@ -1,5 +1,4 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
 
 import { useSettings } from '@/hooks/useSettings';
 
@@ -8,13 +7,10 @@ import type { Colors } from './colors';
 
 const ThemeContext = createContext<Theme | null>(null);
 
+/** Six themes (#36): the stored `themeId` picks the palette; no system mode. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
-  const systemScheme = useColorScheme();
-  const isDark =
-    settings.theme === 'system' ? systemScheme !== 'light' : settings.theme === 'dark';
-
-  const theme = useMemo(() => buildTheme(isDark), [isDark]);
+  const theme = useMemo(() => buildTheme(settings.themeId), [settings.themeId]);
 
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }

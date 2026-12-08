@@ -15,6 +15,7 @@
  * client, exactly like the app would. Both accounts are deleted at the end, and
  * the test data cascades with them.
  */
+import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
 const url = process.env.SUPABASE_URL ?? process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -88,6 +89,20 @@ async function readWorkspace(workspaceId) {
   return data;
 }
 
+/** The membership row, read past RLS on purpose. */
+async function readMembership(workspaceId, userId) {
+  const { data, error } = await admin
+    .from('workspace_members')
+    .select('role')
+    .eq('workspace_id', workspaceId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    throw new Error(`Не удалось прочитать участника: ${error.message}`);
+  }
+  return data;
+}
+
 function firstRow(data) {
   const row = Array.isArray(data) ? data[0] : data;
   if (!row || typeof row.workspace_id !== 'string') {
@@ -121,6 +136,77 @@ async function createPayment(client, workspaceId, title) {
   return data.id;
 }
 
+async function expectOccurrence(name, id, expected) {
+  const { data, error } = await admin.from('payment_occurrences').select('*').eq('id', id).single();
+  if (error || !Object.entries(expected).every(([key, value]) => data[key] === value)) {
+    bad(name, error?.message ?? JSON.stringify(data));
+  } else {
+    ok(name);
+  }
+}
+
+async function checkOccurrenceMerge(a, b, workspaceA, workspaceB, paymentA, paymentB) {
+  const id = randomUUID();
+  const base = { id, workspace_id: workspaceA, payment_id: paymentA, due_date: '2026-12-02' };
+  const t1 = '2026-12-01T09:00:00.000Z';
+  const t2 = '2026-12-02T09:00:00.000Z';
+  const t3 = '2026-12-03T09:00:00.000Z';
+  const t4 = '2026-12-04T09:00:00.000Z';
+  const merge = (client, changes) => client.rpc('merge_occurrence_changes', { changes });
+
+  await expectAllowed('Paid edit creates only its own field', merge(a.client, [
+    { ...base, is_paid: true, paid_at: t1, paid_updated_at: t1, actual_amount: 999 },
+  ]));
+  await expectOccurrence('Untouched amount is not inserted', id, { is_paid: true, actual_amount: null });
+  await expectAllowed('Partner independently edits actual amount', merge(b.client, [
+    { ...base, is_paid: false, actual_amount: 250, amount_updated_at: t3 },
+  ]));
+  await expectOccurrence('Amount edit preserves the paid fact', id, { is_paid: true, actual_amount: 250 });
+  await expectAllowed('Offline paid clear merges after the newer amount edit', merge(a.client, [
+    { ...base, is_paid: false, paid_at: null, paid_updated_at: t2, actual_amount: 10 },
+  ]));
+  await expectOccurrence('Paid clear does not overwrite a newer amount', id, { is_paid: false, paid_at: null, actual_amount: 250 });
+  await expectAllowed('Stale retry is idempotent', merge(a.client, [
+    { ...base, is_paid: true, paid_at: t1, paid_updated_at: t1, actual_amount: 10, amount_updated_at: t2 },
+  ]));
+  await expectOccurrence('Older field revisions do not win by uploading later', id, { is_paid: false, actual_amount: 250 });
+  await expectAllowed('Explicit amount clear', merge(b.client, [
+    { ...base, actual_amount: null, amount_updated_at: t4 },
+  ]));
+  await expectAllowed('Equal timestamp retry cannot resurrect the amount', merge(a.client, [
+    { ...base, actual_amount: 250, amount_updated_at: t4 },
+  ]));
+  await expectOccurrence('Amount clear survives an equal-time retry', id, { is_paid: false, actual_amount: null });
+
+  const unrelated = randomUUID();
+  await expectAllowed('Another occurrence gets its own fact', merge(b.client, [
+    { ...base, id: unrelated, due_date: '2026-12-03', actual_amount: 0, amount_updated_at: t1 },
+  ]));
+  await expectAllowed('One occurrence update does not clear the registry', merge(a.client, [
+    { ...base, is_paid: true, paid_at: t4, paid_updated_at: t4 },
+  ]));
+  await expectOccurrence('Unrelated occurrence and zero amount survive', unrelated, { actual_amount: 0 });
+  await expectDenied('Identity mismatch must fail instead of acknowledging a skipped write', merge(a.client, [
+    { ...base, due_date: '2026-12-04', paid_updated_at: t4 },
+  ]));
+  await expectDenied('RPC preserves the parent-workspace RLS restriction', merge(b.client, [
+    { ...base, id: randomUUID(), payment_id: paymentB, paid_updated_at: t1 },
+  ]));
+
+  const transferred = randomUUID();
+  const transfer = { id: transferred, workspace_id: workspaceB, payment_id: paymentB, due_date: '2026-12-02' };
+  await expectAllowed('Seed a fact before an explicit workspace transfer', merge(b.client, [
+    { ...transfer, is_paid: true, paid_at: t1, paid_updated_at: t1, actual_amount: 99, amount_updated_at: t1 },
+  ]));
+  await expectAllowed('Explicit transfer moves the parent definition',
+    b.client.from('payments').update({ workspace_id: workspaceA }).eq('id', paymentB));
+  await expectAllowed('Fact follows its explicitly transferred parent', merge(b.client, [
+    { ...transfer, workspace_id: workspaceA, actual_amount: 100, amount_updated_at: t2 },
+  ]));
+  await expectOccurrence('Transfer preserves the unedited paid fact', transferred,
+    { workspace_id: workspaceA, is_paid: true, actual_amount: 100 });
+}
+
 async function main() {
   const a = await createUser('a');
   const b = await createUser('b');
@@ -152,6 +238,14 @@ async function main() {
         role: 'owner',
       }),
     );
+    // An insert blocked by a WITH CHECK raises 42501, but the row could still
+    // land if a future policy admitted it: read the table past RLS to be sure.
+    const sneakPeek = await readMembership(workspaceA.workspace_id, b.id);
+    if (sneakPeek === null) {
+      ok('в чужом бюджете не появилось строки участника B');
+    } else {
+      bad('в чужом бюджете не появилось строки участника B', JSON.stringify(sneakPeek));
+    }
 
     console.log('Вступление — только по коду приглашения');
     await expectDenied(
@@ -165,6 +259,41 @@ async function main() {
       ok('B вступает по верному коду с ролью member');
     } else {
       bad('B вступает по верному коду с ролью member', joinError?.message ?? JSON.stringify(joinData));
+    }
+
+    const preferred = await b.client.rpc('ensure_workspace', { preferred_workspace: workspaceA.workspace_id });
+    if (!preferred.error && firstRow(preferred.data).workspace_id === workspaceA.workspace_id) {
+      ok('Restored shared selection wins over an existing owned workspace');
+    } else {
+      bad('Restored shared selection wins over an existing owned workspace', preferred.error?.message);
+    }
+
+    console.log('Роль участника нельзя изменить самому');
+    const { error: promoteError } = await b.client
+      .from('workspace_members')
+      .update({ role: 'owner' })
+      .eq('workspace_id', workspaceA.workspace_id)
+      .eq('user_id', b.id);
+    // An UPDATE filtered by RLS succeeds with zero rows, so the role is read back.
+    const afterPromote = await readMembership(workspaceA.workspace_id, b.id);
+    if (afterPromote?.role === 'member') {
+      ok('B (member) не повышает себя до owner');
+    } else {
+      bad(
+        'B (member) не повышает себя до owner',
+        promoteError?.message ?? JSON.stringify(afterPromote),
+      );
+    }
+    const { error: kickError } = await b.client
+      .from('workspace_members')
+      .delete()
+      .eq('workspace_id', workspaceA.workspace_id)
+      .eq('user_id', a.id);
+    const ownerRow = await readMembership(workspaceA.workspace_id, a.id);
+    if (ownerRow?.role === 'owner') {
+      ok('B (member) не исключает владельца');
+    } else {
+      bad('B (member) не исключает владельца', kickError?.message ?? JSON.stringify(ownerRow));
     }
 
     console.log('Код приглашения меняет только владелец');
@@ -210,6 +339,10 @@ async function main() {
         .eq('user_id', b.id),
     );
     await expectDenied(
+      'An inaccessible preferred workspace never falls back to the owned workspace',
+      b.client.rpc('ensure_workspace', { preferred_workspace: workspaceA.workspace_id }),
+    );
+    await expectDenied(
       'B не возвращается по старому коду',
       b.client.rpc('join_workspace_by_code', { code: workspaceA.invite_code }),
     );
@@ -249,6 +382,7 @@ async function main() {
         due_date: '2026-12-01',
       }),
     );
+    await checkOccurrenceMerge(a, b, workspaceA.workspace_id, workspaceB.workspace_id, paymentA, paymentB);
   } finally {
     // Deleting the accounts cascades through workspaces → payments → occurrences.
     await admin.auth.admin.deleteUser(a.id);

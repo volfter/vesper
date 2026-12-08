@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { IntervalUnit, Payment, ScheduleType } from '@/types';
+import { paymentDefaults } from '@/utils/paymentValues';
 
 /** Paid state is stored per occurrence id, so the schedule stays derivable. */
 export interface PaidOverride {
@@ -168,7 +169,6 @@ function normalizePayment(value: unknown): Payment | null {
     (value.amount === null || toFiniteNumber(value.amount) !== null) &&
     (value.variance === null || toFiniteNumber(value.variance) !== null) &&
     typeof value.isApproximate === 'boolean' &&
-    typeof value.isActive === 'boolean' &&
     isISODate(value.startDate) &&
     SCHEDULE_TYPES.includes(value.scheduleType as ScheduleType) &&
     INTERVAL_UNITS.includes(value.intervalUnit as IntervalUnit) &&
@@ -181,13 +181,11 @@ function normalizePayment(value: unknown): Payment | null {
   const candidate = value as unknown as Payment;
   return {
     ...candidate,
-    kind: value.kind === 'income' ? 'income' : 'expense',
+    ...paymentDefaults(value),
     category:
       typeof value.category === 'string' && value.category.trim() !== ''
         ? value.category.trim()
         : undefined,
-    endDate: isISODate(value.endDate) ? value.endDate : null,
-    remindOnDate: value.remindOnDate === true,
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : EPOCH_ISO,
   };
 }

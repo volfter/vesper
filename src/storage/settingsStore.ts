@@ -1,15 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export type ThemeSetting = 'dark' | 'light' | 'system';
-export type RemindDaysBefore = 1 | 3 | 7;
+import { DEFAULT_THEME_ID, isThemeId, type ThemeId } from '@/theme/colors';
+
+/** Days before a charge when its reminder fires; any value in 1…30. */
+export const MIN_REMIND_DAYS = 1;
+export const MAX_REMIND_DAYS = 30;
 
 export interface AppSettings {
-  theme: ThemeSetting;
-  /** Mood-boosting quote of the day in the header (#2). */
+  /** One of the six palettes (#36). */
+  themeId: ThemeId;
+  /** Mood-boosting quote of the day above the feed (#42). */
   quotesEnabled: boolean;
   /** Local payment reminders (#15). */
   remindersEnabled: boolean;
-  remindDaysBefore: RemindDaysBefore;
+  remindDaysBefore: number;
   /** Local time of the reminder, "HH:mm". */
   reminderTime: string;
   /** Cloud sync toggle (#6/#7). */
@@ -17,10 +21,10 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: 'dark',
+  themeId: DEFAULT_THEME_ID,
   quotesEnabled: true,
   remindersEnabled: false,
-  remindDaysBefore: 1,
+  remindDaysBefore: 3,
   reminderTime: '09:00',
   syncEnabled: true,
 };
@@ -29,6 +33,41 @@ const KEY = 'vesper/settings/v1';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function clampRemindDays(value: number): number {
+  if (!Number.isFinite(value)) {
+    return DEFAULT_SETTINGS.remindDaysBefore;
+  }
+  return Math.min(MAX_REMIND_DAYS, Math.max(MIN_REMIND_DAYS, Math.trunc(value)));
+}
+
+/** Accepts "9:5", "09:05", "9.05" and returns "09:05"; `null` when invalid. */
+export function normalizeReminderTime(raw: string): string | null {
+  const match = /^(\d{1,2})\s*[:.]\s*(\d{1,2})$/.exec(raw.trim());
+  if (!match) {
+    return null;
+  }
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+    return null;
+  }
+  if (!Number.isInteger(minute) || minute < 0 || minute > 59) {
+    return null;
+  }
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** Old builds stored `dark | light | system`; map them onto the six themes. */
+function migrateTheme(parsed: Record<string, unknown>): ThemeId {
+  if (isThemeId(parsed.themeId)) {
+    return parsed.themeId;
+  }
+  if (parsed.theme === 'light') {
+    return 'light-minimal';
+  }
+  return DEFAULT_SETTINGS.themeId;
 }
 
 export async function loadSettings(): Promise<AppSettings> {
@@ -42,10 +81,7 @@ export async function loadSettings(): Promise<AppSettings> {
       return DEFAULT_SETTINGS;
     }
     return {
-      theme:
-        parsed.theme === 'light' || parsed.theme === 'system' || parsed.theme === 'dark'
-          ? parsed.theme
-          : DEFAULT_SETTINGS.theme,
+      themeId: migrateTheme(parsed),
       quotesEnabled:
         typeof parsed.quotesEnabled === 'boolean'
           ? parsed.quotesEnabled
@@ -55,12 +91,12 @@ export async function loadSettings(): Promise<AppSettings> {
           ? parsed.remindersEnabled
           : DEFAULT_SETTINGS.remindersEnabled,
       remindDaysBefore:
-        parsed.remindDaysBefore === 1 || parsed.remindDaysBefore === 3 || parsed.remindDaysBefore === 7
-          ? parsed.remindDaysBefore
+        typeof parsed.remindDaysBefore === 'number'
+          ? clampRemindDays(parsed.remindDaysBefore)
           : DEFAULT_SETTINGS.remindDaysBefore,
       reminderTime:
-        typeof parsed.reminderTime === 'string' && /^\d{2}:\d{2}$/.test(parsed.reminderTime)
-          ? parsed.reminderTime
+        typeof parsed.reminderTime === 'string'
+          ? normalizeReminderTime(parsed.reminderTime) ?? DEFAULT_SETTINGS.reminderTime
           : DEFAULT_SETTINGS.reminderTime,
       syncEnabled:
         typeof parsed.syncEnabled === 'boolean'

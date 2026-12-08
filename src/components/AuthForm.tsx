@@ -3,7 +3,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
+import type { InputFocusHandler } from '@/hooks/useKeyboardScroll';
 import { useAuth } from '@/hooks/useAuth';
+import { useSessionDraft } from '@/hooks/useSessionDraft';
 import { describeError } from '@/lib/errors';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
@@ -21,20 +23,22 @@ const MODE_OPTIONS: readonly SegmentOption<AuthMode>[] = [
 interface AuthFormProps {
   /** Called after the session is established; ignored when confirmation is pending. */
   onSignedIn?: () => void;
+  /** Scrolls the host screen to the focused field (#33). */
+  onInputFocus?: InputFocusHandler;
 }
 
 /**
  * Email + password form backed by Supabase Auth. Used by the account sheet and
  * by the `/sign-in` screen, so both entry points stay identical.
  */
-export function AuthForm({ onSignedIn }: AuthFormProps) {
+export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const { signIn, signUp, isConfigured } = useAuth();
 
-  const [mode, setMode] = useState<AuthMode>('signIn');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [{ mode, email, password }, setDraft, clearDraft] = useSessionDraft<{
+    mode: AuthMode; email: string; password: string;
+  }>('auth', { mode: 'signIn', email: '', password: '' });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
@@ -66,14 +70,17 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
     try {
       if (mode === 'signIn') {
         await signIn(email, password);
+        clearDraft();
         hapticSuccess();
         onSignedIn?.();
       } else {
         const result = await signUp(email, password);
         hapticSuccess();
         if (result.needsConfirmation) {
+          setDraft((draft) => ({ ...draft, password: '' }));
           setNotice('Аккаунт создан. Подтвердите e-mail по ссылке из письма и войдите.');
         } else {
+          clearDraft();
           onSignedIn?.();
         }
       }
@@ -83,7 +90,7 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
     } finally {
       setBusy(false);
     }
-  }, [email, isBusy, mode, onSignedIn, password, passwordCheck, signIn, signUp]);
+  }, [clearDraft, email, isBusy, mode, onSignedIn, password, passwordCheck, setDraft, signIn, signUp]);
 
   const submitLabel =
     mode === 'signIn' ? (isBusy ? 'Входим…' : 'Войти') : isBusy ? 'Создаём…' : 'Создать аккаунт';
@@ -94,7 +101,8 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
         options={MODE_OPTIONS}
         value={mode}
         onChange={(value) => {
-          setMode(value);
+          if (isBusy) return;
+          setDraft((draft) => ({ ...draft, mode: value }));
           setError(null);
           setNotice(null);
         }}
@@ -107,7 +115,7 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
           <TextInput
             value={email}
             onChangeText={(text) => {
-              setEmail(text);
+              setDraft((draft) => ({ ...draft, email: text }));
               setError(null);
             }}
             placeholder="name@example.com"
@@ -115,9 +123,11 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
+            editable={!isBusy}
             autoComplete="email"
             textContentType="emailAddress"
             accessibilityLabel="E-mail"
+            onFocus={onInputFocus}
             style={styles.input}
           />
         </View>
@@ -130,7 +140,7 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
           <TextInput
             value={password}
             onChangeText={(text) => {
-              setPassword(text);
+              setDraft((draft) => ({ ...draft, password: text }));
               setError(null);
             }}
             placeholder={mode === 'signIn' ? 'пароль' : 'не короче 8 символов'}
@@ -138,9 +148,11 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
+            editable={!isBusy}
             autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
             textContentType={mode === 'signIn' ? 'password' : 'newPassword'}
             accessibilityLabel="Пароль"
+            onFocus={onInputFocus}
             style={styles.input}
             onSubmitEditing={() => void handleSubmit()}
           />
@@ -178,6 +190,7 @@ export function AuthForm({ onSignedIn }: AuthFormProps) {
       <Pressable
         onPress={() => void handleSubmit()}
         accessibilityRole="button"
+        disabled={isBusy || !isConfigured}
         accessibilityState={{ disabled: isBusy || !isConfigured }}
         style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
       >
@@ -266,13 +279,15 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentSoft,
     },
     primaryText: {
       fontSize: 14,
       fontWeight: '800',
-      color: theme.colors.accent,
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.accent,
     },
     hint: {
       ...typography.caption,

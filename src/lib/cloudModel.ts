@@ -1,5 +1,7 @@
 import type { AmountRegistry, PaidOverride, PaidRegistry } from '@/storage/localStore';
-import type { IntervalUnit, Payment, PaymentKind, ScheduleType } from '@/types';
+import type { OccurrenceVersions } from '@/storage/syncStore';
+import type { CompatiblePayment, IntervalUnit, Payment, PaymentKind, ScheduleType } from '@/types';
+import { paymentDefaults } from '@/utils/paymentValues';
 import { isUUID, uuidFromString } from '@/utils/uuid';
 
 /** Row shape of `public.payments` (snake_case, server-owned). */
@@ -21,6 +23,8 @@ export interface PaymentRow {
   end_date: string | null;
   is_active: boolean;
   remind_on_date: boolean;
+  remind_enabled: boolean;
+  remind_days_before: number | null;
   updated_at: string;
   deleted_at?: string | null;
 }
@@ -35,6 +39,8 @@ export interface OccurrenceRow {
   paid_at: string | null;
   actual_amount: number | null;
   updated_at: string;
+  paid_updated_at?: string | null;
+  amount_updated_at?: string | null;
 }
 
 const SCHEDULE_TYPES: readonly ScheduleType[] = ['once', 'interval', 'monthly_date'];
@@ -88,11 +94,12 @@ export function buildPaymentRow(
   userId: string | null,
   deletedAt: string | null = null,
 ): PaymentRow {
+  const defaults = paymentDefaults(payment);
   return {
     id: payment.id,
     workspace_id: workspaceId,
-    user_id: userId,
-    kind: payment.kind,
+    user_id: payment.userId || userId,
+    kind: defaults.kind,
     title: payment.title,
     category: payment.category ?? null,
     amount: payment.amount,
@@ -103,15 +110,17 @@ export function buildPaymentRow(
     interval_unit: payment.intervalUnit,
     day_of_month: payment.dayOfMonth,
     start_date: payment.startDate,
-    end_date: payment.endDate,
-    is_active: payment.isActive,
-    remind_on_date: payment.remindOnDate,
+    end_date: defaults.endDate,
+    is_active: defaults.isActive,
+    remind_on_date: defaults.remindOnDate,
+    remind_enabled: defaults.remindEnabled,
+    remind_days_before: defaults.remindDaysBefore,
     updated_at: payment.updatedAt,
     deleted_at: deletedAt,
   };
 }
 
-export function rowToPayment(row: PaymentRow): Payment | null {
+export function rowToPayment(row: PaymentRow): CompatiblePayment | null {
   if (typeof row.id !== 'string' || row.id === '' || !isUUID(row.id)) {
     return null;
   }
@@ -131,7 +140,7 @@ export function rowToPayment(row: PaymentRow): Payment | null {
     id: row.id,
     workspaceId: row.workspace_id,
     userId: row.user_id ?? '',
-    kind: row.kind === 'income' ? 'income' : 'expense',
+    kind: row.kind === 'income' || row.kind === 'expense' ? row.kind : undefined,
     title: row.title,
     category: typeof row.category === 'string' && row.category !== '' ? row.category : undefined,
     amount: toNumber(row.amount),
@@ -142,9 +151,13 @@ export function rowToPayment(row: PaymentRow): Payment | null {
     intervalUnit,
     dayOfMonth: toNumber(row.day_of_month),
     startDate,
-    endDate: toISODate(row.end_date),
-    isActive: row.is_active !== false,
-    remindOnDate: row.remind_on_date === true,
+    // Do not turn absent legacy columns into edits that overwrite local choices.
+    endDate: row.end_date === undefined ? undefined : toISODate(row.end_date),
+    isActive: typeof row.is_active === 'boolean' ? row.is_active : undefined,
+    remindOnDate: typeof row.remind_on_date === 'boolean' ? row.remind_on_date : undefined,
+    remindEnabled: typeof row.remind_enabled === 'boolean' ? row.remind_enabled : undefined,
+    remindDaysBefore: row.remind_days_before === undefined
+      ? undefined : paymentDefaults({ remindDaysBefore: toNumber(row.remind_days_before) }).remindDaysBefore,
     updatedAt: typeof row.updated_at === 'string' ? row.updated_at : new Date(0).toISOString(),
   };
 }
@@ -161,9 +174,10 @@ export function buildOccurrenceRows(
   payments: ReadonlyMap<string, Payment>,
   workspaceId: string,
   clearedIds: readonly string[] = [],
+  changes?: OccurrenceVersions,
 ): OccurrenceRow[] {
   const now = new Date().toISOString();
-  const ids = new Set([...Object.keys(paid), ...Object.keys(amounts), ...clearedIds]);
+  const ids = new Set(changes ? Object.keys(changes) : [...Object.keys(paid), ...Object.keys(amounts), ...clearedIds]);
   const rows: OccurrenceRow[] = [];
 
   for (const localId of ids) {
@@ -184,6 +198,10 @@ export function buildOccurrenceRows(
       paid_at: override?.paidAt ?? null,
       actual_amount: amount ?? null,
       updated_at: now,
+      ...(changes ? {
+        paid_updated_at: changes[localId]?.paid ?? null,
+        amount_updated_at: changes[localId]?.amount ?? null,
+      } : {}),
     });
   }
 
@@ -211,9 +229,10 @@ export function occurrenceLocalIds(
 export function registriesFromRows(
   rows: readonly OccurrenceRow[],
   paymentIds: ReadonlySet<string>,
-): { paid: PaidRegistry; amounts: AmountRegistry } {
+): { paid: PaidRegistry; amounts: AmountRegistry; occurrenceVersions: OccurrenceVersions } {
   const paid: PaidRegistry = {};
   const amounts: AmountRegistry = {};
+  const occurrenceVersions: OccurrenceVersions = {};
 
   for (const row of rows) {
     if (!paymentIds.has(row.payment_id)) {
@@ -224,6 +243,14 @@ export function registriesFromRows(
       continue;
     }
     const localId = occurrenceLocalId(row.payment_id, dueDate);
+    const normalizeStamp = (value: string | null | undefined) => {
+      const parsed = Date.parse(value ?? row.updated_at);
+      return new Date(Number.isFinite(parsed) ? parsed : 0).toISOString();
+    };
+    occurrenceVersions[localId] = {
+      paid: normalizeStamp(row.paid_updated_at),
+      amount: normalizeStamp(row.amount_updated_at),
+    };
     if (row.is_paid || row.paid_at !== null) {
       const override: PaidOverride = {
         isPaid: row.is_paid === true,
@@ -237,5 +264,5 @@ export function registriesFromRows(
     }
   }
 
-  return { paid, amounts };
+  return { paid, amounts, occurrenceVersions };
 }

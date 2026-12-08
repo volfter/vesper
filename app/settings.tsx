@@ -1,18 +1,19 @@
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import dayjs from 'dayjs';
 import { router } from 'expo-router';
 import {
   Bell,
+  Check,
   ChevronLeft,
-  CloudCheck,
-  CloudOff,
+  ChevronRight,
   Download,
-  LogOut,
-  RefreshCw,
+  FileText,
+  Pencil,
   Trash2,
   Upload,
   UserRound,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -20,7 +21,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -28,23 +28,23 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
-import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
+import { AppSwitch } from '@/components/AppSwitch';
+import { CategoryManagerSheet } from '@/components/CategoryManagerSheet';
 import { useAuth } from '@/hooks/useAuth';
+import { useCategories } from '@/hooks/useCategories';
 import { usePeriodPayments } from '@/hooks/usePeriodPayments';
-import type { SyncStatus } from '@/hooks/usePaymentSync';
 import { useSettings } from '@/hooks/useSettings';
+import { clearAllData, parseImportBundle } from '@/storage/localStore';
 import {
-  clearAllData,
-  parseImportBundle,
-} from '@/storage/localStore';
-import {
+  MAX_REMIND_DAYS,
+  MIN_REMIND_DAYS,
+  clampRemindDays,
+  normalizeReminderTime,
   type AppSettings,
-  type RemindDaysBefore,
-  type ThemeSetting,
 } from '@/storage/settingsStore';
-import { loadSyncMeta, resetSyncMeta, type SyncMeta } from '@/storage/syncStore';
-import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { resetSyncMeta } from '@/storage/syncStore';
+import type { Theme, ThemeMeta } from '@/theme';
+import { MIN_TOUCH, THEME_META, radius, spacing, surfaceChrome, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { confirmAction, notifyAction } from '@/utils/confirm';
 import { formatMoney, pluralRu } from '@/utils/format';
@@ -57,71 +57,44 @@ import {
 } from '@/utils/reminders';
 import { shareExportBundle } from '@/utils/shareExport';
 
-const THEME_OPTIONS: readonly SegmentOption<ThemeSetting>[] = [
-  { value: 'dark', label: 'Тёмная' },
-  { value: 'light', label: 'Светлая' },
-  { value: 'system', label: 'Системная' },
+const REMIND_PRESETS: readonly { days: number; label: string }[] = [
+  { days: 1, label: 'за 1 день' },
+  { days: 3, label: 'за 3 дня' },
+  { days: 7, label: 'за 7 дней' },
 ];
 
-const REMIND_OPTIONS: readonly SegmentOption<'1' | '3' | '7'>[] = [
-  { value: '1', label: 'за 1 день' },
-  { value: '3', label: 'за 3 дня' },
-  { value: '7', label: 'за 7 дней' },
-];
+const TIME_PRESETS: readonly string[] = ['09:00', '12:00', '18:00'];
 
-const TIME_OPTIONS: readonly SegmentOption<'09:00' | '12:00' | '18:00' | '20:00'>[] = [
-  { value: '09:00', label: '09:00' },
-  { value: '12:00', label: '12:00' },
-  { value: '18:00', label: '18:00' },
-  { value: '20:00', label: '20:00' },
-];
+const THEME_GROUPS = ['Тёмные', 'Светлые'] as const;
 
-const SYNC_STATUS_TEXT: Record<SyncStatus, string> = {
-  synced: 'Синхронизировано',
-  syncing: 'Синхронизация…',
-  offline: 'Офлайн',
-  disabled: 'Выключена',
-  local: 'Только на устройстве',
-  error: 'Ошибка синхронизации',
-};
+/** "за 5 дн." / "за 1 день" — short label of the custom days chip. */
+function daysChipLabel(days: number): string {
+  return `за ${days} дн.`;
+}
 
-function pendingChanges(meta: SyncMeta): number {
-  return (
-    Object.keys(meta.dirty).length +
-    Object.keys(meta.tombstones).length +
-    (meta.stateDirty ? 1 : 0)
-  );
+type PromptKind = 'time' | 'days';
+
+interface PromptState {
+  kind: PromptKind;
+  value: string;
 }
 
 export default function SettingsScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const isMono = theme.variant === 'mono';
   const { settings, updateSettings } = useSettings();
-  const { user, signOut } = useAuth();
-  const { payments, applyBundle, reloadFromStorage, sync } = usePeriodPayments();
+  const { user } = useAuth();
+  const { payments, applyBundle, reloadFromStorage } = usePeriodPayments();
+  const { categories, addCategory, renameCategory, removeCategory } = useCategories();
 
-  const [syncMeta, setSyncMeta] = useState<SyncMeta | null>(null);
   const [reminderStatus, setReminderStatus] = useState<string | null>(null);
   const [isImportOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
-
-  const refreshSync = useCallback(async () => {
-    const meta = await loadSyncMeta();
-    setSyncMeta(meta);
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    loadSyncMeta().then((meta) => {
-      if (!cancelled) {
-        setSyncMeta(meta);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const [isCategoriesOpen, setCategoriesOpen] = useState(false);
+  const [prompt, setPrompt] = useState<PromptState | null>(null);
+  const [promptError, setPromptError] = useState<string | null>(null);
 
   const applySettings = (patch: Partial<AppSettings>) => {
     updateSettings(patch);
@@ -139,27 +112,69 @@ export default function SettingsScreen() {
     if (!next.remindersEnabled) {
       setReminderStatus('Напоминания выключены');
     } else if (count > 0) {
-      setReminderStatus(
-        `Запланировано напоминаний: ${count}. Платежи — за ${next.remindDaysBefore} дн. в ${next.reminderTime}, поступления — в день зачисления.`,
-      );
+      setReminderStatus(`Запланировано: ${count}`);
     } else {
-      setReminderStatus(
-        'Разрешите уведомления в системе, чтобы получать напоминания.',
-      );
+      setReminderStatus('Нужно разрешение на уведомления');
     }
   };
 
-  const handleSignOut = async () => {
-    const confirmed = await confirmAction({
-      title: 'Выйти из аккаунта?',
-      message: 'Локальные платежи останутся на устройстве.',
-      confirmLabel: 'Выйти',
+  const openPrompt = (kind: PromptKind) => {
+    hapticSelection();
+    setPromptError(null);
+    setPrompt({
+      kind,
+      value:
+        kind === 'time'
+          ? settings.reminderTime
+          : String(settings.remindDaysBefore),
     });
-    if (!confirmed) {
+  };
+
+  /** Android gets the system clock dialog; iOS and web use the prompt below. */
+  const openTimePrompt = () => {
+    if (Platform.OS !== 'android') {
+      openPrompt('time');
       return;
     }
-    await signOut();
-    notifyAction('Вы вышли', 'Данные остались на устройстве.');
+    hapticSelection();
+    DateTimePickerAndroid.open({
+      value: pickerValue,
+      mode: 'time',
+      is24Hour: true,
+      onChange: (event, date) => {
+        if (event.type === 'set' && date) {
+          void handleReminders({ reminderTime: dayjs(date).format('HH:mm') });
+        }
+      },
+    });
+  };
+
+  const closePrompt = () => {
+    setPrompt(null);
+    setPromptError(null);
+  };
+
+  const submitPrompt = () => {
+    if (prompt === null) {
+      return;
+    }
+    if (prompt.kind === 'time') {
+      const value = normalizeReminderTime(prompt.value);
+      if (value === null) {
+        setPromptError('Введите время как ЧЧ:ММ');
+        return;
+      }
+      closePrompt();
+      void handleReminders({ reminderTime: value });
+      return;
+    }
+    const days = Number(prompt.value.trim());
+    if (!Number.isInteger(days) || days < MIN_REMIND_DAYS || days > MAX_REMIND_DAYS) {
+      setPromptError(`Введите число от ${MIN_REMIND_DAYS} до ${MAX_REMIND_DAYS}`);
+      return;
+    }
+    closePrompt();
+    void handleReminders({ remindDaysBefore: clampRemindDays(days) });
   };
 
   const handleExport = async () => {
@@ -186,7 +201,7 @@ export default function SettingsScreen() {
       title: 'Очистить локальные данные?',
       message:
         user !== null && settings.syncEnabled
-          ? 'Платежи, отметки об оплате и суммы будут удалены с этого устройства. Облачная копия останется и вернётся при следующей синхронизации.'
+          ? 'Данные будут удалены с устройства. Облачная копия вернётся при следующей синхронизации.'
           : 'Платежи, отметки об оплате и суммы будут удалены с этого устройства.',
       confirmLabel: 'Очистить',
       destructive: true,
@@ -204,10 +219,6 @@ export default function SettingsScreen() {
     router.replace('/');
   };
 
-  const totalPending = syncMeta ? pendingChanges(syncMeta) : 0;
-  const lastSynced = sync.lastSyncedAt
-    ? dayjs(sync.lastSyncedAt).format('D MMM, HH:mm')
-    : 'ещё не было';
   const expenseTotal = payments.reduce(
     (sum, payment) => (payment.kind === 'income' ? sum : sum + (payment.amount ?? 0)),
     0,
@@ -216,6 +227,56 @@ export default function SettingsScreen() {
     (sum, payment) => (payment.kind === 'income' ? sum + (payment.amount ?? 0) : sum),
     0,
   );
+
+  const isCustomDays = !REMIND_PRESETS.some((preset) => preset.days === settings.remindDaysBefore);
+  const isCustomTime = !TIME_PRESETS.includes(settings.reminderTime);
+  const accountInitial = user ? user.name.charAt(0).toUpperCase() : null;
+  // iOS spinner needs a real Date; "HH:mm" on its own does not parse.
+  const [rawHour, rawMinute] = settings.reminderTime.split(':').map(Number);
+  const pickerValue = dayjs()
+    .hour(Number.isInteger(rawHour) ? Number(rawHour) : 9)
+    .minute(Number.isInteger(rawMinute) ? Number(rawMinute) : 0)
+    .second(0)
+    .toDate();
+
+  const renderThemeCard = (meta: ThemeMeta) => {
+    const isActive = settings.themeId === meta.id;
+    return (
+      <Pressable
+        key={meta.id}
+        onPress={() => {
+          hapticSelection();
+          applySettings({ themeId: meta.id });
+        }}
+        accessibilityRole="radio"
+        accessibilityState={{ selected: isActive }}
+        accessibilityLabel={meta.name}
+        style={({ pressed }) => [
+          styles.themeCard,
+          isActive && styles.themeCardActive,
+          pressed && styles.pressed,
+        ]}
+      >
+        <View style={[styles.themePreview, { backgroundColor: meta.preview.background }]}>
+          <View style={[styles.themePreviewCard, { backgroundColor: meta.preview.surface }]} />
+          <View style={styles.themePreviewDots}>
+            <View style={[styles.themeDot, { backgroundColor: meta.preview.accent }]} />
+            <View style={[styles.themeDot, { backgroundColor: meta.preview.paid }]} />
+          </View>
+        </View>
+        <Text style={[styles.themeName, isActive && styles.themeNameActive]} numberOfLines={1}>
+          {meta.name}
+        </Text>
+        {isActive ? (
+          <Check
+            size={14}
+            color={isMono ? theme.colors.monoTabActiveInk : theme.colors.accent}
+            strokeWidth={3}
+          />
+        ) : null}
+      </Pressable>
+    );
+  };
 
   return (
     <View style={styles.root}>
@@ -226,12 +287,31 @@ export default function SettingsScreen() {
             onPress={goBackOrHome}
             accessibilityRole="button"
             accessibilityLabel="Назад"
-            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.headerPlate, pressed && styles.pressed]}
           >
-            <ChevronLeft size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />
+            <ChevronLeft
+              size={20}
+              color={isMono ? theme.colors.monoPlateIcon : theme.colors.textSecondary}
+              strokeWidth={2}
+            />
           </Pressable>
           <Text style={styles.headerTitle}>Настройки</Text>
-          <View style={styles.back} />
+          <Pressable
+            onPress={() => router.replace('/account')}
+            accessibilityRole="button"
+            accessibilityLabel="Аккаунт"
+            style={({ pressed }) => [styles.headerPlate, pressed && styles.pressed]}
+          >
+            {accountInitial ? (
+              <Text style={styles.headerInitial}>{accountInitial}</Text>
+            ) : (
+              <UserRound
+                size={20}
+                color={isMono ? theme.colors.monoPlateIcon : theme.colors.textSecondary}
+                strokeWidth={2}
+              />
+            )}
+          </Pressable>
         </View>
 
         <ScrollView
@@ -241,181 +321,122 @@ export default function SettingsScreen() {
         >
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Оформление</Text>
-            <SegmentedControl
-              options={THEME_OPTIONS}
-              value={settings.theme}
-              onChange={(value) => {
-                hapticSelection();
-                applySettings({ theme: value });
-              }}
-            />
-            <Text style={styles.hint}>
-              «Системная» следует за настройкой телефона. По умолчанию — тёмная.
-            </Text>
+            {THEME_GROUPS.map((group) => (
+              <View key={group} style={styles.themeGroup}>
+                <Text style={styles.subLabel}>{group}</Text>
+                <View style={styles.themeGrid}>
+                  {THEME_META.filter((meta) => meta.group === group).map(renderThemeCard)}
+                </View>
+              </View>
+            ))}
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Аккаунт</Text>
-            {user ? (
-              <>
-                <View style={styles.accountRow}>
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>
-                      {user.name.charAt(0).toUpperCase() || '•'}
-                    </Text>
-                  </View>
-                  <View style={styles.accountText}>
-                    <Text style={styles.accountName} numberOfLines={1}>
-                      {user.name}
-                    </Text>
-                    <Text style={styles.accountEmail} numberOfLines={1}>
-                      {user.email}
-                    </Text>
-                  </View>
-                </View>
-                <Pressable
-                  onPress={() => void handleSignOut()}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.rowButton, pressed && styles.pressed]}
-                >
-                  <LogOut size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                  <Text style={styles.rowButtonText}>Выйти</Text>
-                </Pressable>
-              </>
-            ) : (
-              <>
-                <View style={styles.accountRow}>
-                  <View style={styles.avatar}>
-                    <UserRound size={18} color={theme.colors.accent} strokeWidth={2.2} />
-                  </View>
-                  <View style={styles.accountText}>
-                    <Text style={styles.accountName}>Гость</Text>
-                    <Text style={styles.accountEmail}>
-                      Приложение работает без аккаунта, данные — на устройстве
-                    </Text>
-                  </View>
-                </View>
-                <Pressable
-                  onPress={() => router.push('/sign-in')}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.primaryRow, pressed && styles.pressed]}
-                >
-                  <Text style={styles.primaryRowText}>Войти</Text>
-                </Pressable>
-              </>
-            )}
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Синхронизация</Text>
+            <Text style={styles.cardTitle}>Лента</Text>
             <View style={styles.switchRow}>
               <View style={styles.switchText}>
-                <Text style={styles.switchTitle}>Включена</Text>
-                <Text style={styles.hint}>
-                  Платежи уходят в облако фоном; без сети изменения ждут в очереди
-                </Text>
+                <Text style={styles.switchTitle}>Фраза дня</Text>
+                <Text style={styles.hint}>Цитата над лентой</Text>
               </View>
-              <Switch
-                value={settings.syncEnabled}
+              <AppSwitch
+                value={settings.quotesEnabled}
                 onValueChange={(value) => {
                   hapticSelection();
-                  applySettings({ syncEnabled: value });
-                  void refreshSync();
+                  applySettings({ quotesEnabled: value });
                 }}
-                trackColor={{ true: theme.colors.accent, false: theme.colors.glassStrong }}
-                thumbColor={theme.colors.textPrimary}
+                accessibilityLabel="Фраза дня"
               />
             </View>
-            <View style={styles.statusGrid}>
-              <View style={styles.statusCell}>
-                <Text style={styles.statusLabel}>Состояние</Text>
-                <View style={styles.statusLine}>
-                  {sync.status === 'synced' ? (
-                    <CloudCheck size={13} color={theme.colors.positive} strokeWidth={2.2} />
-                  ) : (
-                    <CloudOff
-                      size={13}
-                      color={sync.status === 'error' ? theme.colors.danger : theme.colors.warning}
-                      strokeWidth={2.2}
-                    />
-                  )}
-                  <Text
-                    style={[
-                      styles.statusValue,
-                      sync.status === 'error' ? styles.dangerText : null,
-                    ]}
-                  >
-                    {SYNC_STATUS_TEXT[sync.status]}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.statusCell}>
-                <Text style={styles.statusLabel}>Последняя синхронизация</Text>
-                <Text style={styles.statusValue}>{lastSynced}</Text>
-              </View>
-              <View style={styles.statusCell}>
-                <Text style={styles.statusLabel}>Ждут отправки</Text>
-                <Text style={styles.statusValue}>
-                  {totalPending} {totalPending === 1 ? 'изменение' : 'изменений'}
-                </Text>
-              </View>
-            </View>
-            {sync.error ? <Text style={styles.error}>{sync.error}</Text> : null}
-            <Pressable
-              onPress={() => {
-                hapticSelection();
-                sync.syncNow();
-                void refreshSync();
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: sync.isSyncing }}
-              style={({ pressed }) => [
-                styles.rowButton,
-                sync.isSyncing && styles.disabled,
-                pressed && styles.pressed,
-              ]}
-            >
-              <RefreshCw size={14} color={theme.colors.textSecondary} strokeWidth={2.2} />
-              <Text style={styles.rowButtonText}>
-                {sync.isSyncing ? 'Синхронизация…' : 'Синхронизировать сейчас'}
-              </Text>
-            </Pressable>
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Напоминания</Text>
-            <View style={styles.switchRow}>
-              <View style={styles.switchText}>
-                <Text style={styles.switchTitle}>Напоминать о платежах и поступлениях</Text>
-                <Text style={styles.hint}>
-                  Локальные уведомления на 60 дней вперёд; оплаченные и платежи на паузе
-                  молчат. Поступления напоминают только в день зачисления и только если
-                  включён их переключатель.
-                </Text>
-              </View>
-              <Switch
+            <View style={styles.cardTitleRow}>
+              <Text style={[styles.cardTitle, styles.cardTitleInRow]}>Напоминания</Text>
+              <AppSwitch
                 value={settings.remindersEnabled}
                 onValueChange={(value) => void handleReminders({ remindersEnabled: value })}
-                trackColor={{ true: theme.colors.accent, false: theme.colors.glassStrong }}
-                thumbColor={theme.colors.textPrimary}
+                accessibilityLabel="Напоминания"
               />
             </View>
-            <Text style={styles.subLabel}>Напомнить о платеже</Text>
-            <SegmentedControl
-              options={REMIND_OPTIONS}
-              value={String(settings.remindDaysBefore) as '1' | '3' | '7'}
-              onChange={(value) =>
-                void handleReminders({
-                  remindDaysBefore: Number(value) as RemindDaysBefore,
-                })
-              }
-            />
+
+            <Text style={styles.subLabel}>Срок по умолчанию</Text>
+            <View style={styles.pills}>
+              {REMIND_PRESETS.map((preset) => {
+                const isActive = settings.remindDaysBefore === preset.days;
+                return (
+                  <Pressable
+                    key={preset.days}
+                    onPress={() => void handleReminders({ remindDaysBefore: preset.days })}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActive }}
+                    style={({ pressed }) => [
+                      styles.pill,
+                      isActive && styles.pillActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.pillText, isActive && styles.pillTextActive]}>
+                      {preset.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                onPress={() => openPrompt('days')}
+                accessibilityRole="button"
+                accessibilityLabel="Своё количество дней"
+                accessibilityState={{ selected: isCustomDays }}
+                style={({ pressed }) => [
+                  styles.pill,
+                  isCustomDays && styles.pillActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.pillText, isCustomDays && styles.pillTextActive]}>
+                  {isCustomDays ? daysChipLabel(settings.remindDaysBefore) : 'Своё'}
+                </Text>
+                <Pencil size={11} color={isCustomDays ? theme.colors.textOnAccent : theme.colors.textMuted} strokeWidth={2.4} />
+              </Pressable>
+            </View>
+
             <Text style={styles.subLabel}>Время</Text>
-            <SegmentedControl
-              options={TIME_OPTIONS}
-              value={settings.reminderTime as '09:00' | '12:00' | '18:00' | '20:00'}
-              onChange={(value) => void handleReminders({ reminderTime: value })}
-            />
+            <View style={styles.pills}>
+              {TIME_PRESETS.map((value) => {
+                const isActive = settings.reminderTime === value;
+                return (
+                  <Pressable
+                    key={value}
+                    onPress={() => void handleReminders({ reminderTime: value })}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActive }}
+                    style={({ pressed }) => [
+                      styles.pill,
+                      isActive && styles.pillActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.pillText, isActive && styles.pillTextActive]}>{value}</Text>
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                onPress={openTimePrompt}
+                accessibilityRole="button"
+                accessibilityLabel="Своё время напоминания"
+                accessibilityState={{ selected: isCustomTime }}
+                style={({ pressed }) => [
+                  styles.pill,
+                  isCustomTime && styles.pillActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.pillText, isCustomTime && styles.pillTextActive]}>
+                  {isCustomTime ? settings.reminderTime : 'Своё'}
+                </Text>
+                <Pencil size={11} color={isCustomTime ? theme.colors.textOnAccent : theme.colors.textMuted} strokeWidth={2.4} />
+              </Pressable>
+            </View>
+
             <View style={styles.statusLine}>
               <Bell size={13} color={theme.colors.textMuted} strokeWidth={2.2} />
               <Text style={styles.hint}>
@@ -425,47 +446,74 @@ export default function SettingsScreen() {
           </View>
 
           <View style={styles.card}>
+            <Text style={styles.cardTitle}>Категории</Text>
+            <Pressable
+              onPress={() => {
+                hapticSelection();
+                setCategoriesOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Управление категориями"
+              style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
+            >
+              <View style={styles.linkText}>
+                <Text style={styles.switchTitle}>Управление категориями</Text>
+                <Text style={styles.hint}>
+                  {categories.length} {pluralRu(categories.length, ['категория', 'категории', 'категорий'])}
+                </Text>
+              </View>
+              <ChevronRight size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
+            </Pressable>
+          </View>
+
+          <View style={styles.card}>
             <Text style={styles.cardTitle}>Данные</Text>
-            <Pressable
-              onPress={() => router.push('/payments')}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.rowButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.rowButtonText}>Все записи</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => void handleExport()}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.rowButton, pressed && styles.pressed]}
-            >
-              <Download size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
-              <Text style={styles.rowButtonText}>Экспорт JSON</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setImportOpen(true)}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.rowButton, pressed && styles.pressed]}
-            >
-              <Upload size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
-              <Text style={styles.rowButtonText}>Импорт JSON</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => void handleClearData()}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.rowButton, pressed && styles.pressed]}
-            >
-              <Trash2 size={16} color={theme.colors.danger} strokeWidth={2.2} />
-              <Text style={[styles.rowButtonText, styles.dangerText]}>
-                Очистить локальные данные
-              </Text>
-            </Pressable>
-            <Text style={styles.hint}>
-              Суммарно в хранилище: {payments.length}{' '}
-              {pluralRu(payments.length, ['запись', 'записи', 'записей'])}
+            <View style={styles.dataList}>
+              <Pressable
+                onPress={() => router.push('/payments')}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.dataRow, pressed && styles.dataRowPressed]}
+              >
+                <FileText size={17} color={theme.colors.textSecondary} strokeWidth={2} />
+                <Text style={styles.dataRowText}>Все записи</Text>
+                <ChevronRight size={15} color={theme.colors.textMuted} strokeWidth={2.4} />
+              </Pressable>
+              <View style={styles.separator} />
+              <Pressable
+                onPress={() => void handleExport()}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.dataRow, pressed && styles.dataRowPressed]}
+              >
+                <Download size={17} color={theme.colors.textSecondary} strokeWidth={2} />
+                <Text style={styles.dataRowText}>Экспорт JSON</Text>
+                <ChevronRight size={15} color={theme.colors.textMuted} strokeWidth={2.4} />
+              </Pressable>
+              <View style={styles.separator} />
+              <Pressable
+                onPress={() => setImportOpen(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.dataRow, pressed && styles.dataRowPressed]}
+              >
+                <Upload size={17} color={theme.colors.textSecondary} strokeWidth={2} />
+                <Text style={styles.dataRowText}>Импорт JSON</Text>
+                <ChevronRight size={15} color={theme.colors.textMuted} strokeWidth={2.4} />
+              </Pressable>
+              <View style={styles.separator} />
+              <Pressable
+                onPress={() => void handleClearData()}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.dataRow, pressed && styles.dataRowPressed]}
+              >
+                <Trash2 size={17} color={theme.colors.danger} strokeWidth={2} />
+                <Text style={[styles.dataRowText, styles.dangerText]}>
+                  Очистить локальные данные
+                </Text>
+              </Pressable>
+            </View>
+            <Text style={styles.storageNote}>
+              {payments.length} {pluralRu(payments.length, ['запись', 'записи', 'записей'])}
               {payments.length > 0
-                ? ` · ${formatMoney(expenseTotal)} по платежам · +${formatMoney(
-                    incomeTotal,
-                  )} по поступлениям`
+                ? ` · ${formatMoney(expenseTotal)} · +${formatMoney(incomeTotal)}`
                 : ''}
             </Text>
           </View>
@@ -483,10 +531,8 @@ export default function SettingsScreen() {
           style={styles.importOverlay}
         >
           <View style={styles.importCard}>
-            <Text style={styles.cardTitle}>Импорт JSON</Text>
-            <Text style={styles.hint}>
-              Вставьте текст экспорта. Текущие платежи будут заменены.
-            </Text>
+            <Text style={styles.importTitle}>Импорт JSON</Text>
+            <Text style={styles.hint}>Вставьте текст экспорта. Текущие платежи будут заменены.</Text>
             <TextInput
               value={importText}
               onChangeText={(text) => {
@@ -500,7 +546,7 @@ export default function SettingsScreen() {
               style={styles.importInput}
             />
             {importError ? <Text style={styles.error}>{importError}</Text> : null}
-            <View style={styles.importActions}>
+            <View style={styles.promptActions}>
               <Pressable
                 onPress={() => setImportOpen(false)}
                 accessibilityRole="button"
@@ -511,14 +557,96 @@ export default function SettingsScreen() {
               <Pressable
                 onPress={handleImport}
                 accessibilityRole="button"
-                style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}
               >
-                <Text style={styles.importAction}>Импортировать</Text>
+                <Text style={styles.applyButtonText}>Импортировать</Text>
               </Pressable>
             </View>
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal
+        visible={prompt !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closePrompt}
+      >
+        <View style={styles.promptOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={closePrompt}
+            accessibilityRole="button"
+            accessibilityLabel="Закрыть"
+          />
+          <View style={styles.promptCard}>
+            <Text style={styles.promptTitle}>
+              {prompt?.kind === 'time' ? 'Своё время' : 'Своё количество дней'}
+            </Text>
+            {prompt?.kind === 'time' && Platform.OS === 'ios' ? (
+              <DateTimePicker
+                value={pickerValue}
+                mode="time"
+                display="spinner"
+                is24Hour
+                themeVariant={theme.isDark ? 'dark' : 'light'}
+                accentColor={theme.colors.accent}
+                onChange={(_event, date) => {
+                  if (date) {
+                    setPrompt((current) =>
+                      current === null
+                        ? current
+                        : { ...current, value: dayjs(date).format('HH:mm') },
+                    );
+                  }
+                }}
+              />
+            ) : null}
+            <TextInput
+              value={prompt?.value ?? ''}
+              onChangeText={(text) => {
+                setPrompt((current) => (current === null ? current : { ...current, value: text }));
+                setPromptError(null);
+              }}
+              autoFocus
+              placeholder={prompt?.kind === 'time' ? 'ЧЧ:ММ' : '1–30'}
+              placeholderTextColor={theme.colors.textMuted}
+              keyboardType={prompt?.kind === 'time' ? 'numbers-and-punctuation' : 'number-pad'}
+              maxLength={prompt?.kind === 'time' ? 5 : 2}
+              accessibilityLabel={prompt?.kind === 'time' ? 'Время' : 'Количество дней'}
+              onSubmitEditing={submitPrompt}
+              style={styles.promptInput}
+            />
+            {promptError ? <Text style={styles.error}>{promptError}</Text> : null}
+            <View style={styles.promptActions}>
+              <Pressable
+                onPress={closePrompt}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.ghostText}>Отмена</Text>
+              </Pressable>
+              <Pressable
+                onPress={submitPrompt}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.applyButtonText}>Сохранить</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {isCategoriesOpen ? (
+        <CategoryManagerSheet
+          categories={categories}
+          onAdd={addCategory}
+          onRename={renameCategory}
+          onRemove={removeCategory}
+          onClose={() => setCategoriesOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -539,24 +667,34 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.xs,
     },
-    back: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
+    headerPlate: {
+      width: 40,
+      height: 40,
+      /** Same circle as the home header on every theme. */
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderWidth: theme.borderWidth,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoPlateBorder : theme.colors.border,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPlate : theme.colors.surface,
+      ...(theme.variant === 'horizon' ? theme.shadows.pill : {}),
+    },
+    headerInitial: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: theme.colors.textPrimary,
     },
     headerTitle: {
       ...typography.headline,
       flex: 1,
       textAlign: 'center',
-      fontSize: 18,
+      fontSize: 17,
       color: theme.colors.textPrimary,
     },
     content: {
+      width: '100%',
+      maxWidth: 640,
+      alignSelf: 'center',
       gap: spacing.md,
       paddingHorizontal: spacing.lg,
       paddingBottom: spacing.xxl,
@@ -564,28 +702,40 @@ const createStyles = (theme: Theme) =>
     card: {
       gap: spacing.sm,
       padding: spacing.md,
-      borderRadius: radius.card,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
+      ...surfaceChrome(theme),
       backgroundColor: theme.colors.glass,
     },
+    cardTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+      marginBottom: 12,
+    },
+    /** Section header: the loudest level of the card typography. */
     cardTitle: {
-      ...typography.overline,
-      fontSize: 10.5,
-      letterSpacing: 1.2,
+      fontSize: 15,
+      fontWeight: '700',
+      letterSpacing: -0.1,
+      color: theme.colors.textPrimary,
+      marginBottom: 12,
+    },
+    /** Inside a header row the row itself carries the bottom margin. */
+    cardTitleInRow: {
+      marginBottom: 0,
+    },
+    /** Group sub-header: middle level between the title and the notes. */
+    subLabel: {
+      fontSize: 12,
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
+    /** Comments and explanations: the lightest level of the hierarchy. */
     hint: {
-      ...typography.caption,
       flexShrink: 1,
       fontSize: 12,
+      fontWeight: '400',
       lineHeight: 16,
-      color: theme.colors.textSecondary,
-    },
-    subLabel: {
-      ...typography.label,
-      fontSize: 11,
-      letterSpacing: 0.5,
       color: theme.colors.textMuted,
     },
     switchRow: {
@@ -603,101 +753,147 @@ const createStyles = (theme: Theme) =>
       fontSize: 14,
       color: theme.colors.textPrimary,
     },
-    accountRow: {
+    /* ---------- Theme swatches ---------- */
+    themeGroup: {
+      gap: 6,
+    },
+    /** One swatch row per theme: preview plate, name, active check. */
+    themeGrid: {
+      gap: 6,
+    },
+    themeCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
-    },
-    avatar: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.colors.accentSoft,
-      borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
-    },
-    avatarText: {
-      fontSize: 18,
-      fontWeight: '800',
-      color: theme.colors.accent,
-    },
-    accountText: {
-      flex: 1,
-      gap: 2,
-    },
-    accountName: {
-      ...typography.headline,
-      fontSize: 15,
-      color: theme.colors.textPrimary,
-    },
-    accountEmail: {
-      ...typography.caption,
-      fontSize: 12,
-      color: theme.colors.textSecondary,
-    },
-    rowButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
       gap: spacing.xs,
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.md,
+      padding: 7,
+      borderRadius: theme.controlRadius,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.inputFill,
     },
-    rowButtonText: {
-      ...typography.label,
-      fontSize: 13,
+    themeCardActive: {
+      /* Monochrome inverts the selected swatch instead of tinting it. */
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
+    },
+    themePreview: {
+      width: 58,
+      height: 38,
+      borderRadius: 8,
+      padding: 6,
+      justifyContent: 'space-between',
+      overflow: 'hidden',
+    },
+    themePreviewCard: {
+      height: 14,
+      borderRadius: 4,
+    },
+    themePreviewDots: {
+      flexDirection: 'row',
+      gap: 4,
+    },
+    themeDot: {
+      width: 8,
+      height: 8,
+      borderRadius: radius.pill,
+    },
+    themeName: {
+      flex: 1,
+      fontSize: 12.5,
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
-    primaryRow: {
-      minHeight: MIN_TOUCH,
+    themeNameActive: {
+      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.textPrimary,
+      fontWeight: '700',
+    },
+    /* ---------- Reminder pills ---------- */
+    pills: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    pill: {
+      height: 36,
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
+      gap: 5,
+      paddingHorizontal: 14,
       borderRadius: radius.pill,
-      backgroundColor: theme.colors.accentSoft,
       borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surfaceAlt,
     },
-    primaryRowText: {
-      fontSize: 14,
-      fontWeight: '800',
-      color: theme.colors.accent,
+    pillActive: {
+      borderColor: theme.colors.accent,
+      backgroundColor: theme.colors.accent,
     },
-    dangerText: {
-      color: theme.colors.danger,
+    pillText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
     },
-    disabled: {
-      opacity: 0.5,
-    },
-    statusGrid: {
-      gap: spacing.xs,
-    },
-    statusCell: {
-      gap: 1,
-    },
-    statusLabel: {
-      ...typography.caption,
-      fontSize: 11,
-      color: theme.colors.textMuted,
-    },
-    statusValue: {
-      ...typography.body,
-      fontSize: 13.5,
-      color: theme.colors.textPrimary,
+    pillTextActive: {
+      color: theme.colors.textOnAccent,
     },
     statusLine: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
     },
+    /* ---------- Rows and data list ---------- */
+    linkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      minHeight: MIN_TOUCH,
+    },
+    linkText: {
+      flex: 1,
+      gap: 2,
+    },
+    dataList: {
+      marginTop: spacing.xxs,
+      borderRadius: theme.controlRadius,
+      overflow: 'hidden',
+    },
+    dataRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      minHeight: 52,
+      paddingHorizontal: spacing.sm,
+      backgroundColor: 'transparent',
+    },
+    dataRowPressed: {
+      backgroundColor: theme.colors.inputFill,
+    },
+    dataRowText: {
+      ...typography.body,
+      flex: 1,
+      fontSize: 14,
+      color: theme.colors.textPrimary,
+    },
+    dangerText: {
+      color: theme.colors.danger,
+    },
+    separator: {
+      height: StyleSheet.hairlineWidth,
+      marginLeft: spacing.sm,
+      backgroundColor: theme.colors.divider,
+    },
+    storageNote: {
+      fontSize: 12,
+      fontWeight: '400',
+      lineHeight: 16,
+      color: theme.colors.textMuted,
+    },
     pressed: {
       opacity: 0.7,
     },
+    /* ---------- Import sheet ---------- */
     importOverlay: {
       flex: 1,
       justifyContent: 'flex-end',
@@ -706,20 +902,29 @@ const createStyles = (theme: Theme) =>
     importCard: {
       gap: spacing.sm,
       padding: spacing.lg,
-      borderTopLeftRadius: radius.xl,
-      borderTopRightRadius: radius.xl,
+      borderTopLeftRadius: radius.lg,
+      borderTopRightRadius: radius.lg,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorderStrong,
-      backgroundColor: theme.colors.sheetSurface,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
+    },
+    importTitle: {
+      ...typography.headline,
+      fontSize: 18,
+      color: theme.colors.textPrimary,
     },
     importInput: {
       minHeight: 120,
       maxHeight: 220,
       padding: spacing.sm,
-      borderRadius: radius.md,
+      borderRadius: theme.controlRadius,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
       color: theme.colors.textPrimary,
       fontSize: 12,
       textAlignVertical: 'top',
@@ -730,29 +935,78 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.danger,
     },
-    importActions: {
+    /* ---------- Prompt (time / days) ---------- */
+    promptOverlay: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.lg,
+      backgroundColor: theme.colors.overlay,
+    },
+    promptCard: {
+      width: '100%',
+      maxWidth: 360,
+      gap: spacing.sm,
+      padding: spacing.md,
+      borderRadius: theme.cardRadius,
+      borderWidth: 1,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
+      ...theme.shadows.card,
+    },
+    promptTitle: {
+      ...typography.headline,
+      fontSize: 16,
+      color: theme.colors.textPrimary,
+    },
+    promptInput: {
+      height: 48,
+      paddingHorizontal: spacing.sm,
+      borderRadius: theme.controlRadius,
+      borderWidth: 1,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
+      color: theme.colors.textPrimary,
+      fontSize: 16,
+      fontWeight: '600',
+      letterSpacing: 1,
+    },
+    promptActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
+      gap: spacing.xs,
     },
     ghostButton: {
       flex: 1,
-      minHeight: MIN_TOUCH,
+      height: 48,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: radius.pill,
+      borderRadius: theme.controlRadius,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+      backgroundColor: 'transparent',
     },
     ghostText: {
       ...typography.label,
       fontSize: 13,
       color: theme.colors.textSecondary,
     },
-    importAction: {
-      ...typography.label,
-      fontSize: 13,
-      color: theme.colors.accent,
+    applyButton: {
+      flex: 1,
+      height: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: theme.controlRadius,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+    },
+    applyButtonText: {
+      fontSize: 13.5,
+      fontWeight: '700',
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
   });

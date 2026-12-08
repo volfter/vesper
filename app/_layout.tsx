@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from '@/hooks/useAuth';
+import { CategoriesProvider } from '@/hooks/useCategories';
 import { PaymentsProvider } from '@/hooks/usePeriodPayments';
 import { SettingsProvider } from '@/hooks/useSettings';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -37,7 +38,9 @@ export default function RootLayout() {
         <ThemeProvider>
           <AuthProvider>
             <PaymentsProvider>
-              <RootNavigator />
+              <CategoriesProvider>
+                <RootNavigator />
+              </CategoriesProvider>
             </PaymentsProvider>
           </AuthProvider>
         </ThemeProvider>

@@ -1,4 +1,111 @@
-import type { Payment, PaymentFormValues } from '@/types';
+import dayjs from 'dayjs';
+
+import type { IntervalUnit, Payment, PaymentDefaults, PaymentFormValues, RepeatMode } from '@/types';
+import { parseAmountInput, validateDateInput } from './format';
+
+/** Missing legacy fields inherit known values; explicit false/null remain edits. */
+export function paymentDefaults(
+  value: { [K in keyof PaymentDefaults]?: unknown },
+  fallback: Partial<PaymentDefaults> = {},
+): Required<PaymentDefaults> {
+  const lead = value.remindDaysBefore ?? fallback.remindDaysBefore;
+  const end = value.endDate === undefined ? fallback.endDate : value.endDate;
+  return {
+    kind: value.kind === 'income' || value.kind === 'expense'
+      ? value.kind
+      : fallback.kind ?? 'expense',
+    endDate: typeof end === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : null,
+    isActive: typeof value.isActive === 'boolean' ? value.isActive : fallback.isActive ?? true,
+    remindOnDate: typeof value.remindOnDate === 'boolean'
+      ? value.remindOnDate : fallback.remindOnDate ?? false,
+    remindEnabled: typeof value.remindEnabled === 'boolean'
+      ? value.remindEnabled : fallback.remindEnabled ?? false,
+    remindDaysBefore: typeof lead === 'number' && Number.isInteger(lead) && lead >= 1 && lead <= 30
+      ? lead : 3,
+  };
+}
+
+/** Raw inputs stay separate from saved values so invalid drafts are not lost. */
+export interface PaymentDraft {
+  title: string;
+  amountText: string;
+  varianceText: string;
+  isApproximate: boolean;
+  repeat: RepeatMode;
+  unit: IntervalUnit;
+  stepText: string;
+  dayOfMonthText: string;
+  startDateText: string;
+  hasEndDate: boolean;
+  endDateText: string;
+}
+
+export type PaymentFormErrors = Partial<
+  Record<'title' | 'amount' | 'variance' | 'step' | 'dayOfMonth' | 'startDate' | 'endDate', string>
+>;
+
+/** Empty or exact amounts never retain a hidden estimate/spread. */
+export function paymentAmountValues(
+  draft: Pick<PaymentDraft, 'amountText' | 'varianceText' | 'isApproximate'>,
+) {
+  const amount = parseAmountInput(draft.amountText);
+  const isApproximate = amount !== null && draft.isApproximate;
+  return {
+    amount,
+    isApproximate,
+    variance: isApproximate ? parseAmountInput(draft.varianceText) : null,
+  };
+}
+
+/** Keeps legacy month-day anchors when unrelated fields are edited. */
+export function paymentScheduleValues(
+  draft: Pick<PaymentDraft, 'repeat' | 'unit' | 'stepText' | 'dayOfMonthText'>,
+  startDate: string,
+): Pick<PaymentFormValues, 'scheduleType' | 'dayOfMonth' | 'intervalValue' | 'intervalUnit'> {
+  const monthly =
+    draft.repeat === 'recurring' && draft.unit === 'month' && Number(draft.stepText) === 1;
+  return {
+    scheduleType: draft.repeat === 'once' ? 'once' : monthly ? 'monthly_date' : 'interval',
+    dayOfMonth: monthly ? Number(draft.dayOfMonthText || dayjs(startDate).date()) : null,
+    intervalValue: draft.repeat === 'once' || monthly ? 1 : Number(draft.stepText),
+    intervalUnit: draft.repeat === 'once' || monthly ? 'month' : draft.unit,
+  };
+}
+
+/** Called on submit; returns messages in visual field order. */
+export function validatePaymentDraft(draft: PaymentDraft): PaymentFormErrors {
+  const errors: PaymentFormErrors = {};
+  const { amount, variance } = paymentAmountValues(draft);
+  if (!draft.title.trim()) errors.title = 'Введите название платежа';
+  if (draft.amountText.trim() && (amount === null || amount <= 0)) {
+    errors.amount = 'Сумма должна быть больше нуля';
+  }
+  if (
+    amount !== null &&
+    draft.isApproximate &&
+    draft.varianceText.trim() &&
+    (variance === null || variance <= 0)
+  ) {
+    errors.variance = 'Вилка должна быть больше нуля';
+  }
+  if (draft.repeat === 'recurring') {
+    const step = Number(draft.stepText);
+    if (!Number.isInteger(step) || step < 1) errors.step = 'Интервал должен быть не меньше 1';
+    if (draft.unit === 'month' && step === 1 && draft.dayOfMonthText !== '') {
+      const day = Number(draft.dayOfMonthText);
+      if (!Number.isInteger(day) || day < 1 || day > 31)
+        errors.dayOfMonth = 'Введите день от 1 до 31';
+    }
+  }
+  const start = validateDateInput(draft.startDateText);
+  if (!start.ok) errors.startDate = 'Введите корректную дату ДД.ММ.ГГГГ';
+  if (draft.repeat === 'recurring' && draft.hasEndDate) {
+    const end = validateDateInput(draft.endDateText);
+    if (!end.ok) errors.endDate = 'Введите корректную дату ДД.ММ.ГГГГ';
+    else if (start.ok && end.iso < start.iso) errors.endDate = 'Дата окончания раньше начала';
+  }
+  return errors;
+}
 
 /**
  * Maps a stored definition back to form values so the same form can edit it
@@ -20,5 +127,7 @@ export function toFormValues(payment: Payment): PaymentFormValues {
     endDate: payment.endDate,
     isActive: payment.isActive,
     remindOnDate: payment.remindOnDate,
+    remindEnabled: payment.remindEnabled,
+    remindDaysBefore: payment.remindDaysBefore,
   };
 }

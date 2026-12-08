@@ -1,23 +1,20 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import type { InputFocusHandler } from '@/hooks/useKeyboardScroll';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { radius, spacing, typography, webInputReset } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-
-import { ChoiceChips, type SegmentOption } from './SegmentedControl';
+import { hapticSelection } from '@/utils/haptics';
 
 /** Step size of an `interval` schedule, mirrored by the payment form. */
 export type RepeatUnit = 'month' | 'week' | 'day' | 'year';
 
-const UNIT_OPTIONS: readonly SegmentOption<RepeatUnit>[] = [
-  { value: 'month', label: 'Мес.' },
-  { value: 'week', label: 'Нед.' },
-  { value: 'day', label: 'Дни' },
-  { value: 'year', label: 'Годы' },
+const UNIT_OPTIONS: readonly { value: RepeatUnit; label: string }[] = [
+  { value: 'month', label: 'Месяц' },
+  { value: 'week', label: 'Неделя' },
+  { value: 'day', label: 'День' },
+  { value: 'year', label: 'Год' },
 ];
-
-const COMPACT_UNITS: readonly RepeatUnit[] = ['month', 'week'];
 
 interface RepeatStepFieldsProps {
   /** Raw step input; digits are filtered here. */
@@ -26,13 +23,15 @@ interface RepeatStepFieldsProps {
   onStepChange: (text: string) => void;
   onUnitChange: (unit: RepeatUnit) => void;
   error?: string;
-  /** Keeps day/year behind "Ещё" so the full form stays compact. */
-  collapsible?: boolean;
+  /** Scrolls the host form to the step input when it takes focus (#32). */
+  onInputFocus?: InputFocusHandler;
 }
 
 /**
  * "Каждые N раз в …" control shared by the payment and income forms. Both
  * write the same `interval` schedule, so the input must not drift apart.
+ * Everything sits in one wrapping row: wide screens get a single line, narrow
+ * ones fold the unit chips underneath instead of hiding them behind "Ещё".
  */
 export function RepeatStepFields({
   stepText,
@@ -40,22 +39,39 @@ export function RepeatStepFields({
   onStepChange,
   onUnitChange,
   error,
-  collapsible = false,
+  onInputFocus,
 }: RepeatStepFieldsProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [showAllUnits, setShowAllUnits] = useState(
-    () => !COMPACT_UNITS.includes(unit),
-  );
-
-  const visibleUnits =
-    !collapsible || showAllUnits
-      ? UNIT_OPTIONS
-      : UNIT_OPTIONS.filter((option) => COMPACT_UNITS.includes(option.value));
+  const unitChips = UNIT_OPTIONS.map((option) => {
+    const isActive = option.value === unit;
+    return (
+      <Pressable
+        key={option.value}
+        onPress={() => {
+          hapticSelection();
+          onUnitChange(option.value);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={option.label}
+        accessibilityState={{ selected: isActive }}
+        hitSlop={4}
+        style={({ pressed }) => [
+          styles.chip,
+          isActive && styles.chipActive,
+          pressed && styles.pressed,
+        ]}
+      >
+        <Text style={[styles.chipLabel, isActive && styles.chipLabelActive]}>
+          {option.label}
+        </Text>
+      </Pressable>
+    );
+  });
 
   return (
     <View style={styles.root}>
-      <View style={styles.inlineRow}>
+      <View style={styles.row}>
         <Text style={styles.inlineLabel}>Каждые</Text>
         <View style={styles.stepShell}>
           <TextInput
@@ -65,35 +81,15 @@ export function RepeatStepFields({
             placeholderTextColor={theme.colors.textMuted}
             keyboardType="number-pad"
             accessibilityLabel="Шаг расписания"
+            onFocus={onInputFocus}
             style={[styles.stepInput, error ? styles.inputError : null]}
           />
         </View>
         <Text style={styles.inlineLabel}>раз в</Text>
-        {collapsible && showAllUnits ? (
-          <Pressable
-            onPress={() => setShowAllUnits(false)}
-            accessibilityRole="button"
-            accessibilityLabel="Скрыть дни и годы"
-            style={({ pressed }) => [styles.moreButton, pressed && styles.pressed]}
-          >
-            <Text style={styles.moreLabel}>Меньше</Text>
-          </Pressable>
-        ) : null}
+        {unitChips}
       </View>
+
       {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      <ChoiceChips options={visibleUnits} value={unit} onChange={onUnitChange} />
-
-      {collapsible && !showAllUnits ? (
-        <Pressable
-          onPress={() => setShowAllUnits(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Показать дни, недели и годы"
-          style={({ pressed }) => [styles.moreRow, pressed && styles.pressed]}
-        >
-          <Text style={styles.moreLabel}>Ещё: дни и годы</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }
@@ -101,58 +97,69 @@ export function RepeatStepFields({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     root: {
-      gap: spacing.sm,
+      gap: spacing.xs,
     },
-    inlineRow: {
+    row: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
+      flexWrap: 'wrap',
+      columnGap: 6,
+      rowGap: 8,
     },
     inlineLabel: {
       ...typography.body,
-      fontSize: 13.5,
+      fontSize: 12.5,
       color: theme.colors.textSecondary,
     },
     stepShell: {
-      width: 64,
+      width: 48,
     },
     stepInput: {
-      minHeight: MIN_TOUCH,
-      paddingVertical: spacing.xs,
-      borderRadius: radius.md,
+      minHeight: 34,
+      paddingVertical: 4,
+      borderRadius: radius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
       color: theme.colors.textPrimary,
-      fontSize: 15,
+      fontSize: 14,
       fontWeight: '600',
       textAlign: 'center',
+      ...webInputReset,
     },
     inputError: {
       borderColor: theme.colors.danger,
+    },
+    /** Compact chip: keeps the whole schedule on one baseline. */
+    chip: {
+      height: 30,
+      justifyContent: 'center',
+      paddingHorizontal: 10,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.chipBorder,
+      backgroundColor: theme.colors.chipSurface,
+    },
+    chipActive: {
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
+    },
+    chipLabel: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: theme.colors.chipText,
+    },
+    chipLabelActive: {
+      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText,
+      fontWeight: '700',
     },
     error: {
       ...typography.caption,
       fontSize: 11.5,
       fontWeight: '600',
       color: theme.colors.danger,
-    },
-    moreRow: {
-      alignSelf: 'flex-start',
-      justifyContent: 'center',
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.xxs,
-    },
-    moreButton: {
-      marginLeft: 'auto',
-      justifyContent: 'center',
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.xxs,
-    },
-    moreLabel: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: theme.colors.accent,
     },
     pressed: {
       opacity: 0.75,

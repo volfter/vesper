@@ -132,27 +132,85 @@ export function formatDateInput(iso: string): string {
   return dayjs(iso).format('DD.MM.YYYY');
 }
 
+export type DateInputError = 'format' | 'calendar';
+export type DateInputResult = { ok: true; iso: string } | { ok: false; reason: DateInputError };
+
+/**
+ * Groups typed digits as ДД.ММ.ГГГГ (#48). Dots the user typed are kept while
+ * every segment fits, so "1.1.2026" stays readable; an overflowing segment
+ * (a third day/month digit) is regrouped instead of being accepted.
+ */
+export function maskDateInput(text: string): string {
+  const build = (day: string, month: string, year: string, withMonth: boolean, withYear: boolean) => {
+    let out = day;
+    if (withMonth) {
+      out += `.${month}`;
+    }
+    if (withYear) {
+      out += `.${year}`;
+    }
+    return out;
+  };
+
+  if (!/[^0-9]/.test(text)) {
+    const digits = text.slice(0, 8);
+    return build(digits.slice(0, 2), digits.slice(2, 4), digits.slice(4, 8), digits.length > 2, digits.length > 4);
+  }
+
+  const parts = text.split(/[^0-9]+/);
+  const raw = [parts[0] ?? '', parts[1] ?? '', parts[2] ?? ''];
+  const limits = [2, 2, 4];
+  const overflow = raw.findIndex((part, index) => part.length > (limits[index] ?? 0));
+  if (overflow === -1) {
+    return build(
+      raw[0] ?? '',
+      raw[1] ?? '',
+      raw[2] ?? '',
+      parts.length > 1,
+      parts.length > 2,
+    );
+  }
+  const lastFilled = raw.reduce((last, part, index) => (part.length > 0 ? index : last), 0);
+  if (overflow < lastFilled) {
+    // A pasted "123.05.2026": clamp the segment instead of shifting digits.
+    return build(
+      (raw[0] ?? '').slice(0, 2),
+      (raw[1] ?? '').slice(0, 2),
+      (raw[2] ?? '').slice(0, 4),
+      parts.length > 1,
+      parts.length > 2,
+    );
+  }
+  // Overflow in the segment being typed (auto-dots): regroup so digits keep flowing.
+  return maskDateInput(text.replace(/[^0-9]/g, ''));
+}
+
+/**
+ * Distinguishes "not a date shape" from "no such calendar day" (#49), so the
+ * field can explain the actual problem instead of always blaming the format.
+ */
+export function validateDateInput(text: string): DateInputResult {
+  const match = /^(\d{1,2})[.\-/,\s](\d{1,2})[.\-/,\s](\d{4})$/.exec(text.trim());
+  if (!match) {
+    return { ok: false, reason: 'format' };
+  }
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = dayjs(new Date(year, month - 1, day));
+  if (date.year() !== year || date.month() !== month - 1 || date.date() !== day) {
+    return { ok: false, reason: 'calendar' };
+  }
+  return { ok: true, iso: date.format('YYYY-MM-DD') };
+}
+
 /**
  * Parses a manual date entry ("26.11.2026", "26/11/2026", "26 11 2026").
  * Returns an ISO date only for a real calendar day, otherwise `null`.
  */
 export function parseDateInput(text: string): string | null {
-  const match = /^(\d{1,2})[.\-/,\s](\d{1,2})[.\-/,\s](\d{4})$/.exec(text.trim());
-  if (!match) {
-    return null;
-  }
-  const [, dayPart, monthPart, yearPart] = match;
-  if (!dayPart || !monthPart || !yearPart) {
-    return null;
-  }
-  const day = Number(dayPart);
-  const month = Number(monthPart);
-  const year = Number(yearPart);
-  const date = dayjs(new Date(year, month - 1, day));
-  if (date.year() !== year || date.month() !== month - 1 || date.date() !== day) {
-    return null;
-  }
-  return date.format('YYYY-MM-DD');
+  const result = validateDateInput(text);
+  return result.ok ? result.iso : null;
 }
 
 /** Digits from a money input, `null` when nothing was typed. */
@@ -163,6 +221,11 @@ export function parseAmountInput(text: string): number | null {
   }
   const value = Number(digits);
   return Number.isFinite(value) ? value : null;
+}
+
+/** Keeps a money field numeric and bounded while the user types. */
+export function digitsOnly(text: string, limit: number): string {
+  return text.replace(/[^\d]/g, '').slice(0, limit);
 }
 
 /** Human schedule summary for the "Все платежи" list (#16). */

@@ -1,18 +1,12 @@
 import { ChevronLeft, CloudOff } from 'lucide-react-native';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AuthForm } from '@/components/AuthForm';
+import { KeyboardAwareView } from '@/components/KeyboardAwareView';
 import { useAuth } from '@/hooks/useAuth';
+import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
@@ -27,6 +21,7 @@ export default function SignInScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const { user } = useAuth();
+  const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
 
   return (
     <View style={styles.root}>
@@ -45,11 +40,9 @@ export default function SignInScreen() {
           <View style={styles.back} />
         </View>
 
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboard}
-        >
+        <KeyboardAwareView style={styles.keyboard}>
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -66,7 +59,7 @@ export default function SignInScreen() {
             </View>
 
             <View style={styles.card}>
-              <AuthForm onSignedIn={goBackOrHome} />
+              <AuthForm onSignedIn={goBackOrHome} onInputFocus={onInputFocus} />
             </View>
 
             <View style={styles.note}>
@@ -76,7 +69,7 @@ export default function SignInScreen() {
               </Text>
             </View>
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardAwareView>
       </SafeAreaView>
     </View>
   );

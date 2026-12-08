@@ -1,9 +1,8 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing } from '@/theme';
-import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import { radius, spacing } from '@/theme';
+import { useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
 export interface SegmentOption<T extends string> {
@@ -23,7 +22,6 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
 }: SegmentedControlProps<T>) {
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
   return (
@@ -45,14 +43,6 @@ export function SegmentedControl<T extends string>({
               pressed && styles.pressed,
             ]}
           >
-            {isActive ? (
-              <LinearGradient
-                colors={theme.gradients.accent}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-            ) : null}
             <Text
               style={[styles.segmentLabel, isActive && styles.segmentLabelActive]}
               numberOfLines={1}
@@ -121,7 +111,7 @@ const createStyles = (theme: Theme) =>
     },
     segment: {
       flex: 1,
-      minHeight: MIN_TOUCH,
+      minHeight: 40,
       paddingHorizontal: spacing.xxs,
       paddingVertical: spacing.xs,
       borderRadius: radius.pill,
@@ -130,7 +120,7 @@ const createStyles = (theme: Theme) =>
       overflow: 'hidden',
     },
     segmentActive: {
-      backgroundColor: theme.colors.accentSoft,
+      backgroundColor: theme.colors.accent,
     },
     segmentLabel: {
       fontSize: 12,
@@ -152,7 +142,7 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
     },
     chip: {
-      minHeight: MIN_TOUCH,
+      minHeight: 34,
       justifyContent: 'center',
       paddingHorizontal: spacing.sm,
       paddingVertical: spacing.xs,
@@ -162,8 +152,8 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.inputFill,
     },
     chipActive: {
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
+      borderColor: theme.colors.chipActiveBorder,
+      backgroundColor: theme.colors.chipActiveSurface,
     },
     chipLabel: {
       fontSize: 12,
@@ -171,7 +161,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textSecondary,
     },
     chipLabelActive: {
-      color: theme.colors.accent,
+      color: theme.colors.chipActiveText,
       fontWeight: '700',
     },
   });

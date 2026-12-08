@@ -175,8 +175,8 @@ const createStyles = (theme: Theme) =>
     },
     daySelected: {
       borderWidth: 1.5,
-      borderColor: theme.colors.accent,
-      backgroundColor: theme.colors.accentSoft,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoRingArc : theme.colors.accent,
+      backgroundColor: theme.variant === 'mono' ? 'transparent' : theme.colors.accentSoft,
     },
     dayText: {
       fontSize: 14,
@@ -185,7 +185,7 @@ const createStyles = (theme: Theme) =>
     },
     dayTextSelected: {
       fontWeight: '800',
-      color: theme.colors.accent,
+      color: theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.accent,
     },
     dayTextDisabled: {
       color: theme.colors.textMuted,

@@ -6,12 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { DateMark } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, glassBackdropFilter, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { DateRange } from '@/utils/dateEngine';
 import { formatDayMonth, formatMonthTitle } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { GlassBackdrop } from './GlassSurface';
 import { PeriodCalendar } from './PeriodCalendar';
 
 interface CalendarSheetProps {
@@ -65,6 +66,7 @@ export function CalendarSheet({
         />
 
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
+          <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
           <View style={styles.header}>
             <View style={styles.headerText}>
               <Text style={styles.overline}>КАЛЕНДАРЬ</Text>
@@ -179,11 +181,19 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
       paddingTop: spacing.md,
       paddingHorizontal: spacing.lg,
-      borderTopLeftRadius: radius.xl,
-      borderTopRightRadius: radius.xl,
+      borderTopLeftRadius: theme.variant === 'glass' ? theme.sheetRadius : radius.xl,
+      borderTopRightRadius: theme.variant === 'glass' ? theme.sheetRadius : radius.xl,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorderStrong,
-      backgroundColor: theme.colors.sheetSurface,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorderStrong,
+      backgroundColor:
+        theme.variant === 'mono'
+          ? theme.colors.monoSheet
+          : theme.variant === 'glass'
+            ? 'transparent'
+            : theme.colors.sheetSurface,
+      overflow: 'hidden',
+      ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
     },
     header: {
@@ -213,8 +223,8 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
     },
     monthRow: {
       flexDirection: 'row',
@@ -228,8 +238,8 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
     },
     monthPress: {
       flex: 1,
@@ -261,10 +271,11 @@ const createStyles = (theme: Theme) =>
       borderRadius: 2.5,
     },
     legendCharge: {
-      backgroundColor: theme.colors.accent,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoDotAccent : theme.colors.accent,
     },
     legendIncome: {
-      backgroundColor: theme.colors.emerald,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoRingTrack : theme.colors.emerald,
     },
     legendText: {
       ...typography.caption,
@@ -290,8 +301,8 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.md,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
     },
     ghostSpacer: {
       flex: 1,
@@ -308,14 +319,16 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentSoft,
     },
     doneText: {
       ...typography.label,
       fontSize: 14,
       fontWeight: '800',
-      color: theme.colors.accent,
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.accent,
     },
     pressed: {
       opacity: 0.7,

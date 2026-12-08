@@ -1,136 +1,799 @@
 /**
- * Vesper palettes. Dark is a matte obsidian/graphite surface; light mirrors
- * every token so components can stay theme-agnostic via `useColors()`.
- * `paid` is a reserved green used only for "оплачено" semantics (#1).
+ * Vesper palettes (#36). Eight complete themes — four dark, four light —
+ * built from one core spec so every component keeps reading the same token
+ * names. `paid` stays the reserved "оплачено" cue (#1) in every palette.
  */
-export const darkColors = {
-  /** App background, darkest layer. */
-  background: '#0B0C0E',
-  /** Slightly lifted background for sheets and pressed rows. */
-  backgroundElevated: '#111214',
 
-  /** Matte card fill: the single surface tone of the tactile system. */
-  glass: '#141517',
-  glassStrong: '#1C1E22',
-  glassBorder: '#26282C',
-  glassBorderStrong: '#3A3E45',
-  /** Fill used for the calendar's active period band. */
-  glassBand: 'rgba(226, 232, 240, 0.05)',
+export type ThemeId =
+  | 'dark-minimal'
+  | 'dark-glass'
+  | 'dark-mono'
+  | 'horizon-night'
+  | 'light-minimal'
+  | 'light-glass'
+  | 'light-mono'
+  | 'horizon-day';
 
-  textPrimary: '#E2E8F0',
-  textSecondary: '#9AA1AC',
-  textMuted: '#6A7079',
-  /** Text placed on top of a filled accent pill. */
-  textOnAccent: '#0B0C0E',
+export const DEFAULT_THEME_ID: ThemeId = 'dark-minimal';
 
-  accent: '#6CC1F2',
-  accentStrong: '#E2E8F0',
-  accentSoft: '#0F1F2A',
-  accentBorder: '#1E3B4A',
-  violet: '#8B93A3',
-  sky: '#7FA0AE',
-  /** Superscript sparkle of the wordmark. */
-  sparkle: '#B9C4D6',
-  sparkleSoft: '#97A6BF',
+export interface ThemeMeta {
+  id: ThemeId;
+  name: string;
+  group: 'Тёмные' | 'Светлые';
+  isDark: boolean;
+  /** Swatch preview: page, card, pending accent, paid accent. */
+  preview: { background: string; surface: string; accent: string; paid: string };
+}
 
-  positive: '#6FBF9B',
-  /** Reserved "paid" green (#1): calendar days, checks, closed periods. */
-  paid: '#6FBF9B',
-  paidSoft: 'rgba(111, 191, 155, 0.12)',
-  /** Paid feed rows: muted emerald plate with its own hairline. */
-  paidSurface: '#0F1F1A',
-  paidBorder: '#1E3A31',
-  /** Open feed rows: the `#6CC1F2` plate, mirroring the paid one. */
-  pendingSurface: '#0D1C24',
-  pendingBorder: '#1B3A4A',
-  /** Coral cue of the "Всего" total and overdue day marks. */
-  coral: '#FB7185',
-  /** Bright sky of open money: liquid day fill, "Оплачено" arrow. */
-  skyBright: '#38BDF8',
-  /** Vivid emerald of the paid amount and settled day dots. */
-  emerald: '#34D399',
-  warning: '#D6B078',
-  danger: '#D68A8F',
-  dangerSoft: 'rgba(214, 138, 143, 0.10)',
-  /** Overdue feed rows: pale rose plate with its own hairline. */
-  dangerSurface: 'rgba(214, 138, 143, 0.06)',
-  dangerBorder: 'rgba(214, 138, 143, 0.35)',
+/**
+ * Chrome of the two monochrome themes. Both are achromatic, but each keeps
+ * its own character: the OLED bento goes white-on-graphite, the Swiss one
+ * goes ink-on-paper. Every value stays a grey so no hue can leak in.
+ */
+interface MonoSpec {
+  /** Payment row: card fill and its seams (single plate on the OLED theme). */
+  rowLeft: string;
+  rowRight: string;
+  rowBorder: string;
+  rowDivider: string;
+  /** Settled row plate: it sinks below the open cards. */
+  rowPaid: string;
+  /** Settled title, date and sum inside a paid row. */
+  rowDone: string;
+  /** Circular paid checkbox: idle edge, filled core and its ink. */
+  checkBorder: string;
+  checkFill: string;
+  checkInk: string;
+  /** Paid-share ring: track, progress arc and the percent ink. */
+  ringTrack: string;
+  ringArc: string;
+  ringInk: string;
+  /** Dot matrix of the calendar grid and the empty feed. */
+  dotGrid: string;
+  dotAccent: string;
+  /** 40×40 header and widget plates. */
+  plate: string;
+  plateBorder: string;
+  plateIcon: string;
+  /** Modal chrome: matte sheet, input wells and the primary action. */
+  sheet: string;
+  input: string;
+  inputBorder: string;
+  primary: string;
+  primaryInk: string;
+  /** Feed tabs: inverted active pill and quiet idle pills. */
+  tabActive: string;
+  tabActiveInk: string;
+  tabIdle: string;
+  tabIdleInk: string;
+  /** Custom switch: track on/off and the knob colours of both states. */
+  switchOn: string;
+  switchOff: string;
+  switchThumbOn: string;
+  switchThumbOff: string;
+}
 
-  /** Clear light ring around a selected day. */
-  outline: '#E2E8F0',
-  /** Floating add button: one step lighter than the cards. */
-  fabSurface: '#181A1F',
-  fabBorder: '#2E3138',
+interface PaletteSpec {
+  id: ThemeId;
+  name: string;
+  group: ThemeMeta['group'];
+  /** Achromatic themes keep warning/danger in grey instead of a hue. */
+  achromatic?: boolean;
+  /** Per-theme grey chrome of the monochrome variants. */
+  mono?: MonoSpec;
+  /** Translucent themes: controls and sheets read as frosted panes (#44). */
+  glass?: boolean;
+  /** Overrides for the uniform tactile controls of the four opaque themes. */
+  controlFill?: string;
+  controlEdge?: string;
+  /** Overrides of the overdue plate: monochrome needs contrast, not red. */
+  overdueSurface?: string;
+  overdueBorder?: string;
+  /** Overrides of the inverted overdue counter badge. */
+  badgeSurface?: string;
+  badgeText?: string;
+  /** Swatch plate of the Settings preview when the surface is translucent. */
+  previewSurface?: string;
+  /**
+   * Feed ink of the atmospheric themes: the list sits on the dark evening base
+   * of the landscape, so its header and empty state switch to light ink.
+   */
+  listText?: string;
+  listTextMuted?: string;
+  /** Ring of the paid checkbox on that dark base. */
+  checkboxBorder?: string;
+  /**
+   * The continuous evening panel under the feed: one opaque plate from the
+   * list header down to the screen edge, its hairline row separators and the
+   * muted terracotta overdue chip that replaces a red plate around a row.
+   */
+  panelSurface?: string;
+  panelDivider?: string;
+  panelBadgeSurface?: string;
+  panelBadgeText?: string;
+  /** Warm tint of an overdue date on that panel. */
+  overdueText?: string;
+  /** Small, high-frequency indicators: progress fill, switch, check fill. */
+  accentIndicator?: string;
+  /** Fill of the paid checkbox when it is not the paid cue itself. */
+  checkFill?: string;
+  background: string;
+  backgroundElevated: string;
+  /** Card fill; glass themes pass a translucent rgba here. */
+  surface: string;
+  surfaceStrong: string;
+  /** Quiet fill of calculator keys, pills and grouped rows. */
+  surfaceAlt: string;
+  border: string;
+  borderStrong: string;
+  textPrimary: string;
+  textSecondary: string;
+  textMuted: string;
+  textOnAccent: string;
+  accent: string;
+  paid: string;
+  danger: string;
+  sheetSurface: string;
+  inputFill: string;
+  overlay: string;
+  divider: string;
+  grabber: string;
+}
 
-  /** Neutral black used for elevation shadows. */
-  shadow: '#000000',
-  /** Hairline separators. */
-  divider: '#24262A',
+const SPECS: readonly PaletteSpec[] = [
+  {
+    id: 'dark-minimal',
+    name: 'Обсидиан',
+    group: 'Тёмные',
+    background: '#0B0C0E',
+    backgroundElevated: '#111214',
+    surface: '#141517',
+    surfaceStrong: '#1C1E22',
+    surfaceAlt: '#1A1C21',
+    border: '#26282C',
+    borderStrong: '#3A3E45',
+    textPrimary: '#FFFFFF',
+    textSecondary: '#A1A8B3',
+    textMuted: '#6E7580',
+    textOnAccent: '#062A3D',
+    accent: '#38BDF8',
+    paid: '#34D399',
+    danger: '#F87171',
+    sheetSurface: '#121316',
+    inputFill: '#1A1C21',
+    overlay: 'rgba(5, 6, 8, 0.74)',
+    divider: '#22252B',
+    grabber: '#3A3D42',
+  },
+  {
+    id: 'dark-glass',
+    name: 'Ночное стекло',
+    group: 'Тёмные',
+    glass: true,
+    controlFill: 'rgba(255, 255, 255, 0.06)',
+    controlEdge: 'rgba(255, 255, 255, 0.12)',
+    background: '#060913',
+    backgroundElevated: '#0C1020',
+    surface: 'rgba(13, 18, 34, 0.46)',
+    surfaceStrong: 'rgba(30, 27, 75, 0.55)',
+    surfaceAlt: 'rgba(255, 255, 255, 0.06)',
+    border: 'rgba(255, 255, 255, 0.16)',
+    borderStrong: 'rgba(255, 255, 255, 0.26)',
+    textPrimary: '#F1F2FF',
+    textSecondary: '#A7ABCB',
+    textMuted: '#7378A3',
+    textOnAccent: '#0B0A1F',
+    accent: '#818CF8',
+    paid: '#2DD4BF',
+    danger: '#FB7185',
+    sheetSurface: 'rgba(10, 14, 28, 0.76)',
+    inputFill: 'rgba(255, 255, 255, 0.06)',
+    overlay: 'rgba(3, 5, 12, 0.76)',
+    divider: 'rgba(255, 255, 255, 0.09)',
+    grabber: 'rgba(255, 255, 255, 0.22)',
+  },
+  {
+    id: 'dark-mono',
+    name: 'OLED Монохром',
+    group: 'Тёмные',
+    achromatic: true,
+    /**
+     * Bento / widget UI on a deep charcoal-violet page: matte graphite cards,
+     * one even plate per payment row and 8 % white hairlines instead of hard
+     * outlines. Every value stays a warm grey so no hue can leak in.
+     */
+    mono: {
+      rowLeft: '#26252B',
+      rowRight: '#26252B',
+      rowBorder: 'rgba(255, 255, 255, 0.08)',
+      rowDivider: 'rgba(255, 255, 255, 0.08)',
+      rowPaid: '#17161C',
+      rowDone: '#7A7982',
+      checkBorder: '#5E5D66',
+      checkFill: '#DCDCE0',
+      checkInk: '#0E0D12',
+      ringTrack: '#3A3940',
+      ringArc: '#D4D4DA',
+      ringInk: '#E4E4E8',
+      dotGrid: '#3A3940',
+      dotAccent: '#D4D4DA',
+      plate: '#26252B',
+      plateBorder: 'rgba(255, 255, 255, 0.08)',
+      plateIcon: '#E4E4E8',
+      sheet: '#1B1A20',
+      input: '#1D1C22',
+      inputBorder: 'rgba(255, 255, 255, 0.08)',
+      primary: '#DCDCE0',
+      primaryInk: '#0E0D12',
+      tabActive: '#DCDCE0',
+      tabActiveInk: '#0E0D12',
+      tabIdle: '#26252B',
+      tabIdleInk: '#8E8D94',
+      switchOn: '#D4D4DA',
+      switchOff: '#3A3940',
+      switchThumbOn: '#0E0D12',
+      switchThumbOff: '#A1A1AA',
+    },
+    overdueSurface: '#35333E',
+    overdueBorder: 'rgba(255, 255, 255, 0.08)',
+    /** Soft slate chip: pure white read as a glaring spot on the graphite row. */
+    badgeSurface: '#C8C8CE',
+    badgeText: '#0E0D12',
+    background: '#0E0D12',
+    backgroundElevated: '#18171D',
+    surface: '#26252B',
+    surfaceStrong: '#26252B',
+    /** Inputs and wells sit a step below the cards. */
+    surfaceAlt: '#1D1C22',
+    border: 'rgba(255, 255, 255, 0.08)',
+    borderStrong: '#3A3940',
+    textPrimary: '#E4E4E8',
+    textSecondary: '#8E8D94',
+    textMuted: '#8E8D94',
+    textOnAccent: '#0E0D12',
+    accent: '#DCDCE0',
+    paid: '#8E8D94',
+    danger: '#E4E4E8',
+    sheetSurface: '#1B1A20',
+    inputFill: '#26252B',
+    overlay: 'rgba(8, 8, 10, 0.82)',
+    divider: 'rgba(255, 255, 255, 0.08)',
+    grabber: '#3A3940',
+  },
+  {
+    id: 'horizon-night',
+    name: 'Горизонт: Ночь',
+    group: 'Тёмные',
+    /**
+     * Night landscape: indigo sky, sapphire plates floating on it and one
+     * continuous navy panel under the feed. Deep pine-sage marks the actions,
+     * its lighter tone the small indicators, sky blue the receipts.
+     */
+    background: '#0B1A30',
+    backgroundElevated: '#0A1424',
+    surface: 'rgba(16, 33, 58, 0.76)',
+    surfaceStrong: 'rgba(23, 42, 70, 0.9)',
+    surfaceAlt: 'rgba(255, 255, 255, 0.08)',
+    border: 'rgba(148, 197, 255, 0.16)',
+    borderStrong: 'rgba(148, 197, 255, 0.34)',
+    textPrimary: '#F1F5F9',
+    textSecondary: '#94A3B8',
+    textMuted: '#64748B',
+    /** Soft mint ink: it reads on the deep pine-sage fills. */
+    textOnAccent: '#F0FDF9',
+    accent: '#1B8A6B',
+    accentIndicator: '#34B88E',
+    paid: '#38BDF8',
+    danger: '#F87171',
+    overdueSurface: 'rgba(239, 68, 68, 0.14)',
+    overdueBorder: 'rgba(248, 113, 113, 0.32)',
+    /** Overdue reads as a muted terracotta chip on the navy panel. */
+    overdueText: '#E5A899',
+    /** Swatch plate of the Settings preview: the card fill is translucent. */
+    previewSurface: 'rgba(30, 58, 96, 0.95)',
+    listText: '#F1F5F9',
+    listTextMuted: '#94A3B8',
+    checkboxBorder: 'rgba(148, 197, 255, 0.42)',
+    panelSurface: '#0A1526',
+    panelDivider: 'rgba(255, 255, 255, 0.07)',
+    panelBadgeSurface: 'rgba(224, 108, 96, 0.22)',
+    panelBadgeText: '#FCA5A5',
+    checkFill: '#34B88E',
+    sheetSurface: 'rgba(11, 26, 48, 0.96)',
+    inputFill: 'rgba(255, 255, 255, 0.08)',
+    overlay: 'rgba(4, 10, 20, 0.78)',
+    divider: 'rgba(148, 197, 255, 0.12)',
+    grabber: 'rgba(255, 255, 255, 0.24)',
+  },
+  {
+    id: 'light-minimal',
+    name: 'Тёплая бумага',
+    group: 'Светлые',
+    background: '#F5F4F0',
+    backgroundElevated: '#FFFFFF',
+    surface: '#FFFFFF',
+    surfaceStrong: '#EFEDE7',
+    surfaceAlt: 'rgba(15, 23, 42, 0.06)',
+    border: '#E4E2DC',
+    borderStrong: '#CFCCC3',
+    textPrimary: '#141517',
+    textSecondary: '#5B5F66',
+    textMuted: '#868A91',
+    textOnAccent: '#FFFFFF',
+    accent: '#0284C7',
+    paid: '#059669',
+    danger: '#DC2626',
+    sheetSurface: '#FFFFFF',
+    inputFill: '#F1F0EB',
+    overlay: 'rgba(24, 22, 18, 0.32)',
+    divider: '#E8E6E0',
+    grabber: 'rgba(20, 21, 23, 0.20)',
+  },
+  {
+    id: 'light-glass',
+    name: 'Морозное стекло',
+    group: 'Светлые',
+    glass: true,
+    controlFill: 'rgba(255, 255, 255, 0.62)',
+    controlEdge: 'rgba(255, 255, 255, 0.85)',
+    background: '#E8EEF5',
+    backgroundElevated: '#FFFFFF',
+    surface: 'rgba(255, 255, 255, 0.48)',
+    surfaceStrong: 'rgba(255, 255, 255, 0.72)',
+    surfaceAlt: 'rgba(255, 255, 255, 0.62)',
+    border: 'rgba(255, 255, 255, 0.9)',
+    borderStrong: 'rgba(148, 163, 184, 0.45)',
+    textPrimary: '#0F172A',
+    textSecondary: '#475569',
+    textMuted: '#7A8798',
+    textOnAccent: '#FFFFFF',
+    accent: '#4F46E5',
+    paid: '#0D9488',
+    danger: '#DC2626',
+    sheetSurface: 'rgba(248, 251, 255, 0.78)',
+    inputFill: 'rgba(255, 255, 255, 0.72)',
+    overlay: 'rgba(15, 23, 42, 0.26)',
+    divider: 'rgba(15, 23, 42, 0.08)',
+    grabber: 'rgba(15, 23, 42, 0.18)',
+  },
+  {
+    id: 'light-mono',
+    name: 'Швейцарский монохром',
+    group: 'Светлые',
+    achromatic: true,
+    /**
+     * Swiss editorial: ink on paper. Same grey-only discipline as the OLED
+     * theme, but the accent is black, hairlines are crisp and the plates
+     * read as a printed ledger instead of a lit widget.
+     */
+    mono: {
+      rowLeft: '#FFFFFF',
+      rowRight: '#F4F4F5',
+      rowBorder: '#D4D4D8',
+      rowDivider: '#E4E4E7',
+      rowPaid: '#F4F4F5',
+      rowDone: '#71717A',
+      checkBorder: '#A1A1AA',
+      checkFill: '#18181B',
+      checkInk: '#FAFAFA',
+      ringTrack: '#E4E4E7',
+      ringArc: '#18181B',
+      ringInk: '#09090B',
+      dotGrid: '#D4D4D8',
+      dotAccent: '#18181B',
+      plate: '#FFFFFF',
+      plateBorder: '#D4D4D8',
+      plateIcon: '#09090B',
+      sheet: '#FFFFFF',
+      input: '#F4F4F5',
+      inputBorder: '#D4D4D8',
+      primary: '#18181B',
+      primaryInk: '#FAFAFA',
+      tabActive: '#18181B',
+      tabActiveInk: '#FAFAFA',
+      tabIdle: '#F4F4F5',
+      tabIdleInk: '#52525B',
+      switchOn: '#18181B',
+      switchOff: '#D4D4D8',
+      switchThumbOn: '#FFFFFF',
+      switchThumbOff: '#FFFFFF',
+    },
+    overdueSurface: '#FFFFFF',
+    overdueBorder: '#18181B',
+    badgeSurface: '#18181B',
+    badgeText: '#FAFAFA',
+    background: '#FAFAFA',
+    backgroundElevated: '#FFFFFF',
+    surface: '#FFFFFF',
+    surfaceStrong: '#F4F4F5',
+    surfaceAlt: '#F4F4F5',
+    border: '#D4D4D8',
+    borderStrong: '#18181B',
+    textPrimary: '#09090B',
+    textSecondary: '#52525B',
+    textMuted: '#8A8A93',
+    textOnAccent: '#FAFAFA',
+    accent: '#18181B',
+    paid: '#71717A',
+    danger: '#3F3F46',
+    sheetSurface: '#FFFFFF',
+    inputFill: '#F4F4F5',
+    overlay: 'rgba(9, 9, 11, 0.28)',
+    divider: '#E4E4E7',
+    grabber: 'rgba(9, 9, 11, 0.20)',
+  },
+  {
+    id: 'horizon-day',
+    name: 'Горизонт: День',
+    group: 'Светлые',
+    /**
+     * Morning landscape: the top of the screen stays in warm light, so cards,
+     * tabs and header plates are matte white. The feed below them sinks into
+     * one continuous evening panel with its own light ink.
+     */
+    background: '#CBE7EE',
+    backgroundElevated: '#102038',
+    surface: '#FFFFFF',
+    /** Chips and inner plates sit one step below the white cards. */
+    surfaceStrong: '#F1F5F9',
+    surfaceAlt: 'rgba(15, 23, 42, 0.06)',
+    border: 'rgba(15, 23, 42, 0.08)',
+    borderStrong: 'rgba(15, 23, 42, 0.24)',
+    textPrimary: '#0F172A',
+    textSecondary: '#475569',
+    textMuted: '#64748B',
+    /** Soft mint ink: it reads on the deep pine-sage fills. */
+    textOnAccent: '#F0FDF9',
+    accent: '#1B8A6B',
+    accentIndicator: '#34B88E',
+    /** Readable sky blue: the paid cue also lands on the white cards. */
+    paid: '#0284C7',
+    danger: '#DC2626',
+    overdueSurface: 'rgba(239, 68, 68, 0.14)',
+    overdueBorder: 'rgba(248, 113, 113, 0.32)',
+    /** Opaque pink chip: it reads on the white card and on the navy panel. */
+    badgeSurface: '#FCA5A5',
+    badgeText: '#7F1D1D',
+    /** Overdue date on the navy panel: warm, not red. */
+    overdueText: '#E5A899',
+    previewSurface: '#FFFFFF',
+    listText: '#F1F5F9',
+    listTextMuted: '#94A3B8',
+    checkboxBorder: 'rgba(255, 255, 255, 0.34)',
+    panelSurface: '#0E1D34',
+    panelDivider: 'rgba(255, 255, 255, 0.07)',
+    panelBadgeSurface: 'rgba(224, 108, 96, 0.22)',
+    panelBadgeText: '#FCA5A5',
+    checkFill: '#34B88E',
+    sheetSurface: '#FFFFFF',
+    inputFill: '#F1F5F9',
+    overlay: 'rgba(15, 23, 42, 0.36)',
+    divider: 'rgba(15, 23, 42, 0.08)',
+    grabber: 'rgba(15, 23, 42, 0.2)',
+  },
+] as const;
 
-  /** Modal scrim above the screen. */
-  overlay: 'rgba(5, 6, 8, 0.72)',
-  /** Opaque sheet surface (forms, period editor). */
-  sheetSurface: '#121316',
-  /** Fill for text inputs and quiet buttons. */
-  inputFill: '#1C1E22',
-  grabber: '#3A3D42',
-  trackFill: '#26282C',
-} as const;
+function channels(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((char) => char + char)
+          .join('')
+      : clean;
+  return [
+    Number.parseInt(full.slice(0, 2), 16),
+    Number.parseInt(full.slice(2, 4), 16),
+    Number.parseInt(full.slice(4, 6), 16),
+  ];
+}
 
-export type Colors = { -readonly [K in keyof typeof darkColors]: string };
+/** `rgba()` from a hex cue, so soft plates follow the accent of each theme. */
+export function withAlpha(hex: string, alpha: number): string {
+  const [r, g, b] = channels(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
-export const lightColors: Colors = {
-  background: '#F1F3F7',
-  backgroundElevated: '#FFFFFF',
+/** Mix toward white; used for brighter labels and gradient stops. */
+export function lighten(hex: string, amount: number): string {
+  const [r, g, b] = channels(hex);
+  const mix = (value: number) => Math.round(value + (255 - value) * amount);
+  return `#${[mix(r), mix(g), mix(b)]
+    .map((value) => value.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
 
-  glass: '#FFFFFF',
-  glassStrong: '#EDF1F6',
-  glassBorder: '#E2E6EC',
-  glassBorderStrong: '#C6CDD8',
-  glassBand: 'rgba(108, 193, 242, 0.18)',
+/** Relative luminance shortcut, used to pick black or white ink on a plate. */
+function isLight(hex: string): boolean {
+  const [r, g, b] = channels(hex);
+  return (r * 0.299 + g * 0.587 + b * 0.114) / 255 > 0.55;
+}
 
-  textPrimary: '#12141A',
-  textSecondary: '#4B5462',
-  textMuted: '#6D7684',
-  textOnAccent: '#07161F',
+/** Ink that stays readable on a solid cue (checkbox ticks, badge text). */
+export function readableOn(hex: string): string {
+  return isLight(hex) ? '#0A0A0A' : '#FFFFFF';
+}
 
-  accent: '#0D86BA',
-  accentStrong: '#0A6E9B',
-  accentSoft: 'rgba(108, 193, 242, 0.20)',
-  accentBorder: 'rgba(13, 134, 186, 0.30)',
-  violet: '#5F6B7A',
-  sky: '#0D9BD1',
-  sparkle: '#2E9FD1',
-  sparkleSoft: '#7CCBF0',
+/** One soft light spot of the glass backdrop (#44). */
+export interface BackdropOrb {
+  /** Core colour of the spot. */
+  color: string;
+  /** Wider halo that fades into the base. */
+  glow: string;
+  /** Peak opacity of the core. */
+  opacity: number;
+  /** Centre and radii as fractions of the screen (0…1). */
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+}
 
-  positive: '#0E9F6E',
-  paid: '#0E9F6E',
-  paidSoft: 'rgba(14, 159, 110, 0.14)',
-  paidSurface: '#EAF6F0',
-  paidBorder: '#BFE3D3',
-  pendingSurface: '#EAF7FD',
-  pendingBorder: '#BFE2F4',
-  coral: '#E11D48',
-  skyBright: '#0284C7',
-  emerald: '#0E9F6E',
-  warning: '#B45309',
-  danger: '#DC2626',
-  dangerSoft: 'rgba(220, 38, 38, 0.10)',
-  dangerSurface: '#FDEDED',
-  dangerBorder: '#F2C6C6',
+/** Composition painted under the translucent glass cards (#44). */
+export interface BackdropScene {
+  base: string;
+  orbs: readonly BackdropOrb[];
+  /** Stroke of the thin orbital arcs, drawn at `opacity: 0.08`. */
+  arc: string;
+}
 
-  outline: '#12141A',
-  fabSurface: '#FFFFFF',
-  fabBorder: '#D6DCE5',
-
-  shadow: '#000000',
-  divider: 'rgba(18, 20, 26, 0.08)',
-
-  overlay: 'rgba(18, 20, 26, 0.32)',
-  sheetSurface: '#FFFFFF',
-  inputFill: '#F2F4F8',
-  grabber: 'rgba(18, 20, 26, 0.18)',
-  trackFill: 'rgba(18, 20, 26, 0.07)',
+const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
+  'dark-glass': {
+    base: '#060913',
+    arc: 'rgba(255, 255, 255, 0.55)',
+    orbs: [
+      // Indigo bloom behind the period card.
+      { color: '#4338CA', glow: '#312E81', opacity: 0.58, cx: 0.8, cy: 0.16, rx: 0.66, ry: 0.52 },
+      // Sapphire-teal wash under the payment list.
+      { color: '#1D4ED8', glow: '#0E7490', opacity: 0.45, cx: 0.16, cy: 0.54, rx: 0.62, ry: 0.46 },
+      // Violet glow rising from the bottom edge.
+      { color: '#6D28D9', glow: '#4C1D95', opacity: 0.38, cx: 0.58, cy: 0.98, rx: 0.72, ry: 0.42 },
+    ],
+  },
+  'light-glass': {
+    base: '#E8EEF5',
+    arc: 'rgba(15, 23, 42, 0.5)',
+    orbs: [
+      { color: '#7DD3FC', glow: '#BAE6FD', opacity: 0.48, cx: 0.8, cy: 0.14, rx: 0.66, ry: 0.5 },
+      { color: '#C4B5FD', glow: '#DDD6FE', opacity: 0.4, cx: 0.16, cy: 0.56, rx: 0.64, ry: 0.48 },
+      { color: '#93C5FD', glow: '#BFDBFE', opacity: 0.34, cx: 0.56, cy: 0.98, rx: 0.72, ry: 0.42 },
+    ],
+  },
 };
+
+export function backdropSceneFor(id: ThemeId): BackdropScene | null {
+  return GLASS_SCENES[id] ?? null;
+}
+
+function buildPalette(spec: PaletteSpec) {
+  const isDark = spec.group === 'Тёмные';
+  const { accent, paid, danger, textPrimary, textSecondary } = spec;
+  const accentLift = lighten(accent, isDark ? 0.32 : 0);
+  const mono = spec.mono;
+  /** Compact overdue chip: a red wash on hued themes, inverted on the mono ones. */
+  const dangerBadgeSurface =
+    spec.badgeSurface ?? (spec.achromatic ? textPrimary : withAlpha(danger, 0.14));
+  const dangerBadgeText =
+    spec.badgeText ??
+    (spec.achromatic ? spec.background : isDark ? lighten(danger, 0.3) : danger);
+
+  return {
+    /** App background, darkest layer. */
+    background: spec.background,
+    backgroundElevated: spec.backgroundElevated,
+
+    /** Canonical surface/border names used by the newer components. */
+    surface: spec.surface,
+    surfaceAlt: spec.surfaceAlt,
+    border: spec.border,
+    borderStrong: spec.borderStrong,
+    /** Hairline under the open hero inputs of the forms (#45). */
+    borderSubtle: withAlpha(textPrimary, isDark ? 0.16 : 0.12),
+
+    /** Uniform tactile fill of inputs, chips and calculator keys. */
+    controlFill: spec.controlFill ?? spec.inputFill,
+    controlEdge: spec.controlEdge ?? spec.border,
+
+    /** Card surface: matte graphite or translucent glass. */
+    glass: spec.surface,
+    glassStrong: spec.surfaceStrong,
+    glassBorder: spec.border,
+    glassBorderStrong: spec.borderStrong,
+    /** Feed ink of the atmospheric themes: light ink on the evening panel. */
+    listText: spec.listText ?? textPrimary,
+    listTextMuted: spec.listTextMuted ?? spec.textMuted,
+    /**
+     * One continuous panel under the atmospheric feed, its hairline separators
+     * and the muted chip that marks an overdue charge on it.
+     */
+    panelSurface: spec.panelSurface ?? spec.surface,
+    panelDivider: spec.panelDivider ?? spec.divider,
+    panelBadgeSurface: spec.panelBadgeSurface ?? dangerBadgeSurface,
+    panelBadgeText: spec.panelBadgeText ?? dangerBadgeText,
+    /** Fill used for the calendar's active period band. */
+    glassBand: withAlpha(accent, isDark ? 0.14 : 0.1),
+
+    textPrimary,
+    textSecondary,
+    textMuted: spec.textMuted,
+    textOnAccent: spec.textOnAccent,
+
+    accent,
+    accentStrong: isDark ? textSecondary : accent,
+    accentSoft: withAlpha(accent, isDark ? 0.14 : 0.1),
+    accentBorder: withAlpha(accent, 0.34),
+    /** Small and frequent accent marks: progress fill, switch, check fill. */
+    accentIndicator: spec.accentIndicator ?? accent,
+    violet: textSecondary,
+    sky: accent,
+    /** Superscript sparkle of the wordmark. */
+    sparkle: isDark ? lighten(textPrimary, 0) : accent,
+    sparkleSoft: textSecondary,
+
+    positive: paid,
+    /** Reserved "paid" cue (#1): calendar days, checks, closed periods. */
+    paid,
+    paidSoft: withAlpha(paid, 0.14),
+    paidSurface: withAlpha(paid, isDark ? 0.12 : 0.1),
+    paidBorder: withAlpha(paid, 0.32),
+    pendingSurface: withAlpha(accent, isDark ? 0.1 : 0.07),
+    pendingBorder: withAlpha(accent, 0.32),
+    /** Coral cue of the "Всего" total and overdue day marks. */
+    coral: danger,
+    /** Bright accent of open money: liquid day fill, "Оплачено" arrow. */
+    skyBright: accent,
+    /** Readable variant of the paid cue for small text and dots. */
+    emerald: isDark ? lighten(paid, 0.22) : paid,
+    warning: spec.achromatic
+      ? isDark
+        ? '#B8B5B8'
+        : '#3F3F46'
+      : isDark
+        ? '#D6B078'
+        : '#B45309',
+    danger,
+    dangerSoft: withAlpha(danger, 0.1),
+    dangerBorder: spec.achromatic
+      ? withAlpha(textPrimary, isDark ? 0.4 : 0.6)
+      : withAlpha(danger, 0.32),
+    /**
+     * Overdue plate (#14). Hued themes float a soft red wash; the two
+     * monochrome themes go achromatic and rely on contrast instead of red.
+     */
+    overdueSurface: spec.overdueSurface ??
+      (spec.achromatic
+        ? withAlpha(textPrimary, isDark ? 0.16 : 0.07)
+        : withAlpha(danger, isDark ? 0.1 : 0.08)),
+    /** Same plate under its canonical name (#43). */
+    overdueBg: spec.overdueSurface ??
+      (spec.achromatic
+        ? withAlpha(textPrimary, isDark ? 0.16 : 0.07)
+        : withAlpha(danger, isDark ? 0.1 : 0.08)),
+    overdueBorder: spec.overdueBorder ??
+      (spec.achromatic
+        ? withAlpha(textPrimary, isDark ? 0.55 : 0.32)
+        : withAlpha(danger, 0.28)),
+    overdueAccent: spec.achromatic ? textPrimary : danger,
+    overdueText:
+      spec.overdueText ??
+      (spec.achromatic ? textPrimary : isDark ? lighten(danger, 0.3) : danger),
+    /** Compact overdue counter: red wash on hued themes, inverted on mono. */
+    dangerBadgeSurface,
+    dangerBadgeText,
+
+    /** Form controls: switches, checkboxes and primary buttons. */
+    switchTrackOn: spec.accentIndicator ?? accent,
+    switchTrackOff: withAlpha(textPrimary, isDark ? 0.1 : 0.08),
+    switchThumb: spec.achromatic ? readableOn(accent) : '#FFFFFF',
+    checkboxBorder: spec.checkboxBorder ?? spec.borderStrong,
+    checkboxChecked: spec.checkFill ?? paid,
+    checkboxCheck: spec.achromatic ? readableOn(paid) : '#FFFFFF',
+    buttonPrimary: accent,
+    buttonPrimaryText: spec.textOnAccent,
+    buttonSecondarySurface: spec.surfaceAlt,
+    buttonSecondaryBorder: spec.border,
+
+    /** Clear ring around a selected day. */
+    outline: textPrimary,
+    /** Floating add button: one step lighter than the cards. */
+    fabSurface: spec.surfaceStrong,
+    fabBorder: spec.borderStrong,
+
+    /** Compact chips: schedule units and other quiet toggles. */
+    chipSurface:
+      spec.glass === true ? (spec.controlFill ?? spec.surfaceAlt) : spec.surfaceStrong,
+    /** Glass chips carry a light hairline; matte chips stay borderless. */
+    chipBorder: spec.glass === true ? (spec.controlEdge ?? spec.border) : 'transparent',
+    chipText: textSecondary,
+    /** Active chip: accent plate with a bright hairline. */
+    chipActiveSurface: withAlpha(accent, isDark ? 0.16 : 0.1),
+    chipActiveBorder: accent,
+    chipActiveText: accentLift,
+    /** 40×40 icon plates sitting beside the period title. */
+    controlSurface: spec.glass === true ? (spec.controlFill ?? spec.surfaceAlt) : spec.surfaceStrong,
+    controlBorder: spec.glass === true ? (spec.controlEdge ?? spec.border) : spec.borderStrong,
+
+    /**
+     * Monochrome chrome. Components read these only when `variant === 'mono'`,
+     * so the hued palettes keep harmless fallbacks instead of branching in
+     * the palette builder. Every value is a grey by construction.
+     */
+    monoRowLeft: mono?.rowLeft ?? spec.surfaceAlt,
+    monoRowRight: mono?.rowRight ?? spec.surfaceAlt,
+    monoRowBorder: mono?.rowBorder ?? spec.border,
+    monoRowDivider: mono?.rowDivider ?? spec.divider,
+    monoRowPaid: mono?.rowPaid ?? spec.surfaceAlt,
+    monoRowDone: mono?.rowDone ?? spec.textMuted,
+    monoCheckBorder: mono?.checkBorder ?? spec.borderStrong,
+    monoCheckFill: mono?.checkFill ?? paid,
+    monoCheckInk: mono?.checkInk ?? readableOn(paid),
+    monoRingTrack: mono?.ringTrack ?? spec.divider,
+    monoRingArc: mono?.ringArc ?? accent,
+    monoRingInk: mono?.ringInk ?? accent,
+    monoDotGrid: mono?.dotGrid ?? spec.divider,
+    monoDotAccent: mono?.dotAccent ?? accent,
+    monoPlate: mono?.plate ?? spec.surfaceStrong,
+    monoPlateBorder: mono?.plateBorder ?? spec.border,
+    monoPlateIcon: mono?.plateIcon ?? textPrimary,
+    monoSheet: mono?.sheet ?? spec.sheetSurface,
+    monoInput: mono?.input ?? spec.inputFill,
+    monoInputBorder: mono?.inputBorder ?? spec.border,
+    monoPrimary: mono?.primary ?? accent,
+    monoPrimaryInk: mono?.primaryInk ?? spec.textOnAccent,
+    monoTabActive: mono?.tabActive ?? accent,
+    monoTabActiveInk: mono?.tabActiveInk ?? spec.textOnAccent,
+    monoTabIdle: mono?.tabIdle ?? spec.surfaceAlt,
+    monoTabIdleInk: mono?.tabIdleInk ?? textSecondary,
+    /** Custom switch of the monochrome themes; hued themes read the accent. */
+    monoSwitchOn: mono?.switchOn ?? accent,
+    monoSwitchOff: mono?.switchOff ?? withAlpha(textPrimary, isDark ? 0.1 : 0.08),
+    monoSwitchThumbOn: mono?.switchThumbOn ?? readableOn(accent),
+    monoSwitchThumbOff: mono?.switchThumbOff ?? spec.textOnAccent,
+
+    /** Neutral black used for elevation shadows. */
+    shadow: '#000000',
+    /** Hairline separators. */
+    divider: spec.divider,
+
+    /** Modal scrim above the screen. */
+    overlay: spec.overlay,
+    /** Opaque sheet surface (forms, period editor). */
+    sheetSurface: spec.sheetSurface,
+    /** Fill for text inputs and quiet buttons. */
+    inputFill: spec.inputFill,
+    grabber: spec.grabber,
+    trackFill: withAlpha(textPrimary, isDark ? 0.1 : 0.07),
+  };
+}
+
+export type Colors = ReturnType<typeof buildPalette>;
+
+export const THEME_META: readonly ThemeMeta[] = SPECS.map((spec) => ({
+  id: spec.id,
+  name: spec.name,
+  group: spec.group,
+  isDark: spec.group === 'Тёмные',
+  preview: {
+    background: spec.background,
+    surface: spec.previewSurface ?? spec.surface,
+    accent: spec.accent,
+    paid: spec.paid,
+  },
+}));
+
+export const THEME_IDS: readonly ThemeId[] = SPECS.map((spec) => spec.id);
+
+const PALETTES = Object.fromEntries(
+  SPECS.map((spec) => [spec.id, buildPalette(spec)]),
+) as Record<ThemeId, Colors>;
+
+export function paletteFor(id: ThemeId): Colors {
+  return PALETTES[id];
+}
+
+export function isThemeId(value: unknown): value is ThemeId {
+  return typeof value === 'string' && (THEME_IDS as readonly string[]).includes(value);
+}
 
 export type ColorToken = keyof Colors;

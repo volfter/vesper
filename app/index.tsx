@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AccountSheet } from '@/components/AccountSheet';
 import { AddEntryFab, type AddEntryChoice } from '@/components/AddEntryFab';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AppHeader } from '@/components/AppHeader';
+import { CalculatorSheet } from '@/components/CalculatorSheet';
 import { CalendarSheet } from '@/components/CalendarSheet';
 import { CategoryTabs, type FeedTab } from '@/components/CategoryTabs';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
@@ -20,6 +20,7 @@ import { PeriodWidget } from '@/components/PeriodWidget';
 import { UndoSnackbar } from '@/components/UndoSnackbar';
 import { quoteForDate } from '@/data/quotes';
 import { useAuth } from '@/hooks/useAuth';
+import { useCategories } from '@/hooks/useCategories';
 import {
   usePeriodPayments,
   type PaymentDeletionSnapshot,
@@ -28,7 +29,7 @@ import { useSettings } from '@/hooks/useSettings';
 import type { PaidOverride } from '@/storage/localStore';
 import type { Theme } from '@/theme';
 import { radius, spacing } from '@/theme';
-import { useThemedStyles } from '@/theme/ThemeProvider';
+import { useThemedStyles, useTheme } from '@/theme/ThemeProvider';
 import type {
   Payment,
   PaymentFormValues,
@@ -38,25 +39,23 @@ import type {
 } from '@/types';
 import {
   ALL_CATEGORY_TAB,
-  categoryChoices,
   collectCategories,
   paymentCategory,
 } from '@/utils/categories';
-import {
-  nextDueDate,
-  scheduleDueDates,
-  shiftISODate,
-  TAIL_HORIZON_DAYS,
-  toISODate,
-  type DateRange,
-} from '@/utils/dateEngine';
-import { formatDayMonth } from '@/utils/format';
 import { hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { rescheduleReminders } from '@/utils/reminders';
 
 /** From this width on the feed stays a readable column instead of stretching. */
 const WIDE_BREAKPOINT = 768;
 const WIDE_CONTENT_MAX = 760;
+/**
+ * Air under the feed, wide enough for the floating add button. On the horizon
+ * themes it becomes the panel's own bottom inset instead, so the plate still
+ * reaches the screen edge when the list is short and the content is not scrolled.
+ */
+const FEED_BOTTOM_PAD = spacing.xxxl + spacing.xxl;
+/** Horizon panel bottom inset: clears the FAB from the last row checkbox. */
+const HORIZON_BOTTOM_PAD = 96;
 
 interface EditorTarget {
   /** `null` when creating a new entry. */
@@ -79,21 +78,7 @@ type UndoEntry =
       previous: PaidOverride | null;
       wasPaid: boolean;
     }
-  | { kind: 'deleted'; snapshot: PaymentDeletionSnapshot }
-  /** Saved, but too far ahead (or too old) to be in the feed: keep the way out. */
-  | { kind: 'outside'; date: string }
-  /** Saved outside the feed: the message names what happened, the exit stays. */
-  | { kind: 'saved'; message: string };
-
-function previewPayment(values: PaymentFormValues): Payment {
-  return {
-    id: 'preview',
-    workspaceId: 'preview',
-    userId: 'preview',
-    updatedAt: new Date().toISOString(),
-    ...values,
-  };
-}
+  | { kind: 'deleted'; snapshot: PaymentDeletionSnapshot };
 
 export default function HomeScreen() {
   const {
@@ -124,30 +109,50 @@ export default function HomeScreen() {
     clearDemo,
   } = usePeriodPayments();
   const { user } = useAuth();
+  const {
+    categories,
+    addCategory,
+    renameCategory,
+    removeCategory,
+  } = useCategories();
   const { settings } = useSettings();
+  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
   const isWide = width >= WIDE_BREAKPOINT;
+  /** The atmospheric themes hold the whole feed in one evening panel. */
+  const isHorizon = theme.variant === 'horizon';
 
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [isCalendarOpen, setCalendarOpen] = useState(false);
   const [amountTarget, setAmountTarget] = useState<AmountTarget | null>(null);
   const [isPeriodOpen, setPeriodOpen] = useState(false);
-  const [isAccountOpen, setAccountOpen] = useState(false);
+  const [isCalculatorOpen, setCalculatorOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>(ALL_CATEGORY_TAB);
   const [undo, setUndo] = useState<UndoEntry | null>(null);
 
   const quote = settings.quotesEnabled ? quoteForDate(today) : null;
 
-  const tabs = useMemo<FeedTab[]>(() => {
-    const categories = collectCategories(rows.map((row) => row.payment));
-    return [
-      { key: ALL_CATEGORY_TAB, label: 'Все' },
-      ...categories.map((category) => ({ key: category, label: category })),
-    ];
-  }, [rows]);
+  /** Only categories with at least one charge in the active period (#47). */
+  const periodCategories = useMemo(
+    () => collectCategories(rows.map((row) => row.payment)),
+    [rows],
+  );
 
-  // A deleted category must not leave the feed on a tab that no longer exists.
+  const tabs = useMemo<FeedTab[]>(
+    () => [
+      { key: ALL_CATEGORY_TAB, label: 'Все' },
+      ...periodCategories.map((category) => ({
+        key: category,
+        label: category,
+      })),
+    ],
+    [periodCategories],
+  );
+
+  // A tab whose last payment left the period reads as «Все» (#47). The picked
+  // key is kept, so stepping back to a period that still has the category
+  // restores the familiar tab instead of dropping the filter on the floor.
   const currentTab = tabs.some((tab) => tab.key === activeTab) ? activeTab : ALL_CATEGORY_TAB;
 
   const feedRows = useMemo(() => {
@@ -157,7 +162,37 @@ export default function HomeScreen() {
     return visibleRows.filter((row) => paymentCategory(row.payment) === currentTab);
   }, [currentTab, visibleRows]);
 
-  const editorCategories = useMemo(() => categoryChoices(payments), [payments]);
+  /** Local totals of the selected tab, so the panel answers "what is left here". */
+  const categorySummary = useMemo(() => {
+    if (currentTab === ALL_CATEGORY_TAB) {
+      return null;
+    }
+    const categoryRows = rows.filter(
+      (row) => row.payment.kind !== 'income' && paymentCategory(row.payment) === currentTab,
+    );
+    let total = 0;
+    let paidTotal = 0;
+    let paidCount = 0;
+    for (const row of categoryRows) {
+      const amount = row.occurrence.actualAmount ?? row.payment.amount;
+      if (amount !== null) {
+        total += amount;
+        if (row.occurrence.isPaid) {
+          paidTotal += amount;
+        }
+      }
+      if (row.occurrence.isPaid) {
+        paidCount += 1;
+      }
+    }
+    return {
+      category: currentTab,
+      remaining: Math.max(0, total - paidTotal),
+      total,
+      paidCount,
+      count: categoryRows.length,
+    };
+  }, [currentTab, rows]);
 
   const dismissUndo = useCallback(() => setUndo(null), []);
 
@@ -215,53 +250,29 @@ export default function HomeScreen() {
       setPaidOverride(undo.occurrenceId, undo.previous);
       return;
     }
-    if (undo.kind === 'deleted') {
-      restorePayment(undo.snapshot);
-      return;
-    }
-    router.push('/payments');
+    restorePayment(undo.snapshot);
   }, [undo, restorePayment, setPaidOverride]);
 
   const submitEditor = (values: PaymentFormValues) => {
-    const editingId = editor?.payment?.id;
-    savePayment(values, editingId ? { id: editingId } : undefined);
+    const editing = editor?.payment;
+    savePayment(values, editing ? { id: editing.id } : undefined);
     setEditor(null);
-
-    // Receipts never enter the feed, so no date is promised for them: the stats
-    // card already shows the new nearest receipt.
-    if (values.kind === 'income') {
-      hapticSuccess();
-      setUndo({ kind: 'saved', message: 'Поступление сохранено' });
-      return;
+    // Moving the last charge of the open tab elsewhere empties it (#47).
+    if (
+      editing &&
+      currentTab !== ALL_CATEGORY_TAB &&
+      paymentCategory(editing) === currentTab &&
+      (values.category ?? null) !== currentTab &&
+      rows.filter(
+        (row) =>
+          row.payment.id !== editing.id && paymentCategory(row.payment) === currentTab,
+      ).length === 0
+    ) {
+      setActiveTab(ALL_CATEGORY_TAB);
     }
-
-    if (editingId !== undefined || !values.isActive) {
-      return;
-    }
-
-    // A saved charge is either visible right away (inside the period, or as an
-    // overdue tail — #21) or it is not, and then the snackbar must say the
-    // truth: a date in the past is never a promise (#21, #23).
-    const preview = previewPayment(values);
-    const around: DateRange = {
-      start: shiftISODate(today, -TAIL_HORIZON_DAYS),
-      end: shiftISODate(today, TAIL_HORIZON_DAYS),
-    };
-    const visibleNow = scheduleDueDates(preview, around).some((due) => {
-      const iso = toISODate(due);
-      return (iso >= range.start && iso <= range.end) || iso < today;
-    });
-    if (visibleNow) {
-      hapticSuccess();
-      return;
-    }
-
-    const next = nextDueDate(preview, today);
-    if (next !== null && next > range.end) {
-      setUndo({ kind: 'outside', date: next });
-    } else {
-      setUndo({ kind: 'saved', message: 'Сохранено' });
-    }
+    // Saving stays silent (#30): the feed and the stats card already show the
+    // result.
+    hapticSuccess();
   };
 
   const handleDeleteEditor = () => {
@@ -271,6 +282,16 @@ export default function HomeScreen() {
     }
     const snapshot = deletePayment(payment.id);
     setEditor(null);
+    if (
+      currentTab !== ALL_CATEGORY_TAB &&
+      paymentCategory(payment) === currentTab &&
+      rows.filter(
+        (row) =>
+          row.payment.id !== payment.id && paymentCategory(row.payment) === currentTab,
+      ).length === 0
+    ) {
+      setActiveTab(ALL_CATEGORY_TAB);
+    }
     if (snapshot) {
       setUndo({ kind: 'deleted', snapshot });
     }
@@ -298,38 +319,27 @@ export default function HomeScreen() {
         ? undo.wasPaid
           ? 'Отметка об оплате снята'
           : 'Оплачено'
-        : undo.kind === 'deleted'
-          ? undo.snapshot.payment.kind === 'income'
-            ? 'Поступление удалено'
-            : 'Платёж удалён'
-          : undo.kind === 'outside'
-            ? `Сохранено, появится ${formatDayMonth(undo.date)}`
-            : undo.message;
-
-  const undoAction =
-    undo !== null && (undo.kind === 'outside' || undo.kind === 'saved')
-      ? undo.kind === 'outside'
-        ? 'Показать'
-        : 'Все записи'
-      : 'Отменить';
-
-  // The "will appear later" snackbar explains a payment the feed cannot show,
-  // so it stays twice as long as an undo (#23).
-  const undoDuration = undo?.kind === 'outside' ? 10_000 : 5000;
+        : undo.snapshot.payment.kind === 'income'
+          ? 'Поступление удалено'
+          : 'Платёж удалён';
 
   /** Feed + quote, rendered once for every width. */
-  const feedContent = (
+  const feedBody = (
     <>
       <PaymentsPanel
         rows={feedRows}
+        periodStart={range.start}
         today={today}
         selectedDate={selectedDate}
+        categorySummary={categorySummary}
         isDemoData={isDemoData}
         onToggle={handleToggle}
         onEdit={(payment) => openEditor(payment)}
         onEditAmount={(payment, occurrence) => setAmountTarget({ payment, occurrence })}
         onClearSelection={clearSelectedDate}
         onOpenAllPayments={() => router.push('/payments')}
+        onAddPayment={() => startCreating({ kind: 'expense', repeat: 'once' })}
+        onAddIncome={startCreatingIncome}
         onClearDemo={clearDemo}
       />
 
@@ -340,6 +350,12 @@ export default function HomeScreen() {
       ) : null}
     </>
   );
+
+  /**
+   * Horizon themes sink the list into one continuous evening panel: the quote
+   * still closes the screen, but it rests on that panel instead of the sky.
+   */
+  const feedContent = isHorizon ? <View style={styles.feedPanel}>{feedBody}</View> : feedBody;
 
   if (!isHydrated) {
     return (
@@ -364,17 +380,25 @@ export default function HomeScreen() {
       <AmbientBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView
-          contentContainerStyle={[styles.content, isWide && styles.contentWide]}
+          contentContainerStyle={[
+            styles.content,
+            isWide && styles.contentWide,
+            isHorizon && styles.contentHorizon,
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
           <AppHeader
             accountInitial={user ? user.name.charAt(0).toUpperCase() : null}
-            onOpenAccount={() => setAccountOpen(true)}
+            onOpenAccount={() => router.push('/account')}
             onOpenSettings={() => router.push('/settings')}
           />
 
-          <CategoryTabs tabs={tabs} value={currentTab} onChange={setActiveTab} />
+          {/* One tab means nothing to switch: the row hides until a second
+              category appears in the period (#47). */}
+          {tabs.length > 1 ? (
+            <CategoryTabs tabs={tabs} value={currentTab} onChange={setActiveTab} />
+          ) : null}
 
           <PeriodWidget
             startDate={range.start}
@@ -384,6 +408,7 @@ export default function HomeScreen() {
             nextIncome={nextIncome}
             onEditPeriod={() => setPeriodOpen(true)}
             onOpenCalendar={() => setCalendarOpen(true)}
+            onOpenCalculator={() => setCalculatorOpen(true)}
             onAddIncome={startCreatingIncome}
             isDayFiltered={selectedDate !== null}
           />
@@ -421,7 +446,10 @@ export default function HomeScreen() {
         <PaymentFormSheet
           initialPayment={editor.payment}
           initialRepeat={editor.repeat}
-          categories={editorCategories}
+          categories={categories}
+          onAddCategory={addCategory}
+          onRenameCategory={renameCategory}
+          onRemoveCategory={removeCategory}
           defaultDate={selectedDate ?? today}
           onClose={() => setEditor(null)}
           onSubmit={submitEditor}
@@ -455,13 +483,21 @@ export default function HomeScreen() {
         />
       ) : null}
 
-      {isAccountOpen ? <AccountSheet onClose={() => setAccountOpen(false)} /> : null}
+      {isCalculatorOpen ? (
+        <CalculatorSheet
+          summary={summary}
+          nextIncome={nextIncome}
+          /* The period, not the day-filtered feed: the calculator works on the
+             whole window, one row per occurrence. */
+          rows={rows.filter((row) => row.payment.kind !== 'income')}
+          onClose={() => setCalculatorOpen(false)}
+        />
+      ) : null}
 
       {undo ? (
         <UndoSnackbar
           message={undoMessage}
-          actionLabel={undoAction}
-          durationMs={undoDuration}
+          actionLabel="Отменить"
           onAction={handleUndo}
           onDismiss={dismissUndo}
         />
@@ -486,7 +522,7 @@ const createStyles = (theme: Theme) =>
     content: {
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.xs,
-      paddingBottom: spacing.xxxl + spacing.xxl,
+      paddingBottom: FEED_BOTTOM_PAD,
       gap: spacing.sm,
     },
     /** Tablets and desktop keep the feed a column instead of a wide canvas. */
@@ -495,12 +531,41 @@ const createStyles = (theme: Theme) =>
       maxWidth: WIDE_CONTENT_MAX,
       alignSelf: 'center',
     },
+    /**
+     * Horizon: the limit on the content's own height lets the feed panel take
+     * the rest of the screen. The bottom pad moves onto the panel, because the
+     * plate itself must own the last pixel of the feed.
+     */
+    contentHorizon: {
+      flexGrow: 1,
+      paddingBottom: 0,
+    },
+    /**
+     * Horizon: one continuous evening panel from the list header down to the
+     * bottom edge — full-bleed, rounded top corners, a 20 px gutter inside.
+     * The basis stays `auto`: the panel grows on a short list but never
+     * collapses below its own content, so a long list keeps scrolling.
+     */
+    feedPanel: {
+      flexGrow: 1,
+      flexShrink: 0,
+      flexBasis: 'auto',
+      gap: spacing.md,
+      marginHorizontal: -spacing.lg,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.lg,
+      paddingBottom: HORIZON_BOTTOM_PAD,
+      borderTopLeftRadius: radius.xl,
+      borderTopRightRadius: radius.xl,
+      backgroundColor: theme.colors.panelSurface,
+    },
     quote: {
       paddingHorizontal: spacing.xxs,
       fontSize: 11.5,
       lineHeight: 16,
       fontWeight: '500',
-      color: theme.colors.textMuted,
+      /* Under the horizon feed the quote rests on the dark base of the scene. */
+      color: theme.variant === 'horizon' ? theme.colors.listTextMuted : theme.colors.textMuted,
     },
     skeletonContent: {
       gap: spacing.md,

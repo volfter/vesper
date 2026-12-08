@@ -45,11 +45,22 @@ export function collectCategories(payments: readonly Payment[]): string[] {
   return [...presets, ...custom];
 }
 
-/** Presets plus the categories already stored, for the form's chip row. */
-export function categoryChoices(payments: readonly Payment[]): string[] {
-  const used = collectCategories(payments);
-  const custom = used.filter(
-    (category) => !(CATEGORY_PRESETS as readonly string[]).includes(category),
-  );
-  return [...CATEGORY_PRESETS, ...custom];
+/**
+ * Stored order first, then names that only exist on records (payments saved
+ * before the list moved to its own store). Keeps a legacy tab visible instead
+ * of hiding its payments behind no tab at all.
+ */
+export function mergeCategories(
+  stored: readonly string[],
+  used: readonly string[],
+): string[] {
+  const seen = new Set(stored);
+  const merged = [...stored];
+  for (const name of used) {
+    if (!seen.has(name)) {
+      seen.add(name);
+      merged.push(name);
+    }
+  }
+  return merged;
 }

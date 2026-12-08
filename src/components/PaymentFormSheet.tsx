@@ -1,50 +1,64 @@
-import dayjs from 'dayjs';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Trash2, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { Pencil, Settings, Trash2, X } from 'lucide-react-native';
+import { useMemo, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
+  Keyboard,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
+  type TextInputInstance,
+  type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
+import { useSettings } from '@/hooks/useSettings';
+import { normalizeCategoryName } from '@/storage/categoriesStore';
+import { MAX_REMIND_DAYS, MIN_REMIND_DAYS, clampRemindDays } from '@/storage/settingsStore';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import {
+  MIN_TOUCH,
+  glassBackdropFilter,
+  radius,
+  spacing,
+  typography,
+  webInputReset,
+} from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import type {
-  IntervalUnit,
-  Payment,
-  PaymentFormValues,
-  RepeatMode,
-  ScheduleType,
-} from '@/types';
+import type { Payment, PaymentFormValues, RepeatMode } from '@/types';
 import { CATEGORY_PRESETS } from '@/utils/categories';
-import { confirmAction } from '@/utils/confirm';
-import { formatAmountLabel, parseAmountInput } from '@/utils/format';
-import { hapticImpactLight, hapticWarning } from '@/utils/haptics';
+import { digitsOnly, formatAmountLabel, formatDateInput, parseAmountInput } from '@/utils/format';
+import {
+  paymentScheduleValues,
+  validatePaymentDraft,
+  type PaymentFormErrors,
+} from '@/utils/paymentValues';
+import { hapticImpactLight, hapticSelection, hapticWarning } from '@/utils/haptics';
 
+import { AppSwitch } from './AppSwitch';
+import { CategoryManagerSheet } from './CategoryManagerSheet';
+import { ConfirmDialog } from './ConfirmDialog';
 import { DateField } from './DateField';
+import { GlassBackdrop } from './GlassSurface';
+import { KeyboardAwareView } from './KeyboardAwareView';
 import { RepeatStepFields, type RepeatUnit } from './RepeatStepFields';
-import { ChoiceChips, SegmentedControl, type SegmentOption } from './SegmentedControl';
-
-const REPEAT_OPTIONS: readonly SegmentOption<RepeatMode>[] = [
-  { value: 'once', label: 'Разовый' },
-  { value: 'recurring', label: 'Повторяющийся' },
-];
+import type { SegmentOption } from './SegmentedControl';
 
 const QUICK_DATES = [
   { label: 'Сегодня', offset: 0 },
   { label: 'Завтра', offset: 1 },
-  { label: '+7 дней', offset: 7 },
+  { label: '+7 дн.', offset: 7 },
 ] as const;
+
+/** Lead times of the per-payment reminder (#41); anything else is custom. */
+const REMIND_PRESETS: readonly { days: number; label: string }[] = [
+  { days: 3, label: 'За 3 дня' },
+  { days: 7, label: 'За 7 дней' },
+];
 
 interface PaymentFormSheetProps {
   /** `null` opens the form in create mode. */
@@ -55,23 +69,14 @@ interface PaymentFormSheetProps {
   initialRepeat?: RepeatMode;
   /** Categories offered in the chip row (presets plus already used ones). */
   categories?: readonly string[];
+  /** Category editor hooks; the gear appears only when all three are given. */
+  onAddCategory?: (name: string) => string | null;
+  onRenameCategory?: (from: string, to: string) => string | null;
+  onRemoveCategory?: (name: string) => void;
   onClose: () => void;
   onSubmit: (values: PaymentFormValues) => void;
   /** Only present when an existing payment is being edited. */
   onDelete: (() => void) | null;
-}
-
-interface FormErrors {
-  title?: string;
-  amount?: string;
-  variance?: string;
-  step?: string;
-  startDate?: string;
-  endDate?: string;
-}
-
-function digitsOnly(text: string, limit: number): string {
-  return text.replace(/[^\d]/g, '').slice(0, limit);
 }
 
 function initialUnit(payment: Payment | null): RepeatUnit {
@@ -89,16 +94,17 @@ function initialStep(payment: Payment | null): number {
 }
 
 /**
- * Single payment form (#10): the amount is just a field — empty means "без
- * суммы" — and the schedule is binary, with units behind "Ещё". Confirmed
- * occurrence sums live in `OccurrenceAmountModal`, pause and stop date in
- * here (#12). Validation messages appear on save, not as a dead button.
+ * Compact rule editor with open name and amount fields. The add menu supplies
+ * the schedule mode; confirmed occurrence amounts stay in their own modal.
  */
 export function PaymentFormSheet({
   initialPayment,
   defaultDate,
   initialRepeat = 'once',
   categories = CATEGORY_PRESETS,
+  onAddCategory,
+  onRenameCategory,
+  onRemoveCategory,
   onClose,
   onSubmit,
   onDelete,
@@ -106,6 +112,8 @@ export function PaymentFormSheet({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const isMono = theme.variant === 'mono';
+  const { settings } = useSettings();
   const isEditing = initialPayment !== null;
 
   const [title, setTitle] = useState(initialPayment?.title ?? '');
@@ -118,38 +126,78 @@ export function PaymentFormSheet({
   const [varianceText, setVarianceText] = useState(() =>
     initialPayment?.variance ? String(initialPayment.variance) : '',
   );
-  const [isApproximate, setApproximate] = useState(initialPayment?.isApproximate ?? false);
-  const [repeat, setRepeat] = useState<RepeatMode>(
+  const [isApproximate, setApproximate] = useState(initialPayment?.isApproximate === true);
+  const [isVarianceOpen, setVarianceOpen] = useState(Boolean(initialPayment?.variance));
+  const repeat: RepeatMode =
     initialPayment === null
       ? initialRepeat
       : initialPayment.scheduleType === 'once'
         ? 'once'
-        : 'recurring',
-  );
+        : 'recurring';
+  const dayOfMonthText =
+    initialPayment?.dayOfMonth == null ? '' : String(initialPayment.dayOfMonth);
   const [unit, setUnit] = useState<RepeatUnit>(() => initialUnit(initialPayment));
   const [stepText, setStepText] = useState(() => String(initialStep(initialPayment)));
-  const [onceDate, setOnceDate] = useState(
-    initialPayment?.scheduleType === 'once' ? initialPayment.startDate : defaultDate,
-  );
-  const [isOnceDateValid, setOnceDateValid] = useState(true);
-  const [startDate, setStartDate] = useState(
-    initialPayment !== null && initialPayment.scheduleType !== 'once'
-      ? initialPayment.startDate
-      : defaultDate,
-  );
-  const [isStartDateValid, setStartDateValid] = useState(true);
+  const [startDate, setStartDate] = useState(initialPayment?.startDate ?? defaultDate);
+  const [startDateText, setStartDateText] = useState(() => formatDateInput(startDate));
   const [hasEndDate, setHasEndDate] = useState(initialPayment?.endDate != null);
   const [endDate, setEndDate] = useState(initialPayment?.endDate ?? '');
-  const [isEndDateValid, setEndDateValid] = useState(true);
+  const [endDateText, setEndDateText] = useState(() => (endDate ? formatDateInput(endDate) : ''));
   const [isActive, setActive] = useState(initialPayment?.isActive ?? true);
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [isDirtyNow, setDirtyNow] = useState(false);
+  // Per-payment reminders (#41): off by default, even when the global switch is on.
+  const [remindEnabled, setRemindEnabled] = useState(initialPayment?.remindEnabled === true);
+  const [remindDaysBefore, setRemindDaysBefore] = useState(() =>
+    clampRemindDays(initialPayment?.remindDaysBefore ?? settings.remindDaysBefore),
+  );
+  const [isRemindPromptOpen, setRemindPromptOpen] = useState(false);
+  const [remindDaysText, setRemindDaysText] = useState('');
+  const [remindDaysError, setRemindDaysError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<PaymentFormErrors>({});
+  const [isConfirmOpen, setConfirmOpen] = useState(false);
+  const [isCategoryManagerOpen, setCategoryManagerOpen] = useState(false);
+  const categoryScrollRef = useRef<ScrollViewInstance>(null);
+  /** The whole sum line focuses the digits, not just the rendered text. */
+  const amountInputRef = useRef<TextInputInstance>(null);
+  const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
 
+  const formContentRef = useRef<ViewInstance>(null);
+  const titleFieldRef = useRef<ViewInstance>(null);
+  const amountFieldRef = useRef<ViewInstance>(null);
+  const varianceFieldRef = useRef<ViewInstance>(null);
+  const stepFieldRef = useRef<ViewInstance>(null);
+  const startFieldRef = useRef<ViewInstance>(null);
+  const endFieldRef = useRef<ViewInstance>(null);
+  const fieldRefs = {
+    title: titleFieldRef,
+    amount: amountFieldRef,
+    variance: varianceFieldRef,
+    step: stepFieldRef,
+    dayOfMonth: stepFieldRef,
+    startDate: startFieldRef,
+    endDate: endFieldRef,
+  };
+  const draft = {
+    title,
+    category,
+    amountText,
+    varianceText,
+    isApproximate,
+    isVarianceOpen,
+    repeat,
+    unit,
+    stepText,
+    dayOfMonthText,
+    startDateText,
+    hasEndDate,
+    endDateText,
+    isActive,
+    remindEnabled,
+    remindDaysBefore,
+  };
   const trimmedTitle = title.trim();
   const amountValue = parseAmountInput(amountText);
-  const varianceValue = parseAmountInput(varianceText);
-  const step = Number(stepText);
-  const hasAmount = amountValue !== null;
+  const varianceValue =
+    amountValue !== null && isVarianceOpen ? parseAmountInput(varianceText) : null;
 
   const amountPreview =
     amountValue === null
@@ -159,109 +207,146 @@ export function PaymentFormSheet({
           isApproximate,
         });
 
-  const resolveScheduleType = (): ScheduleType => {
-    if (repeat === 'once') {
-      return 'once';
-    }
-    return unit === 'month' && step === 1 ? 'monthly_date' : 'interval';
-  };
-
   const buildValues = (): PaymentFormValues => {
-    const scheduleType = resolveScheduleType();
-    const start = repeat === 'once' ? onceDate : startDate;
     return {
       kind: initialPayment?.kind ?? 'expense',
       title: trimmedTitle,
       category: category ?? undefined,
       amount: amountValue,
-      variance: amountValue === null ? null : varianceValue,
+      variance: varianceValue,
       isApproximate: amountValue !== null && isApproximate,
-      scheduleType,
-      dayOfMonth: scheduleType === 'monthly_date' ? dayjs(start).date() : null,
-      intervalValue: scheduleType === 'interval' ? Math.max(1, Math.trunc(step) || 1) : 1,
-      intervalUnit: (scheduleType === 'interval' ? unit : 'month') as IntervalUnit,
-      startDate: start,
+      ...paymentScheduleValues(draft, startDate),
+      startDate,
       endDate: repeat === 'once' || !hasEndDate || endDate === '' ? null : endDate,
       isActive,
       remindOnDate: initialPayment?.remindOnDate ?? false,
+      remindEnabled,
+      remindDaysBefore,
     };
   };
 
-  const [baseline] = useState(() => JSON.stringify(buildValues()));
-  const isDirty = isDirtyNow || JSON.stringify(buildValues()) !== baseline;
+  const [baseline] = useState(() => JSON.stringify(draft));
+  // Compare raw fields, including incomplete dates and disabled optional values.
+  const isDirty = JSON.stringify(draft) !== baseline;
 
-  const validate = (): FormErrors => {
-    const next: FormErrors = {};
-    if (trimmedTitle.length === 0) {
-      next.title = 'Введите название платежа';
-    }
-    if (amountText.trim() !== '' && (amountValue === null || amountValue <= 0)) {
-      next.amount = 'Сумма должна быть больше нуля';
-    }
-    if (varianceText.trim() !== '' && (varianceValue === null || varianceValue <= 0)) {
-      next.variance = 'Вилка должна быть больше нуля';
-    }
-    if (!hasAmount && varianceText.trim() !== '') {
-      next.variance = 'Сначала введите сумму';
-    }
-    if (repeat === 'once') {
-      if (!isOnceDateValid) {
-        next.startDate = 'Введите дату в формате ДД.ММ.ГГГГ';
-      }
-    } else {
-      if (!isStartDateValid) {
-        next.startDate = 'Введите дату в формате ДД.ММ.ГГГГ';
-      }
-      if (!Number.isInteger(step) || step < 1) {
-        next.step = 'Шаг должен быть не меньше 1';
-      }
-      if (hasEndDate) {
-        if (!isEndDateValid || endDate === '') {
-          next.endDate = 'Введите дату в формате ДД.ММ.ГГГГ';
-        } else if (endDate < startDate) {
-          next.endDate = 'Дата окончания раньше начала';
-        }
-      }
-    }
-    return next;
-  };
+  const clearError = (field: keyof PaymentFormErrors) =>
+    setErrors((current) => ({ ...current, [field]: undefined }));
 
   const requestClose = () => {
     if (!isDirty) {
       onClose();
       return;
     }
-    void confirmAction({
-      title: 'Отменить изменения?',
-      message: 'Введённые данные не сохранятся.',
-      confirmLabel: 'Не сохранять',
-      cancelLabel: 'Продолжить',
-      destructive: true,
-    }).then((confirmed) => {
-      if (confirmed) {
-        onClose();
-      }
-    });
+    Keyboard.dismiss();
+    setConfirmOpen(true);
   };
 
   const handleSave = () => {
-    const nextErrors = validate();
+    const nextErrors = validatePaymentDraft({ ...draft, isApproximate: isVarianceOpen });
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
+    const firstError = Object.keys(nextErrors)[0] as keyof PaymentFormErrors | undefined;
+    if (firstError) {
       hapticWarning();
+      Keyboard.dismiss();
+      requestAnimationFrame(() => {
+        const content = formContentRef.current;
+        if (content) {
+          fieldRefs[firstError].current?.measureLayout(
+            content,
+            (_x, y) => {
+              scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.sm), animated: true });
+            },
+            () => {},
+          );
+        }
+      });
       return;
     }
     hapticImpactLight();
     onSubmit(buildValues());
   };
 
+  /** The edited record may carry a legacy category the store does not know. */
+  const categoryNames = useMemo(() => {
+    const own = initialPayment?.category?.trim();
+    return own !== undefined && own !== '' && !categories.includes(own)
+      ? [...categories, own]
+      : [...categories];
+  }, [categories, initialPayment]);
+
   const categoryOptions: readonly SegmentOption<string>[] = [
     { value: '', label: 'Без категории' },
-    ...categories.map((item) => ({ value: item, label: item })),
+    ...categoryNames.map((item) => ({ value: item, label: item })),
   ];
 
+  const canManageCategories =
+    onAddCategory !== undefined && onRenameCategory !== undefined && onRemoveCategory !== undefined;
+
+  /** Custom lead time: anything that is not one of the presets. */
+  const isCustomRemindDays = !REMIND_PRESETS.some((preset) => preset.days === remindDaysBefore);
+
+  const openRemindPrompt = () => {
+    hapticSelection();
+    setRemindDaysText(String(remindDaysBefore));
+    setRemindDaysError(null);
+    setRemindPromptOpen(true);
+  };
+
+  const submitRemindDays = () => {
+    const days = Number(remindDaysText.trim());
+    if (!Number.isInteger(days) || days < MIN_REMIND_DAYS || days > MAX_REMIND_DAYS) {
+      setRemindDaysError(`Введите число от ${MIN_REMIND_DAYS} до ${MAX_REMIND_DAYS}`);
+      return;
+    }
+    hapticSelection();
+    setRemindDaysBefore(days);
+    setRemindPromptOpen(false);
+  };
+
+  /** Adds a tab and, on success, files the current draft under it. */
+  const createCategory = (raw: string): string | null => {
+    if (!onAddCategory) {
+      return null;
+    }
+    const name = normalizeCategoryName(raw);
+    if (name === null) {
+      return 'Введите название категории';
+    }
+    const failure = onAddCategory(name);
+    if (failure === null) {
+      setCategory(name);
+      // The new chip lands at the end of the strip; bring it into view.
+      requestAnimationFrame(() => {
+        categoryScrollRef.current?.scrollToEnd({ animated: true });
+      });
+    }
+    return failure;
+  };
+
+  const renameCategory = (from: string, to: string): string | null => {
+    const failure = onRenameCategory?.(from, to) ?? null;
+    if (failure === null) {
+      const name = normalizeCategoryName(to);
+      if (name !== null) {
+        setCategory((current) => (current === from ? name : current));
+      }
+    }
+    return failure;
+  };
+
+  const removeCategory = (name: string) => {
+    onRemoveCategory?.(name);
+    setCategory((current) => (current === name ? null : current));
+  };
+
   return (
-    <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={requestClose}>
+    <Modal
+      visible
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={requestClose}
+    >
       <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -270,16 +355,18 @@ export function PaymentFormSheet({
           accessibilityLabel="Закрыть форму платежа"
         />
 
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboard}
-        >
-          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
+        <KeyboardAwareView style={styles.keyboard} pointerEvents="box-none">
+          <View
+            style={[
+              styles.sheet,
+              isMono ? styles.sheetMono : null,
+              { paddingBottom: Math.max(insets.bottom, spacing.xl) },
+            ]}
+          >
+            <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
             <View style={styles.header}>
               <View style={styles.headerText}>
-                <Text style={styles.overline}>
-                  {isEditing ? 'РЕДАКТИРОВАНИЕ' : 'НОВЫЙ ПЛАТЁЖ'}
-                </Text>
+                <Text style={styles.overline}>{isEditing ? 'РЕДАКТИРОВАНИЕ' : 'НОВЫЙ ПЛАТЁЖ'}</Text>
                 <Text style={styles.sheetTitle}>
                   {isEditing ? 'Изменить платёж' : 'Добавить платёж'}
                 </Text>
@@ -295,254 +382,397 @@ export function PaymentFormSheet({
             </View>
 
             <ScrollView
+              ref={scrollRef}
               style={styles.scroll}
-              contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              <View style={styles.section}>
-                <Text style={styles.fieldLabel}>Название</Text>
-                <TextInput
-                  value={title}
-                  onChangeText={(text) => {
-                    setTitle(text);
-                    setDirtyNow(true);
-                    if (errors.title) {
-                      setErrors((current) => ({ ...current, title: undefined }));
-                    }
-                  }}
-                  placeholder="Например, аренда квартиры"
-                  placeholderTextColor={theme.colors.textMuted}
-                  maxLength={64}
-                  autoCorrect={false}
-                  accessibilityLabel="Название платежа"
-                  style={[styles.input, errors.title ? styles.inputError : null]}
-                />
-                {errors.title ? <Text style={styles.error}>{errors.title}</Text> : null}
-              </View>
-
-              <View style={styles.section}>
-                <Text style={styles.fieldLabel}>Категория</Text>
-                <ChoiceChips
-                  options={categoryOptions}
-                  value={category ?? ''}
-                  onChange={(value) => {
-                    setCategory(value === '' ? null : value);
-                    setDirtyNow(true);
-                  }}
-                />
-                <Text style={styles.hint}>
-                  Категория становится вкладкой ленты. Без категории платёж виден во вкладке
-                  «Платежи».
-                </Text>
-              </View>
-
-              <View style={styles.section}>
-                <Text style={styles.fieldLabel}>Сумма</Text>
-                <View style={styles.moneyRow}>
+              <View ref={formContentRef} collapsable={false} style={styles.scrollContent}>
+                {/* Two open lines: the name and the sum share one underline (#45). */}
+                <View style={styles.hero}>
                   <View
-                    style={[
-                      styles.inputShell,
-                      styles.flex,
-                      errors.amount ? styles.inputError : null,
-                    ]}
+                    ref={titleFieldRef}
+                    collapsable={false}
+                    style={[styles.heroField, errors.title ? styles.heroFieldInvalid : null]}
                   >
                     <TextInput
-                      value={amountText}
+                      value={title}
                       onChangeText={(text) => {
-                        setAmountText(digitsOnly(text, 9));
-                        setDirtyNow(true);
-                        if (errors.amount) {
-                          setErrors((current) => ({ ...current, amount: undefined }));
+                        setTitle(text);
+                        if (errors.title) {
+                          setErrors((current) => ({ ...current, title: undefined }));
                         }
                       }}
-                      placeholder="Можно оставить пустым"
+                      placeholder="Название платежа, например Аренда"
                       placeholderTextColor={theme.colors.textMuted}
-                      keyboardType="number-pad"
-                      accessibilityLabel="Сумма платежа"
-                      style={[styles.input, styles.inputBare]}
+                      maxLength={64}
+                      autoCorrect={false}
+                      accessibilityLabel="Название платежа"
+                      onFocus={onInputFocus}
+                      style={styles.heroTitleInput}
                     />
-                    <Text style={styles.inputSuffix}>₽</Text>
-                    {hasAmount ? (
+                  </View>
+                  {errors.title ? <Text style={styles.error}>{errors.title}</Text> : null}
+
+                  <View
+                    ref={amountFieldRef}
+                    collapsable={false}
+                    style={[styles.heroField, errors.amount ? styles.heroFieldInvalid : null]}
+                  >
+                    {/* The hit area spans the whole line: a tap anywhere left of
+                      the toggle jumps straight into the digits. */}
+                    <Pressable
+                      onPress={() => amountInputRef.current?.focus()}
+                      style={styles.amountHit}
+                      accessible={false}
+                    >
+                      <TextInput
+                        ref={amountInputRef}
+                        value={amountText}
+                        onChangeText={(text) => {
+                          setAmountText(digitsOnly(text, 9));
+                          if (errors.amount) {
+                            setErrors((current) => ({ ...current, amount: undefined }));
+                          }
+                        }}
+                        placeholder="0"
+                        placeholderTextColor={theme.colors.textMuted}
+                        keyboardType="number-pad"
+                        accessibilityLabel="Сумма платежа"
+                        onFocus={onInputFocus}
+                        style={[
+                          styles.heroAmountInput,
+                          { width: Math.max(amountText.length * 17 + 16, 96) },
+                        ]}
+                      />
+                      <Text style={styles.heroCurrency}>₽</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        hapticSelection();
+                        setApproximate(!isApproximate);
+                      }}
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: isApproximate }}
+                      accessibilityLabel="Примерная сумма"
+                      hitSlop={8}
+                      style={({ pressed }) => [
+                        styles.approxPill,
+                        isApproximate && styles.approxPillActive,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={[styles.approxText, isApproximate && styles.approxTextActive]}>
+                        ≈
+                      </Text>
+                    </Pressable>
+                  </View>
+                  {errors.amount ? <Text style={styles.error}>{errors.amount}</Text> : null}
+
+                  <View style={styles.switchRow}>
+                    <View style={styles.switchText}>
+                      <Text style={styles.switchTitle}>Сумма может меняться</Text>
+                    </View>
+                    <AppSwitch
+                      value={isVarianceOpen}
+                      onValueChange={(value) => {
+                        setVarianceOpen(value);
+                        clearError('variance');
+                      }}
+                      accessibilityLabel="Сумма может меняться"
+                    />
+                  </View>
+                  {isVarianceOpen ? (
+                    <View>
+                      <View ref={varianceFieldRef} collapsable={false} style={styles.varianceBlock}>
+                        <View
+                          style={[styles.varianceShell, errors.variance ? styles.inputError : null]}
+                        >
+                          <Text style={styles.inputPrefix}>±</Text>
+                          <TextInput
+                            value={varianceText}
+                            onChangeText={(text) => {
+                              setVarianceText(digitsOnly(text, 7));
+                              if (errors.variance) {
+                                setErrors((current) => ({ ...current, variance: undefined }));
+                              }
+                            }}
+                            placeholder="0"
+                            placeholderTextColor={theme.colors.textMuted}
+                            keyboardType="number-pad"
+                            accessibilityLabel="Вилка отклонения в рублях"
+                            onFocus={onInputFocus}
+                            style={[styles.input, styles.inputBare]}
+                          />
+                          <Text style={styles.inputSuffix}>₽</Text>
+                        </View>
+                        {errors.variance ? (
+                          <Text style={styles.error}>{errors.variance}</Text>
+                        ) : null}
+                      </View>
+                    </View>
+                  ) : null}
+                  {amountPreview && (isApproximate || isVarianceOpen) ? (
+                    <Text style={styles.preview}>{amountPreview}</Text>
+                  ) : null}
+                </View>
+
+                <View style={styles.section}>
+                  <Text style={styles.fieldLabel}>Категория</Text>
+                  <View style={styles.categoryRow}>
+                    <ScrollView
+                      ref={categoryScrollRef}
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      keyboardShouldPersistTaps="handled"
+                      style={styles.categoryScroll}
+                      contentContainerStyle={styles.categoryChips}
+                    >
+                      {categoryOptions.map((option) => {
+                        const isActive = option.value === (category ?? '');
+                        return (
+                          <Pressable
+                            key={option.value === '' ? '__none__' : option.value}
+                            onPress={() => {
+                              hapticSelection();
+                              setCategory(option.value === '' ? null : option.value);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: isActive }}
+                            style={({ pressed }) => [
+                              styles.categoryChip,
+                              isActive && styles.categoryChipActive,
+                              pressed && styles.pressed,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.categoryChipLabel,
+                                isActive && styles.categoryChipLabelActive,
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {option.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+
+                    {canManageCategories ? (
                       <Pressable
                         onPress={() => {
-                          setApproximate((value) => !value);
-                          setDirtyNow(true);
+                          hapticSelection();
+                          setCategoryManagerOpen(true);
                         }}
-                        accessibilityRole="switch"
-                        accessibilityState={{ checked: isApproximate }}
-                        accessibilityLabel="Примерная сумма"
-                        style={[
-                          styles.approxButton,
-                          isApproximate && styles.approxButtonActive,
-                        ]}
+                        hitSlop={4}
+                        accessibilityRole="button"
+                        accessibilityLabel="Управление категориями"
+                        style={({ pressed }) => [styles.gearButton, pressed && styles.pressed]}
                       >
-                        <Text
-                          style={[
-                            styles.approxMark,
-                            isApproximate && styles.approxMarkActive,
-                          ]}
-                        >
-                          ≈
-                        </Text>
+                        <Settings size={15} color={theme.colors.chipText} strokeWidth={2.2} />
                       </Pressable>
                     ) : null}
                   </View>
                 </View>
-                {errors.amount ? <Text style={styles.error}>{errors.amount}</Text> : null}
 
-                {hasAmount ? (
-                  <>
-                    <View style={styles.moneyRow}>
-                      <View
-                        style={[
-                          styles.varianceShell,
-                          errors.variance ? styles.inputError : null,
-                        ]}
-                      >
-                        <Text style={styles.inputPrefix}>±</Text>
-                        <TextInput
-                          value={varianceText}
-                          onChangeText={(text) => {
-                            setVarianceText(digitsOnly(text, 7));
-                            setDirtyNow(true);
-                            if (errors.variance) {
-                              setErrors((current) => ({ ...current, variance: undefined }));
-                            }
-                          }}
-                          placeholder="0"
-                          placeholderTextColor={theme.colors.textMuted}
-                          keyboardType="number-pad"
-                          accessibilityLabel="Вилка отклонения в рублях"
-                          style={[styles.input, styles.inputBare]}
-                        />
-                        <Text style={styles.inputSuffix}>₽</Text>
-                      </View>
-                      <Text style={styles.hintInline}>вилка, если сумма плавает</Text>
+                <View style={styles.section}>
+                  {repeat === 'recurring' ? (
+                    <Text style={styles.fieldLabel}>Регулярность</Text>
+                  ) : null}
+
+                  {repeat === 'recurring' ? (
+                    <View ref={stepFieldRef} collapsable={false}>
+                      <RepeatStepFields
+                        stepText={stepText}
+                        unit={unit}
+                        error={errors.step}
+                        onInputFocus={onInputFocus}
+                        onStepChange={(text) => {
+                          setStepText(text);
+                          if (errors.step) {
+                            setErrors((current) => ({ ...current, step: undefined }));
+                          }
+                        }}
+                        onUnitChange={setUnit}
+                      />
                     </View>
-                    {errors.variance ? <Text style={styles.error}>{errors.variance}</Text> : null}
-                    {amountPreview ? <Text style={styles.preview}>{amountPreview}</Text> : null}
-                  </>
-                ) : (
-                  <Text style={styles.hint}>
-                    Без суммы — в итоге будет «+ {trimmedTitle || 'название'}» и не войдёт в
-                    сумму периода.
-                  </Text>
-                )}
-              </View>
+                  ) : null}
 
-              <View style={styles.section}>
-                <Text style={styles.fieldLabel}>Расписание</Text>
-                <SegmentedControl
-                  options={REPEAT_OPTIONS}
-                  value={repeat}
-                  onChange={(value) => {
-                    setRepeat(value);
-                    setDirtyNow(true);
-                    setErrors({});
-                  }}
-                />
-
-                {repeat === 'once' ? (
-                  <DateField
-                    label="Дата платежа"
-                    value={onceDate}
-                    onChange={(iso) => {
-                      setOnceDate(iso);
-                      setDirtyNow(true);
-                    }}
-                    onValidityChange={setOnceDateValid}
-                    quickPicks={QUICK_DATES}
-                    error={errors.startDate}
-                  />
-                ) : (
-                  <>
-                    <RepeatStepFields
-                      stepText={stepText}
-                      unit={unit}
-                      error={errors.step}
-                      collapsible
-                      onStepChange={(text) => {
-                        setStepText(text);
-                        setDirtyNow(true);
-                        if (errors.step) {
-                          setErrors((current) => ({ ...current, step: undefined }));
-                        }
-                      }}
-                      onUnitChange={(value) => {
-                        setUnit(value);
-                        setDirtyNow(true);
-                      }}
-                    />
-
+                  <View ref={startFieldRef} collapsable={false}>
                     <DateField
-                      label="Начиная с"
+                      label={repeat === 'once' ? 'Дата платежа' : 'Дата первого списания'}
                       value={startDate}
                       onChange={(iso) => {
                         setStartDate(iso);
-                        setDirtyNow(true);
+                        clearError('startDate');
                       }}
-                      onValidityChange={setStartDateValid}
+                      draftValue={startDateText}
+                      onDraftChange={setStartDateText}
                       quickPicks={QUICK_DATES}
+                      defaultValue={defaultDate}
+                      onInputFocus={onInputFocus}
                       error={errors.startDate}
+                      compact
                     />
+                  </View>
 
-                    <View style={styles.switchRow}>
-                      <View style={styles.switchText}>
-                        <Text style={styles.switchTitle}>Ограничить датой окончания</Text>
-                        <Text style={styles.hint}>
-                          Вхождения после неё не создаются, история оплат остаётся
-                        </Text>
+                  {repeat === 'recurring' ? (
+                    <>
+                      <View style={styles.switchRow}>
+                        <View style={styles.switchText}>
+                          <Text style={styles.switchTitle}>Ограничить датой окончания</Text>
+                        </View>
+                        <AppSwitch
+                          value={hasEndDate}
+                          onValueChange={(value) => {
+                            setHasEndDate(value);
+                            if (value && !endDate) {
+                              setEndDate(startDate);
+                              setEndDateText(formatDateInput(startDate));
+                            }
+                            clearError('endDate');
+                          }}
+                          accessibilityLabel="Ограничить датой окончания"
+                        />
                       </View>
-                      <Switch
-                        value={hasEndDate}
-                        onValueChange={(value) => {
-                          setHasEndDate(value);
-                          setDirtyNow(true);
-                        }}
-                        trackColor={{ true: theme.colors.accent, false: theme.colors.glassStrong }}
-                        thumbColor={theme.colors.textPrimary}
-                      />
-                    </View>
 
-                    {hasEndDate ? (
-                      <DateField
-                        label="До"
-                        value={endDate === '' ? startDate : endDate}
-                        onChange={(iso) => {
-                          setEndDate(iso);
-                          setDirtyNow(true);
-                        }}
-                        onValidityChange={setEndDateValid}
-                        minimumDate={startDate}
-                        error={errors.endDate}
-                      />
-                    ) : null}
-                  </>
-                )}
-              </View>
+                      {hasEndDate ? (
+                        <View ref={endFieldRef} collapsable={false}>
+                          <DateField
+                            label="Дата окончания"
+                            value={endDate}
+                            onChange={(iso) => {
+                              setEndDate(iso);
+                              clearError('endDate');
+                            }}
+                            draftValue={endDateText}
+                            onDraftChange={setEndDateText}
+                            minimumDate={startDate}
+                            onInputFocus={onInputFocus}
+                            canReset
+                            resetIcon="clear"
+                            resetLabel="Убрать дату окончания"
+                            onReset={() => {
+                              setEndDate('');
+                              setHasEndDate(false);
+                              setEndDateText('');
+                              if (errors.endDate) {
+                                setErrors((current) => ({ ...current, endDate: undefined }));
+                              }
+                            }}
+                            error={errors.endDate}
+                            compact
+                          />
+                        </View>
+                      ) : null}
+                    </>
+                  ) : null}
+                </View>
 
-              {isEditing ? (
                 <View style={styles.section}>
                   <View style={styles.switchRow}>
                     <View style={styles.switchText}>
-                      <Text style={styles.switchTitle}>Пауза</Text>
-                      <Text style={styles.hint}>
-                        Платёж не попадает в период, напоминания и точки календаря
-                      </Text>
+                      <Text style={styles.switchTitle}>Напомнить о платеже</Text>
                     </View>
-                    <Switch
-                      value={!isActive}
+                    <AppSwitch
+                      value={remindEnabled}
                       onValueChange={(value) => {
-                        setActive(!value);
-                        setDirtyNow(true);
+                        hapticSelection();
+                        setRemindEnabled(value);
                       }}
-                      trackColor={{ true: theme.colors.warning, false: theme.colors.glassStrong }}
-                      thumbColor={theme.colors.textPrimary}
+                      accessibilityLabel="Напомнить о платеже"
                     />
                   </View>
+
+                  {remindEnabled ? (
+                    <>
+                      <View style={styles.remindChips}>
+                        {REMIND_PRESETS.map((preset) => {
+                          const isActive = remindDaysBefore === preset.days;
+                          return (
+                            <Pressable
+                              key={preset.days}
+                              onPress={() => {
+                                hapticSelection();
+                                setRemindDaysBefore(preset.days);
+                              }}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: isActive }}
+                              style={({ pressed }) => [
+                                styles.categoryChip,
+                                isActive && styles.categoryChipActive,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.categoryChipLabel,
+                                  isActive && styles.categoryChipLabelActive,
+                                ]}
+                              >
+                                {preset.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                        <Pressable
+                          onPress={openRemindPrompt}
+                          accessibilityRole="button"
+                          accessibilityLabel="Своё количество дней"
+                          accessibilityState={{ selected: isCustomRemindDays }}
+                          style={({ pressed }) => [
+                            styles.categoryChip,
+                            isCustomRemindDays && styles.categoryChipActive,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.categoryChipLabel,
+                              isCustomRemindDays && styles.categoryChipLabelActive,
+                            ]}
+                          >
+                            {isCustomRemindDays ? `За ${remindDaysBefore} дн.` : 'Своё'}
+                          </Text>
+                          <Pencil
+                            size={11}
+                            color={
+                              isCustomRemindDays
+                                ? theme.variant === 'mono'
+                                  ? theme.colors.textOnAccent
+                                  : theme.colors.chipActiveText
+                                : theme.colors.textMuted
+                            }
+                            strokeWidth={2.4}
+                          />
+                        </Pressable>
+                      </View>
+                      <Text style={styles.remindNote}>
+                        В {settings.reminderTime} · время меняется в Настройках
+                      </Text>
+                    </>
+                  ) : null}
                 </View>
-              ) : null}
+
+                {isEditing ? (
+                  <View style={styles.section}>
+                    <View style={styles.switchRow}>
+                      <View style={styles.switchText}>
+                        <Text style={styles.switchTitle}>Пауза</Text>
+                      </View>
+                      <AppSwitch
+                        value={!isActive}
+                        onValueChange={(value) => {
+                          setActive(!value);
+                        }}
+                        tone="warning"
+                        accessibilityLabel="На паузе"
+                      />
+                    </View>
+                  </View>
+                ) : null}
+              </View>
             </ScrollView>
 
             <View style={styles.footer}>
@@ -550,18 +780,9 @@ export function PaymentFormSheet({
                 onPress={handleSave}
                 accessibilityRole="button"
                 accessibilityLabel={isEditing ? 'Сохранить платёж' : 'Создать платёж'}
-                style={({ pressed }) => [styles.saveWrap, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}
               >
-                <LinearGradient
-                  colors={theme.gradients.accent}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.saveButton}
-                >
-                  <Text style={styles.saveText}>
-                    {isEditing ? 'Сохранить' : 'Создать платёж'}
-                  </Text>
-                </LinearGradient>
+                <Text style={styles.saveText}>{isEditing ? 'Сохранить' : 'Создать платёж'}</Text>
               </Pressable>
 
               {onDelete ? (
@@ -580,7 +801,81 @@ export function PaymentFormSheet({
               ) : null}
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardAwareView>
+
+        <ConfirmDialog
+          visible={isConfirmOpen}
+          title="Отменить изменения?"
+          message="Введённые данные не сохранятся."
+          cancelLabel="Продолжить"
+          confirmLabel="Отменить изменения"
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            onClose();
+          }}
+        />
+
+        <Modal
+          visible={isRemindPromptOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setRemindPromptOpen(false)}
+        >
+          <KeyboardAwareView style={styles.promptOverlay}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setRemindPromptOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Закрыть"
+            />
+            <View style={styles.promptCard}>
+              <Text style={styles.promptTitle}>За сколько дней?</Text>
+              <TextInput
+                value={remindDaysText}
+                onChangeText={(text) => {
+                  setRemindDaysText(text);
+                  setRemindDaysError(null);
+                }}
+                autoFocus
+                placeholder={`${MIN_REMIND_DAYS}–${MAX_REMIND_DAYS}`}
+                placeholderTextColor={theme.colors.textMuted}
+                keyboardType="number-pad"
+                maxLength={2}
+                accessibilityLabel="Количество дней"
+                onSubmitEditing={submitRemindDays}
+                style={styles.promptInput}
+              />
+              {remindDaysError ? <Text style={styles.error}>{remindDaysError}</Text> : null}
+              <View style={styles.promptActions}>
+                <Pressable
+                  onPress={() => setRemindPromptOpen(false)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.ghostText}>Отмена</Text>
+                </Pressable>
+                <Pressable
+                  onPress={submitRemindDays}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.applyButtonText}>Сохранить</Text>
+                </Pressable>
+              </View>
+            </View>
+          </KeyboardAwareView>
+        </Modal>
+
+        {isCategoryManagerOpen && canManageCategories ? (
+          <CategoryManagerSheet
+            categories={categoryNames}
+            onAdd={createCategory}
+            onRename={renameCategory}
+            onRemove={removeCategory}
+            onClose={() => setCategoryManagerOpen(false)}
+          />
+        ) : null}
       </View>
     </Modal>
   );
@@ -599,22 +894,29 @@ const createStyles = (theme: Theme) =>
     },
     sheet: {
       maxHeight: '92%',
-      borderTopLeftRadius: radius.xl,
-      borderTopRightRadius: radius.xl,
+      borderTopLeftRadius: theme.sheetRadius,
+      borderTopRightRadius: theme.sheetRadius,
       borderWidth: 1,
       borderColor: theme.colors.glassBorderStrong,
-      backgroundColor: theme.colors.sheetSurface,
+      backgroundColor: theme.variant === 'glass' ? 'transparent' : theme.colors.sheetSurface,
       overflow: 'hidden',
+      ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
+    },
+    /** Monochrome: matte graphite pane with one crisp hairline. */
+    sheetMono: {
+      borderColor: theme.colors.monoInputBorder,
+      backgroundColor: theme.colors.monoSheet,
     },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.sm,
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.xs,
+      paddingHorizontal: 22,
+      paddingTop: 20,
+      paddingBottom: 0,
+      marginBottom: 20,
     },
     headerText: {
       flex: 1,
@@ -632,27 +934,102 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
     },
     closeButton: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: radius.pill,
+      width: 36,
+      height: 36,
+      borderRadius: theme.controlRadius,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
     },
     scroll: {
       flexGrow: 0,
       flexShrink: 1,
     },
     scrollContent: {
-      gap: spacing.md,
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.xs,
-      paddingBottom: spacing.md,
+      gap: 22,
+      paddingHorizontal: 22,
+      paddingTop: 0,
+      paddingBottom: 24,
+    },
+    /* ---------- Hero: the name and the sum are two open underline lines ---------- */
+    hero: {
+      gap: 14,
+      paddingBottom: 2,
+    },
+    /** Open row: no frame, only the hairline that closes the line. */
+    heroField: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+      backgroundColor: 'transparent',
+    },
+    heroFieldInvalid: {
+      borderBottomColor: theme.colors.danger,
+    },
+    heroTitleInput: {
+      flex: 1,
+      minWidth: 0,
+      paddingHorizontal: 0,
+      paddingVertical: 4,
+      fontSize: 18,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+      ...webInputReset,
+    },
+    /** The sum keeps a real hit width, so the caret is never squeezed to "0". */
+    heroAmountInput: {
+      flexGrow: 0,
+      flexShrink: 0,
+      minWidth: 96,
+      paddingHorizontal: 0,
+      paddingVertical: 4,
+      fontSize: 26,
+      fontWeight: '700',
+      letterSpacing: -0.4,
+      color: theme.colors.textPrimary,
+      ...webInputReset,
+    },
+    heroCurrency: {
+      fontSize: 22,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    /** Whole left half of the sum line: a tap here focuses the input. */
+    amountHit: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    approxPill: {
+      height: 28,
+      minWidth: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 10,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
+    },
+    approxPillActive: {
+      borderColor: theme.colors.accentBorder,
+      backgroundColor: theme.colors.accentSoft,
+    },
+    approxText: {
+      fontSize: 18,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    approxTextActive: {
+      color: theme.colors.accent,
+      fontWeight: '700',
     },
     section: {
-      gap: spacing.sm,
+      gap: 10,
     },
     fieldLabel: {
       ...typography.label,
@@ -660,63 +1037,96 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.6,
       color: theme.colors.textSecondary,
     },
+    /** Category chips scroll sideways so the gear never leaves the screen. */
+    categoryRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    categoryScroll: {
+      flexShrink: 1,
+    },
+    categoryChips: {
+      gap: 8,
+      paddingRight: 2,
+    },
+    categoryChip: {
+      height: 36,
+      maxWidth: 180,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      justifyContent: 'center',
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.chipBorder,
+      backgroundColor: theme.colors.chipSurface,
+    },
+    categoryChipActive: {
+      /* Monochrome themes invert the chip instead of tinting it. */
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
+    },
+    categoryChipLabel: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.chipText,
+    },
+    categoryChipLabelActive: {
+      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText,
+      fontWeight: '600',
+    },
+    /** Gear at the end of the chip strip: same 36px box as the chips. */
+    gearButton: {
+      width: 36,
+      height: 36,
+      borderRadius: theme.controlRadius,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
+    },
     input: {
-      minHeight: MIN_TOUCH,
+      minHeight: 44,
       paddingHorizontal: spacing.sm,
       paddingVertical: spacing.xs,
-      borderRadius: radius.md,
+      borderRadius: theme.controlRadius,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.inputFill,
       color: theme.colors.textPrimary,
       fontSize: 15,
       fontWeight: '600',
+      ...webInputReset,
     },
     inputError: {
       borderColor: theme.colors.danger,
     },
-    moneyRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
+    varianceBlock: {
+      maxWidth: 180,
+      width: '100%',
       gap: spacing.xs,
     },
-    flex: {
-      flex: 1,
-    },
     varianceShell: {
-      flex: 1,
-      minHeight: MIN_TOUCH,
+      minHeight: 40,
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: spacing.sm,
-      borderRadius: radius.md,
+      borderRadius: theme.controlRadius,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
-    },
-    hintInline: {
-      ...typography.caption,
-      flexShrink: 1,
-      fontSize: 11.5,
-      color: theme.colors.textMuted,
-    },
-    inputShell: {
-      minHeight: MIN_TOUCH,
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingLeft: spacing.sm,
-      paddingRight: 2,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
     },
     inputBare: {
       flex: 1,
       // Without `minWidth: 0` the input's intrinsic width pushes the ₽ suffix
       // past the shell border on web.
       minWidth: 0,
-      minHeight: MIN_TOUCH - 2,
+      minHeight: 42,
       paddingHorizontal: spacing.xxs,
       paddingVertical: 0,
       borderWidth: 0,
@@ -738,36 +1148,9 @@ const createStyles = (theme: Theme) =>
       marginRight: spacing.xs,
       flexShrink: 0,
     },
-    approxButton: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: 'transparent',
-    },
-    approxButtonActive: {
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
-    },
-    approxMark: {
-      fontSize: 18,
-      fontWeight: '700',
-      color: theme.colors.textMuted,
-    },
-    approxMarkActive: {
-      color: theme.colors.accent,
-    },
     preview: {
       ...typography.caption,
       fontSize: 12,
-      color: theme.colors.textSecondary,
-    },
-    hint: {
-      ...typography.caption,
-      fontSize: 11.5,
-      lineHeight: 15,
       color: theme.colors.textSecondary,
     },
     error: {
@@ -780,7 +1163,7 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      minHeight: MIN_TOUCH,
+      minHeight: 40,
     },
     switchText: {
       flex: 1,
@@ -792,29 +1175,31 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
     },
     footer: {
-      gap: spacing.xs,
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.sm,
+      gap: spacing.xxs,
+      paddingHorizontal: 22,
+      paddingTop: 10,
       borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.divider,
-      backgroundColor: theme.colors.backgroundElevated,
-    },
-    saveWrap: {
-      borderRadius: radius.pill,
-      overflow: 'hidden',
-      ...theme.shadows.pill,
+      borderTopColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.divider,
+      backgroundColor:
+        theme.variant === 'mono'
+          ? theme.colors.monoSheet
+          : theme.variant === 'glass'
+            ? 'transparent'
+            : theme.colors.backgroundElevated,
     },
     saveButton: {
-      minHeight: MIN_TOUCH + 2,
+      height: 48,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: spacing.xs,
+      borderRadius: 14,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
     },
     saveText: {
-      fontSize: 14.5,
-      fontWeight: '800',
+      fontSize: 15,
+      fontWeight: '600',
       letterSpacing: 0.2,
-      color: theme.colors.textOnAccent,
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     deleteButton: {
       flexDirection: 'row',
@@ -828,6 +1213,85 @@ const createStyles = (theme: Theme) =>
       fontSize: 12.5,
       fontWeight: '600',
       color: theme.colors.danger,
+    },
+    remindChips: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    remindNote: {
+      ...typography.caption,
+      fontSize: 11.5,
+      color: theme.colors.textMuted,
+    },
+    /* ---------- Custom lead-time prompt ---------- */
+    promptOverlay: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.lg,
+      backgroundColor: theme.colors.overlay,
+    },
+    promptCard: {
+      width: '100%',
+      maxWidth: 360,
+      gap: spacing.sm,
+      padding: spacing.md,
+      borderRadius: theme.cardRadius,
+      borderWidth: 1,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.border,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
+      ...theme.shadows.card,
+    },
+    promptTitle: {
+      ...typography.headline,
+      fontSize: 16,
+      color: theme.colors.textPrimary,
+    },
+    promptInput: {
+      height: 48,
+      paddingHorizontal: spacing.sm,
+      borderRadius: theme.controlRadius,
+      borderWidth: 1,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.border,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
+      color: theme.colors.textPrimary,
+      fontSize: 16,
+      fontWeight: '600',
+      ...webInputReset,
+    },
+    promptActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    ghostButton: {
+      flex: 1,
+      height: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: theme.controlRadius,
+      borderWidth: 1,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.border,
+    },
+    ghostText: {
+      ...typography.label,
+      fontSize: 13,
+      color: theme.colors.textSecondary,
+    },
+    applyButton: {
+      flex: 1,
+      height: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: theme.controlRadius,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+    },
+    applyButtonText: {
+      fontSize: 13.5,
+      fontWeight: '700',
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     pressed: {
       opacity: 0.75,

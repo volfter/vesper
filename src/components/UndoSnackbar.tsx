@@ -1,10 +1,15 @@
+import { X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
-import { useThemedStyles } from '@/theme/ThemeProvider';
+import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import { hapticSelection } from '@/utils/haptics';
+
+/** Long enough to notice the change and still change your mind. */
+const UNDO_TIMEOUT_MS = 5000;
 
 interface UndoSnackbarProps {
   message: string;
@@ -12,7 +17,6 @@ interface UndoSnackbarProps {
   onAction: () => void;
   /** Called after the action and when the timeout elapses. */
   onDismiss: () => void;
-  durationMs?: number;
 }
 
 /**
@@ -20,14 +24,9 @@ interface UndoSnackbarProps {
  * survives closing the form that produced the change. While the pointer or
  * keyboard focus sits on it the countdown pauses (#23).
  */
-export function UndoSnackbar({
-  message,
-  actionLabel,
-  onAction,
-  onDismiss,
-  durationMs = 5000,
-}: UndoSnackbarProps) {
+export function UndoSnackbar({ message, actionLabel, onAction, onDismiss }: UndoSnackbarProps) {
   const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [isPaused, setPaused] = useState(false);
 
@@ -36,9 +35,9 @@ export function UndoSnackbar({
       // Reading or tabbing through the bar must not race the timer (#23).
       return;
     }
-    const timer = setTimeout(onDismiss, durationMs);
+    const timer = setTimeout(onDismiss, UNDO_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [onDismiss, durationMs, isPaused]);
+  }, [onDismiss, isPaused]);
 
   return (
     <View
@@ -66,6 +65,18 @@ export function UndoSnackbar({
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}
         >
           <Text style={styles.actionText}>{actionLabel}</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            onDismiss();
+          }}
+          hitSlop={spacing.xs}
+          accessibilityRole="button"
+          accessibilityLabel="Закрыть уведомление"
+          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+        >
+          <X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
         </Pressable>
       </View>
     </View>
@@ -110,6 +121,13 @@ const createStyles = (theme: Theme) =>
       fontSize: 13,
       fontWeight: '800',
       color: theme.colors.accent,
+    },
+    close: {
+      width: MIN_TOUCH,
+      height: MIN_TOUCH,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.md,
     },
     pressed: {
       opacity: 0.7,
