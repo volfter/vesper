@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { SCREEN_MAX_WIDTH, radius, spacing, typography } from '@/theme';
+import { radius, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 interface ScreenHeaderProps {
@@ -29,12 +29,14 @@ export function ScreenHeader({
 }: ScreenHeaderProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
 
   return (
-    <View style={styles.band}>
-      <View style={styles.row}>
+    <View style={responsive.screen}>
+      <View style={[styles.row, { paddingHorizontal: responsive.gutter }]}>
         <Pressable
           onPress={onBack}
+          hitSlop={2}
           accessibilityRole="button"
           accessibilityLabel="Назад"
           style={({ pressed }) => [styles.plate, pressed && styles.pressed]}
@@ -47,6 +49,7 @@ export function ScreenHeader({
         {right !== undefined && onOpenRight !== undefined ? (
           <Pressable
             onPress={onOpenRight}
+            hitSlop={2}
             accessibilityRole="button"
             accessibilityLabel={rightLabel}
             style={({ pressed }) => [styles.plate, pressed && styles.pressed]}
@@ -63,16 +66,10 @@ export function ScreenHeader({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    band: {
-      width: '100%',
-      maxWidth: SCREEN_MAX_WIDTH,
-      alignSelf: 'center',
-    },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-      paddingHorizontal: spacing.lg,
       paddingTop: spacing.xs,
       paddingBottom: spacing.xs,
     },

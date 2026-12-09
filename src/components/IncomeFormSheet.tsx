@@ -22,7 +22,7 @@ import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { useSettings } from '@/hooks/useSettings';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, glassBackdropFilter, radius, spacing, typography, webInputReset } from '@/theme';
+import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive, webInputReset } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, RepeatMode } from '@/types';
 import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, digitsOnly, formatDateInput, parseAmountInput, validateDateInput } from '@/utils/format';
@@ -124,6 +124,7 @@ export function IncomeFormSheet({
 }: IncomeFormSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const insets = useSafeAreaInsets();
   const { settings, updateSettings } = useSettings();
   const isEditing = initialIncome !== null;
@@ -396,15 +397,21 @@ export function IncomeFormSheet({
         >
           <View
             style={[
+              sheetShell(theme, responsive),
               styles.sheet,
               { marginTop: topGap, paddingBottom: Math.max(insets.bottom, spacing.md) },
             ]}
           >
-            <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
+            <GlassBackdrop
+              tone="sheet"
+              radius={theme.sheetRadius}
+              corners={responsive.isWide ? 'all' : 'top'}
+            />
             <View style={styles.header}>
               <SheetTitle text={sheetTitleText} />
               <Pressable
                 onPress={requestClose}
+                hitSlop={4}
                 accessibilityRole="button"
                 accessibilityLabel="Закрыть"
                 style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
@@ -783,8 +790,6 @@ const createStyles = (theme: Theme) =>
     sheet: {
       flex: 1,
       justifyContent: 'space-between',
-      borderTopLeftRadius: theme.sheetRadius,
-      borderTopRightRadius: theme.sheetRadius,
       borderWidth: 1,
       borderColor:
         theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorderStrong,

@@ -29,8 +29,10 @@ import {
   MIN_TOUCH,
   glassBackdropFilter,
   radius,
+  sheetShell,
   spacing,
   typography,
+  useResponsive,
   webInputReset,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
@@ -134,6 +136,7 @@ export function PaymentFormSheet({
 }: PaymentFormSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const insets = useSafeAreaInsets();
   const isMono = theme.variant === 'mono';
   const { settings, updateSettings } = useSettings();
@@ -522,16 +525,22 @@ export function PaymentFormSheet({
         >
           <View
             style={[
+              sheetShell(theme, responsive),
               styles.sheet,
               isMono ? styles.sheetMono : null,
               { marginTop: topGap, paddingBottom: Math.max(insets.bottom, spacing.md) },
             ]}
           >
-            <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
+            <GlassBackdrop
+              tone="sheet"
+              radius={theme.sheetRadius}
+              corners={responsive.isWide ? 'all' : 'top'}
+            />
             <View style={styles.header}>
               <SheetTitle text={sheetTitleText} />
               <Pressable
                 onPress={requestClose}
+                hitSlop={4}
                 accessibilityRole="button"
                 accessibilityLabel="Закрыть"
                 style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
@@ -1074,8 +1083,6 @@ const createStyles = (theme: Theme) =>
     sheet: {
       flex: 1,
       justifyContent: 'space-between',
-      borderTopLeftRadius: theme.sheetRadius,
-      borderTopRightRadius: theme.sheetRadius,
       borderWidth: 1,
       borderColor: theme.colors.glassBorderStrong,
       backgroundColor: theme.variant === 'glass' ? 'transparent' : theme.colors.sheetSurface,
@@ -1241,8 +1248,9 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
+      flexShrink: 1,
       maxWidth: 200,
-      minHeight: 36,
+      minHeight: MIN_TOUCH,
       paddingHorizontal: 14,
       borderRadius: radius.pill,
       borderWidth: 1,

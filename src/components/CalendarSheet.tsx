@@ -5,7 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, glassBackdropFilter, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment } from '@/types';
 import { buildDateMarks, monthRange } from '@/utils/calendar';
@@ -162,6 +162,7 @@ export function CalendarSheet({
 }: CalendarSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const insets = useSafeAreaInsets();
 
   const [day, setDay] = useState(() => selectedDate ?? today);
@@ -258,14 +259,25 @@ export function CalendarSheet({
           accessibilityLabel="Закрыть календарь"
         />
 
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-          <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
+        <View
+          style={[
+            sheetShell(theme, responsive),
+            styles.sheet,
+            { paddingBottom: Math.max(insets.bottom, spacing.sm) },
+          ]}
+        >
+          <GlassBackdrop
+            tone="sheet"
+            radius={theme.sheetRadius}
+            corners={responsive.isWide ? 'all' : 'top'}
+          />
           <View style={styles.header}>
             <Text style={styles.title}>Календарь</Text>
             <View style={styles.headerActions}>
               <Pressable
                 onPress={goToday}
                 disabled={isOnToday}
+                hitSlop={{ top: 4, bottom: 4 }}
                 accessibilityRole="button"
                 accessibilityLabel="Сегодня"
                 accessibilityHint="Открыть текущий месяц и сегодняшний день"
@@ -289,6 +301,15 @@ export function CalendarSheet({
             </View>
           </View>
 
+          {/* Calendar first, day list under it: on a short landscape screen the
+              whole column scrolls instead of squeezing the grid. */}
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+          >
           <View style={styles.monthRow}>
             {isPicking ? (
               <>
@@ -473,6 +494,7 @@ export function CalendarSheet({
               </ScrollView>
             )}
           </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -487,15 +509,9 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.overlay,
     },
     sheet: {
-      width: '100%',
-      maxWidth: 480,
-      maxHeight: '92%',
-      alignSelf: 'center',
       gap: spacing.sm,
       paddingTop: spacing.md,
       paddingHorizontal: spacing.lg,
-      borderTopLeftRadius: theme.variant === 'glass' ? theme.sheetRadius : radius.xl,
-      borderTopRightRadius: theme.variant === 'glass' ? theme.sheetRadius : radius.xl,
       borderWidth: 1,
       borderColor:
         theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorderStrong,
@@ -508,6 +524,13 @@ const createStyles = (theme: Theme) =>
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
+    },
+    /** Short landscape screens scroll the grid and the day list together. */
+    body: {
+      flexShrink: 1,
+    },
+    bodyContent: {
+      gap: spacing.sm,
     },
     header: {
       flexDirection: 'row',

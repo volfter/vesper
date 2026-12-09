@@ -4,7 +4,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type Sc
 
 import { normalizeReminderTime } from '@/storage/settingsStore';
 import type { Theme } from '@/theme';
-import { radius, spacing, typography } from '@/theme';
+import { radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
@@ -70,6 +70,7 @@ function scrollColumnTo(node: ScrollViewInstance | null, index: number, animated
 function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const [clock, setClock] = useState(() => wheelClock(value));
   const hourIndex = Math.max(0, HOURS.indexOf(clock.hour));
   const minuteIndex = Math.max(0, MINUTES.indexOf(clock.minute));
@@ -188,14 +189,14 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, { padding: responsive.gutter }]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onCancel}
           accessibilityRole="button"
           accessibilityLabel="Закрыть выбор"
         />
-        <View style={styles.card}>
+        <View style={[sheetFrame(responsive, 340), styles.card]}>
           <View style={styles.header}>
             <Text style={styles.title}>Время напоминания</Text>
             <Pressable
@@ -272,12 +273,9 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      padding: spacing.lg,
       backgroundColor: theme.colors.overlay,
     },
     card: {
-      width: '100%',
-      maxWidth: 340,
       gap: spacing.sm,
       padding: spacing.md,
       borderRadius: theme.cardRadius,

@@ -10,8 +10,7 @@ import {
   type Colors,
   type ThemeId,
 } from './colors';
-import { MIN_TOUCH, SCREEN_MAX_WIDTH, radius, spacing } from './layout';
-import { typography } from './typography';
+import type { ResponsiveLayout } from './layout';
 
 /**
  * Visual character of a palette (#36). Components read it to change geometry,
@@ -279,6 +278,45 @@ export function rowChrome(theme: Theme): ViewStyle {
 }
 
 /**
+ * Width frame of any modal pane (#38): full width on a phone, and on a wide
+ * screen a pane centred in the window and capped by the shared sheet width.
+ * Dialogs that keep their own height cap and radius spread this first.
+ */
+export function sheetFrame(
+  layout: ResponsiveLayout,
+  maxWidth: number = layout.sheetMaxWidth,
+): ViewStyle {
+  return {
+    width: '100%',
+    maxWidth: Math.min(maxWidth, layout.sheetMaxWidth),
+    alignSelf: 'center',
+  };
+}
+
+/**
+ * Shell of a bottom sheet (#38): the shared width frame, the height cap of the
+ * current screen and the pane corners — top only while the sheet is docked to
+ * the bottom of a phone, all four once it becomes a centred pane on a wide
+ * screen. Spread it into the sheet style before its own paddings.
+ */
+export function sheetShell(
+  theme: Theme,
+  layout: ResponsiveLayout,
+  maxWidth?: number,
+): ViewStyle {
+  return {
+    ...sheetFrame(layout, maxWidth),
+    maxHeight: layout.sheetMaxHeight,
+    ...(layout.isWide
+      ? { borderRadius: theme.sheetRadius }
+      : {
+          borderTopLeftRadius: theme.sheetRadius,
+          borderTopRightRadius: theme.sheetRadius,
+        }),
+  };
+}
+
+/**
  * Web-only reset of the browser focus ring. Chrome and Safari paint an orange
  * `outline` around a focused input that ignores the theme's own treatment, so
  * every form `TextInput` spreads this into its style.
@@ -299,5 +337,17 @@ export {
   type ThemeId,
   type ThemeMeta,
 } from './colors';
-export { spacing, radius, typography, MIN_TOUCH, SCREEN_MAX_WIDTH };
+export {
+  BREAKPOINT_WIDE,
+  CONTENT_MAX_WIDE,
+  MIN_TOUCH,
+  SHEET_MAX_WIDE,
+  SHORT_WINDOW_HEIGHT,
+  getResponsiveLayout,
+  radius,
+  spacing,
+  useResponsive,
+  type ResponsiveLayout,
+} from './layout';
+export { typography } from './typography';
 export type { TypographyToken } from './typography';

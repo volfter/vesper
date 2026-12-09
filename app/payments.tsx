@@ -28,7 +28,7 @@ import { UndoSnackbar } from '@/components/UndoSnackbar';
 import { useCategories } from '@/hooks/useCategories';
 import { usePeriodPayments, type PaymentDeletionSnapshot } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, SCREEN_MAX_WIDTH, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, radius, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Currency, Payment, PaymentFormValues, PaymentKind, RepeatMode } from '@/types';
 import {
@@ -71,6 +71,7 @@ interface EditorTarget {
 export default function AllPaymentsScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const { payments, today, savePayment, deletePayment, restorePayment } =
     usePeriodPayments();
   const {
@@ -181,7 +182,11 @@ export default function AllPaymentsScreen() {
         <ScreenHeader title="Все записи" onBack={goBackOrHome} />
 
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[
+            styles.content,
+            responsive.screen,
+            { paddingHorizontal: responsive.gutter },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -427,11 +432,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.inputFill,
     },
     content: {
-      width: '100%',
-      maxWidth: SCREEN_MAX_WIDTH,
-      alignSelf: 'center',
       gap: spacing.sm,
-      paddingHorizontal: spacing.lg,
       paddingBottom: spacing.xxxl + spacing.xxl,
     },
     summary: {

@@ -4,7 +4,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing } from '@/theme';
+import { MIN_TOUCH, radius, spacing, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { PaymentKind, RepeatMode } from '@/types';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
@@ -43,6 +43,7 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
 
   const [isOpen, setOpen] = useState(false);
@@ -89,7 +90,13 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
       </Animated.View>
 
       <View
-        style={[styles.dial, { bottom: Math.max(insets.bottom, spacing.md) + spacing.sm }]}
+        style={[
+          styles.dial,
+          {
+            right: responsive.columnInset + responsive.gutter,
+            bottom: Math.max(insets.bottom, spacing.md) + spacing.sm,
+          },
+        ]}
         pointerEvents="box-none"
       >
         <Animated.View
@@ -195,7 +202,6 @@ const createStyles = (theme: Theme) =>
     },
     dial: {
       position: 'absolute',
-      right: spacing.lg,
       alignItems: 'flex-end',
     },
     stack: {

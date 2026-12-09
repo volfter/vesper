@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { glassBackdropFilter, radius, spacing, typography } from '@/theme';
+import { glassBackdropFilter, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection, hapticWarning } from '@/utils/haptics';
 
@@ -34,6 +34,7 @@ export function CategoryManagerSheet({
 }: CategoryManagerSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
 
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +84,7 @@ export function CategoryManagerSheet({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, { padding: responsive.gutter }]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
@@ -91,7 +92,7 @@ export function CategoryManagerSheet({
           accessibilityLabel="Закрыть управление категориями"
         />
 
-        <KeyboardAwareView style={styles.keyboard}>
+        <KeyboardAwareView style={[sheetFrame(responsive, 420), styles.keyboard]}>
           <View style={styles.card} accessibilityViewIsModal>
             <GlassBackdrop tone="sheet" radius={theme.cardRadius} corners="all" />
             <View style={styles.header}>
@@ -271,12 +272,9 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      padding: spacing.md,
       backgroundColor: theme.colors.overlay,
     },
     keyboard: {
-      width: '100%',
-      maxWidth: 420,
       maxHeight: '78%',
     },
     card: {

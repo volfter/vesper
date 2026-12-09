@@ -9,7 +9,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import type { Theme } from '@/theme';
-import { SCREEN_MAX_WIDTH, radius, spacing, typography } from '@/theme';
+import { radius, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { goBackOrHome } from '@/utils/navigation';
 
@@ -21,6 +21,7 @@ import { goBackOrHome } from '@/utils/navigation';
 export default function SignInScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const { user } = useAuth();
   const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
 
@@ -33,7 +34,11 @@ export default function SignInScreen() {
         <KeyboardAwareView style={styles.keyboard}>
           <ScrollView
             ref={scrollRef}
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[
+              styles.content,
+              responsive.screen,
+              { paddingHorizontal: responsive.gutter },
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -78,11 +83,7 @@ const createStyles = (theme: Theme) =>
       flex: 1,
     },
     content: {
-      width: '100%',
-      maxWidth: SCREEN_MAX_WIDTH,
-      alignSelf: 'center',
       gap: spacing.md,
-      paddingHorizontal: spacing.lg,
       paddingTop: spacing.md,
       paddingBottom: spacing.xxl,
     },

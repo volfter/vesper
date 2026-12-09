@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -14,7 +15,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { NextIncome } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, glassBackdropFilter, radius, spacing, typography } from '@/theme';
+import {
+  MIN_TOUCH,
+  SHORT_WINDOW_HEIGHT,
+  glassBackdropFilter,
+  radius,
+  sheetShell,
+  spacing,
+  typography,
+  useResponsive,
+} from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
 import { evaluateExpression, evaluateLiveExpression } from '@/utils/expression';
@@ -117,8 +127,11 @@ function formatTotalAmount(value: number): string {
 export function CalculatorSheet({ summary, nextIncome, rows, onClose }: CalculatorSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
   const insets = useSafeAreaInsets();
+  /** A landscape phone cannot hold the pinned keypad: let it scroll with the sheet. */
+  const isShort = useWindowDimensions().height < SHORT_WINDOW_HEIGHT;
 
   const [currency, setCurrency] = useState(() =>
     normalizeCurrency(summary.byCurrency[0]?.currency ?? nextIncome?.currency),
@@ -335,6 +348,114 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
 
   const checkedCount = checkedItems.length;
 
+  /** Display and keypad: pinned under the scroll, or inside it on a short window. */
+  const consoleBlock = (
+    <View style={styles.console}>
+      {/* Display sits flush above the keypad: digits land where the finger taps. */}
+      <View style={[styles.display, isMono ? styles.displayMono : null]}>
+        <View style={styles.displayText}>
+          {/* Active entry sits on top: digits never jump rows when an operator lands. */}
+          <ScrollView
+            ref={entryScrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.entryScroll}
+            contentContainerStyle={styles.entryContent}
+            onContentSizeChange={() =>
+              entryScrollRef.current?.scrollToEnd({ animated: false })
+            }
+          >
+            <Text
+              style={[
+                styles.entry,
+                !hasOperation && total !== null && total < 0 ? styles.entryNegative : null,
+              ]}
+              accessibilityLabel="Ввод"
+            >
+              {displayEntry}
+            </Text>
+          </ScrollView>
+          <Text
+            style={[
+              styles.result,
+              displayResult === ''
+                ? null
+                : total === null
+                  ? styles.resultMuted
+                  : total < 0
+                    ? styles.resultNegative
+                    : null,
+            ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+          >
+            {displayResult}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => void copyTotal()}
+          disabled={total === null}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={isCopied ? 'Итог скопирован' : 'Скопировать итог'}
+          style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+        >
+          {isCopied ? (
+            <Check size={15} color={theme.colors.emerald} strokeWidth={2.6} />
+          ) : (
+            <Copy size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
+          )}
+        </Pressable>
+      </View>
+
+      <View style={styles.keypad}>
+        {KEYPAD_ROWS.map((row) => (
+          <View key={row.join('')} style={styles.keypadRow}>
+            {row.map((key) => {
+              const isAccent = key === '=' || key === '÷' || key === '×' || key === '−' || key === '+';
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => handleKey(key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    key === '⌫'
+                      ? 'Удалить последний символ'
+                      : key === 'C'
+                        ? 'Очистить'
+                        : key === '='
+                          ? 'Равно'
+                          : key
+                  }
+                  style={({ pressed }) => [
+                    styles.key,
+                    isMono ? styles.keyMono : null,
+                    isAccent && styles.keyAccent,
+                    isAccent && isMono ? styles.keyAccentMono : null,
+                    key === '=' && styles.keyEquals,
+                    key === '=' && isMono ? styles.keyEqualsMono : null,
+                    pressed && styles.keyPressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.keyLabel,
+                      isAccent && styles.keyLabelAccent,
+                      key === '=' && isMono ? styles.keyLabelEqualsMono : null,
+                    ]}
+                  >
+                    {key}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+
   return (
     <Modal
       visible
@@ -353,13 +474,18 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
 
         <View
           style={[
+            sheetShell(theme, responsive),
             styles.sheet,
             isMono ? styles.sheetMono : null,
             { paddingBottom: Math.max(insets.bottom, spacing.sm) },
           ]}
           accessibilityViewIsModal
         >
-          <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
+          <GlassBackdrop
+            tone="sheet"
+            radius={theme.sheetRadius}
+            corners={responsive.isWide ? 'all' : 'top'}
+          />
           <View style={styles.grabber} />
 
           <View style={styles.header}>
@@ -559,114 +685,10 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                 <Text style={styles.emptyHint}>Нет неоплаченных платежей с суммой</Text>
               )
             ) : null}
+            {isShort ? consoleBlock : null}
           </ScrollView>
 
-          <View style={styles.console}>
-            {/* Display sits flush above the keypad: digits land where the finger taps. */}
-            <View style={[styles.display, isMono ? styles.displayMono : null]}>
-              <View style={styles.displayText}>
-                {/* Active entry sits on top: digits never jump rows when an operator lands. */}
-                <ScrollView
-                  ref={entryScrollRef}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.entryScroll}
-                  contentContainerStyle={styles.entryContent}
-                  onContentSizeChange={() =>
-                    entryScrollRef.current?.scrollToEnd({ animated: false })
-                  }
-                >
-                  <Text
-                    style={[
-                      styles.entry,
-                      !hasOperation && total !== null && total < 0
-                        ? styles.entryNegative
-                        : null,
-                    ]}
-                    accessibilityLabel="Ввод"
-                  >
-                    {displayEntry}
-                  </Text>
-                </ScrollView>
-                <Text
-                  style={[
-                    styles.result,
-                    displayResult === ''
-                      ? null
-                      : total === null
-                        ? styles.resultMuted
-                        : total < 0
-                          ? styles.resultNegative
-                          : null,
-                  ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.6}
-                >
-                  {displayResult}
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => void copyTotal()}
-                disabled={total === null}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={isCopied ? 'Итог скопирован' : 'Скопировать итог'}
-                style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
-              >
-                {isCopied ? (
-                  <Check size={15} color={theme.colors.emerald} strokeWidth={2.6} />
-                ) : (
-                  <Copy size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                )}
-              </Pressable>
-            </View>
-
-            <View style={styles.keypad}>
-              {KEYPAD_ROWS.map((row) => (
-                <View key={row.join('')} style={styles.keypadRow}>
-                  {row.map((key) => {
-                    const isAccent = key === '=' || key === '÷' || key === '×' || key === '−' || key === '+';
-                    return (
-                      <Pressable
-                        key={key}
-                        onPress={() => handleKey(key)}
-                        accessibilityRole="button"
-                        accessibilityLabel={
-                          key === '⌫'
-                            ? 'Удалить последний символ'
-                            : key === 'C'
-                              ? 'Очистить'
-                              : key === '='
-                                ? 'Равно'
-                                : key
-                        }
-                        style={({ pressed }) => [
-                          styles.key,
-                          isMono ? styles.keyMono : null,
-                          isAccent && styles.keyAccent,
-                          isAccent && isMono ? styles.keyAccentMono : null,
-                          key === '=' && styles.keyEquals,
-                          key === '=' && isMono ? styles.keyEqualsMono : null,
-                          pressed && styles.keyPressed,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.keyLabel,
-                            isAccent && styles.keyLabelAccent,
-                            key === '=' && isMono ? styles.keyLabelEqualsMono : null,
-                          ]}
-                        >
-                          {key}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ))}
-            </View>
-          </View>
+          {isShort ? null : consoleBlock}
         </View>
       </View>
     </Modal>
@@ -681,11 +703,8 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.overlay,
     },
     sheet: {
-      maxHeight: '90%',
       paddingHorizontal: spacing.md,
       paddingTop: 4,
-      borderTopLeftRadius: theme.sheetRadius,
-      borderTopRightRadius: theme.sheetRadius,
       borderWidth: 1,
       borderColor: theme.variant === 'glass' ? theme.colors.glassBorderStrong : theme.colors.border,
       backgroundColor:

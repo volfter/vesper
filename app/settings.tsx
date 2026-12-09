@@ -43,7 +43,7 @@ import {
 } from '@/storage/settingsStore';
 import { resetSyncMeta } from '@/storage/syncStore';
 import type { Theme, ThemeMeta } from '@/theme';
-import { MIN_TOUCH, SCREEN_MAX_WIDTH, THEME_META, radius, spacing, surfaceChrome, typography } from '@/theme';
+import { MIN_TOUCH, THEME_META, radius, spacing, surfaceChrome, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { confirmAction, notifyAction } from '@/utils/confirm';
 import { formatMoney, pluralRu } from '@/utils/format';
@@ -74,6 +74,7 @@ function daysChipLabel(days: number): string {
 export default function SettingsScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
   const { settings, updateSettings } = useSettings();
   const { user } = useAuth();
@@ -267,7 +268,11 @@ export default function SettingsScreen() {
         />
 
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[
+            styles.content,
+            responsive.screen,
+            { paddingHorizontal: responsive.gutter },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -633,11 +638,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
     },
     content: {
-      width: '100%',
-      maxWidth: SCREEN_MAX_WIDTH,
-      alignSelf: 'center',
       gap: spacing.md,
-      paddingHorizontal: spacing.lg,
       paddingBottom: spacing.xxl,
     },
     card: {

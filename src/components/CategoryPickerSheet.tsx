@@ -2,7 +2,7 @@ import { Check, X } from 'lucide-react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { glassBackdropFilter, radius, spacing, typography } from '@/theme';
+import { glassBackdropFilter, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
@@ -36,6 +36,7 @@ export function CategoryPickerSheet({
 }: CategoryPickerSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
 
   const options: readonly CategoryOption[] = [
     { value: null, label: 'Без категории' },
@@ -44,14 +45,17 @@ export function CategoryPickerSheet({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, { padding: responsive.gutter }]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Закрыть выбор категории"
         />
-        <View style={styles.card} accessibilityViewIsModal>
+        <View
+          style={[sheetFrame(responsive, 400), styles.card, { maxHeight: responsive.sheetMaxHeight }]}
+          accessibilityViewIsModal
+        >
           <GlassBackdrop tone="sheet" radius={theme.cardRadius} corners="all" />
           <View style={styles.header}>
             <Text style={styles.title}>Категория</Text>
@@ -122,13 +126,9 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      padding: spacing.md,
       backgroundColor: theme.colors.overlay,
     },
     card: {
-      width: '100%',
-      maxWidth: 400,
-      maxHeight: '76%',
       gap: spacing.sm,
       padding: spacing.md,
       borderRadius:

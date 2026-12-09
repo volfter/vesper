@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentOccurrence } from '@/types';
 import { currencySymbol, formatMoney, parseAmountInput } from '@/utils/format';
@@ -41,6 +41,7 @@ export function OccurrenceAmountModal({
 }: OccurrenceAmountModalProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const insets = useSafeAreaInsets();
   const isMono = theme.variant === 'mono';
 
@@ -78,11 +79,16 @@ export function OccurrenceAmountModal({
         />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.center}
+          style={[styles.center, { paddingHorizontal: responsive.gutter }]}
           pointerEvents="box-none"
         >
           <View
-            style={[styles.card, isMono ? styles.cardMono : null, { marginBottom: insets.bottom }]}
+            style={[
+              sheetFrame(responsive, 400),
+              styles.card,
+              isMono ? styles.cardMono : null,
+              { marginBottom: insets.bottom },
+            ]}
           >
             <View style={styles.header}>
               <View style={styles.headerText}>
@@ -175,12 +181,8 @@ const createStyles = (theme: Theme) =>
     center: {
       flex: 1,
       justifyContent: 'center',
-      paddingHorizontal: spacing.lg,
     },
     card: {
-      width: '100%',
-      maxWidth: 400,
-      alignSelf: 'center',
       gap: spacing.sm,
       padding: spacing.lg,
       borderRadius: radius.xl,

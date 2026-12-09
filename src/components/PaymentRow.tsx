@@ -455,7 +455,8 @@ const createStyles = (theme: Theme) =>
      */
     amountPill: {
       minWidth: 68,
-      minHeight: 34,
+      minHeight: MIN_TOUCH,
+      flexShrink: 1,
       marginRight: 10,
       paddingHorizontal: 8,
       borderRadius: 8,
@@ -495,7 +496,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
     },
     checkHit: {
-      width: 40,
+      width: MIN_TOUCH,
       height: MIN_TOUCH,
       alignItems: 'center',
       justifyContent: 'center',

@@ -36,7 +36,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { useSessionDraft } from '@/hooks/useSessionDraft';
 import { loadSyncMeta, type SyncMeta } from '@/storage/syncStore';
 import type { Theme } from '@/theme';
-import { SCREEN_MAX_WIDTH, radius, spacing, surfaceChrome, typography } from '@/theme';
+import { radius, spacing, surfaceChrome, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { confirmAction, notifyAction } from '@/utils/confirm';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
@@ -68,6 +68,7 @@ function pendingChanges(meta: SyncMeta): number {
 export default function AccountScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
   const { user, signOut } = useAuth();
   const { settings, updateSettings } = useSettings();
@@ -167,7 +168,11 @@ export default function AccountScreen() {
 
         <ScrollView
           ref={scrollRef}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[
+            styles.content,
+            responsive.screen,
+            { paddingHorizontal: responsive.gutter },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -402,11 +407,7 @@ const createStyles = (theme: Theme) =>
       flex: 1,
     },
     content: {
-      width: '100%',
-      maxWidth: SCREEN_MAX_WIDTH,
-      alignSelf: 'center',
       gap: spacing.md,
-      paddingHorizontal: spacing.lg,
       paddingBottom: spacing.xxl,
     },
     card: {

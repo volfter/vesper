@@ -347,7 +347,8 @@ const createStyles = (theme: Theme) => {
       color: theme.colors.textSecondary,
     },
     totalValue: {
-      flexShrink: 0,
+      flexShrink: 1,
+      textAlign: 'right',
       fontSize: 20,
       fontWeight: '700',
       letterSpacing: -0.6,

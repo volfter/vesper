@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react-native';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
@@ -19,12 +19,13 @@ interface OnboardingSheetProps {
 export function OnboardingSheet({ onChooseDemo, onChooseEmpty }: OnboardingSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent>
-      <View style={styles.overlay}>
-        <View style={[styles.card, isMono ? styles.cardMono : null]}>
+      <View style={[styles.overlay, { paddingHorizontal: responsive.gutter }]}>
+        <View style={[sheetFrame(responsive), styles.card, isMono ? styles.cardMono : null]}>
           <View style={[styles.icon, isMono ? styles.iconMono : null]}>
             <Sparkles
               size={20}
@@ -87,7 +88,6 @@ const createStyles = (theme: Theme) =>
     overlay: {
       flex: 1,
       justifyContent: 'center',
-      paddingHorizontal: spacing.lg,
       backgroundColor: theme.colors.overlay,
     },
     card: {

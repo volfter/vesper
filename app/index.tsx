@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddEntryFab, type AddEntryChoice } from '@/components/AddEntryFab';
@@ -28,7 +28,7 @@ import {
 import { useSettings } from '@/hooks/useSettings';
 import type { PaidOverride } from '@/storage/localStore';
 import type { Theme } from '@/theme';
-import { radius, spacing, SCREEN_MAX_WIDTH } from '@/theme';
+import { radius, spacing, useResponsive } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import type {
   Payment,
@@ -45,8 +45,6 @@ import {
 import { hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { summarizeOccurrences } from '@/utils/dateEngine';
 
-/** From this width on the feed stays a readable column instead of stretching. */
-const WIDE_BREAKPOINT = 768;
 /** Air under the feed, wide enough for the floating add button. */
 const FEED_BOTTOM_PAD = 96;
 
@@ -114,8 +112,7 @@ export default function HomeScreen() {
   } = useCategories();
   const { settings } = useSettings();
   const styles = useThemedStyles(createStyles);
-  const { width } = useWindowDimensions();
-  const isWide = width >= WIDE_BREAKPOINT;
+  const responsive = useResponsive();
 
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [isCalendarOpen, setCalendarOpen] = useState(false);
@@ -350,7 +347,13 @@ export default function HomeScreen() {
       <View style={styles.root}>
         <AmbientBackdrop />
         <SafeAreaView style={styles.safeArea} edges={['top']} accessibilityLabel="Загрузка">
-          <View style={styles.skeletonContent}>
+          <View
+            style={[
+              styles.skeletonContent,
+              responsive.screen,
+              { paddingHorizontal: responsive.gutter },
+            ]}
+          >
             <View style={[styles.skeleton, styles.skeletonHeader]} />
             <View style={[styles.skeleton, styles.skeletonTabs]} />
             <View style={[styles.skeleton, styles.skeletonWidget]} />
@@ -370,7 +373,8 @@ export default function HomeScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.content,
-            isWide && styles.contentWide,
+            responsive.screen,
+            { paddingHorizontal: responsive.gutter },
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -512,16 +516,9 @@ const createStyles = (theme: Theme) =>
       flex: 1,
     },
     content: {
-      paddingHorizontal: spacing.lg,
       paddingTop: spacing.xs,
       paddingBottom: FEED_BOTTOM_PAD,
       gap: spacing.sm,
-    },
-    /** Tablets and desktop keep the feed a column instead of a wide canvas. */
-    contentWide: {
-      width: '100%',
-      maxWidth: SCREEN_MAX_WIDTH,
-      alignSelf: 'center',
     },
     quote: {
       marginTop: 18,
@@ -533,7 +530,6 @@ const createStyles = (theme: Theme) =>
     },
     skeletonContent: {
       gap: spacing.md,
-      paddingHorizontal: spacing.lg,
       paddingTop: spacing.sm,
     },
     skeleton: {

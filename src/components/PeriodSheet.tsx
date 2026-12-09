@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, glassBackdropFilter, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { buildMonthWeeks, type CalendarDay } from '@/utils/calendar';
 import { inclusiveDays, periodEnd, toISODate } from '@/utils/dateEngine';
@@ -66,6 +66,7 @@ const BAND_FADE_MS = 180;
 export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: PeriodSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const insets = useSafeAreaInsets();
 
   const [draftStart, setDraftStart] = useState(startDate);
@@ -241,14 +242,25 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
           accessibilityRole="button"
           accessibilityLabel="Закрыть редактирование периода"
         />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-          <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
+        <View
+          style={[
+            sheetShell(theme, responsive),
+            styles.sheet,
+            { paddingBottom: Math.max(insets.bottom, spacing.sm) },
+          ]}
+        >
+          <GlassBackdrop
+            tone="sheet"
+            radius={theme.sheetRadius}
+            corners={responsive.isWide ? 'all' : 'top'}
+          />
           <View style={styles.header}>
             <View style={styles.headerText}>
               <Text style={styles.title}>Изменить период</Text>
             </View>
             <Pressable
               onPress={onClose}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel="Закрыть"
               style={({ pressed }) => [styles.close, pressed && styles.pressed]}
@@ -410,9 +422,6 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.overlay,
     },
     sheet: {
-      maxHeight: '92%',
-      borderTopLeftRadius: theme.variant === 'glass' ? theme.sheetRadius : radius.xl,
-      borderTopRightRadius: theme.variant === 'glass' ? theme.sheetRadius : radius.xl,
       borderWidth: 1,
       borderColor:
         theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorderStrong,
