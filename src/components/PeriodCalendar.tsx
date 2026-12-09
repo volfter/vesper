@@ -3,12 +3,10 @@ import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
-import type { DateMark } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
 import { radius, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import { buildMonthWeeks, type CalendarDay } from '@/utils/calendar';
-import type { DateRange } from '@/utils/dateEngine';
+import { buildMonthWeeks, type CalendarDay, type DateMark } from '@/utils/calendar';
 import { formatDayMonth, pluralRu, WEEKDAYS_SHORT } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
@@ -16,21 +14,48 @@ interface PeriodCalendarProps {
   /** Month to render; the calendar sheet owns the navigation. */
   anchor: string;
   today: string;
-  range: DateRange;
   marks: ReadonlyMap<string, DateMark>;
-  /** Day picked as a list filter; `null` shows the whole period. */
+  /** Day opened in the sheet; drives the contrast ring of the grid. */
   selectedDate: string | null;
   onSelectDate: (iso: string) => void;
 }
 
 const CELL_WIDTH = `${100 / 7}%` as `${number}%`;
 
+/**
+ * Fixed row budget of the month grid: five- and six-week months reserve the
+ * same height, so flipping months never moves the sheet edge or the day block.
+ */
+const GRID_ROWS = 6;
+const EMPTY_WEEK = Array.from({ length: 7 }, () => null);
+
 /** Spacing of the monochrome dot grid behind the month. */
 const DOT_STEP = 12;
 const DOT_RADIUS = 1;
 
+/** Indicator tones of one day: overdue debt, upcoming charge, money in. */
+type MarkTone = 'overdue' | 'pending' | 'settled';
+
 function toMonth(iso: string): Dayjs {
   return dayjs(iso).startOf('month');
+}
+
+/**
+ * Up to three compact dots under a day: red for a debt, cyan for a charge
+ * still ahead, green for money in or for a fully settled day.
+ */
+function markTones(mark: DateMark): MarkTone[] {
+  const tones: MarkTone[] = [];
+  if (mark.overdue > 0) {
+    tones.push('overdue');
+  }
+  if (mark.paid + mark.overdue < mark.total) {
+    tones.push('pending');
+  }
+  if (mark.income > 0 || (mark.total > 0 && mark.paid === mark.total)) {
+    tones.push('settled');
+  }
+  return tones;
 }
 
 /** Screen-reader text with the day's charges and receipts (#1, #14). */
@@ -53,14 +78,14 @@ function dayAccessibilityLabel(iso: string, mark: DateMark | undefined): string 
 }
 
 /**
- * The month grid behind the calendar button. The sheet header names the month
- * and owns navigation; the grid only marks the days: paid days read green,
- * overdue red, the period bounds cyan and receipts emerald.
+ * Month overview behind the calendar button. The window belongs to
+ * `PeriodSheet`, so this grid only answers "what happens on which day": one
+ * quiet ring marks today, a contrast ring marks the opened day, and compact
+ * dots under the numbers carry every event — debt, upcoming charge, money in.
  */
 export function PeriodCalendar({
   anchor,
   today,
-  range,
   marks,
   selectedDate,
   onSelectDate,
@@ -69,7 +94,15 @@ export function PeriodCalendar({
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
 
-  const weeks = useMemo(() => buildMonthWeeks(toMonth(anchor)), [anchor]);
+  const weeks = useMemo(() => {
+    const built: (CalendarDay | null)[][] = buildMonthWeeks(toMonth(anchor)).map((week) => [
+      ...week,
+    ]);
+    while (built.length < GRID_ROWS) {
+      built.push([...EMPTY_WEEK]);
+    }
+    return built;
+  }, [anchor]);
 
   const handleDayPress = (iso: string) => {
     hapticSelection();
@@ -77,15 +110,11 @@ export function PeriodCalendar({
   };
 
   const renderDay = (cell: CalendarDay) => {
-    const isStart = cell.iso === range.start;
-    const isEnd = cell.iso === range.end;
-    const inRange = cell.iso >= range.start && cell.iso <= range.end;
     const isToday = cell.iso === today;
     const isSelected = cell.iso === selectedDate;
     const mark = marks.get(cell.iso);
-    const isFullyPaid = mark !== undefined && mark.total > 0 && mark.paid === mark.total;
-    const isOverdue = mark !== undefined && mark.overdue > 0;
     const isPast = cell.iso < today;
+    const tones = mark ? markTones(mark) : [];
 
     return (
       <Pressable
@@ -96,66 +125,38 @@ export function PeriodCalendar({
         accessibilityLabel={dayAccessibilityLabel(cell.iso, mark)}
         accessibilityState={{ selected: isSelected }}
       >
-        {inRange ? <View style={[styles.band, isMono ? styles.bandMono : null]} /> : null}
-
-        {isEnd ? (
-          <View
+        <View
+          style={[
+            styles.day,
+            isToday && styles.dayToday,
+            isSelected && styles.daySelected,
+            isPast && !mark && !isSelected ? styles.dayPast : null,
+          ]}
+        >
+          <Text
             style={[
-              styles.day,
-              styles.endCapsule,
-              isMono ? styles.endCapsuleMono : null,
-              isSelected && styles.selectedRing,
-              isMono && isSelected ? styles.selectedRingMono : null,
+              styles.dayText,
+              isToday && styles.dayTextToday,
+              isSelected && styles.dayTextSelected,
             ]}
           >
-            <Text style={styles.dayTextEnd}>{cell.day}</Text>
-          </View>
-        ) : (
-          <View
-            style={[
-              styles.day,
-              isStart && styles.dayStart,
-              isMono && isStart ? styles.dayRingMono : null,
-              isToday && !isStart && styles.dayToday,
-              isMono && isToday ? styles.dayRingMono : null,
-              isFullyPaid && styles.dayPaid,
-              isMono && isFullyPaid ? styles.dayPaidMono : null,
-              isSelected && styles.daySelected,
-              isMono && isSelected ? styles.daySelectedMono : null,
-              isPast && !mark && !isSelected && styles.dayPast,
-            ]}
-          >
-            <Text
-              style={[
-                styles.dayText,
-                inRange && styles.dayTextActive,
-                isToday && styles.dayTextToday,
-                isStart && styles.dayTextStart,
-                isFullyPaid && styles.dayTextPaid,
-                isMono && isFullyPaid ? styles.dayTextPaidMono : null,
-                isOverdue && styles.dayTextOverdue,
-                isSelected && styles.dayTextSelected,
-              ]}
-            >
-              {cell.day}
-            </Text>
-          </View>
-        )}
+            {cell.day}
+          </Text>
+        </View>
 
-        {mark ? (
-          <View style={styles.dots}>
-            {mark.total > 0 && !isFullyPaid ? (
+        {tones.length > 0 ? (
+          <View style={styles.dots} pointerEvents="none">
+            {tones.map((tone) => (
               <View
+                key={tone}
                 style={[
                   styles.dot,
-                  isOverdue ? styles.dotOverdue : styles.dotPending,
-                  isMono ? styles.dotMono : null,
+                  tone === 'overdue' ? styles.dotOverdue : null,
+                  tone === 'pending' ? styles.dotPending : null,
+                  tone === 'settled' ? styles.dotSettled : null,
                 ]}
               />
-            ) : null}
-            {mark.income > 0 ? (
-              <View style={[styles.dot, styles.dotIncome, isMono ? styles.dotMono : null]} />
-            ) : null}
+            ))}
           </View>
         ) : null}
       </Pressable>
@@ -247,22 +248,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    band: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      top: 6,
-      bottom: 6,
-      backgroundColor: theme.colors.glassBand,
-    },
-    bandMono: {
-      top: 7,
-      bottom: 7,
-      backgroundColor: 'transparent',
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: theme.colors.monoRowBorder,
-    },
     day: {
       minWidth: 34,
       minHeight: 34,
@@ -271,92 +256,32 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    dayStart: {
-      borderWidth: 1.5,
-      borderColor: theme.colors.accent,
-    },
+    /** Today stays a quiet accent ring while another day carries the list. */
     dayToday: {
       borderWidth: 1.5,
       borderColor: theme.colors.accent,
     },
-    /** Monochrome: bounds and today read as a crisp white/ink ring, no fill. */
-    dayRingMono: {
-      borderWidth: 1.5,
-      borderColor: theme.colors.monoRingArc,
-      backgroundColor: 'transparent',
-    },
-    dayPaid: {
-      backgroundColor: theme.colors.paidSoft,
-    },
-    dayPaidMono: {
-      backgroundColor: 'transparent',
-    },
+    /** Open day of the sheet: a contrasting ring the eye lands on first. */
     daySelected: {
-      borderWidth: 1.5,
-      borderColor: theme.colors.outline,
-      backgroundColor: theme.colors.glass,
-    },
-    daySelectedMono: {
-      borderWidth: 1.5,
-      borderColor: theme.colors.monoRingArc,
-      backgroundColor: 'transparent',
+      borderWidth: 2,
+      borderColor: theme.colors.textPrimary,
+      backgroundColor: theme.colors.glassStrong,
     },
     dayPast: {
       opacity: 0.5,
     },
-    endCapsule: {
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorderStrong,
-      backgroundColor: theme.colors.glassStrong,
-    },
-    endCapsuleMono: {
-      borderColor: theme.colors.monoPlateBorder,
-      backgroundColor: theme.colors.monoPlate,
-    },
-    selectedRing: {
-      borderWidth: 2,
-      borderColor: theme.colors.outline,
-    },
-    selectedRingMono: {
-      borderWidth: 1.5,
-      borderColor: theme.colors.monoRingArc,
-    },
     dayText: {
       fontSize: 14,
       fontWeight: '600',
-      color: theme.colors.textMuted,
-    },
-    dayTextActive: {
       color: theme.colors.textPrimary,
     },
     dayTextToday: {
       color: theme.colors.accent,
       fontWeight: '800',
     },
-    dayTextStart: {
-      color: theme.colors.accent,
-      fontWeight: '700',
-    },
-    dayTextPaid: {
-      color: theme.colors.paid,
-      fontWeight: '700',
-    },
-    dayTextPaidMono: {
-      color: theme.colors.textPrimary,
-    },
-    dayTextOverdue: {
-      color: theme.colors.danger,
-      fontWeight: '800',
-    },
     dayTextSelected: {
       color: theme.colors.textPrimary,
       fontWeight: '800',
-    },
-    dayTextEnd: {
-      fontSize: 14,
-      fontWeight: '800',
-      letterSpacing: -0.2,
-      color: theme.colors.textPrimary,
     },
     dots: {
       position: 'absolute',
@@ -370,21 +295,16 @@ const createStyles = (theme: Theme) =>
       height: 4,
       borderRadius: 2,
     },
-    /** Monochrome marker: one 5px white (ink) dot per payment day. */
-    dotMono: {
-      width: 5,
-      height: 5,
-      borderRadius: 999,
-      backgroundColor: theme.colors.monoDotAccent,
-    },
-    dotPending: {
-      backgroundColor: theme.colors.accent,
-    },
+    /** Debt: the overdue cue of the feed. */
     dotOverdue: {
       backgroundColor: theme.colors.danger,
     },
-    /** Money in: emerald, exactly like the receipt line of the stats card. */
-    dotIncome: {
+    /** Charge still ahead: the cyan accent of open money. */
+    dotPending: {
+      backgroundColor: theme.colors.skyBright,
+    },
+    /** Money in or a fully settled day: the emerald receipt cue. */
+    dotSettled: {
       backgroundColor: theme.colors.emerald,
     },
   });

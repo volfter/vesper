@@ -12,8 +12,9 @@ import { loadCategories, saveCategories } from '@/storage/categoriesStore';
 import { loadDemoFlag, loadPaidRegistry, saveDemoFlag, saveOccurrenceAmounts, savePaidRegistry, savePayments, savePeriod } from '@/storage/localStore';
 import { clearCloudLink, EMPTY_SYNC_META, loadCloudLink, loadSyncMeta, markOccurrenceDirty, markPaymentDirty, saveCloudLink, saveSyncMeta } from '@/storage/syncStore';
 import type { Payment } from '@/types';
+import { buildDateMarks } from '@/utils/calendar';
 import { CATEGORY_PRESETS } from '@/utils/categories';
-import { shiftISODate, todayISO } from '@/utils/dateEngine';
+import { schedulePayments, shiftISODate, todayISO } from '@/utils/dateEngine';
 import { toFormValues } from '@/utils/paymentValues';
 import { cancelReminders, rescheduleReminders } from '@/utils/reminders';
 
@@ -500,7 +501,10 @@ describe('real payment provider integration', () => {
     expect(latest.period!.rows.map((row) => row.payment.id)).toEqual([expense.id]);
     expect(latest.period!.visibleRows.map((row) => row.payment.id)).toEqual([expense.id]);
     expect(latest.period!.summary.byCurrency).toMatchObject([{ currency: 'EUR', remainingTotal: 200 }]);
-    expect(latest.period!.marks.get(today)).toMatchObject({ total: 1, income: 1 });
+    const dayRows = schedulePayments(latest.period!.payments, { start: today, end: today }).map(
+      latest.period!.withOverrides,
+    );
+    expect(buildDateMarks(dayRows, today).get(today)).toMatchObject({ total: 1, income: 1 });
     expect(latest.period!.nextIncome).toMatchObject({ payment: income, currency: 'USD', amount: 1200 });
 
     await act(async () => {

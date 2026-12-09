@@ -1,15 +1,30 @@
 import dayjs, { type Dayjs } from 'dayjs';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { DateMark } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, glassBackdropFilter, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import type { DateRange } from '@/utils/dateEngine';
-import { formatDayMonth, formatMonthTitle } from '@/utils/format';
+import type { Payment } from '@/types';
+import { buildDateMarks, monthRange } from '@/utils/calendar';
+import {
+  overdueDays,
+  schedulePayments,
+  toISODate,
+  type DateRange,
+  type ScheduledPayment,
+} from '@/utils/dateEngine';
+import { sortFeedRows } from '@/utils/feed';
+import {
+  MONTHS_PICKER,
+  formatDayMonthLong,
+  formatDaysShort,
+  formatMonthTitle,
+  formatMoney,
+  pluralRu,
+} from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
 import { GlassBackdrop } from './GlassSurface';
@@ -17,43 +32,221 @@ import { PeriodCalendar } from './PeriodCalendar';
 
 interface CalendarSheetProps {
   today: string;
+  /** Active period of the home screen; the day filter never leaves it. */
   range: DateRange;
-  marks: ReadonlyMap<string, DateMark>;
-  /** Day picked as the feed filter; `null` shows the whole period. */
+  /** Every record: the schedule is regenerated for the opened month. */
+  payments: readonly Payment[];
+  /** Applies stored paid flags and confirmed sums to a scheduled row. */
+  withOverrides: (row: ScheduledPayment) => ScheduledPayment;
+  /** Day already filtered in the feed; seeds the day the sheet opens on. */
   selectedDate: string | null;
-  onSelectDate: (iso: string) => void;
-  onClearSelection: () => void;
+  /** Row tap: the sheet closes and the record opens for editing. */
+  onEditRecord: (payment: Payment) => void;
+  /** Empty day: the create form opens on the inspected day. */
+  onAddForDate: (iso: string) => void;
+  /** «Показать в списке»: closes the sheet and filters the feed to the day. */
+  onFilterDate: (iso: string) => void;
   onClose: () => void;
 }
 
+interface DayRowProps {
+  row: ScheduledPayment;
+  today: string;
+  onOpen: (payment: Payment) => void;
+}
+
+/** One occurrence of the opened day as a compact tactile row. */
+function DayRow({ row, today, onOpen }: DayRowProps) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const isMono = theme.variant === 'mono';
+
+  const { payment, occurrence } = row;
+  const isIncome = payment.kind === 'income';
+  const isPaid = occurrence.isPaid;
+  const isOverdue = !isIncome && !isPaid && occurrence.dueDate < today;
+  const amount = occurrence.actualAmount ?? payment.amount;
+  const category = payment.category?.trim();
+  const meta = isIncome ? 'Поступление' : category ? category : 'Без категории';
+  const statusLabel = isIncome
+    ? isPaid
+      ? 'Получено'
+      : null
+    : isPaid
+      ? 'Оплачено'
+      : isOverdue
+        ? `Просрочено ${formatDaysShort(overdueDays(occurrence.dueDate, today))}`
+        : null;
+  // Mono palettes carry greys in these tokens, so no hue can leak in.
+  const indicator = isOverdue
+    ? isMono
+      ? theme.colors.monoRingArc
+      : theme.colors.overdueAccent
+    : isPaid || isIncome
+      ? isMono
+        ? theme.colors.monoRowDone
+        : theme.colors.emerald
+      : isMono
+        ? theme.colors.textPrimary
+        : theme.colors.skyBright;
+  const amountInk = isIncome || isPaid
+    ? theme.colors.paid
+    : isOverdue
+      ? theme.colors.overdueText
+      : theme.colors.textPrimary;
+  const statusInk = isOverdue ? theme.colors.overdueText : theme.colors.paid;
+
+  const open = () => {
+    hapticSelection();
+    onOpen(payment);
+  };
+
+  return (
+    <Pressable
+      onPress={open}
+      accessibilityRole="button"
+      accessibilityLabel={[
+        payment.title,
+        meta,
+        amount === null ? 'без суммы' : formatMoney(amount, payment.currency),
+        statusLabel,
+      ]
+        .filter((part): part is string => Boolean(part))
+        .join(', ')}
+      accessibilityHint={isIncome ? 'Открыть форму поступления' : 'Открыть форму платежа'}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
+      <View style={[styles.indicator, { backgroundColor: indicator }]} />
+      <View style={styles.rowText}>
+        <Text
+          style={[styles.rowTitle, isPaid ? styles.rowTitleDone : null]}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+        >
+          {payment.title}
+        </Text>
+        <Text style={styles.rowMeta} numberOfLines={1}>
+          {meta}
+        </Text>
+      </View>
+      <View style={styles.rowTrailing}>
+        <Text style={[styles.rowAmount, { color: amountInk }]} numberOfLines={1}>
+          {amount === null ? '—' : `${isIncome ? '+' : ''}${formatMoney(amount, payment.currency)}`}
+        </Text>
+        {statusLabel !== null ? (
+          <Text style={[styles.rowStatus, { color: statusInk }]} numberOfLines={1}>
+            {statusLabel}
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
 /**
- * The full month behind the calendar button of the period row: charge load,
- * receipt markers and a day filter for the feed. Tapping a day only moves the
- * filter — the sheet stays open, so several days can be inspected in a row;
- * "Готово" closes it and the feed header keeps the picked day as a chip.
+ * The month behind the calendar button of the period row: charge load, receipt
+ * markers and a live day organiser. Tapping a day moves the opened day only —
+ * the sheet stays open, so several days can be inspected in a row — and only
+ * «Показать в списке» narrows the feed.
  */
 export function CalendarSheet({
   today,
   range,
-  marks,
+  payments,
+  withOverrides,
   selectedDate,
-  onSelectDate,
-  onClearSelection,
+  onEditRecord,
+  onAddForDate,
+  onFilterDate,
   onClose,
 }: CalendarSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
 
+  const [day, setDay] = useState(() => selectedDate ?? today);
   const [visibleMonth, setVisibleMonth] = useState<Dayjs>(() =>
     dayjs(selectedDate ?? today).startOf('month'),
   );
-  const monthIso = useMemo(() => visibleMonth.format('YYYY-MM-DD'), [visibleMonth]);
+  const monthIso = useMemo(() => toISODate(visibleMonth), [visibleMonth]);
+  const todayMonth = useMemo(() => dayjs(today).startOf('month'), [today]);
 
+  /**
+   * The month owns its own schedule: occurrences are regenerated for the whole
+   * visible month from every record, so days outside the home period — past or
+   * future ones — stay inspectable.
+   */
+  const monthRows = useMemo(
+    () => schedulePayments(payments, monthRange(visibleMonth)).map(withOverrides),
+    [payments, visibleMonth, withOverrides],
+  );
+  const marks = useMemo(() => buildDateMarks(monthRows, today), [monthRows, today]);
+
+  const dayRows = useMemo(
+    () => sortFeedRows(monthRows.filter((row) => row.occurrence.dueDate === day)),
+    [monthRows, day],
+  );
+
+  /** Compact month/year wheel: the grid area swaps for it on a title tap. */
+  const [isPicking, setPicking] = useState(false);
+  const [pickerYear, setPickerYear] = useState(() => dayjs(selectedDate ?? today).year());
+
+  /** Moves the opened day into `month`, keeping its number when it fits. */
+  const moveDayToMonth = (month: Dayjs) => {
+    setDay(toISODate(month.date(Math.min(dayjs(day).date(), month.daysInMonth()))));
+  };
+
+  /** Keeps the opened day inside the month: 9 Dec → 9 Jan. */
   const changeMonth = (delta: number) => {
     hapticSelection();
-    setVisibleMonth((current) => current.add(delta, 'month'));
+    const next = visibleMonth.add(delta, 'month');
+    setVisibleMonth(next);
+    moveDayToMonth(next);
   };
+
+  const openPicker = () => {
+    hapticSelection();
+    setPickerYear(visibleMonth.year());
+    setPicking(true);
+  };
+
+  const shiftPickerYear = (delta: number) => {
+    hapticSelection();
+    setPickerYear((current) => current + delta);
+  };
+
+  /** Month tap of the wheel: straight back to the day grid of that month. */
+  const pickMonth = (index: number) => {
+    hapticSelection();
+    const next = visibleMonth.year(pickerYear).month(index).startOf('month');
+    setVisibleMonth(next);
+    moveDayToMonth(next);
+    setPicking(false);
+  };
+
+  /** Back to the current month with today's list opened. */
+  const goToday = () => {
+    hapticSelection();
+    setVisibleMonth(todayMonth);
+    setDay(today);
+    setPicking(false);
+  };
+
+  /** The «Сегодня» pill has nothing to do once today already owns the sheet. */
+  const isOnToday =
+    !isPicking &&
+    day === today &&
+    visibleMonth.format('YYYY-MM') === todayMonth.format('YYYY-MM');
+
+  const selectDay = (iso: string) => setDay(iso);
+
+  /** The feed can only narrow to a day it actually shows. */
+  const canFilterDay = day >= range.start && day <= range.end;
+
+  const countLabel =
+    dayRows.length === 0
+      ? 'Нет записей'
+      : `${dayRows.length} ${pluralRu(dayRows.length, ['запись', 'записи', 'записей'])}`;
 
   return (
     <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
@@ -68,98 +261,217 @@ export function CalendarSheet({
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
           <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
           <View style={styles.header}>
-            <View style={styles.headerText}>
-              <Text style={styles.overline}>КАЛЕНДАРЬ</Text>
-              <Text style={styles.title}>Дни периода</Text>
+            <Text style={styles.title}>Календарь</Text>
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={goToday}
+                disabled={isOnToday}
+                accessibilityRole="button"
+                accessibilityLabel="Сегодня"
+                accessibilityHint="Открыть текущий месяц и сегодняшний день"
+                accessibilityState={{ disabled: isOnToday }}
+                style={({ pressed }) => [
+                  styles.todayButton,
+                  isOnToday && styles.todayButtonIdle,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.todayButtonText}>Сегодня</Text>
+              </Pressable>
+              <Pressable
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Закрыть"
+                style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+              >
+                <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
+              </Pressable>
             </View>
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Закрыть"
-              style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-            >
-              <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
           </View>
 
           <View style={styles.monthRow}>
-            <Pressable
-              onPress={() => changeMonth(-1)}
-              accessibilityRole="button"
-              accessibilityLabel="Предыдущий месяц"
-              style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-            >
-              <ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                hapticSelection();
-                setVisibleMonth(dayjs(today).startOf('month'));
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Перейти к текущему месяцу"
-              style={styles.monthPress}
-            >
-              <Text style={styles.monthTitle}>{formatMonthTitle(monthIso)}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => changeMonth(1)}
-              accessibilityRole="button"
-              accessibilityLabel="Следующий месяц"
-              style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-            >
-              <ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
-          </View>
-
-          <PeriodCalendar
-            anchor={monthIso}
-            today={today}
-            range={range}
-            marks={marks}
-            selectedDate={selectedDate}
-            onSelectDate={onSelectDate}
-          />
-
-          <View style={styles.legend}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, styles.legendCharge]} />
-              <Text style={styles.legendText}>К оплате</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, styles.legendIncome]} />
-              <Text style={styles.legendText}>Поступление</Text>
-            </View>
-            <Text style={styles.hint} numberOfLines={1}>
-              {selectedDate ? formatDayMonth(selectedDate) : 'Выберите день'}
-            </Text>
-          </View>
-
-          <View style={styles.footer}>
-            {selectedDate ? (
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  onClearSelection();
-                  onClose();
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Показать весь период"
-                style={({ pressed }) => [styles.ghost, pressed && styles.pressed]}
-              >
-                <Text style={styles.ghostText}>Весь период</Text>
-              </Pressable>
+            {isPicking ? (
+              <>
+                <Pressable
+                  onPress={() => shiftPickerYear(-1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Предыдущий год"
+                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
+                >
+                  <ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
+                </Pressable>
+                <Text style={styles.yearTitle}>{pickerYear}</Text>
+                <Pressable
+                  onPress={() => shiftPickerYear(1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Следующий год"
+                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
+                >
+                  <ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
+                </Pressable>
+              </>
             ) : (
-              <View style={styles.ghostSpacer} />
+              <>
+                <Pressable
+                  onPress={() => changeMonth(-1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Предыдущий месяц"
+                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
+                >
+                  <ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
+                </Pressable>
+                <Pressable
+                  onPress={openPicker}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${formatMonthTitle(monthIso)}, выбрать месяц и год`}
+                  accessibilityHint="Открыть выбор месяца и года"
+                  style={({ pressed }) => [styles.monthPress, pressed && styles.pressed]}
+                >
+                  <Text style={styles.monthTitle}>{formatMonthTitle(monthIso)}</Text>
+                  <ChevronDown
+                    size={16}
+                    color={theme.colors.textSecondary}
+                    strokeWidth={2.4}
+                  />
+                </Pressable>
+                <Pressable
+                  onPress={() => changeMonth(1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Следующий месяц"
+                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
+                >
+                  <ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
+                </Pressable>
+              </>
             )}
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Готово, закрыть календарь"
-              style={({ pressed }) => [styles.done, pressed && styles.pressed]}
-            >
-              <Text style={styles.doneText}>Готово</Text>
-            </Pressable>
+          </View>
+
+          {isPicking ? (
+            <View style={styles.picker}>
+              {[0, 1, 2, 3].map((row) => (
+                <View key={`month-row-${row}`} style={styles.pickerRow}>
+                  {MONTHS_PICKER.slice(row * 3, row * 3 + 3).map((label, column) => {
+                    const index = row * 3 + column;
+                    const isSelected =
+                      pickerYear === visibleMonth.year() && index === visibleMonth.month();
+                    const isCurrent =
+                      pickerYear === todayMonth.year() && index === todayMonth.month();
+                    return (
+                      <Pressable
+                        key={label}
+                        onPress={() => pickMonth(index)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${label}, ${pickerYear}`}
+                        accessibilityState={{ selected: isSelected }}
+                        style={({ pressed }) => [
+                          styles.pickerCell,
+                          isCurrent && styles.pickerCellCurrent,
+                          isSelected && styles.pickerCellSelected,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.pickerCellText,
+                            isCurrent && styles.pickerCellTextCurrent,
+                            isSelected && styles.pickerCellTextSelected,
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+          ) : (
+            <>
+              <PeriodCalendar
+                anchor={monthIso}
+                today={today}
+                marks={marks}
+                selectedDate={day}
+                onSelectDate={selectDay}
+              />
+
+              <View style={styles.legend}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, styles.legendOverdue]} />
+                  <Text style={styles.legendText}>Просрочено</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, styles.legendCharge]} />
+                  <Text style={styles.legendText}>К оплате</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, styles.legendIncome]} />
+                  <Text style={styles.legendText}>Поступление</Text>
+                </View>
+              </View>
+            </>
+          )}
+
+          <View style={styles.divider} />
+
+          <View style={styles.selectedDaySection}>
+            <View style={styles.dayHeader}>
+              <Text style={styles.dayTitle} numberOfLines={1}>
+                {formatDayMonthLong(day)} · <Text style={styles.dayCount}>{countLabel}</Text>
+              </Text>
+              {dayRows.length > 0 && canFilterDay ? (
+                <Pressable
+                  onPress={() => {
+                    hapticSelection();
+                    onFilterDate(day);
+                  }}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Показать ${formatDayMonthLong(day)} в списке`}
+                  style={({ pressed }) => [styles.filterLink, pressed && styles.pressed]}
+                >
+                  <Text style={styles.filterLinkText}>Показать в списке</Text>
+                  <ChevronRight size={13} color={theme.colors.accent} strokeWidth={2.4} />
+                </Pressable>
+              ) : null}
+            </View>
+
+            {dayRows.length === 0 ? (
+              <View style={styles.dayEmpty}>
+                <Text style={styles.dayEmptyText}>
+                  На этот день платежей и поступлений нет
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    hapticSelection();
+                    onAddForDate(day);
+                  }}
+                  hitSlop={{ top: 3, bottom: 3 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Добавить запись на ${formatDayMonthLong(day)}`}
+                  style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+                >
+                  <Plus size={14} color={theme.colors.accent} strokeWidth={2.8} />
+                  <Text style={styles.addButtonText}>Добавить на этот день</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <ScrollView
+                style={styles.dayScroll}
+                contentContainerStyle={styles.dayList}
+                showsVerticalScrollIndicator={false}
+                nestedScrollEnabled
+              >
+                {dayRows.map((row) => (
+                  <DayRow
+                    key={row.occurrence.id}
+                    row={row}
+                    today={today}
+                    onOpen={onEditRecord}
+                  />
+                ))}
+              </ScrollView>
+            )}
           </View>
         </View>
       </View>
@@ -177,6 +489,7 @@ const createStyles = (theme: Theme) =>
     sheet: {
       width: '100%',
       maxWidth: 480,
+      maxHeight: '92%',
       alignSelf: 'center',
       gap: spacing.sm,
       paddingTop: spacing.md,
@@ -201,19 +514,36 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.sm,
     },
-    headerText: {
-      flex: 1,
-      gap: 2,
-    },
-    overline: {
-      ...typography.overline,
-      fontSize: 10,
-      letterSpacing: 1.2,
-      color: theme.colors.textMuted,
-    },
     title: {
-      ...typography.headline,
-      fontSize: 19,
+      flex: 1,
+      fontSize: 18,
+      fontWeight: '600',
+      letterSpacing: -0.2,
+      color: theme.colors.textPrimary,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    /** Compact «Сегодня» pill left of the close button. */
+    todayButton: {
+      height: 36,
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    /** Already on today: the pill stays as a quiet anchor, not a second action. */
+    todayButtonIdle: {
+      opacity: 0.45,
+    },
+    todayButtonText: {
+      fontSize: 13,
+      fontWeight: '600',
       color: theme.colors.textPrimary,
     },
     close: {
@@ -226,10 +556,12 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.controlEdge,
       backgroundColor: theme.colors.controlFill,
     },
+    /** Month navigation centred as one group, far from the close button. */
     monthRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.xs,
+      justifyContent: 'center',
+      gap: spacing.md,
     },
     navButton: {
       width: MIN_TOUCH,
@@ -241,24 +573,79 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.controlEdge,
       backgroundColor: theme.colors.controlFill,
     },
+    /**
+     * Fixed seat of the month title: the arrows keep the same x on every
+     * month name, whether it is «май 2027» or «сентябрь 2027».
+     */
     monthPress: {
-      flex: 1,
-      minHeight: MIN_TOUCH,
+      width: 170,
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
+      gap: spacing.xxs,
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: spacing.xs,
+      borderRadius: radius.pill,
     },
     monthTitle: {
       ...typography.headline,
       fontSize: 16,
       color: theme.colors.textPrimary,
     },
+    /** Year of the compact picker; the same 170px seat as the month title. */
+    yearTitle: {
+      ...typography.headline,
+      fontSize: 16,
+      width: 170,
+      textAlign: 'center',
+      color: theme.colors.textPrimary,
+    },
+    /** 3×4 month wheel that takes the grid area over. */
+    picker: {
+      gap: spacing.xs,
+      paddingTop: spacing.xxs,
+    },
+    pickerRow: {
+      flexDirection: 'row',
+      gap: spacing.xs,
+    },
+    pickerCell: {
+      flex: 1,
+      minHeight: MIN_TOUCH,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: theme.controlRadius,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    /** Current month of the device: a quiet accent ring, not a fill. */
+    pickerCellCurrent: {
+      borderColor: theme.colors.accent,
+    },
+    /** Month open in the sheet: the strong seat of the wheel. */
+    pickerCellSelected: {
+      borderColor: theme.colors.accentBorder,
+      backgroundColor: theme.colors.accentSoft,
+    },
+    pickerCellText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    pickerCellTextCurrent: {
+      color: theme.colors.accent,
+    },
+    pickerCellTextSelected: {
+      color: theme.colors.accent,
+      fontWeight: '700',
+    },
     legend: {
       flexDirection: 'row',
       alignItems: 'center',
+      flexWrap: 'wrap',
       gap: spacing.sm,
-      paddingTop: spacing.xs,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.divider,
+      paddingTop: spacing.xxs,
     },
     legendItem: {
       flexDirection: 'row',
@@ -270,65 +657,154 @@ const createStyles = (theme: Theme) =>
       height: 5,
       borderRadius: 2.5,
     },
+    legendOverdue: {
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoRingArc : theme.colors.danger,
+    },
     legendCharge: {
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoDotAccent : theme.colors.accent,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoDotAccent : theme.colors.skyBright,
     },
     legendIncome: {
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoRingTrack : theme.colors.emerald,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoRingTrack : theme.colors.emerald,
     },
     legendText: {
       ...typography.caption,
       fontSize: 11,
       color: theme.colors.textSecondary,
     },
-    hint: {
-      ...typography.caption,
-      flex: 1,
-      textAlign: 'right',
-      fontSize: 11,
-      color: theme.colors.textMuted,
+    /** Hairline that separates the month from the opened day. */
+    divider: {
+      height: 1,
+      backgroundColor: theme.colors.border,
     },
-    footer: {
+    /**
+     * Fixed footprint of the opened day: a record list, an empty day or a
+     * short single-row day all take the same 156px, so the sheet edge never
+     * moves when the day changes.
+     */
+    selectedDaySection: {
+      height: 156,
+      gap: spacing.xs,
+    },
+    dayHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
-      paddingTop: spacing.xs,
+      gap: spacing.xs,
+      minHeight: 28,
     },
-    ghost: {
-      minHeight: MIN_TOUCH,
-      justifyContent: 'center',
-      paddingHorizontal: spacing.md,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
-    },
-    ghostSpacer: {
+    dayTitle: {
       flex: 1,
+      fontSize: 14,
+      fontWeight: '700',
+      letterSpacing: -0.1,
+      color: theme.colors.textPrimary,
     },
-    ghostText: {
-      ...typography.label,
-      fontSize: 13,
+    dayCount: {
+      fontWeight: '500',
       color: theme.colors.textSecondary,
     },
-    done: {
+    filterLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      minHeight: 28,
+      paddingLeft: spacing.xs,
+    },
+    filterLinkText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.accent,
+    },
+    /** The list owns whatever is left of the fixed section and scrolls. */
+    dayScroll: {
       flex: 1,
-      minHeight: MIN_TOUCH,
+    },
+    dayList: {
+      gap: 6,
+      paddingBottom: 2,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      /** Air between the status bar and the text block, same as inside PaymentRow. */
+      gap: spacing.sm,
+      minHeight: 48,
+      paddingLeft: spacing.sm,
+      paddingRight: 14,
+      paddingVertical: 6,
+      borderRadius: theme.controlRadius,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    rowPressed: {
+      opacity: 0.7,
+    },
+    indicator: {
+      width: 3,
+      height: 22,
+      borderRadius: 2,
+    },
+    rowText: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    rowTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      letterSpacing: -0.1,
+      color: theme.colors.textPrimary,
+    },
+    rowTitleDone: {
+      color: theme.colors.textSecondary,
+    },
+    rowMeta: {
+      fontSize: 11,
+      fontWeight: '500',
+      color: theme.colors.textMuted,
+    },
+    rowTrailing: {
+      alignItems: 'flex-end',
+      gap: 1,
+    },
+    rowAmount: {
+      fontSize: 14,
+      fontWeight: '700',
+      letterSpacing: -0.2,
+    },
+    rowStatus: {
+      fontSize: 10.5,
+      fontWeight: '600',
+      letterSpacing: 0.1,
+    },
+    /** Empty day: hint and button sit centred in the same 156px section. */
+    dayEmpty: {
+      flex: 1,
+      justifyContent: 'center',
+      gap: spacing.sm,
+    },
+    dayEmptyText: {
+      ...typography.caption,
+      fontSize: 12,
+      color: theme.colors.textMuted,
+    },
+    addButton: {
+      width: '100%',
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
+      gap: 6,
+      height: 38,
+      paddingHorizontal: 14,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentSoft,
+      borderColor: theme.colors.accentBorder,
+      backgroundColor: theme.colors.accentSoft,
     },
-    doneText: {
-      ...typography.label,
-      fontSize: 14,
-      fontWeight: '800',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.accent,
+    addButtonText: {
+      fontSize: 12.5,
+      fontWeight: '700',
+      color: theme.colors.accent,
     },
     pressed: {
       opacity: 0.7,

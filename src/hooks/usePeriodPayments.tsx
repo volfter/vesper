@@ -69,16 +69,6 @@ import {
 /** Default window: 14 days from today, both bounds counted (#11). */
 export const DEFAULT_PERIOD_DAYS = 14;
 
-export interface DateMark {
-  /** Charges due that day; receipts are counted apart. */
-  total: number;
-  paid: number;
-  /** Unpaid occurrences due before today (#14). */
-  overdue: number;
-  /** Receipts landing that day — money in, never a debt. */
-  income: number;
-}
-
 /** Scheduled receipt with its resolved amount, shown by the stats card. */
 export interface NextIncome {
   payment: Payment;
@@ -127,8 +117,6 @@ export interface PeriodState {
   /** Money in over the period, kept out of the expense summary. */
   periodIncome: PeriodIncome;
   summary: OccurrenceSummary;
-  /** Per-day payment marks for the calendar. */
-  marks: ReadonlyMap<string, DateMark>;
   /** Inclusive day count of the period (#11). */
   remainingDays: number;
   isHydrated: boolean;
@@ -142,6 +130,8 @@ export interface PeriodState {
   setPeriod: (start: string, end: string) => void;
   resetToToday: () => void;
   togglePaid: (occurrenceId: string) => void;
+  /** Applies stored paid flags and confirmed sums to a scheduled row. */
+  withOverrides: (row: ScheduledPayment) => ScheduledPayment;
   /** Direct override write, used by undo (#19). */
   setPaidOverride: (occurrenceId: string, override: PaidOverride | null) => void;
   /** Confirmed sum of one occurrence, edited outside the payment form (#10). */
@@ -796,7 +786,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   );
 
   /** Applies the local paid/amount overrides to a scheduled row. */
-  const decorate = useCallback(
+  const withOverrides = useCallback(
     ({ payment, occurrence }: ScheduledPayment): ScheduledPayment => {
       const paidOverride = data.paid[occurrence.id];
       const confirmedAmount = data.amounts[occurrence.id];
@@ -818,8 +808,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
 
   /** Every occurrence of the window, receipts included: the calendar shows both. */
   const periodRows = useMemo(
-    () => schedulePayments(data.payments, data.range).map(decorate),
-    [data.payments, data.range, decorate],
+    () => schedulePayments(data.payments, data.range).map(withOverrides),
+    [data.payments, data.range, withOverrides],
   );
 
   /**
@@ -838,8 +828,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
    * debt can no longer drop out of sight when "today" advances.
    */
   const overdueRows = useMemo(
-    () => scheduleOverdue(expensePayments, data.range, today, isPaidOccurrence).map(decorate),
-    [expensePayments, data.range, today, isPaidOccurrence, decorate],
+    () => scheduleOverdue(expensePayments, data.range, today, isPaidOccurrence).map(withOverrides),
+    [expensePayments, data.range, today, isPaidOccurrence, withOverrides],
   );
 
   /** The feed is charges only: receipts live in the stats card and the calendar. */
@@ -857,27 +847,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
 
   const summary = useMemo(() => summarizeOccurrences(rows, today), [rows, today]);
 
-  const marks = useMemo(() => {
-    const result = new Map<string, DateMark>();
-    for (const { payment, occurrence } of [...overdueRows, ...periodRows]) {
-      const current =
-        result.get(occurrence.dueDate) ?? { total: 0, paid: 0, overdue: 0, income: 0 };
-      if (payment.kind === 'income') {
-        // Receipts get their own marker and never turn a day red.
-        result.set(occurrence.dueDate, { ...current, income: current.income + 1 });
-        continue;
-      }
-      const isOverdue = !occurrence.isPaid && occurrence.dueDate < today;
-      result.set(occurrence.dueDate, {
-        total: current.total + 1,
-        paid: current.paid + (occurrence.isPaid ? 1 : 0),
-        overdue: current.overdue + (isOverdue ? 1 : 0),
-        income: current.income,
-      });
-    }
-    return result;
-  }, [overdueRows, periodRows, today]);
-
   /**
    * Nearest receipt still ahead of the user, starting today. It is resolved
    * apart from `rows` on purpose: the stats card must never mix money in with
@@ -887,7 +856,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     const neighbors = scheduleIncomeAroundToday(data.payments, today);
     const resolveIncome = (row: ScheduledPayment | null): NextIncome | null => {
       if (!row) return null;
-      const { payment, occurrence } = decorate(row);
+      const { payment, occurrence } = withOverrides(row);
       return {
         payment,
         currency: normalizeCurrency(payment.currency),
@@ -899,7 +868,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       nextIncome: resolveIncome(neighbors.nextIncome),
       lastIncome: resolveIncome(neighbors.lastIncome),
     };
-  }, [data.payments, today, decorate]);
+  }, [data.payments, today, withOverrides]);
 
   /**
    * Receipts of the selected window. They stay apart from `summary`, so money
@@ -932,7 +901,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       lastIncome,
       periodIncome,
       summary,
-      marks,
       remainingDays: inclusiveDays(data.range.start, data.range.end),
       isHydrated,
       awaitingChoice: data.awaitingChoice,
@@ -943,6 +911,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       setPeriod,
       resetToToday,
       togglePaid,
+      withOverrides,
       setPaidOverride,
       setOccurrenceAmount,
       savePayment,
@@ -969,7 +938,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       lastIncome,
       periodIncome,
       summary,
-      marks,
       isHydrated,
       hints,
       selectDate,
@@ -977,6 +945,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       setPeriod,
       resetToToday,
       togglePaid,
+      withOverrides,
       setPaidOverride,
       setOccurrenceAmount,
       savePayment,

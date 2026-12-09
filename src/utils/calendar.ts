@@ -1,6 +1,6 @@
 import type { Dayjs } from 'dayjs';
 
-import { toISODate } from './dateEngine';
+import { toISODate, type DateRange, type ScheduledPayment } from './dateEngine';
 
 export interface CalendarDay {
   /** ISO date (YYYY-MM-DD). */
@@ -38,4 +38,48 @@ export function buildMonthWeeks(month: Dayjs): CalendarWeek[] {
     weeks.push(cells.slice(index, index + 7));
   }
   return weeks;
+}
+
+/** Per-day event marks behind the dots of one month grid. */
+export interface DateMark {
+  /** Charges due that day; receipts are counted apart. */
+  total: number;
+  paid: number;
+  /** Unpaid occurrences due before today (#14). */
+  overdue: number;
+  /** Receipts landing that day — money in, never a debt. */
+  income: number;
+}
+
+/** Inclusive boundaries of the month that owns `month`. */
+export function monthRange(month: Dayjs): DateRange {
+  return {
+    start: toISODate(month.startOf('month')),
+    end: toISODate(month.endOf('month')),
+  };
+}
+
+/** Folds scheduled rows into one mark per calendar day. */
+export function buildDateMarks(
+  rows: readonly ScheduledPayment[],
+  today: string,
+): ReadonlyMap<string, DateMark> {
+  const result = new Map<string, DateMark>();
+  for (const { payment, occurrence } of rows) {
+    const current =
+      result.get(occurrence.dueDate) ?? { total: 0, paid: 0, overdue: 0, income: 0 };
+    if (payment.kind === 'income') {
+      // Receipts get their own marker and never turn a day red.
+      result.set(occurrence.dueDate, { ...current, income: current.income + 1 });
+      continue;
+    }
+    const isOverdue = !occurrence.isPaid && occurrence.dueDate < today;
+    result.set(occurrence.dueDate, {
+      total: current.total + 1,
+      paid: current.paid + (occurrence.isPaid ? 1 : 0),
+      overdue: current.overdue + (isOverdue ? 1 : 0),
+      income: current.income,
+    });
+  }
+  return result;
 }

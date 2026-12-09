@@ -78,6 +78,22 @@ const MONTHS_FULL = [
 /** Monday-first weekday labels. */
 export const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const;
 
+/** Capitalised short months of the compact month picker. */
+export const MONTHS_PICKER = [
+  'Янв',
+  'Фев',
+  'Мар',
+  'Апр',
+  'Май',
+  'Июн',
+  'Июл',
+  'Авг',
+  'Сен',
+  'Окт',
+  'Ноя',
+  'Дек',
+] as const;
+
 /** "14 500" — grouped digits without a currency sign. */
 export function formatNumber(value: number): string {
   const rounded = Math.round(value);
@@ -137,10 +153,32 @@ export function formatDayMonth(iso: string): string {
   return `${date.date()}\u00A0${MONTHS_SHORT[date.month()] ?? ''}`;
 }
 
+/** Genitive months of a spoken day: "14 декабря". */
+const MONTHS_GENITIVE = [
+  'января',
+  'февраля',
+  'марта',
+  'апреля',
+  'мая',
+  'июня',
+  'июля',
+  'августа',
+  'сентября',
+  'октября',
+  'ноября',
+  'декабря',
+] as const;
+
 /** "декабрь 2026" */
 export function formatMonthTitle(iso: string): string {
   const date = dayjs(iso);
   return `${MONTHS_FULL[date.month()] ?? ''} ${date.year()}`;
+}
+
+/** "14 декабря" — the spoken day of the calendar block header. */
+export function formatDayMonthLong(iso: string): string {
+  const date = dayjs(iso);
+  return `${date.date()}\u00A0${MONTHS_GENITIVE[date.month()] ?? ''}`;
 }
 
 /** Russian pluralisation: plural(3, ['день', 'дня', 'дней']) → "дня". */

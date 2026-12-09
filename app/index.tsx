@@ -57,6 +57,8 @@ interface EditorTarget {
   kind: PaymentKind;
   /** Schedule the create form starts on; the add menu decides it. */
   repeat: RepeatMode;
+  /** Day the create form opens on; `undefined` keeps the feed filter or today. */
+  date?: string;
 }
 
 interface AmountTarget {
@@ -79,8 +81,9 @@ export default function HomeScreen() {
     range,
     selectedDate,
     summary,
-    marks,
+    payments,
     rows,
+    withOverrides,
     visibleRows,
     nextIncome,
     lastIncome,
@@ -273,6 +276,26 @@ export default function HomeScreen() {
   const startCreating = (choice: AddEntryChoice) =>
     setEditor({ payment: null, ...choice });
 
+  /** Calendar row tap: the sheet folds and the record opens for editing. */
+  const editFromCalendar = (payment: Payment) => {
+    setCalendarOpen(false);
+    openEditor(payment);
+  };
+
+  /** Empty day of the calendar: a fresh charge dated on that day. */
+  const createOnDay = (iso: string) => {
+    setCalendarOpen(false);
+    setEditor({ payment: null, kind: 'expense', repeat: 'once', date: iso });
+  };
+
+  /** «Показать в списке»: the feed narrows to the day, the sheet folds. */
+  const filterByDay = (iso: string) => {
+    if (selectedDate !== iso) {
+      selectDate(iso);
+    }
+    setCalendarOpen(false);
+  };
+
   /** The empty receipt line of the stats card opens a fresh receipt. */
   const startCreatingIncome = () =>
     setEditor({ payment: null, kind: 'income', repeat: 'once' });
@@ -390,10 +413,12 @@ export default function HomeScreen() {
         <CalendarSheet
           today={today}
           range={range}
-          marks={marks}
+          payments={payments}
+          withOverrides={withOverrides}
           selectedDate={selectedDate}
-          onSelectDate={selectDate}
-          onClearSelection={clearSelectedDate}
+          onEditRecord={editFromCalendar}
+          onAddForDate={createOnDay}
+          onFilterDate={filterByDay}
           onClose={() => setCalendarOpen(false)}
         />
       ) : null}
@@ -402,7 +427,7 @@ export default function HomeScreen() {
         <IncomeFormSheet
           initialIncome={editor.payment}
           initialRepeat={editor.repeat}
-          defaultDate={selectedDate ?? today}
+          defaultDate={editor.date ?? selectedDate ?? today}
           onClose={() => setEditor(null)}
           onSubmit={submitEditor}
           onDelete={editor.payment ? handleDeleteEditor : null}
@@ -417,7 +442,7 @@ export default function HomeScreen() {
           onAddCategory={addCategory}
           onRenameCategory={renameCategory}
           onRemoveCategory={removeCategory}
-          defaultDate={selectedDate ?? today}
+          defaultDate={editor.date ?? selectedDate ?? today}
           onClose={() => setEditor(null)}
           onSubmit={submitEditor}
           onDelete={editor.payment ? handleDeleteEditor : null}
