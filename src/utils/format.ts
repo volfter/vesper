@@ -1,6 +1,47 @@
 import dayjs from 'dayjs';
 
-import type { Payment } from '@/types';
+import type { Currency, Payment } from '@/types';
+
+export const DEFAULT_CURRENCY: Currency = 'RUB';
+export const CURRENCY_PRESETS = [
+  { value: 'RUB', symbol: '₽', label: 'RUB ₽' },
+  { value: 'USD', symbol: '$', label: 'USD $' },
+  { value: 'EUR', symbol: '€', label: 'EUR €' },
+  { value: 'KZT', symbol: '₸', label: 'KZT ₸' },
+] as const;
+
+export function normalizeCurrency(value: unknown): Currency {
+  return CURRENCY_PRESETS.find((preset) => preset.value === value)?.value ?? DEFAULT_CURRENCY;
+}
+
+export function currencySymbol(currency: Currency = DEFAULT_CURRENCY): string {
+  return CURRENCY_PRESETS.find((preset) => preset.value === normalizeCurrency(currency))!.symbol;
+}
+
+/** Totals retain their units; no exchange rate or implicit conversion is applied. */
+export function formatCurrencyTotals(
+  totals: Partial<Record<Currency, number>>,
+  separator = ' · ',
+): string {
+  const labels = CURRENCY_PRESETS.flatMap(({ value }) =>
+    totals[value] === undefined ? [] : [formatMoney(totals[value], value)],
+  );
+  return labels.length > 0 ? labels.join(separator) : formatMoney(0);
+}
+
+/**
+ * "+488 ₽" for money in, one label per currency; "0 ₽" while nothing priced
+ * landed inside the period.
+ */
+export function formatIncomeTotals(
+  totals: Partial<Record<Currency, number>>,
+  separator = ' · ',
+): string {
+  const labels = CURRENCY_PRESETS.flatMap(({ value }) =>
+    totals[value] === undefined ? [] : [`+${formatMoney(totals[value], value)}`],
+  );
+  return labels.length > 0 ? labels.join(separator) : formatMoney(0);
+}
 
 const THIN_SPACE = '\u00A0';
 
@@ -48,13 +89,13 @@ export function formatNumber(value: number): string {
 }
 
 /** "14 500 ₽" */
-export function formatMoney(value: number): string {
-  return `${formatNumber(value)}\u00A0₽`;
+export function formatMoney(value: number, currency: Currency = DEFAULT_CURRENCY): string {
+  return `${formatNumber(value)}\u00A0${currencySymbol(currency)}`;
 }
 
 /** "2 300 ₽ — 2 700 ₽" */
-export function formatMoneyRange(min: number, max: number): string {
-  return `${formatMoney(min)} — ${formatMoney(max)}`;
+export function formatMoneyRange(min: number, max: number, currency: Currency = DEFAULT_CURRENCY): string {
+  return `${formatMoney(min, currency)} — ${formatMoney(max, currency)}`;
 }
 
 /** "± 500" */
@@ -68,7 +109,7 @@ export function formatVariance(variance: number): string {
  */
 export function formatAmountLabel(
   amount: number | null,
-  options: { variance?: number | null; isApproximate?: boolean } = {},
+  options: { variance?: number | null; isApproximate?: boolean; currency?: Currency } = {},
 ): string {
   if (amount === null) {
     return 'без суммы';
@@ -77,12 +118,13 @@ export function formatAmountLabel(
   const varianceValue = options.variance ?? null;
   const variance =
     varianceValue !== null && varianceValue !== 0 ? `\u00A0${formatVariance(varianceValue)}` : '';
-  return `${approx}${formatMoney(amount)}${variance}`;
+  return `${approx}${formatMoney(amount, options.currency)}${variance}`;
 }
 
 /** Money label for a whole payment definition; income is marked with "+". */
 export function formatPaymentAmount(payment: Payment): string {
   const label = formatAmountLabel(payment.amount, {
+    currency: payment.currency,
     variance: payment.variance,
     isApproximate: payment.isApproximate,
   });

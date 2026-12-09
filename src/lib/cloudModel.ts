@@ -1,6 +1,7 @@
 import type { AmountRegistry, PaidOverride, PaidRegistry } from '@/storage/localStore';
 import type { OccurrenceVersions } from '@/storage/syncStore';
-import type { CompatiblePayment, IntervalUnit, Payment, PaymentKind, ScheduleType } from '@/types';
+import type { CompatiblePayment, Currency, IntervalUnit, Payment, PaymentKind, ScheduleType } from '@/types';
+import { normalizeCurrency } from '@/utils/format';
 import { paymentDefaults } from '@/utils/paymentValues';
 import { isUUID, uuidFromString } from '@/utils/uuid';
 
@@ -13,6 +14,7 @@ export interface PaymentRow {
   title: string;
   category: string | null;
   amount: number | null;
+  currency: Currency;
   variance: number | null;
   is_approximate: boolean;
   schedule_type: ScheduleType;
@@ -103,6 +105,7 @@ export function buildPaymentRow(
     title: payment.title,
     category: payment.category ?? null,
     amount: payment.amount,
+    currency: defaults.currency,
     variance: payment.variance,
     is_approximate: payment.isApproximate,
     schedule_type: payment.scheduleType,
@@ -144,6 +147,7 @@ export function rowToPayment(row: PaymentRow): CompatiblePayment | null {
     title: row.title,
     category: typeof row.category === 'string' && row.category !== '' ? row.category : undefined,
     amount: toNumber(row.amount),
+    currency: row.currency === undefined ? undefined : normalizeCurrency(row.currency),
     variance: toNumber(row.variance),
     isApproximate: row.is_approximate === true,
     scheduleType,

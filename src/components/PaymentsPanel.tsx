@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, ChevronUp, Info, Plus, X } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
@@ -7,9 +7,10 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentOccurrence } from '@/types';
-import type { ScheduledPayment } from '@/utils/dateEngine';
+import type { OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
+import { describePeriodSummary } from '@/utils/periodSummary';
 import { sortFeedRows } from '@/utils/feed';
-import { formatDayMonth, formatMoney } from '@/utils/format';
+import { formatDayMonth } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
 import { PaymentRow } from './PaymentRow';
@@ -17,18 +18,19 @@ import { PaymentRow } from './PaymentRow';
 /** Dot-matrix backdrop of the monochrome empty state. */
 const DOT_STEP = 16;
 const DOT_RADIUS = 1.5;
-const MATRIX_WIDTH = 280;
-const MATRIX_HEIGHT = 150;
+/** Nothing empty state: concentric rings over a field of micro dots. */
+const ARC_RINGS = 4;
+const ARC_DOT_STEP = 10;
+const ARC_DOT_RADIUS = 1;
+/** First paint before the layout pass reports the real block size. */
+const FIELD_FALLBACK_WIDTH = 320;
+const FIELD_FALLBACK_HEIGHT = 168;
 
 /** Local totals of the selected category tab (#47). */
 export interface CategorySummary {
   category: string;
-  /** Money still open inside the category. */
-  remaining: number;
-  /** Priced total of the category in the period. */
-  total: number;
-  paidCount: number;
-  count: number;
+  /** Category totals and counts, with amounts separated by currency. */
+  summary: OccurrenceSummary;
 }
 
 interface PaymentsPanelProps {
@@ -53,59 +55,87 @@ interface PaymentsPanelProps {
   /** Empty state: opens the receipt form for the active period. */
   onAddIncome: () => void;
   onClearDemo: () => void;
+  /** Closing line under the feed: the phrase of the day, when enabled. */
+  footer?: ReactNode;
 }
 
 /**
- * Quiet grey dot field of the monochrome empty state, with two bright accent
- * dots near the middle. Purely decorative: no pointer events, no labels.
+ * Decorative field of the monochrome empty state. The dot grid (`mono`
+ * themes) carries two bright accent dots; `nothing` swaps it for faint
+ * concentric rings. The layer stretches over the whole empty block measured
+ * by its layout, so tablets get a full-width backdrop instead of a small
+ * stamp. Purely decorative: no pointer events, no labels.
  */
-function EmptyDotMatrix() {
+function EmptyField({ arcs = false }: { arcs?: boolean }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const width = size.width > 0 ? size.width : FIELD_FALLBACK_WIDTH;
+  const height = size.height > 0 ? size.height : FIELD_FALLBACK_HEIGHT;
+  const dotStep = arcs ? ARC_DOT_STEP : DOT_STEP;
+  const dotRadius = arcs ? ARC_DOT_RADIUS : DOT_RADIUS;
+  const fieldInk = arcs ? theme.colors.textPrimary : theme.colors.monoDotGrid;
+  const patternId = arcs ? 'vesper-empty-arcs' : 'vesper-empty-dots';
+  /** Rings sit evenly inside the block instead of spilling past its edges. */
+  const ringStep = Math.min(width, height) / 2 / ARC_RINGS;
+
   return (
     <View
-      style={styles.dotMatrix}
+      style={[styles.dotMatrix, arcs ? styles.arcField : null]}
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
+      onLayout={(event) => {
+        const { width: nextWidth, height: nextHeight } = event.nativeEvent.layout;
+        setSize((current) =>
+          current.width === nextWidth && current.height === nextHeight
+            ? current
+            : { width: nextWidth, height: nextHeight },
+        );
+      }}
     >
-      <Svg width={MATRIX_WIDTH} height={MATRIX_HEIGHT}>
+      <Svg width={width} height={height}>
         <Defs>
           <Pattern
-            id="vesper-empty-dots"
+            id={patternId}
             x={0}
             y={0}
-            width={DOT_STEP}
-            height={DOT_STEP}
+            width={dotStep}
+            height={dotStep}
             patternUnits="userSpaceOnUse"
           >
-            <Circle
-              cx={DOT_STEP / 2}
-              cy={DOT_STEP / 2}
-              r={DOT_RADIUS}
-              fill={theme.colors.monoDotGrid}
-            />
+            <Circle cx={dotStep / 2} cy={dotStep / 2} r={dotRadius} fill={fieldInk} />
           </Pattern>
         </Defs>
-        <Rect
-          x={0}
-          y={0}
-          width={MATRIX_WIDTH}
-          height={MATRIX_HEIGHT}
-          fill="url(#vesper-empty-dots)"
-        />
-        <Circle
-          cx={MATRIX_WIDTH / 2}
-          cy={MATRIX_HEIGHT / 2}
-          r={2.5}
-          fill={theme.colors.monoDotAccent}
-        />
-        <Circle
-          cx={MATRIX_WIDTH / 2 + 40}
-          cy={MATRIX_HEIGHT / 2 - 24}
-          r={2}
-          fill={theme.colors.monoDotAccent}
-        />
+        <Rect x={0} y={0} width={width} height={height} fill={`url(#${patternId})`} />
+        {arcs ? (
+          Array.from({ length: ARC_RINGS }, (_, ring) => (
+            <Circle
+              key={`arc-${ring}`}
+              cx={width / 2}
+              cy={height / 2}
+              r={ringStep * (ring + 1)}
+              fill="none"
+              stroke={fieldInk}
+              strokeWidth={1}
+            />
+          ))
+        ) : (
+          <>
+            <Circle
+              cx={width / 2}
+              cy={height / 2}
+              r={2.5}
+              fill={theme.colors.monoDotAccent}
+            />
+            <Circle
+              cx={width / 2 + width * 0.14}
+              cy={height / 2 - 24}
+              r={2}
+              fill={theme.colors.monoDotAccent}
+            />
+          </>
+        )}
       </Svg>
     </View>
   );
@@ -138,13 +168,15 @@ export function PaymentsPanel({
   onAddPayment,
   onAddIncome,
   onClearDemo,
+  footer,
 }: PaymentsPanelProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  const isHorizon = theme.variant === 'horizon';
-  /** The evening panel is navy, so the small accent marks need a lifted tone. */
-  const panelAccent = isHorizon ? theme.colors.chipActiveText : theme.colors.accent;
+  /** Nothing swaps the dot field for concentric arcs in its empty state. */
+  const isNothing = theme.id === 'nothing';
+  /** Chevrons share the overdue ink of the folded plate. */
+  const overdueToggleInk = theme.colors.overdueText;
   const [isPriorOpen, setPriorOpen] = useState(false);
 
   const sorted = useMemo(() => sortFeedRows(rows), [rows]);
@@ -168,12 +200,12 @@ export function PaymentsPanel({
   };
 
   // Local summary of the tab: what is still open inside this category (#47).
-  const categoryLine =
-    categorySummary === null
-      ? null
-      : categorySummary.total > 0
-        ? `Осталось ${formatMoney(categorySummary.remaining)} из ${formatMoney(categorySummary.total)}`
-        : `Оплачено ${categorySummary.paidCount} из ${categorySummary.count}`;
+  const categoryLabels = categorySummary ? describePeriodSummary(categorySummary.summary) : null;
+  const categoryLine = categorySummary && categoryLabels
+    ? categoryLabels.totalLabel !== '—'
+      ? `Осталось ${categoryLabels.remainingLabel} из ${categoryLabels.totalLabel}`
+      : `Оплачено ${categorySummary.summary.paidCount} из ${categorySummary.summary.totalCount}`
+    : null;
 
   return (
     <View style={styles.root}>
@@ -192,20 +224,20 @@ export function PaymentsPanel({
         </View>
       ) : null}
 
-      <View style={[styles.header, isHorizon ? styles.headerHorizon : null]}>
+      <View style={styles.header}>
         <View style={styles.headerText}>
           <View style={styles.headerTitleRow}>
             <Text style={styles.overline} numberOfLines={1}>
               {selectedDate ? 'ДЕНЬ' : 'ПЛАТЕЖИ ПЕРИОДА'}
             </Text>
             <View style={styles.countPill}>
-              <Text style={[styles.countText, isHorizon ? styles.countTextHorizon : null]}>
+              <Text style={styles.countText}>
                 {periodRows.length}
               </Text>
             </View>
           </View>
           {categorySummary !== null && categoryLine !== null ? (
-            <Text style={styles.categoryLine} numberOfLines={1}>
+            <Text style={styles.categoryLine}>
               <Text style={styles.categoryName}>{categorySummary.category}</Text>
               {` · ${categoryLine}`}
             </Text>
@@ -220,11 +252,11 @@ export function PaymentsPanel({
               )}`}
               style={({ pressed }) => [styles.filterChip, pressed && styles.pressed]}
             >
-              <Text style={[styles.filterChipText, isHorizon ? styles.filterChipTextHorizon : null]}>
+              <Text style={styles.filterChipText}>
                 {formatDayMonth(selectedDate)}
               </Text>
               <View style={styles.filterClose}>
-                <X size={10} color={panelAccent} strokeWidth={3} />
+                <X size={10} color={theme.colors.accent} strokeWidth={3} />
               </View>
             </Pressable>
           ) : null}
@@ -237,10 +269,10 @@ export function PaymentsPanel({
             accessibilityLabel="Все записи"
             style={({ pressed }) => [styles.allButton, pressed && styles.pressed]}
           >
-            <Text style={[styles.allButtonText, isHorizon ? styles.allButtonTextHorizon : null]}>
+            <Text style={styles.allButtonText}>
               Все записи
             </Text>
-            <ChevronRight size={14} color={isHorizon ? theme.colors.chipActiveText : theme.colors.accent} strokeWidth={2.2} />
+            <ChevronRight size={14} color={theme.colors.accent} strokeWidth={2.2} />
           </Pressable>
         </View>
       </View>
@@ -248,7 +280,7 @@ export function PaymentsPanel({
       {/* Carried-over debts of the previous dates: one compact fold above the
           period feed, so they never sit mixed into the current window. */}
       {priorRows.length > 0 ? (
-        <View style={[styles.priorBlock, isHorizon ? styles.priorBlockHorizon : null]}>
+        <View style={styles.priorBlock}>
           <Pressable
             onPress={togglePrior}
             accessibilityRole="button"
@@ -261,20 +293,19 @@ export function PaymentsPanel({
           >
             <Text style={styles.priorLabel}>Просрочено: {priorRows.length}</Text>
             {isPriorOpen ? (
-              <ChevronUp size={12} color={theme.colors.overdueText} strokeWidth={2.6} />
+              <ChevronUp size={12} color={overdueToggleInk} strokeWidth={2.6} />
             ) : (
-              <ChevronDown size={12} color={theme.colors.overdueText} strokeWidth={2.6} />
+              <ChevronDown size={12} color={overdueToggleInk} strokeWidth={2.6} />
             )}
           </Pressable>
           {isPriorOpen ? (
-            <View style={[styles.priorList, isHorizon ? styles.listHorizon : null]}>
-              {priorRows.map((row, index) => (
+            <View style={styles.priorList}>
+              {priorRows.map((row) => (
                 <PaymentRow
                   key={row.occurrence.id}
                   payment={row.payment}
                   occurrence={row.occurrence}
                   today={today}
-                  isLast={index === priorRows.length - 1}
                   onToggle={onToggle}
                   onEdit={onEdit}
                   onEditAmount={onEditAmount}
@@ -286,68 +317,67 @@ export function PaymentsPanel({
       ) : null}
 
       {periodRows.length === 0 ? (
-        <View style={styles.empty}>
-          {isMono ? <EmptyDotMatrix /> : null}
-          <View style={styles.emptyBody}>
-            <Text style={styles.emptyTitle}>
-              {selectedDate ? 'На эту дату платежей нет' : 'Платежей в этом периоде нет'}
-            </Text>
-            <Text style={styles.emptyHint}>
-              {selectedDate
-                ? 'Нажмите на дату ещё раз, чтобы вернуться ко всему периоду'
-                : 'Добавьте платёж или отметьте поступление этого периода'}
-            </Text>
-            <View style={styles.emptyActions}>
-              <Pressable
-                onPress={onAddPayment}
-                accessibilityRole="button"
-                accessibilityLabel="Добавить платёж"
-                style={({ pressed }) => [
-                  styles.emptyAction,
-                  isHorizon ? styles.emptyActionHorizon : null,
-                  pressed && styles.emptyActionPressed,
-                ]}
-              >
-                <Plus size={14} color={panelAccent} strokeWidth={2.8} />
-                <Text
-                  style={[styles.emptyActionText, isHorizon ? styles.emptyActionTextHorizon : null]}
+        <>
+          <View style={styles.empty}>
+            {isMono ? <EmptyField arcs={isNothing} /> : null}
+            <View style={styles.emptyBody}>
+              <Text style={styles.emptyTitle}>
+                {selectedDate ? 'На эту дату платежей нет' : 'Платежей в этом периоде нет'}
+              </Text>
+              <Text style={styles.emptyHint}>
+                {selectedDate
+                  ? 'Нажмите на дату ещё раз, чтобы вернуться ко всему периоду'
+                  : 'Добавьте платёж или отметьте поступление этого периода'}
+              </Text>
+              <View style={styles.emptyActions}>
+                <Pressable
+                  onPress={onAddPayment}
+                  accessibilityRole="button"
+                  accessibilityLabel="Добавить платёж"
+                  style={({ pressed }) => [
+                    styles.emptyAction,
+                    pressed && styles.emptyActionPressed,
+                  ]}
                 >
-                  Добавить платёж
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={onAddIncome}
-                accessibilityRole="button"
-                accessibilityLabel="Указать поступление"
-                style={({ pressed }) => [
-                  styles.emptyAction,
-                  isHorizon ? styles.emptyActionHorizon : null,
-                  styles.emptyActionQuiet,
-                  pressed && styles.emptyActionPressed,
-                ]}
-              >
-                <Plus size={14} color={theme.colors.paid} strokeWidth={2.8} />
-                <Text style={[styles.emptyActionText, styles.emptyActionTextQuiet]}>
-                  Указать поступление
-                </Text>
-              </Pressable>
+                  <Plus size={14} color={theme.colors.accent} strokeWidth={2.8} />
+                  <Text style={styles.emptyActionText}>
+                    Добавить платёж
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={onAddIncome}
+                  accessibilityRole="button"
+                  accessibilityLabel="Указать поступление"
+                  style={({ pressed }) => [
+                    styles.emptyAction,
+                    styles.emptyActionQuiet,
+                    pressed && styles.emptyActionPressed,
+                  ]}
+                >
+                  <Plus size={14} color={theme.colors.paid} strokeWidth={2.8} />
+                  <Text style={[styles.emptyActionText, styles.emptyActionTextQuiet]}>
+                    Указать поступление
+                  </Text>
+                </Pressable>
+              </View>
             </View>
           </View>
-        </View>
+          {footer}
+        </>
       ) : (
-        <View style={[styles.list, isHorizon ? styles.listHorizon : null]}>
-          {periodRows.map((row, index) => (
+        <View style={styles.list}>
+          {periodRows.map((row) => (
             <PaymentRow
               key={row.occurrence.id}
               payment={row.payment}
               occurrence={row.occurrence}
               today={today}
-              isLast={index === periodRows.length - 1}
               onToggle={onToggle}
               onEdit={onEdit}
               onEditAmount={onEditAmount}
             />
           ))}
+          {footer}
         </View>
       )}
     </View>
@@ -395,10 +425,6 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.xxs,
       minHeight: MIN_TOUCH,
     },
-    /** The evening panel already holds the 20 px gutter. */
-    headerHorizon: {
-      paddingHorizontal: 0,
-    },
     headerText: {
       flex: 1,
       minWidth: 0,
@@ -416,19 +442,16 @@ const createStyles = (theme: Theme) =>
       flexShrink: 1,
       fontSize: 10.5,
       letterSpacing: 0.6,
-      /* The horizon feed sits on the dark base, so the header switches to ink. */
-      color:
-        theme.variant === 'horizon' ? theme.colors.listTextMuted : theme.colors.textSecondary,
+      color: theme.colors.textSecondary,
     },
     /** Compact local summary right under the «ПЛАТЕЖИ ПЕРИОДА» overline. */
     categoryLine: {
       fontSize: 11.5,
       fontWeight: '600',
-      color:
-        theme.variant === 'horizon' ? theme.colors.listTextMuted : theme.colors.textSecondary,
+      color: theme.colors.textSecondary,
     },
     categoryName: {
-      color: theme.variant === 'horizon' ? theme.colors.listText : theme.colors.textPrimary,
+      color: theme.colors.textPrimary,
       fontWeight: '700',
     },
     filterChip: {
@@ -450,9 +473,6 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
       color: theme.colors.accent,
       letterSpacing: 0.2,
-    },
-    filterChipTextHorizon: {
-      color: theme.colors.chipActiveText,
     },
     filterClose: {
       width: 18,
@@ -482,9 +502,6 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
       color: theme.colors.accent,
     },
-    countTextHorizon: {
-      color: theme.colors.chipActiveText,
-    },
     /** Carried-over debts: one quiet plate folded above the period feed. */
     priorBlock: {
       gap: spacing.xs,
@@ -494,11 +511,6 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.surfaceAlt,
-    },
-    /** Horizon: the fold sinks into the navy panel instead of stacking a plate. */
-    priorBlockHorizon: {
-      borderColor: theme.colors.panelDivider,
-      backgroundColor: 'transparent',
     },
     /** The whole fold label is the toggle: chevron sits right of the count. */
     priorToggle: {
@@ -530,19 +542,10 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.accent,
     },
-    /** On the navy panel the accent ink needs the lighter tone to read. */
-    allButtonTextHorizon: {
-      color: theme.colors.chipActiveText,
-    },
     list: {
       gap: spacing.xs,
-      /* Clears the floating "+" so the last checkbox stays tappable. */
-      paddingBottom: 96,
-    },
-    /** Horizon rows share one surface: the hairline does the separating. */
-    listHorizon: {
-      gap: 0,
-      marginTop: spacing.xxs,
+      /* Clears the floating "+" so the closing quote stays tappable. */
+      paddingBottom: 104,
     },
     /** Empty state sits straight on the feed background: no card, no noise. */
     empty: {
@@ -552,7 +555,7 @@ const createStyles = (theme: Theme) =>
       paddingVertical: spacing.lg,
       paddingHorizontal: spacing.md,
     },
-    /** Monochrome dot field centered behind the copy and the buttons. */
+    /** Monochrome field stretched behind the copy and the buttons. */
     dotMatrix: {
       position: 'absolute',
       top: 0,
@@ -561,6 +564,10 @@ const createStyles = (theme: Theme) =>
       left: 0,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    /** Nothing: the arcs stay a barely-there 12 % layer over the black page. */
+    arcField: {
+      opacity: 0.12,
     },
     emptyBody: {
       alignItems: 'center',
@@ -571,14 +578,13 @@ const createStyles = (theme: Theme) =>
       ...typography.label,
       fontSize: 14,
       textAlign: 'center',
-      color: theme.variant === 'horizon' ? theme.colors.listText : theme.colors.textSecondary,
+      color: theme.colors.textSecondary,
     },
     emptyHint: {
       ...typography.caption,
       fontSize: 11.5,
       textAlign: 'center',
-      color:
-        theme.variant === 'horizon' ? theme.colors.listTextMuted : theme.colors.textMuted,
+      color: theme.colors.textMuted,
     },
     emptyActions: {
       flexDirection: 'row',
@@ -603,11 +609,6 @@ const createStyles = (theme: Theme) =>
     emptyActionQuiet: {
       borderColor: theme.colors.paidBorder,
     },
-    /** On the evening panel the buttons sink into the navy instead of stacking white. */
-    emptyActionHorizon: {
-      borderColor: theme.colors.panelDivider,
-      backgroundColor: theme.colors.surfaceAlt,
-    },
     emptyActionPressed: {
       opacity: 0.72,
       transform: [{ scale: 0.985 }],
@@ -616,9 +617,6 @@ const createStyles = (theme: Theme) =>
       fontSize: 12.5,
       fontWeight: '700',
       color: theme.colors.accent,
-    },
-    emptyActionTextHorizon: {
-      color: theme.colors.chipActiveText,
     },
     emptyActionTextQuiet: {
       color: theme.colors.paid,

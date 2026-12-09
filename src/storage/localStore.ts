@@ -210,7 +210,10 @@ export async function loadPayments(): Promise<Payment[] | null> {
 }
 
 export async function savePayments(payments: readonly Payment[]): Promise<void> {
-  await writeJSON(KEYS.payments, payments);
+  await writeJSON(KEYS.payments, payments.map((payment) => ({
+    ...payment,
+    ...paymentDefaults(payment),
+  })));
 }
 
 /** True while the stored list is the seeded demo workspace (#13). */

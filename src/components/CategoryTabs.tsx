@@ -22,14 +22,14 @@ interface CategoryTabsProps {
  * Feed tabs: a scrollable row with a hairline indicator under the active
  * label. The row never wraps, so a long category list stays one swipe away.
  * The monochrome themes drop the indicator for inverse pills instead — white
- * on graphite for the OLED theme, ink on paper for the Swiss one — and the
- * horizon themes float card-coloured pills over their landscape.
+ * on graphite for the OLED theme, ink on paper for the Swiss one — and vellum
+ * floats card-coloured pills instead of the hairline indicator.
  */
 export function CategoryTabs({ tabs, value, onChange }: CategoryTabsProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  const isHorizon = theme.variant === 'horizon';
+  const isVellum = theme.variant === 'vellum';
 
   return (
     <ScrollView
@@ -38,7 +38,7 @@ export function CategoryTabs({ tabs, value, onChange }: CategoryTabsProps) {
       style={styles.scroll}
       contentContainerStyle={[
         styles.content,
-        isMono ? styles.contentMono : isHorizon ? styles.contentHorizon : null,
+        isMono ? styles.contentMono : isVellum ? styles.contentPill : null,
       ]}
       accessibilityRole="tablist"
     >
@@ -59,27 +59,27 @@ export function CategoryTabs({ tabs, value, onChange }: CategoryTabsProps) {
             accessibilityLabel={tab.label}
             style={({ pressed }) => [
               styles.tab,
-              isMono ? styles.tabMono : isHorizon ? styles.tabHorizon : null,
-              isActive && (isMono ? styles.tabMonoActive : isHorizon ? styles.tabHorizonActive : null),
+              isMono ? styles.tabMono : isVellum ? styles.tabPill : null,
+              isActive && (isMono ? styles.tabMonoActive : isVellum ? styles.tabPillActive : null),
               pressed && styles.pressed,
             ]}
           >
             <Text
               style={[
                 styles.label,
-                isMono ? styles.labelMono : isHorizon ? styles.labelHorizon : null,
+                isMono ? styles.labelMono : isVellum ? styles.labelPill : null,
                 isActive &&
                   (isMono
                     ? styles.labelMonoActive
-                    : isHorizon
-                      ? styles.labelHorizonActive
+                    : isVellum
+                      ? styles.labelPillActive
                       : styles.labelActive),
               ]}
               numberOfLines={1}
             >
               {tab.label}
             </Text>
-            {isMono || isHorizon ? null : isActive ? (
+            {isMono || isVellum ? null : isActive ? (
               <LinearGradient
                 colors={theme.gradients.accent}
                 start={{ x: 0, y: 0.5 }}
@@ -118,7 +118,7 @@ const createStyles = (theme: Theme) =>
       paddingRight: spacing.lg,
       paddingVertical: 2,
     },
-    contentHorizon: {
+    contentPill: {
       gap: 8,
       paddingRight: spacing.lg,
       paddingVertical: 2,
@@ -147,10 +147,10 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.monoTabActive,
     },
     /**
-     * Horizon pills: card-coloured idle, accent-filled active. Idle pills on
-     * the light theme carry the same soft shadow as the period card.
+     * Vellum pills: card-coloured idle, accent-filled active. Idle pills
+     * carry the same soft shadow as the period card.
      */
-    tabHorizon: {
+    tabPill: {
       height: 36,
       minHeight: 36,
       gap: 0,
@@ -162,7 +162,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surface,
       ...(theme.isDark ? {} : theme.shadows.pill),
     },
-    tabHorizonActive: {
+    tabPillActive: {
       borderColor: theme.colors.accent,
       backgroundColor: theme.colors.accent,
     },
@@ -185,13 +185,13 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.monoTabActiveInk,
       fontWeight: '600',
     },
-    labelHorizon: {
+    labelPill: {
       fontSize: 13,
       fontWeight: '600',
       letterSpacing: 0.1,
       color: theme.colors.textSecondary,
     },
-    labelHorizonActive: {
+    labelPillActive: {
       color: theme.colors.textOnAccent,
       fontWeight: '700',
     },

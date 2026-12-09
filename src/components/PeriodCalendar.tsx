@@ -39,9 +39,9 @@ function dayAccessibilityLabel(iso: string, mark: DateMark | undefined): string 
   if (mark && mark.total > 0) {
     parts.push(`${mark.total} ${pluralRu(mark.total, ['платёж', 'платежа', 'платежей'])}`);
     if (mark.paid === mark.total) {
-      parts.push('всё оплачено');
+      parts.push('Всё оплачено');
     } else if (mark.overdue > 0) {
-      parts.push(`просрочено ${mark.overdue}`);
+      parts.push(`Просрочено ${mark.overdue}`);
     }
   }
   if (mark && mark.income > 0) {

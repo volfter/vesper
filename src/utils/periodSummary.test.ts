@@ -1,13 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { Payment } from '@/types';
-import type { OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
+import type { CurrencyOccurrenceSummary, OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
 import { summarizeOccurrences } from '@/utils/dateEngine';
-import { formatMoney } from '@/utils/format';
+import { CURRENCY_PRESETS, formatAmountLabel, formatCurrencyTotals, formatIncomeTotals, formatMoney, formatMoneyRange, formatPaymentAmount, normalizeCurrency } from '@/utils/format';
 import { describePeriodSummary } from '@/utils/periodSummary';
 
-function makeSummary(overrides: Partial<OccurrenceSummary> = {}): OccurrenceSummary {
-  return {
+function makeSummary(overrides: Partial<CurrencyOccurrenceSummary> = {}): OccurrenceSummary {
+  const group: CurrencyOccurrenceSummary = {
+    currency: 'RUB',
     totalCount: 1,
     paidCount: 0,
     remainingCount: 1,
@@ -23,6 +24,7 @@ function makeSummary(overrides: Partial<OccurrenceSummary> = {}): OccurrenceSumm
     overdueUnpricedCount: 0,
     ...overrides,
   };
+  return { ...group, byCurrency: [group] };
 }
 
 function makePayment(overrides: Partial<Payment> = {}): Payment {
@@ -33,6 +35,7 @@ function makePayment(overrides: Partial<Payment> = {}): Payment {
     kind: 'expense',
     title: 'Платёж',
     amount: null,
+    currency: 'RUB',
     variance: null,
     isApproximate: false,
     scheduleType: 'once',
@@ -49,9 +52,9 @@ function makePayment(overrides: Partial<Payment> = {}): Payment {
 }
 
 function makeRow(
-  overrides: Partial<Payment> & { dueDate: string; actualAmount?: number | null },
+  overrides: Partial<Payment> & { dueDate: string; actualAmount?: number | null; isPaid?: boolean },
 ): ScheduledPayment {
-  const { dueDate, actualAmount = null, ...payment } = overrides;
+  const { dueDate, actualAmount = null, isPaid = false, ...payment } = overrides;
   const scheduled = makePayment({ ...payment, startDate: dueDate });
   return {
     payment: scheduled,
@@ -60,11 +63,97 @@ function makeRow(
       paymentId: scheduled.id,
       dueDate,
       actualAmount,
-      isPaid: false,
-      paidAt: null,
+      isPaid,
+      paidAt: isPaid ? '2026-12-01T10:00:00.000Z' : null,
     },
   };
 }
+
+describe('currency-aware formatting', () => {
+  it.each(CURRENCY_PRESETS)('formats $value amounts, estimates, ranges and income', ({ value, symbol }) => {
+    expect(formatMoney(1234, value)).toBe(`1\u00A0234\u00A0${symbol}`);
+    expect(formatMoneyRange(100, 200, value)).toBe(`100\u00A0${symbol} — 200\u00A0${symbol}`);
+    expect(formatAmountLabel(100, { currency: value, isApproximate: true, variance: 10 }))
+      .toBe(`≈\u00A0100\u00A0${symbol}\u00A0±\u00A010`);
+    expect(formatPaymentAmount(makePayment({ kind: 'income', amount: 100, currency: value })))
+      .toBe(`+100\u00A0${symbol}`);
+    expect(formatAmountLabel(null, { currency: value })).toBe('без суммы');
+  });
+
+  it('defaults legacy and unsupported currency values to RUB', () => {
+    for (const value of [undefined, null, '', 'BTC', 123]) {
+      expect(normalizeCurrency(value)).toBe('RUB');
+    }
+    expect(formatMoney(100)).toBe('100\u00A0₽');
+  });
+
+  it('keeps monthly totals in preset order without converting or summing units', () => {
+    expect(formatCurrencyTotals({ KZT: 4000, EUR: 300, USD: 20, RUB: 1000 })).toBe(
+      '1\u00A0000\u00A0₽ · 20\u00A0$ · 300\u00A0€ · 4\u00A0000\u00A0₸',
+    );
+  });
+
+  it('marks period receipts with a plus and falls back to zero', () => {
+    expect(formatIncomeTotals({ RUB: 488 })).toBe('+488\u00A0₽');
+    expect(formatIncomeTotals({ RUB: 100, USD: 20 })).toBe('+100\u00A0₽ · +20\u00A0$');
+    expect(formatIncomeTotals({})).toBe('0\u00A0₽');
+  });
+});
+
+describe('mixed-currency period summaries', () => {
+  it('groups amounts, overrides, variances and overdue totals without adding unlike units', () => {
+    const rows = [
+      makeRow({ id: 'rub', dueDate: '2026-12-01', amount: 1000, currency: 'RUB', variance: 100, isApproximate: true }),
+      makeRow({ id: 'usd', dueDate: '2026-12-02', amount: 100, currency: 'USD', actualAmount: 120, variance: 10, isApproximate: true }),
+      makeRow({ id: 'usd-paid', dueDate: '2026-12-03', amount: 50, currency: 'USD', actualAmount: 60, isPaid: true }),
+      makeRow({ id: 'eur', dueDate: '2026-12-20', amount: 200, currency: 'EUR' }),
+      makeRow({ id: 'kzt', dueDate: '2026-12-20', amount: 3000, currency: 'KZT' }),
+      makeRow({ id: 'income', dueDate: '2026-12-01', amount: 10000, currency: 'USD', kind: 'income' }),
+      makeRow({ id: 'paused', dueDate: '2026-12-01', amount: 20000, currency: 'USD', isActive: false }),
+    ];
+    const summary = summarizeOccurrences(rows, '2026-12-08');
+    expect(summary).toMatchObject({
+      totalCount: 5, paidCount: 1, remainingCount: 4, overdueCount: 2,
+      remainingTotal: null, remainingMin: null, remainingMax: null, paidTotal: null, overdueTotal: null,
+    });
+    expect(summary.byCurrency).toMatchObject([
+      { currency: 'RUB', remainingTotal: 1000, remainingMin: 900, remainingMax: 1100, overdueTotal: 1000 },
+      { currency: 'USD', remainingTotal: 120, remainingMin: 120, remainingMax: 120, paidTotal: 60, overdueTotal: 120, hasApproximateAmounts: false },
+      { currency: 'EUR', remainingTotal: 200 },
+      { currency: 'KZT', remainingTotal: 3000 },
+    ]);
+    const labels = describePeriodSummary(summary, '\n');
+    expect(labels.remainingLabel).toBe('≈\u00A01\u00A0000\u00A0₽\n120\u00A0$\n200\u00A0€\n3\u00A0000\u00A0₸');
+    expect(labels.totalLabel).toContain('180\u00A0$');
+    expect(labels.totalRangeLabel).toContain('900\u00A0₽ — 1\u00A0100\u00A0₽');
+    expect(labels.totalRangeLabel).toContain('180\u00A0$ — 180\u00A0$');
+    expect(labels.overdueAmountLabel).toBe('1\u00A0000\u00A0₽\n120\u00A0$');
+    expect(labels.paidProgress).toBe(0.2);
+  });
+
+  it('retains non-RUB units for zero overrides and fully paid periods', () => {
+    const summary = summarizeOccurrences([
+      makeRow({ dueDate: '2026-12-01', amount: 100, currency: 'EUR', actualAmount: 0, isPaid: true }),
+    ], '2026-12-08');
+    expect(summary.paidTotal).toBe(0);
+    expect(describePeriodSummary(summary)).toMatchObject({
+      allPaid: true, remainingLabel: '0\u00A0€', paidTotalLabel: '0\u00A0€',
+      spoken: 'Все платежи закрыты, осталось 0\u00A0€',
+    });
+  });
+
+  it('keeps unpriced names without inventing a converted total', () => {
+    const summary = summarizeOccurrences([
+      makeRow({ dueDate: '2026-12-01', title: 'Unknown USD', currency: 'USD' }),
+      makeRow({ dueDate: '2026-12-02', title: 'Unknown EUR', currency: 'EUR' }),
+    ], '2026-12-08');
+    expect(summary.remainingTotal).toBeNull();
+    expect(describePeriodSummary(summary)).toMatchObject({
+      totalLabel: '—', remainingLabel: 'Unknown USD, Unknown EUR',
+      overdueLabel: 'Просрочено 2 платежа без суммы',
+    });
+  });
+});
 
 describe('describePeriodSummary overdue label', () => {
   it('keeps money when priced and unpriced charges are mixed', () => {

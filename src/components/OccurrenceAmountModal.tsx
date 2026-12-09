@@ -17,7 +17,7 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentOccurrence } from '@/types';
-import { formatMoney, parseAmountInput } from '@/utils/format';
+import { currencySymbol, formatMoney, parseAmountInput } from '@/utils/format';
 import { hapticImpactLight } from '@/utils/haptics';
 
 interface OccurrenceAmountModalProps {
@@ -115,14 +115,14 @@ export function OccurrenceAmountModal({
                 accessibilityLabel="Фактическая сумма этой оплаты"
                 style={styles.input}
               />
-              <Text style={styles.suffix}>₽</Text>
+              <Text style={styles.suffix}>{currencySymbol(payment.currency)}</Text>
             </View>
             {error ? (
               <Text style={styles.error}>{error}</Text>
             ) : (
               <Text style={styles.hint}>
                 {fallback !== null
-                  ? `Пустое поле — используем сумму платежа ${formatMoney(fallback)}`
+                  ? `Пустое поле — используем сумму платежа ${formatMoney(fallback, payment.currency)}`
                   : 'Пустое поле — сумма платежа не задана'}
               </Text>
             )}

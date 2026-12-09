@@ -3,7 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { assertWorkspaceBinding, mergeRemote } from '@/lib/cloudMerge';
 import { buildOccurrenceRows, buildPaymentRow, registriesFromRows, rowToPayment, type PaymentRow } from '@/lib/cloudModel';
-import { loadPayments, parseImportBundle, savePayments } from '@/storage/localStore';
+import { buildExportBundle, loadPayments, parseImportBundle, savePayments } from '@/storage/localStore';
+import { CURRENCY_PRESETS } from '@/utils/format';
 import { EMPTY_SYNC_META } from '@/storage/syncStore';
 import type { Payment } from '@/types';
 import { paymentDefaults } from '@/utils/paymentValues';
@@ -20,7 +21,7 @@ const payment: Payment = {
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   workspaceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   userId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-  kind: 'expense', title: 'Rent', amount: 1000, variance: null, isApproximate: false,
+  kind: 'expense', currency: 'USD', title: 'Rent', amount: 1000, variance: null, isApproximate: false,
   scheduleType: 'monthly_date', intervalValue: 1, intervalUnit: 'month', dayOfMonth: 31,
   startDate: '2026-01-31', endDate: '2027-12-31', isActive: false,
   remindOnDate: true, remindEnabled: true, remindDaysBefore: 7,
@@ -37,8 +38,10 @@ function remotePayment(overrides: Partial<PaymentRow> = {}) {
 }
 
 describe('payment compatibility across local storage and cloud', () => {
-  it.each(['expense', 'income'] as const)('round-trips %s without losing switches or end date', async (kind) => {
-    const original = { ...payment, kind };
+  it.each(CURRENCY_PRESETS.flatMap(({ value: currency }) =>
+    (['expense', 'income'] as const).map((kind) => ({ kind, currency })),
+  ))('round-trips $kind in $currency locally, through export and cloud', async ({ kind, currency }) => {
+    const original = { ...payment, kind, currency };
     await savePayments([original]);
     const local = (await loadPayments())!;
     const row = buildPaymentRow(local[0]!, payment.workspaceId, payment.userId);
@@ -47,18 +50,21 @@ describe('payment compatibility across local storage and cloud', () => {
     expect(merged.payments[0]).toEqual({ ...original, category: undefined });
     expect(row.remind_days_before).toBe(7);
     expect(row.is_active).toBe(false);
+    expect(row.currency).toBe(currency);
+    const exported = await buildExportBundle();
+    expect(parseImportBundle(JSON.stringify(exported))?.payments).toEqual(local);
   });
 
   it('loads incomplete legacy records with safe defaults instead of dropping them', async () => {
     const legacy: Partial<Payment> = { ...payment };
-    for (const field of ['kind', 'isActive', 'endDate', 'remindOnDate', 'remindEnabled', 'remindDaysBefore'] as const) {
+    for (const field of ['kind', 'currency', 'isActive', 'endDate', 'remindOnDate', 'remindEnabled', 'remindDaysBefore'] as const) {
       delete legacy[field];
     }
     await AsyncStorage.setItem('vesper/payments/v1', JSON.stringify([legacy]));
     const loaded = await loadPayments();
     expect(loaded).toHaveLength(1);
     expect(loaded![0]).toMatchObject({
-      kind: 'expense', isActive: true, endDate: null,
+      kind: 'expense', currency: 'RUB', isActive: true, endDate: null,
       remindOnDate: false, remindEnabled: false, remindDaysBefore: 3,
     });
     expect(parseImportBundle(JSON.stringify({ version: 1, payments: [legacy] }))?.payments).toEqual(loaded);
@@ -66,7 +72,7 @@ describe('payment compatibility across local storage and cloud', () => {
 
   it('inherits missing cloud fields without resetting known local choices', () => {
     const remote = remotePayment({
-      kind: undefined, is_active: undefined, end_date: undefined,
+      kind: undefined, currency: undefined, is_active: undefined, end_date: undefined,
       remind_on_date: undefined, remind_enabled: undefined, remind_days_before: undefined,
       title: 'Remote title', updated_at: '2026-12-02T00:00:00.000Z',
     });
@@ -76,15 +82,32 @@ describe('payment compatibility across local storage and cloud', () => {
   });
 
   it('defaults a remote-only legacy record but honors explicit false and null edits', () => {
-    const legacy = remotePayment({ kind: undefined, is_active: undefined, remind_enabled: undefined });
+    const legacy = remotePayment({ kind: undefined, currency: undefined, is_active: undefined, remind_enabled: undefined });
     expect(mergeRemote({ ...empty, payments: [] }, { ...empty, payments: [legacy] }, EMPTY_SYNC_META).payments[0])
-      .toMatchObject({ kind: 'expense', isActive: true, remindEnabled: false });
+      .toMatchObject({ kind: 'expense', currency: 'RUB', isActive: true, remindEnabled: false });
     const reset = remotePayment({
       end_date: null, is_active: true, remind_on_date: false, remind_enabled: false,
       remind_days_before: 3, updated_at: '2026-12-02T00:00:00.000Z',
     });
     expect(mergeRemote({ ...empty, payments: [payment] }, { ...empty, payments: [reset] }, EMPTY_SYNC_META).payments[0])
       .toMatchObject({ endDate: null, isActive: true, remindOnDate: false, remindEnabled: false, remindDaysBefore: 3 });
+  });
+
+  it.each([null, '', 'BTC', 123])('softly defaults invalid currency %s without dropping the record', async (currency) => {
+    await AsyncStorage.setItem('vesper/payments/v1', JSON.stringify([{ ...payment, currency }]));
+    expect((await loadPayments())?.[0]?.currency).toBe('RUB');
+    const row = { ...buildPaymentRow(payment, payment.workspaceId, payment.userId), currency } as unknown as PaymentRow;
+    expect(rowToPayment(row)?.currency).toBe('RUB');
+  });
+
+  it('honors explicit remote currency edits and keeps pending local currency edits', () => {
+    const remote = remotePayment({ currency: 'EUR', updated_at: '2026-12-02T00:00:00.000Z' });
+    const local = { ...empty, payments: [payment] };
+    const snapshot = { ...empty, payments: [remote] };
+    expect(mergeRemote(local, snapshot, EMPTY_SYNC_META).payments[0]?.currency).toBe('EUR');
+    expect(mergeRemote(local, snapshot, {
+      ...EMPTY_SYNC_META, dirty: { [payment.id]: true },
+    }).payments[0]?.currency).toBe('USD');
   });
 
   it.each([0, -1, 31, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('uses the same fallback for invalid lead %s', (lead) => {

@@ -1,14 +1,15 @@
-import { ChevronLeft, CloudOff } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CloudOff } from 'lucide-react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AuthForm } from '@/components/AuthForm';
 import { KeyboardAwareView } from '@/components/KeyboardAwareView';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { SCREEN_MAX_WIDTH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { goBackOrHome } from '@/utils/navigation';
 
@@ -27,18 +28,7 @@ export default function SignInScreen() {
     <View style={styles.root}>
       <AmbientBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.header}>
-          <Pressable
-            onPress={goBackOrHome}
-            accessibilityRole="button"
-            accessibilityLabel="Назад"
-            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-          >
-            <ChevronLeft size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />
-          </Pressable>
-          <Text style={styles.headerTitle}>Аккаунт</Text>
-          <View style={styles.back} />
-        </View>
+        <ScreenHeader title="Аккаунт" onBack={goBackOrHome} />
 
         <KeyboardAwareView style={styles.keyboard}>
           <ScrollView
@@ -84,34 +74,13 @@ const createStyles = (theme: Theme) =>
     safeArea: {
       flex: 1,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-    },
-    back: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
-    },
-    headerTitle: {
-      ...typography.headline,
-      flex: 1,
-      textAlign: 'center',
-      fontSize: 18,
-      color: theme.colors.textPrimary,
-    },
     keyboard: {
       flex: 1,
     },
     content: {
+      width: '100%',
+      maxWidth: SCREEN_MAX_WIDTH,
+      alignSelf: 'center',
       gap: spacing.md,
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.md,

@@ -40,6 +40,7 @@ create table if not exists public.payments (
   title text not null,
   category text,
   amount numeric,
+  currency text not null default 'RUB',
   variance numeric,
   is_approximate boolean not null default false,
   schedule_type text not null,
@@ -76,6 +77,11 @@ create index if not exists workspace_members_user_idx on public.workspace_member
 -- Columns that arrived after the first release. `create table if not exists`
 -- above is a no-op on an existing project, so they are added here as well.
 alter table public.payments add column if not exists kind text not null default 'expense';
+alter table public.payments add column if not exists currency text not null default 'RUB';
+alter table public.payments alter column currency set default 'RUB';
+update public.payments set currency = 'RUB'
+  where currency is null or currency not in ('RUB', 'USD', 'EUR', 'KZT');
+alter table public.payments alter column currency set not null;
 alter table public.payments add column if not exists remind_on_date boolean not null default false;
 -- Per-payment reminders (#41): off unless the user turns one on for a charge.
 alter table public.payments add column if not exists remind_enabled boolean not null default false;
@@ -91,6 +97,13 @@ alter table public.payment_occurrences add column if not exists amount_updated_a
 -- Legacy rows keep loading; new writes obey the same domains as the client.
 do $$
 begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.payments'::regclass and conname = 'payments_currency_check'
+  ) then
+    alter table public.payments add constraint payments_currency_check
+      check (currency in ('RUB', 'USD', 'EUR', 'KZT'));
+  end if;
   if not exists (
     select 1 from pg_constraint
     where conrelid = 'public.payments'::regclass and conname = 'payments_kind_check'

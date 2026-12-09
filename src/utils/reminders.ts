@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { loadPaidRegistry } from '@/storage/localStore';
+import { loadPaidRegistry, type PaidRegistry } from '@/storage/localStore';
 import { clampRemindDays, type AppSettings } from '@/storage/settingsStore';
 import type { Payment } from '@/types';
 import {
@@ -22,6 +22,29 @@ const HORIZON_DAYS = 60;
 const DEFAULT_REMIND_DAYS = 3;
 /** iOS keeps 64 pending requests at most; leave a little headroom. */
 const IOS_PENDING_LIMIT = 60;
+
+type ReminderSettings = Pick<AppSettings, 'remindersEnabled' | 'reminderTime'>;
+let reminderQueue: Promise<void> = Promise.resolve();
+let reminderGeneration = 0;
+
+function enqueueReminderOperation<T>(run: (isCurrent: () => boolean) => Promise<T>): Promise<T> {
+  // Invalidate active work immediately, even while a native request is pending.
+  const generation = ++reminderGeneration;
+  const operation = reminderQueue.then(() => run(() => generation === reminderGeneration));
+  // A failed operation must not prevent later cancellation or rebuilding.
+  reminderQueue = operation.then(() => undefined, () => undefined);
+  return operation;
+}
+
+async function clearScheduledReminders(): Promise<boolean> {
+  try {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    return true;
+  } catch {
+    // Never append a new batch over a queue that could not be cleared.
+    return false;
+  }
+}
 
 /**
  * "HH:mm" → hour/minute. `Number('00')` is 0, so midnight must not fall back
@@ -90,15 +113,12 @@ export async function requestNotificationPermission(): Promise<boolean> {
   }
 }
 
-export async function cancelReminders(): Promise<void> {
-  if (Platform.OS === 'web') {
-    return;
-  }
-  try {
-    await Notifications.cancelAllScheduledNotificationsAsync();
-  } catch {
-    // Nothing to cancel.
-  }
+export function cancelReminders(): Promise<void> {
+  return enqueueReminderOperation(async (isCurrent) => {
+    if (isCurrent() && Platform.OS !== 'web') {
+      await clearScheduledReminders();
+    }
+  });
 }
 
 /**
@@ -109,12 +129,26 @@ export async function cancelReminders(): Promise<void> {
  * capped on iOS, which only keeps 64 pending local requests.
  * Returns how many notifications were scheduled.
  */
-export async function rescheduleReminders(
+export function rescheduleReminders(
   payments: readonly Payment[],
-  settings: AppSettings,
+  settings: ReminderSettings,
+  paidSnapshot?: PaidRegistry,
 ): Promise<number> {
-  await cancelReminders();
-  if (Platform.OS === 'web' || !settings.remindersEnabled) {
+  return enqueueReminderOperation((isCurrent) =>
+    rebuildReminders(payments, settings, paidSnapshot, isCurrent));
+}
+
+async function rebuildReminders(
+  payments: readonly Payment[],
+  settings: ReminderSettings,
+  paidSnapshot: PaidRegistry | undefined,
+  isCurrent: () => boolean,
+): Promise<number> {
+  if (!isCurrent() || Platform.OS === 'web') {
+    return 0;
+  }
+  const cleared = await clearScheduledReminders();
+  if (!isCurrent() || !cleared || !settings.remindersEnabled) {
     return 0;
   }
   // Silent check only: the permission prompt belongs to the settings switch,
@@ -125,13 +159,17 @@ export async function rescheduleReminders(
   } catch {
     granted = false;
   }
-  if (!granted) {
+  if (!isCurrent() || !granted) {
     return 0;
   }
 
   // Paid marks live in storage; reading them keeps the queue honest even for
   // occurrences that were closed before the current period.
-  const paid = await loadPaidRegistry();
+  // A live provider snapshot takes precedence while its persistence is pending.
+  const paid = paidSnapshot ?? await loadPaidRegistry();
+  if (!isCurrent()) {
+    return 0;
+  }
 
   const today = todayISO();
   const range = { start: today, end: shiftISODate(today, HORIZON_DAYS) };
@@ -180,7 +218,7 @@ export async function rescheduleReminders(
       }
       const amountLabel =
         payment.amount !== null
-          ? ` · ${isIncome ? '+' : ''}${formatMoney(payment.amount)}`
+          ? ` · ${isIncome ? '+' : ''}${formatMoney(payment.amount, payment.currency)}`
           : '';
       planned.push({
         at: notifyAt.toDate(),
@@ -197,6 +235,9 @@ export async function rescheduleReminders(
 
   let scheduled = 0;
   for (const reminder of planned.slice(0, limit)) {
+    if (!isCurrent()) {
+      return 0;
+    }
     try {
       await Notifications.scheduleNotificationAsync({
         content: {
@@ -210,10 +251,15 @@ export async function rescheduleReminders(
           channelId: CHANNEL_ID,
         },
       });
+      // An in-flight native add cannot be interrupted. The next queued operation
+      // clears it before adding anything, so generations never interleave.
+      if (!isCurrent()) {
+        return 0;
+      }
       scheduled += 1;
     } catch {
       // Stop on the first failure instead of retrying every occurrence.
-      return scheduled;
+      return isCurrent() ? scheduled : 0;
     }
   }
   return scheduled;

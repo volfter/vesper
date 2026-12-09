@@ -38,8 +38,9 @@ export function PeriodSummaryBar({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  const isHorizon = theme.variant === 'horizon';
-  const plateIcon = isMono ? theme.colors.monoPlateIcon : theme.colors.textSecondary;
+  /** Nothing keeps every round control of the plate actually round. */
+  const isNothing = theme.id === 'nothing';
+  const plateIcon = theme.colors.headerIcon;
   const activeIcon = isMono ? theme.colors.monoPlateIcon : theme.colors.accent;
 
   const periodSpoken = `Период ${formatDayMonth(startDate)} — ${formatDayMonth(
@@ -79,7 +80,7 @@ export function PeriodSummaryBar({
             style={({ pressed }) => [
               styles.iconButton,
               isMono && styles.iconButtonMono,
-              isHorizon && styles.iconButtonHorizon,
+              isNothing && styles.iconButtonRound,
               pressed && styles.iconButtonPressed,
             ]}
           >
@@ -99,7 +100,7 @@ export function PeriodSummaryBar({
             style={({ pressed }) => [
               styles.iconButton,
               isMono && styles.iconButtonMono,
-              isHorizon && styles.iconButtonHorizon,
+              isNothing && styles.iconButtonRound,
               isDayFiltered && (isMono ? styles.iconButtonMonoActive : styles.iconButtonActive),
               pressed && styles.iconButtonPressed,
             ]}
@@ -152,23 +153,13 @@ const createStyles = (theme: Theme) =>
       fontSize: 18,
       fontWeight: '700',
       letterSpacing: -0.3,
-      color:
-        theme.variant === 'horizon'
-          ? theme.isDark
-            ? '#F1F5F9'
-            : '#0F172A'
-          : theme.colors.textPrimary,
+      color: theme.colors.textPrimary,
     },
     periodMeta: {
       fontSize: 11,
       fontWeight: '600',
       letterSpacing: 0.8,
-      color:
-        theme.variant === 'horizon'
-          ? theme.isDark
-            ? '#94A3B8'
-            : '#475569'
-          : theme.colors.textSecondary,
+      color: theme.colors.textSecondary,
     },
     actions: {
       flexDirection: 'row',
@@ -195,10 +186,9 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.monoPlateBorder,
       backgroundColor: theme.colors.monoPlate,
     },
-    /** Horizon: light translucent plate that sits straight on the sky. */
-    iconButtonHorizon: {
-      borderColor: theme.isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.14)',
-      backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.04)',
+    /** Nothing: the same 40 px circle as the header plates. */
+    iconButtonRound: {
+      borderRadius: radius.pill,
     },
     /** A day filter lights the plate with a crisp white edge. */
     iconButtonMonoActive: {

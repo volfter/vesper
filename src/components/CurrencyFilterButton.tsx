@@ -1,0 +1,237 @@
+import { Check, ChevronDown, Coins } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type PressableInstance,
+} from 'react-native';
+
+import type { Theme } from '@/theme';
+import { MIN_TOUCH, radius, spacing } from '@/theme';
+import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import type { Currency } from '@/types';
+import { currencySymbol } from '@/utils/format';
+import { hapticSelection } from '@/utils/haptics';
+
+/** Smallest comfortable width of the dropdown card. */
+const MENU_MIN_WIDTH = 150;
+
+interface CurrencyFilterButtonProps {
+  /** `null` lists every record, whatever its currency. */
+  value: Currency | null;
+  /** Currencies offered by the dropdown, in display order. */
+  options: readonly Currency[];
+  onChange: (value: Currency | null) => void;
+}
+
+/** Where the dropdown card sits, in window coordinates. */
+interface MenuAnchor {
+  top: number;
+  right: number;
+  minWidth: number;
+}
+
+interface MenuItem {
+  key: string;
+  label: string;
+  /** `null` for the "all currencies" entry. */
+  value: Currency | null;
+  selected: boolean;
+}
+
+/**
+ * Compact currency filter that sits in the search row. The dropdown opens as a
+ * `Modal` overlay so the list underneath never shifts, and the card is placed
+ * under the button from measured window coordinates, flush with its right edge.
+ */
+export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilterButtonProps) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const { width: windowWidth } = useWindowDimensions();
+  const trigger = useRef<PressableInstance>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
+
+  const label = value === null ? 'Валюта' : `${currencySymbol(value)} ${value}`;
+
+  const items: MenuItem[] = [
+    { key: 'all', label: 'Все валюты', value: null, selected: value === null },
+    ...options.map((currency) => ({
+      key: currency,
+      label: `${currencySymbol(currency)} ${currency}`,
+      value: currency,
+      selected: value === currency,
+    })),
+  ];
+
+  const openMenu = () => {
+    const node = trigger.current;
+    if (!node) {
+      return;
+    }
+    hapticSelection();
+    // Measure before opening: the card has to land on the button, and the
+    // records below it must stay exactly where they are.
+    node.measureInWindow((x, y, width, height) => {
+      setAnchor({
+        top: y + height + spacing.xxs,
+        right: Math.max(spacing.sm, windowWidth - (x + width)),
+        minWidth: Math.max(MENU_MIN_WIDTH, width),
+      });
+    });
+  };
+
+  const closeMenu = () => setAnchor(null);
+
+  const select = (next: Currency | null) => {
+    hapticSelection();
+    onChange(next);
+    closeMenu();
+  };
+
+  return (
+    <>
+      <Pressable
+        ref={trigger}
+        onPress={openMenu}
+        accessibilityRole="button"
+        accessibilityLabel="Фильтр по валюте"
+        accessibilityValue={{ text: value === null ? 'Все валюты' : value }}
+        accessibilityState={{ expanded: anchor !== null }}
+        style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
+      >
+        {/* Idle state names the control: the page has no other currency cue. */}
+        {value === null ? (
+          <Coins size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
+        ) : null}
+        <Text style={styles.triggerLabel} numberOfLines={1}>
+          {label}
+        </Text>
+        <ChevronDown size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
+      </Pressable>
+
+      <Modal
+        visible={anchor !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeMenu}
+        statusBarTranslucent
+      >
+        <Pressable
+          style={styles.scrim}
+          onPress={closeMenu}
+          accessibilityRole="button"
+          accessibilityLabel="Закрыть выбор валюты"
+        />
+        {anchor ? (
+          <View
+            style={[styles.menu, { top: anchor.top, right: anchor.right, minWidth: anchor.minWidth }]}
+            accessibilityViewIsModal
+          >
+            {items.map((item, index) => (
+              <Pressable
+                key={item.key}
+                onPress={() => select(item.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: item.selected }}
+                accessibilityLabel={item.value === null ? item.label : `Только ${item.label}`}
+                style={({ pressed }) => [
+                  styles.menuItem,
+                  index === 1 ? styles.menuItemFirstGroup : null,
+                  item.selected ? styles.menuItemSelected : null,
+                  pressed ? styles.menuItemPressed : null,
+                ]}
+              >
+                <Text
+                  style={[styles.menuItemLabel, item.selected ? styles.menuItemLabelSelected : null]}
+                  numberOfLines={1}
+                >
+                  {item.label}
+                </Text>
+                {item.selected ? (
+                  <Check size={15} color={theme.colors.accent} strokeWidth={2.6} />
+                ) : null}
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </Modal>
+    </>
+  );
+}
+
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    /** Same plate, height and rounding as the search field beside it. */
+    trigger: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xxs,
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+    },
+    triggerLabel: {
+      flexShrink: 1,
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+    },
+    /** Light dim: the records under the menu stay readable. */
+    scrim: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: theme.colors.overlayLight,
+    },
+    menu: {
+      position: 'absolute',
+      padding: spacing.xxs,
+      borderRadius: theme.controlRadius,
+      borderWidth: 1,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
+      ...theme.shadows.card,
+    },
+    menuItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: spacing.xs + 2,
+      borderRadius: theme.controlRadius - 4,
+    },
+    /** Hairline above the currency group, under "Все валюты". */
+    menuItemFirstGroup: {
+      marginTop: spacing.xxs,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.divider,
+    },
+    menuItemSelected: {
+      backgroundColor: theme.colors.accentSoft,
+    },
+    menuItemPressed: {
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    menuItemLabel: {
+      flex: 1,
+      fontSize: 13.5,
+      fontWeight: '500',
+      color: theme.colors.textPrimary,
+    },
+    menuItemLabelSelected: {
+      fontWeight: '700',
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+  });

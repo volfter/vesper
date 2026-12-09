@@ -16,6 +16,13 @@ export const spacing = {
  */
 export const MIN_TOUCH = 44;
 
+/**
+ * Widest reading column. The feed, the screen headers and every secondary
+ * screen centre their content inside this width, so nothing shifts sideways
+ * when moving between screens on tablets.
+ */
+export const SCREEN_MAX_WIDTH = 760;
+
 /** Corner radii. `pill` is used for capsules and chips. */
 export const radius = {
   xs: 8,

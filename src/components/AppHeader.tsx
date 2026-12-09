@@ -64,7 +64,7 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
         ? theme.colors.monoCheckFill
         : theme.colors.emerald
       : theme.colors.warning;
-  const plateIcon = isMono ? theme.colors.monoPlateIcon : theme.colors.textSecondary;
+  const plateIcon = theme.colors.headerIcon;
 
   return (
     <View style={styles.root}>
@@ -101,7 +101,7 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
           </Text>
           {/* Absolute, so the superscript pair never shifts the centred wordmark. */}
           <View style={styles.sparkles}>
-            <Sparkle size={16} color={theme.colors.sparkle} glow={!isMono} />
+            <Sparkle size={16} color={theme.colors.sparkle} glow={!isMono && theme.variant !== 'vellum'} />
             <View style={styles.sparkleSmall}>
               <Sparkle size={9} color={theme.colors.sparkleSoft} />
             </View>
@@ -131,7 +131,7 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 44,
+      minHeight: 40,
     },
     side: {
       width: 40,
@@ -143,8 +143,6 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.glass,
-      /* Over the painted horizon sky the plates lift with a soft shadow. */
-      ...(theme.variant === 'horizon' ? theme.shadows.pill : {}),
     },
     avatarHit: {
       width: 40,
@@ -159,7 +157,6 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.glass,
-      ...(theme.variant === 'horizon' ? theme.shadows.pill : {}),
     },
     avatarText: {
       fontSize: 16,

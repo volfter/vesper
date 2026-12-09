@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 
 import type { IntervalUnit, Payment, PaymentDefaults, PaymentFormValues, RepeatMode } from '@/types';
-import { parseAmountInput, validateDateInput } from './format';
+import { normalizeCurrency, parseAmountInput, validateDateInput } from './format';
 
 /** Missing legacy fields inherit known values; explicit false/null remain edits. */
 export function paymentDefaults(
@@ -11,6 +11,7 @@ export function paymentDefaults(
   const lead = value.remindDaysBefore ?? fallback.remindDaysBefore;
   const end = value.endDate === undefined ? fallback.endDate : value.endDate;
   return {
+    currency: normalizeCurrency(value.currency === undefined ? fallback.currency : value.currency),
     kind: value.kind === 'income' || value.kind === 'expense'
       ? value.kind
       : fallback.kind ?? 'expense',
@@ -114,6 +115,7 @@ export function validatePaymentDraft(draft: PaymentDraft): PaymentFormErrors {
 export function toFormValues(payment: Payment): PaymentFormValues {
   return {
     kind: payment.kind,
+    currency: normalizeCurrency(payment.currency),
     title: payment.title,
     category: payment.category,
     amount: payment.amount,

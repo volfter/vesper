@@ -1,10 +1,12 @@
 import dayjs, { type Dayjs } from 'dayjs';
 
 import type {
+  Currency,
   IntervalUnit,
   Payment,
   PaymentOccurrence,
 } from '@/types';
+import { CURRENCY_PRESETS, DEFAULT_CURRENCY, normalizeCurrency } from './format';
 
 /** Canonical storage format for a calendar day. */
 export const ISO_DATE = 'YYYY-MM-DD';
@@ -34,7 +36,8 @@ export interface ScheduledPayment {
   occurrence: PaymentOccurrence;
 }
 
-export interface OccurrenceSummary {
+export interface CurrencyOccurrenceSummary {
+  currency: Currency;
   totalCount: number;
   paidCount: number;
   remainingCount: number;
@@ -59,6 +62,13 @@ export interface OccurrenceSummary {
   /** Overdue occurrences without an amount (#53). */
   overdueUnpricedCount: number;
 }
+
+type MonetaryTotal = 'remainingTotal' | 'remainingMin' | 'remainingMax' | 'paidTotal' | 'overdueTotal';
+
+/** Scalar amounts are unavailable for mixed currencies; use the separate groups. */
+export type OccurrenceSummary = Omit<CurrencyOccurrenceSummary, 'currency' | MonetaryTotal> & {
+  [K in MonetaryTotal]: number | null;
+} & { byCurrency: CurrencyOccurrenceSummary[] };
 
 export function toDay(value: string | number | Date | Dayjs): Dayjs {
   return dayjs(value).startOf('day');
@@ -365,10 +375,94 @@ export function scheduleUpcoming(
   );
 }
 
+/** Income neighbors of today, independent of the selected period and paid state. */
+export function scheduleIncomeAroundToday(
+  payments: readonly Payment[],
+  today: ISODate,
+): { nextIncome: ScheduledPayment | null; lastIncome: ScheduledPayment | null } {
+  let nextIncome: ScheduledPayment | null = null;
+  let lastIncome: ScheduledPayment | null = null;
+
+  for (const payment of payments) {
+    if (payment.kind !== 'income' || !payment.isActive) continue;
+    const anchor = toDay(payment.startDate);
+    const reference = toDay(
+      today < payment.startDate ? payment.startDate
+        : payment.endDate !== null && today > payment.endDate ? payment.endDate : today,
+    );
+    let range: DateRange = { start: payment.startDate, end: payment.startDate };
+    if (payment.scheduleType === 'monthly_date') {
+      range = {
+        start: toISODate(reference.subtract(1, 'month').startOf('month')),
+        end: toISODate(reference.add(1, 'month').endOf('month')),
+      };
+    } else if (payment.scheduleType === 'interval') {
+      const step = Math.max(1, Math.trunc(payment.intervalValue) || 1);
+      const unit = payment.intervalUnit;
+      const index = Math.max(0, Math.floor(unitDiff(reference, anchor, unit) / step) - 1);
+      // Inspect neighboring cycles, not the whole history or a fixed-day horizon.
+      range = {
+        start: toISODate(addUnits(anchor, index * step, unit)),
+        end: toISODate(addUnits(anchor, (index + 3) * step, unit)),
+      };
+    }
+
+    for (const row of schedulePayments([payment], range)) {
+      const date = row.occurrence.dueDate;
+      if (date >= today && (!nextIncome || date < nextIncome.occurrence.dueDate ||
+        (date === nextIncome.occurrence.dueDate && row.occurrence.id < nextIncome.occurrence.id))) {
+        nextIncome = row;
+      } else if (date < today && (!lastIncome || date > lastIncome.occurrence.dueDate ||
+        (date === lastIncome.occurrence.dueDate && row.occurrence.id < lastIncome.occurrence.id))) {
+        lastIncome = row;
+      }
+    }
+  }
+  return { nextIncome, lastIncome };
+}
+
 export function summarizeOccurrences(
   rows: readonly ScheduledPayment[],
   today: string,
 ): OccurrenceSummary {
+  const groups = new Map<Currency, ScheduledPayment[]>();
+  for (const row of rows) {
+    if (!row.payment.isActive || row.payment.kind === 'income') continue;
+    const currency = normalizeCurrency(row.payment.currency);
+    const group = groups.get(currency) ?? [];
+    group.push(row);
+    groups.set(currency, group);
+  }
+  const byCurrency = CURRENCY_PRESETS.flatMap(({ value }) => {
+    const group = groups.get(value);
+    return group ? [summarizeCurrencyOccurrences(group, today, value)] : [];
+  });
+  const { currency: _currency, ...single } = byCurrency[0] ??
+    summarizeCurrencyOccurrences([], today, DEFAULT_CURRENCY);
+  if (byCurrency.length <= 1) return { ...single, byCurrency };
+  return {
+    totalCount: byCurrency.reduce((sum, group) => sum + group.totalCount, 0),
+    paidCount: byCurrency.reduce((sum, group) => sum + group.paidCount, 0),
+    remainingCount: byCurrency.reduce((sum, group) => sum + group.remainingCount, 0),
+    overdueCount: byCurrency.reduce((sum, group) => sum + group.overdueCount, 0),
+    overdueUnpricedCount: byCurrency.reduce((sum, group) => sum + group.overdueUnpricedCount, 0),
+    remainingTotal: null,
+    remainingMin: null,
+    remainingMax: null,
+    paidTotal: null,
+    overdueTotal: null,
+    hasApproximateAmounts: byCurrency.some((group) => group.hasApproximateAmounts),
+    hasVariances: byCurrency.some((group) => group.hasVariances),
+    unpricedTitles: [...new Set(byCurrency.flatMap((group) => group.unpricedTitles))],
+    byCurrency,
+  };
+}
+
+function summarizeCurrencyOccurrences(
+  rows: readonly ScheduledPayment[],
+  today: string,
+  currency: Currency,
+): CurrencyOccurrenceSummary {
   let totalCount = 0;
   let paidCount = 0;
   let knownRemaining = 0;
@@ -423,6 +517,7 @@ export function summarizeOccurrences(
   }
 
   return {
+    currency,
     totalCount,
     paidCount,
     remainingCount: totalCount - paidCount,
@@ -454,8 +549,9 @@ export function nextDueDate(payment: Payment, from: ISODate): ISODate | null {
  * Rough monthly load of a payment definition for the "Все платежи" header.
  * `null` for unpriced payments; one-off payments contribute nothing recurring.
  */
-export function monthlyEquivalent(payment: Payment): number | null {
-  if (payment.amount === null || !payment.isActive || payment.scheduleType === 'once') {
+export function monthlyEquivalent(payment: Payment, from: ISODate = todayISO()): number | null {
+  if (payment.amount === null || !payment.isActive || payment.scheduleType === 'once' ||
+    (payment.endDate !== null && payment.endDate < from)) {
     return null;
   }
   const step = Math.max(1, payment.intervalValue);

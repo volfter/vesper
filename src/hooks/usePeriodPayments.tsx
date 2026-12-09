@@ -40,21 +40,24 @@ import {
   markAllPaymentsDirty,
   markPaymentDeleted,
   markPaymentDirty,
+  markPaymentsReplaced,
   markOccurrenceDirty,
   markOccurrencesDirty,
   rekeySyncEntries,
 } from '@/storage/syncStore';
-import type { Payment, PaymentFormValues } from '@/types';
+import type { Currency, Payment, PaymentFormValues } from '@/types';
+import { normalizeCurrency } from '@/utils/format';
+import { rescheduleReminders } from '@/utils/reminders';
 import { isUUID, randomUUID } from '@/utils/uuid';
 import {
   daysBetween,
   inclusiveDays,
   periodEnd,
+  scheduleIncomeAroundToday,
   scheduleOverdue,
   schedulePayments,
   shiftISODate,
   summarizeOccurrences,
-  TAIL_HORIZON_DAYS,
   todayISO,
   type DateRange,
   type OccurrenceSummary,
@@ -74,11 +77,19 @@ export interface DateMark {
   income: number;
 }
 
-/** Nearest receipt the user has not received yet, shown by the stats card. */
+/** Scheduled receipt with its resolved amount, shown by the stats card. */
 export interface NextIncome {
+  payment: Payment;
+  currency: Currency;
   dueDate: string;
   /** Declared sum; `null` when the receipt is an amountless "Зачисление". */
   amount: number | null;
+}
+
+/** Receipts landing inside the active period, summed per currency. */
+export interface PeriodIncome {
+  /** Priced receipts of the window, grouped by currency. */
+  totals: Partial<Record<Currency, number>>;
 }
 
 export interface SavePaymentOptions {
@@ -107,8 +118,12 @@ export interface PeriodState {
   rows: ScheduledPayment[];
   /** `rows` narrowed to `selectedDate` when a day is picked. */
   visibleRows: ScheduledPayment[];
-  /** Nearest unreceived income from today on, kept out of the expense totals. */
+  /** Nearest income from today on, kept out of the expense totals. */
   nextIncome: NextIncome | null;
+  /** Most recent income strictly before today. */
+  lastIncome: NextIncome | null;
+  /** Money in over the period, kept out of the expense summary. */
+  periodIncome: PeriodIncome;
   summary: OccurrenceSummary;
   /** Per-day payment marks for the calendar. */
   marks: ReadonlyMap<string, DateMark>;
@@ -141,7 +156,7 @@ export interface PeriodState {
   clearDemo: () => void;
   markHintShown: (hint: keyof OnboardingFlags) => void;
   /** Replace everything from an import/sync bundle and mark it for push. */
-  applyBundle: (bundle: ExportBundle) => void;
+  applyBundle: (bundle: ExportBundle) => Promise<void>;
   /** Re-read storage after an external write (sync pull). */
   reloadFromStorage: () => Promise<void>;
   /** Cloud status, workspace and manual sync actions (#7). */
@@ -206,7 +221,8 @@ const PeriodContext = createContext<PeriodState | null>(null);
  */
 export function PaymentsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { settings } = useSettings();
+  const { settings, isLoaded: settingsLoaded } = useSettings();
+  const { remindersEnabled, reminderTime } = settings;
   const [today, setToday] = useState(todayISO);
   const [data, setData] = useState<DataState>(() => ({
     payments: [],
@@ -435,6 +451,14 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, [data.paid, isHydrated]);
 
   useEffect(() => {
+    if (isHydrated && settingsLoaded) {
+      // Use live facts immediately, including offline toggles and undo, without
+      // waiting for storage writes or requiring the home screen to be mounted.
+      void rescheduleReminders(data.payments, { remindersEnabled, reminderTime }, data.paid);
+    }
+  }, [data.payments, data.paid, isHydrated, settingsLoaded, remindersEnabled, reminderTime]);
+
+  useEffect(() => {
     if (isHydrated) {
       void saveOccurrenceAmounts(data.amounts);
     }
@@ -520,6 +544,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         title: values.title.trim(),
         category: values.category?.trim() || undefined,
         amount: values.amount,
+        currency: normalizeCurrency(values.currency),
         variance: values.variance,
         isApproximate: values.isApproximate,
         scheduleType: values.scheduleType,
@@ -706,21 +731,25 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const applyBundle = useCallback((bundle: ExportBundle) => {
+  const applyBundle = useCallback(async (bundle: ExportBundle) => {
+    const current = dataRef.current;
     const rekeyed = rekeyPaymentIds(bundle.payments, bundle.paid, bundle.amounts);
     if (rekeyed.changed) {
       // An old export still carries slug ids: migrate the queue with them.
       void rekeySyncEntries(rekeyed.remap);
     }
-    void markAllPaymentsDirty(rekeyed.payments.map((payment) => payment.id));
+    const replacement = markPaymentsReplaced(
+      current.isDemoData ? [] : current.payments.map((payment) => rekeyed.remap.get(payment.id) ?? payment.id),
+      rekeyed.payments.map((payment) => payment.id),
+    );
     // Only explicitly imported records and known local clears become edits.
     const importedIds = new Set(rekeyed.payments.map((payment) => payment.id));
     const importedOccurrence = (id: string) => importedIds.has(id.slice(0, id.lastIndexOf('@')));
-    void markOccurrencesDirty(
-      [...new Set([...Object.keys(dataRef.current.paid), ...Object.keys(rekeyed.paid)])].filter(importedOccurrence),
-      [...new Set([...Object.keys(dataRef.current.amounts), ...Object.keys(rekeyed.amounts)])].filter(importedOccurrence),
+    const occurrences = markOccurrencesDirty(
+      [...new Set([...Object.keys(current.paid), ...Object.keys(rekeyed.paid)])].filter(importedOccurrence),
+      [...new Set([...Object.keys(current.amounts), ...Object.keys(rekeyed.amounts)])].filter(importedOccurrence),
     );
-    setData((current) => ({
+    const next = {
       ...current,
       payments: rekeyed.payments,
       paid: rekeyed.paid,
@@ -728,7 +757,10 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       range: bundle.period ?? current.range,
       awaitingChoice: false,
       isDemoData: false,
-    }));
+    };
+    dataRef.current = next;
+    setData(next);
+    await Promise.all([replacement, occurrences, saveDemoFlag(false)]);
   }, []);
 
   const reloadFromStorage = useCallback(async () => {
@@ -842,26 +874,39 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
    * apart from `rows` on purpose: the stats card must never mix money in with
    * the remaining expense total.
    */
-  const nextIncome = useMemo<NextIncome | null>(() => {
-    const incomes = data.payments.filter(
-      (payment) => payment.kind === 'income' && payment.isActive,
-    );
-    if (incomes.length === 0) {
-      return null;
-    }
-    const horizon: DateRange = { start: today, end: shiftISODate(today, TAIL_HORIZON_DAYS) };
-    const next = schedulePayments(incomes, horizon)
-      .map(decorate)
-      .filter((row) => !row.occurrence.isPaid)
-      .sort((left, right) => left.occurrence.dueDate.localeCompare(right.occurrence.dueDate))[0];
-    if (!next) {
-      return null;
-    }
+  const { nextIncome, lastIncome } = useMemo(() => {
+    const neighbors = scheduleIncomeAroundToday(data.payments, today);
+    const resolveIncome = (row: ScheduledPayment | null): NextIncome | null => {
+      if (!row) return null;
+      const { payment, occurrence } = decorate(row);
+      return {
+        payment,
+        currency: normalizeCurrency(payment.currency),
+        dueDate: occurrence.dueDate,
+        amount: occurrence.actualAmount ?? payment.amount,
+      };
+    };
     return {
-      dueDate: next.occurrence.dueDate,
-      amount: next.occurrence.actualAmount ?? next.payment.amount,
+      nextIncome: resolveIncome(neighbors.nextIncome),
+      lastIncome: resolveIncome(neighbors.lastIncome),
     };
   }, [data.payments, today, decorate]);
+
+  /**
+   * Receipts of the selected window. They stay apart from `summary`, so money
+   * in is never read as a remaining debt or a paid share.
+   */
+  const periodIncome = useMemo<PeriodIncome>(() => {
+    const totals: Partial<Record<Currency, number>> = {};
+    for (const { payment, occurrence } of periodRows) {
+      if (payment.kind !== 'income') continue;
+      const amount = occurrence.actualAmount ?? payment.amount;
+      if (amount === null) continue;
+      const currency = normalizeCurrency(payment.currency);
+      totals[currency] = (totals[currency] ?? 0) + amount;
+    }
+    return { totals };
+  }, [periodRows]);
 
   const value = useMemo<PeriodState>(
     () => ({
@@ -875,6 +920,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       rows,
       visibleRows,
       nextIncome,
+      lastIncome,
+      periodIncome,
       summary,
       marks,
       remainingDays: inclusiveDays(data.range.start, data.range.end),
@@ -910,6 +957,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       rows,
       visibleRows,
       nextIncome,
+      lastIncome,
+      periodIncome,
       summary,
       marks,
       isHydrated,

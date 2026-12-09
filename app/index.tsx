@@ -28,8 +28,8 @@ import {
 import { useSettings } from '@/hooks/useSettings';
 import type { PaidOverride } from '@/storage/localStore';
 import type { Theme } from '@/theme';
-import { radius, spacing } from '@/theme';
-import { useThemedStyles, useTheme } from '@/theme/ThemeProvider';
+import { radius, spacing, SCREEN_MAX_WIDTH } from '@/theme';
+import { useThemedStyles } from '@/theme/ThemeProvider';
 import type {
   Payment,
   PaymentFormValues,
@@ -43,19 +43,12 @@ import {
   paymentCategory,
 } from '@/utils/categories';
 import { hapticSelection, hapticSuccess } from '@/utils/haptics';
-import { rescheduleReminders } from '@/utils/reminders';
+import { summarizeOccurrences } from '@/utils/dateEngine';
 
 /** From this width on the feed stays a readable column instead of stretching. */
 const WIDE_BREAKPOINT = 768;
-const WIDE_CONTENT_MAX = 760;
-/**
- * Air under the feed, wide enough for the floating add button. On the horizon
- * themes it becomes the panel's own bottom inset instead, so the plate still
- * reaches the screen edge when the list is short and the content is not scrolled.
- */
+/** Air under the feed, wide enough for the floating add button. */
 const FEED_BOTTOM_PAD = spacing.xxxl + spacing.xxl;
-/** Horizon panel bottom inset: clears the FAB from the last row checkbox. */
-const HORIZON_BOTTOM_PAD = 96;
 
 interface EditorTarget {
   /** `null` when creating a new entry. */
@@ -88,9 +81,10 @@ export default function HomeScreen() {
     summary,
     marks,
     rows,
-    payments,
     visibleRows,
     nextIncome,
+    lastIncome,
+    periodIncome,
     isHydrated,
     awaitingChoice,
     isDemoData,
@@ -116,12 +110,9 @@ export default function HomeScreen() {
     removeCategory,
   } = useCategories();
   const { settings } = useSettings();
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
   const isWide = width >= WIDE_BREAKPOINT;
-  /** The atmospheric themes hold the whole feed in one evening panel. */
-  const isHorizon = theme.variant === 'horizon';
 
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [isCalendarOpen, setCalendarOpen] = useState(false);
@@ -170,39 +161,13 @@ export default function HomeScreen() {
     const categoryRows = rows.filter(
       (row) => row.payment.kind !== 'income' && paymentCategory(row.payment) === currentTab,
     );
-    let total = 0;
-    let paidTotal = 0;
-    let paidCount = 0;
-    for (const row of categoryRows) {
-      const amount = row.occurrence.actualAmount ?? row.payment.amount;
-      if (amount !== null) {
-        total += amount;
-        if (row.occurrence.isPaid) {
-          paidTotal += amount;
-        }
-      }
-      if (row.occurrence.isPaid) {
-        paidCount += 1;
-      }
-    }
     return {
       category: currentTab,
-      remaining: Math.max(0, total - paidTotal),
-      total,
-      paidCount,
-      count: categoryRows.length,
+      summary: summarizeOccurrences(categoryRows, today),
     };
-  }, [currentTab, rows]);
+  }, [currentTab, rows, today]);
 
   const dismissUndo = useCallback(() => setUndo(null), []);
-
-  // The reminder queue follows the definitions: edits, pauses and deletions
-  // rebuild it, and paid occurrences never remind (#15).
-  useEffect(() => {
-    if (isHydrated) {
-      void rescheduleReminders(payments, settings);
-    }
-  }, [isHydrated, payments, settings]);
 
   // Tapping a reminder opens the app on that charge's day (#15).
   useEffect(() => {
@@ -323,39 +288,39 @@ export default function HomeScreen() {
           ? 'Поступление удалено'
           : 'Платёж удалён';
 
-  /** Feed + quote, rendered once for every width. */
-  const feedBody = (
-    <>
-      <PaymentsPanel
-        rows={feedRows}
-        periodStart={range.start}
-        today={today}
-        selectedDate={selectedDate}
-        categorySummary={categorySummary}
-        isDemoData={isDemoData}
-        onToggle={handleToggle}
-        onEdit={(payment) => openEditor(payment)}
-        onEditAmount={(payment, occurrence) => setAmountTarget({ payment, occurrence })}
-        onClearSelection={clearSelectedDate}
-        onOpenAllPayments={() => router.push('/payments')}
-        onAddPayment={() => startCreating({ kind: 'expense', repeat: 'once' })}
-        onAddIncome={startCreatingIncome}
-        onClearDemo={clearDemo}
-      />
+  /** Phrase of the day closes the feed: one quiet line under the last charge. */
+  const quoteBlock = quote ? (
+    <Text style={styles.quote} numberOfLines={2}>
+      «{quote.text}»{quote.author ? ` — ${quote.author}` : ''}
+    </Text>
+  ) : null;
 
-      {quote ? (
-        <Text style={styles.quote}>
-          «{quote.text}» — {quote.author}
-        </Text>
-      ) : null}
-    </>
+  /** Feed body: the list with the quote as its closing line. */
+  const feedBody = (
+    <PaymentsPanel
+      rows={feedRows}
+      periodStart={range.start}
+      today={today}
+      selectedDate={selectedDate}
+      categorySummary={categorySummary}
+      isDemoData={isDemoData}
+      onToggle={handleToggle}
+      onEdit={(payment) => openEditor(payment)}
+      onEditAmount={(payment, occurrence) => setAmountTarget({ payment, occurrence })}
+      onClearSelection={clearSelectedDate}
+      onOpenAllPayments={() => router.push('/payments')}
+      onAddPayment={() => startCreating({ kind: 'expense', repeat: 'once' })}
+      onAddIncome={startCreatingIncome}
+      onClearDemo={clearDemo}
+      footer={quoteBlock}
+    />
   );
 
   /**
-   * Horizon themes sink the list into one continuous evening panel: the quote
-   * still closes the screen, but it rests on that panel instead of the sky.
+   * The quote belongs to the feed, so it only wraps the list with its closing
+   * line.
    */
-  const feedContent = isHorizon ? <View style={styles.feedPanel}>{feedBody}</View> : feedBody;
+  const feedContent = feedBody;
 
   if (!isHydrated) {
     return (
@@ -383,7 +348,6 @@ export default function HomeScreen() {
           contentContainerStyle={[
             styles.content,
             isWide && styles.contentWide,
-            isHorizon && styles.contentHorizon,
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -405,11 +369,14 @@ export default function HomeScreen() {
             endDate={range.end}
             days={remainingDays}
             summary={summary}
+            periodIncome={periodIncome}
             nextIncome={nextIncome}
+            lastIncome={lastIncome}
             onEditPeriod={() => setPeriodOpen(true)}
             onOpenCalendar={() => setCalendarOpen(true)}
             onOpenCalculator={() => setCalculatorOpen(true)}
             onAddIncome={startCreatingIncome}
+            onViewIncomes={() => router.push({ pathname: '/payments', params: { kind: 'income' } })}
             isDayFiltered={selectedDate !== null}
           />
 
@@ -528,44 +495,16 @@ const createStyles = (theme: Theme) =>
     /** Tablets and desktop keep the feed a column instead of a wide canvas. */
     contentWide: {
       width: '100%',
-      maxWidth: WIDE_CONTENT_MAX,
+      maxWidth: SCREEN_MAX_WIDTH,
       alignSelf: 'center',
     },
-    /**
-     * Horizon: the limit on the content's own height lets the feed panel take
-     * the rest of the screen. The bottom pad moves onto the panel, because the
-     * plate itself must own the last pixel of the feed.
-     */
-    contentHorizon: {
-      flexGrow: 1,
-      paddingBottom: 0,
-    },
-    /**
-     * Horizon: one continuous evening panel from the list header down to the
-     * bottom edge — full-bleed, rounded top corners, a 20 px gutter inside.
-     * The basis stays `auto`: the panel grows on a short list but never
-     * collapses below its own content, so a long list keeps scrolling.
-     */
-    feedPanel: {
-      flexGrow: 1,
-      flexShrink: 0,
-      flexBasis: 'auto',
-      gap: spacing.md,
-      marginHorizontal: -spacing.lg,
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.lg,
-      paddingBottom: HORIZON_BOTTOM_PAD,
-      borderTopLeftRadius: radius.xl,
-      borderTopRightRadius: radius.xl,
-      backgroundColor: theme.colors.panelSurface,
-    },
     quote: {
-      paddingHorizontal: spacing.xxs,
+      marginTop: 18,
       fontSize: 11.5,
       lineHeight: 16,
       fontWeight: '500',
-      /* Under the horizon feed the quote rests on the dark base of the scene. */
-      color: theme.variant === 'horizon' ? theme.colors.listTextMuted : theme.colors.textMuted,
+      /* A calm paper line: secondary ink, no plate, no shadow. */
+      color: theme.colors.textMuted,
     },
     skeletonContent: {
       gap: spacing.md,

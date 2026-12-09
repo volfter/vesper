@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import {
   EMPTY_SYNC_META, applyPushResult, loadSyncMeta, markPaymentDirty, markPaymentDeleted,
   markStateDirty, rekeySyncEntries, saveSyncMeta, markOccurrenceDirty, trackOccurrences,
-  loadCloudLink, saveCloudLink, clearCloudLink, markOccurrencesDirty,
+  loadCloudLink, saveCloudLink, clearCloudLink, markOccurrencesDirty, markPaymentsReplaced,
 } from '@/storage/syncStore';
 
 /** In-memory AsyncStorage: the queue lives there, so the tests need it. */
@@ -68,6 +68,33 @@ describe('in-flight edits', () => {
     expect(after.dirty['new-id']).toBe(before.dirty.modern);
     expect(after.dirty.legacy).toBe(true);
     expect((await applyPushResult(after, '2026-12-09T12:00:00.000Z')).dirty).toEqual({});
+  });
+});
+
+describe('replacement import queue', () => {
+  it('atomically replaces dirty ids, keeps deletions and removes orphaned occurrence edits', async () => {
+    await saveSyncMeta({ ...EMPTY_SYNC_META,
+      dirty: { pending: true, kept: true }, remote: { remoteOnly: true },
+      tombstones: { restored: '2026-12-01T00:00:00.000Z', deleted: '2026-12-01T00:00:00.000Z' },
+      occurrenceDirty: { 'pending@2026-12-09': { paid: '2026-12-01T00:00:00.000Z' } },
+    });
+    await markPaymentsReplaced(['local', 'kept'], ['kept', 'restored', 'new']);
+    const meta = await loadSyncMeta();
+    expect(Object.keys(meta.dirty).sort()).toEqual(['kept', 'new', 'restored']);
+    expect(Object.keys(meta.tombstones).sort()).toEqual(['deleted', 'local', 'pending', 'remoteOnly']);
+    expect(meta.occurrenceDirty).toEqual({});
+    expect(meta.remote).toEqual({ remoteOnly: true });
+  });
+
+  it('does not acknowledge import deletions or edits with an older upload snapshot', async () => {
+    await markPaymentDirty('kept');
+    await markPaymentDirty('removed');
+    const uploaded = await loadSyncMeta();
+    await markPaymentsReplaced(['kept', 'removed'], ['kept']);
+    const replaced = await loadSyncMeta();
+    const finished = await applyPushResult(uploaded, '2026-12-09T12:00:00.000Z');
+    expect(finished.dirty).toEqual(replaced.dirty);
+    expect(finished.tombstones).toEqual(replaced.tombstones);
   });
 });
 

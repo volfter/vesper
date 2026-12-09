@@ -10,10 +10,11 @@ import { MIN_TOUCH, glassBackdropFilter, radius, spacing, typography } from '@/t
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
 import { evaluateExpression } from '@/utils/expression';
-import { formatDayMonth, formatMoney } from '@/utils/format';
+import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDayMonth, formatMoney } from '@/utils/format';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 
 import { GlassBackdrop } from './GlassSurface';
+import { SegmentedControl } from './SegmentedControl';
 
 interface CalculatorSheetProps {
   summary: OccurrenceSummary;
@@ -67,6 +68,12 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
   const isMono = theme.variant === 'mono';
   const insets = useSafeAreaInsets();
 
+  const [currency, setCurrency] = useState(() =>
+    normalizeCurrency(summary.byCurrency[0]?.currency ?? nextIncome?.currency),
+  );
+  const selectedSummary = summary.byCurrency.find((group) => group.currency === currency);
+  const remainingTotal = selectedSummary?.remainingTotal ?? 0;
+  const paidTotal = selectedSummary?.paidTotal ?? 0;
   const [expression, setExpression] = useState('');
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
   const [isListOpen, setIsListOpen] = useState(false);
@@ -87,7 +94,8 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
   const items = useMemo<ChecklistItem[]>(() => {
     const list: ChecklistItem[] = [];
     for (const row of rows) {
-      if (row.occurrence.isPaid) {
+      if (row.occurrence.isPaid || !row.payment.isActive || row.payment.kind === 'income' ||
+        normalizeCurrency(row.payment.currency) !== currency) {
         continue;
       }
       const amount = row.occurrence.actualAmount ?? row.payment.amount;
@@ -101,26 +109,28 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
       });
     }
     return list;
-  }, [rows]);
+  }, [rows, currency]);
 
   const checkedItems = items.filter((item) => checked.has(item.id));
   const fullExpression = [expression.trim(), ...checkedItems.map((item) => `- ${item.amount}`)]
     .filter((part) => part !== '')
     .join(' ');
   const total = evaluateExpression(fullExpression);
+  const totalValue = total === null ? null : String(roundCents(total));
+  const displayTotal = totalValue === null ? '—' : `${groupDigits(totalValue).replace(/ /g, '\u00A0').replace(/^-/, '−')}\u00A0${currencySymbol(currency)}`;
   const displayExpression = groupDigits(fullExpression);
 
-  const totalSum = summary.remainingTotal + summary.paidTotal;
-  const incomeAmount = nextIncome?.amount ?? null;
+  const totalSum = remainingTotal + paidTotal;
+  const incomeAmount = nextIncome?.currency === currency ? nextIncome.amount : null;
 
   const append = (chunk: string) => {
     hapticSelection();
     const startsNumber = /^\d+$/.test(chunk) || chunk === ',';
     setExpression((current) => {
       if (awaitsNewNumber && startsNumber) {
-        return chunk;
+        return chunk === ',' ? '0,' : chunk;
       }
-      return current === '0' ? chunk : `${current}${chunk}`;
+      return current === '0' && /^\d+$/.test(chunk) ? chunk : `${current}${chunk}`;
     });
     setAwaitsNewNumber(false);
     setIsCopied(false);
@@ -150,8 +160,11 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
       return;
     }
     if (key === '=') {
-      // The total is already live; "=" just settles the expression visually.
+      if (totalValue === null) return;
       hapticImpactLight();
+      setExpression(totalValue);
+      setChecked(new Set());
+      setAwaitsNewNumber(true);
       setIsCopied(false);
       return;
     }
@@ -173,10 +186,10 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
   };
 
   const copyTotal = async () => {
-    if (total === null) {
+    if (totalValue === null) {
       return;
     }
-    const ok = await Clipboard.setStringAsync(String(roundCents(total)));
+    const ok = await Clipboard.setStringAsync(totalValue);
     if (ok) {
       hapticSuccess();
       setIsCopied(true);
@@ -232,6 +245,19 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            <SegmentedControl
+              compact
+              accessibilityLabel="Валюта расчёта"
+              options={CURRENCY_PRESETS}
+              value={currency}
+              onChange={(value) => {
+                setCurrency(value);
+                setExpression('');
+                setChecked(new Set());
+                setIsCopied(false);
+                setAwaitsNewNumber(false);
+              }}
+            />
             <View style={[styles.display, isMono ? styles.displayMono : null]}>
               <Text style={styles.expression} numberOfLines={2}>
                 {displayExpression === '' ? '0' : displayExpression}
@@ -250,7 +276,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                   adjustsFontSizeToFit
                   minimumFontScale={0.6}
                 >
-                  {total === null ? '—' : formatMoney(total)}
+                  {displayTotal}
                 </Text>
                 <Pressable
                   onPress={() => void copyTotal()}
@@ -271,42 +297,42 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
 
             <View style={styles.pills}>
               <Pressable
-                onPress={() => subtract(summary.remainingTotal)}
+                onPress={() => subtract(remainingTotal)}
                 accessibilityRole="button"
-                accessibilityLabel={`Вычесть остаток ${formatMoney(summary.remainingTotal)}`}
+                accessibilityLabel={`Вычесть остаток ${formatMoney(remainingTotal, currency)}`}
                 style={({ pressed }) => [
                   styles.pill,
                   isMono ? styles.pillMono : null,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.pillText}>− Осталось ({formatMoney(summary.remainingTotal)})</Text>
+                <Text style={styles.pillText}>− Осталось ({formatMoney(remainingTotal, currency)})</Text>
               </Pressable>
 
               <Pressable
                 onPress={() => subtract(totalSum)}
                 accessibilityRole="button"
-                accessibilityLabel={`Вычесть всё ${formatMoney(totalSum)}`}
+                accessibilityLabel={`Вычесть всё ${formatMoney(totalSum, currency)}`}
                 style={({ pressed }) => [
                   styles.pill,
                   isMono ? styles.pillMono : null,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.pillText}>− Всего ({formatMoney(totalSum)})</Text>
+                <Text style={styles.pillText}>− Всего ({formatMoney(totalSum, currency)})</Text>
               </Pressable>
 
               <Pressable
-                onPress={() => subtract(summary.paidTotal)}
+                onPress={() => subtract(paidTotal)}
                 accessibilityRole="button"
-                accessibilityLabel={`Вычесть оплаченное ${formatMoney(summary.paidTotal)}`}
+                accessibilityLabel={`Вычесть оплаченное ${formatMoney(paidTotal, currency)}`}
                 style={({ pressed }) => [
                   styles.pill,
                   isMono ? styles.pillMono : null,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.pillText}>− Оплачено ({formatMoney(summary.paidTotal)})</Text>
+                <Text style={styles.pillText}>− Оплачено ({formatMoney(paidTotal, currency)})</Text>
               </Pressable>
 
               {incomeAmount !== null ? (
@@ -318,7 +344,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                     setIsCopied(false);
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel={`Прибавить поступление ${formatMoney(incomeAmount)}`}
+                  accessibilityLabel={`Прибавить поступление ${formatMoney(incomeAmount, currency)}`}
                   style={({ pressed }) => [
                     styles.pill,
                     styles.pillIncome,
@@ -333,7 +359,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                       isMono ? styles.pillIncomeTextMono : null,
                     ]}
                   >
-                    + Поступление ({formatMoney(incomeAmount)})
+                    + Поступление ({formatMoney(incomeAmount, currency)})
                   </Text>
                 </Pressable>
               ) : null}
@@ -377,7 +403,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                         onPress={() => toggleItem(item)}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: isOn }}
-                        accessibilityLabel={`${item.title}, ${formatMoney(item.amount)}`}
+                        accessibilityLabel={`${item.title}, ${formatMoney(item.amount, currency)}`}
                         style={({ pressed }) => [
                           styles.checkRow,
                           isMono ? styles.checkRowMono : null,
@@ -402,7 +428,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                           {item.title}
                         </Text>
                         <Text style={[styles.checkAmount, isOn && styles.checkAmountOn]}>
-                          {formatMoney(item.amount)}
+                          {formatMoney(item.amount, currency)}
                         </Text>
                       </Pressable>
                     );

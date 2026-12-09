@@ -91,6 +91,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
   const linkRef = useRef<CloudLink | null>(null);
   const runningRef = useRef(false);
   const rerunRef = useRef(false);
+  const onlineRef = useRef(true);
   const pullTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectionVersionRef = useRef(0);
   const selectingRef = useRef(false);
@@ -108,7 +109,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     const current = optionsRef.current;
     const userId = current.userId;
     const selectionVersion = selectionVersionRef.current;
-    if (selectingRef.current) return;
+    if (selectingRef.current || !onlineRef.current) return;
     const sessionIsCurrent = () => optionsRef.current.userId === userId &&
       optionsRef.current.syncEnabled && selectionVersionRef.current === selectionVersion;
     if (!isSupabaseConfigured || userId === null || !current.syncEnabled || !current.isHydrated) {
@@ -258,15 +259,17 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
         let nextReason: SyncReason = reason;
         for (let guard = 0; guard < 4; guard += 1) {
           rerunRef.current = false;
-          await performSync(nextReason);
-          if (!rerunRef.current) {
+          try {
+            await performSync(nextReason);
+          } catch (caught) {
+            setPhase('error');
+            setError(describeError(caught));
+          }
+          if (!rerunRef.current || !onlineRef.current) {
             break;
           }
           nextReason = 'manual';
         }
-      } catch (caught) {
-        setPhase('error');
-        setError(describeError(caught));
       } finally {
         setPhase((value) => value === 'syncing' ? 'idle' : value);
         runningRef.current = false;
@@ -297,14 +300,18 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     });
 
     const unsubscribe = NetInfo.addEventListener((state) => {
-      setOnline(state.isConnected !== false);
+      const online = state.isConnected !== false && state.isInternetReachable !== false;
+      const reconnected = online && !onlineRef.current;
+      onlineRef.current = online;
+      setOnline(online);
+      if (reconnected) void runSync('push');
     });
 
     return () => {
       cancelled = true;
       unsubscribe();
     };
-  }, []);
+  }, [runSync]);
 
   // Startup and sign-in: pull the workspace, then push whatever is queued.
   useEffect(() => {

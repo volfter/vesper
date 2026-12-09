@@ -124,11 +124,11 @@ export function CalendarSheet({
           <View style={styles.legend}>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, styles.legendCharge]} />
-              <Text style={styles.legendText}>к оплате</Text>
+              <Text style={styles.legendText}>К оплате</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, styles.legendIncome]} />
-              <Text style={styles.legendText}>поступление</Text>
+              <Text style={styles.legendText}>Поступление</Text>
             </View>
             <Text style={styles.hint} numberOfLines={1}>
               {selectedDate ? formatDayMonth(selectedDate) : 'Выберите день'}

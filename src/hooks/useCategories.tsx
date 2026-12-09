@@ -17,7 +17,7 @@ import {
   saveCategories,
   validateCategoryName,
 } from '@/storage/categoriesStore';
-import { CATEGORY_PRESETS } from '@/utils/categories';
+import { CATEGORY_PRESETS, collectCategories, mergeCategories } from '@/utils/categories';
 
 export interface CategoriesState {
   /** Tab names in display order; "Без категории" is implicit and never listed. */
@@ -43,6 +43,8 @@ export function CategoriesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const {
     sync,
+    payments,
+    isHydrated: paymentsHydrated,
     renameCategory: renameInPayments,
     clearCategory: clearInPayments,
   } = usePeriodPayments();
@@ -84,6 +86,12 @@ export function CategoriesProvider({ children }: { children: ReactNode }) {
     },
     [workspaceId],
   );
+
+  useEffect(() => {
+    if (!paymentsHydrated || hydratedBucket !== bucket) return;
+    const next = mergeCategories(listRef.current, collectCategories(payments));
+    if (next.length !== listRef.current.length) commit(next);
+  }, [payments, paymentsHydrated, hydratedBucket, bucket, commit]);
 
   const addCategory = useCallback(
     (raw: string): string | null => {

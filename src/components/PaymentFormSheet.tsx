@@ -1,6 +1,7 @@
-import { Pencil, Settings, Trash2, X } from 'lucide-react-native';
+import { ChevronLeft, Pencil, Settings, Trash2, X } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Keyboard,
   Modal,
   Pressable,
@@ -8,6 +9,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type ScrollViewInstance,
   type TextInputInstance,
@@ -31,7 +33,7 @@ import {
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, RepeatMode } from '@/types';
 import { CATEGORY_PRESETS } from '@/utils/categories';
-import { digitsOnly, formatAmountLabel, formatDateInput, parseAmountInput } from '@/utils/format';
+import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, digitsOnly, formatAmountLabel, formatDateInput, parseAmountInput } from '@/utils/format';
 import {
   paymentScheduleValues,
   validatePaymentDraft,
@@ -46,7 +48,10 @@ import { DateField } from './DateField';
 import { GlassBackdrop } from './GlassSurface';
 import { KeyboardAwareView } from './KeyboardAwareView';
 import { RepeatStepFields, type RepeatUnit } from './RepeatStepFields';
-import type { SegmentOption } from './SegmentedControl';
+import { SlidingChoiceChips, useChoiceChipsAnimation, type SegmentOption } from './SegmentedControl';
+
+const AMOUNT_INPUT_MIN_WIDTH = 56;
+const AMOUNT_CONTROL_GAP = 6;
 
 const QUICK_DATES = [
   { label: 'Сегодня', offset: 0 },
@@ -116,6 +121,16 @@ export function PaymentFormSheet({
   const { settings } = useSettings();
   const isEditing = initialPayment !== null;
 
+  const [currency, setCurrency] = useState(() => normalizeCurrency(initialPayment?.currency));
+  const [isCurrencyOpen, setCurrencyOpen] = useState(false);
+  const currencyAnimation = useChoiceChipsAnimation(isCurrencyOpen);
+  const [currencyLayout, setCurrencyLayout] = useState({ row: 0, currency: MIN_TOUCH, approx: MIN_TOUCH });
+  const currencyMaxWidth = Math.max(0,
+    currencyLayout.row - currencyLayout.currency - currencyLayout.approx -
+    AMOUNT_INPUT_MIN_WIDTH - spacing.xs - AMOUNT_CONTROL_GAP * 2,
+  );
+  const [amountWidth, setAmountWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
   const [title, setTitle] = useState(initialPayment?.title ?? '');
   const [category, setCategory] = useState<string | null>(initialPayment?.category ?? null);
   const [amountText, setAmountText] = useState(() =>
@@ -126,20 +141,24 @@ export function PaymentFormSheet({
   const [varianceText, setVarianceText] = useState(() =>
     initialPayment?.variance ? String(initialPayment.variance) : '',
   );
-  const [isApproximate, setApproximate] = useState(initialPayment?.isApproximate === true);
-  const [isVarianceOpen, setVarianceOpen] = useState(Boolean(initialPayment?.variance));
+  const [isApproximate, setApproximate] = useState(
+    initialPayment?.isApproximate === true || Boolean(initialPayment?.variance),
+  );
   const repeat: RepeatMode =
     initialPayment === null
       ? initialRepeat
       : initialPayment.scheduleType === 'once'
         ? 'once'
         : 'recurring';
-  const dayOfMonthText =
-    initialPayment?.dayOfMonth == null ? '' : String(initialPayment.dayOfMonth);
   const [unit, setUnit] = useState<RepeatUnit>(() => initialUnit(initialPayment));
   const [stepText, setStepText] = useState(() => String(initialStep(initialPayment)));
   const [startDate, setStartDate] = useState(initialPayment?.startDate ?? defaultDate);
   const [startDateText, setStartDateText] = useState(() => formatDateInput(startDate));
+  // Preserve a clamped 29–31 anchor only while the original date is unchanged.
+  const dayOfMonthText =
+    startDate === initialPayment?.startDate && initialPayment.dayOfMonth != null
+      ? String(initialPayment.dayOfMonth)
+      : '';
   const [hasEndDate, setHasEndDate] = useState(initialPayment?.endDate != null);
   const [endDate, setEndDate] = useState(initialPayment?.endDate ?? '');
   const [endDateText, setEndDateText] = useState(() => (endDate ? formatDateInput(endDate) : ''));
@@ -177,12 +196,12 @@ export function PaymentFormSheet({
     endDate: endFieldRef,
   };
   const draft = {
+    currency,
     title,
     category,
     amountText,
     varianceText,
     isApproximate,
-    isVarianceOpen,
     repeat,
     unit,
     stepText,
@@ -197,12 +216,17 @@ export function PaymentFormSheet({
   const trimmedTitle = title.trim();
   const amountValue = parseAmountInput(amountText);
   const varianceValue =
-    amountValue !== null && isVarianceOpen ? parseAmountInput(varianceText) : null;
+    amountValue !== null && isApproximate ? parseAmountInput(varianceText) : null;
+  const amountFontSize = amountWidth > 0
+    ? Math.min(typography.title.fontSize, Math.max(typography.label.fontSize,
+      (amountWidth - spacing.xs) / (Math.max(1, amountText.length) * 0.7 * fontScale)))
+    : typography.title.fontSize;
 
   const amountPreview =
     amountValue === null
       ? null
       : formatAmountLabel(amountValue, {
+          currency,
           variance: varianceValue,
           isApproximate,
         });
@@ -213,6 +237,7 @@ export function PaymentFormSheet({
       title: trimmedTitle,
       category: category ?? undefined,
       amount: amountValue,
+      currency,
       variance: varianceValue,
       isApproximate: amountValue !== null && isApproximate,
       ...paymentScheduleValues(draft, startDate),
@@ -242,7 +267,7 @@ export function PaymentFormSheet({
   };
 
   const handleSave = () => {
-    const nextErrors = validatePaymentDraft({ ...draft, isApproximate: isVarianceOpen });
+    const nextErrors = validatePaymentDraft(draft);
     setErrors(nextErrors);
     const firstError = Object.keys(nextErrors)[0] as keyof PaymentFormErrors | undefined;
     if (firstError) {
@@ -417,6 +442,8 @@ export function PaymentFormSheet({
                   <View
                     ref={amountFieldRef}
                     collapsable={false}
+                    onLayout={({ nativeEvent: { layout: { width } } }) =>
+                      setCurrencyLayout((current) => ({ ...current, row: width }))}
                     style={[styles.heroField, errors.amount ? styles.heroFieldInvalid : null]}
                   >
                     {/* The hit area spans the whole line: a tap anywhere left of
@@ -439,50 +466,77 @@ export function PaymentFormSheet({
                         placeholderTextColor={theme.colors.textMuted}
                         keyboardType="number-pad"
                         accessibilityLabel="Сумма платежа"
-                        onFocus={onInputFocus}
-                        style={[
-                          styles.heroAmountInput,
-                          { width: Math.max(amountText.length * 17 + 16, 96) },
-                        ]}
+                        onFocus={(event) => {
+                          setCurrencyOpen(false);
+                          onInputFocus(event);
+                        }}
+                        onLayout={(event) => setAmountWidth(event.nativeEvent.layout.width)}
+                        style={[styles.heroAmountInput, { fontSize: amountFontSize }]}
                       />
-                      <Text style={styles.heroCurrency}>₽</Text>
                     </Pressable>
-                    <Pressable
-                      onPress={() => {
-                        hapticSelection();
-                        setApproximate(!isApproximate);
-                      }}
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: isApproximate }}
-                      accessibilityLabel="Примерная сумма"
-                      hitSlop={8}
-                      style={({ pressed }) => [
-                        styles.approxPill,
-                        isApproximate && styles.approxPillActive,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={[styles.approxText, isApproximate && styles.approxTextActive]}>
-                        ≈
-                      </Text>
-                    </Pressable>
+                    <View style={styles.amountControls}>
+                      <SlidingChoiceChips
+                        open={isCurrencyOpen}
+                        progress={currencyAnimation}
+                        maxWidth={currencyMaxWidth}
+                        accessibilityLabel="Варианты валюты платежа"
+                        options={CURRENCY_PRESETS.map((preset) => ({
+                          value: preset.value, label: preset.value, accessibilityLabel: preset.label,
+                        }))}
+                        value={currency}
+                        onChange={(value) => {
+                          setCurrency(value);
+                          setCurrencyOpen(false);
+                        }}
+                      />
+                      <Pressable
+                        onPress={() => {
+                          hapticSelection();
+                          setCurrencyOpen((open) => !open);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Валюта платежа"
+                        onLayout={({ nativeEvent: { layout: { width } } }) =>
+                          setCurrencyLayout((current) => ({ ...current, currency: width }))}
+                        accessibilityValue={{ text: currency }}
+                        accessibilityState={{ expanded: isCurrencyOpen }}
+                        style={({ pressed }) => [styles.amountControlTouch, pressed && styles.pressed]}
+                      >
+                        <View style={[styles.approxPill, styles.currencyPill]}>
+                          <Text style={styles.currencyText}>{currencySymbol(currency)}</Text>
+                          <Animated.View style={{ transform: [{ rotate: currencyAnimation.interpolate({
+                            inputRange: [0, 1], outputRange: ['0deg', '180deg'],
+                          }) }] }}>
+                            <ChevronLeft size={12} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                          </Animated.View>
+                        </View>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          hapticSelection();
+                          setApproximate((value) => !value);
+                          setCurrencyOpen(false);
+                          clearError('variance');
+                        }}
+                        accessibilityRole="switch"
+                        accessibilityState={{ checked: isApproximate, expanded: isApproximate }}
+                        accessibilityLabel="Примерная сумма"
+                        onLayout={({ nativeEvent: { layout: { width } } }) =>
+                          setCurrencyLayout((current) => ({ ...current, approx: width }))}
+                        accessibilityHint="Показать или скрыть поле вилки отклонения"
+                        style={({ pressed }) => [styles.amountControlTouch, pressed && styles.pressed]}
+                      >
+                        <View style={[styles.approxPill, isApproximate && styles.approxPillActive]}>
+                          <Text style={[styles.approxText, isApproximate && styles.approxTextActive]}>
+                            ≈
+                          </Text>
+                        </View>
+                      </Pressable>
+                    </View>
                   </View>
                   {errors.amount ? <Text style={styles.error}>{errors.amount}</Text> : null}
 
-                  <View style={styles.switchRow}>
-                    <View style={styles.switchText}>
-                      <Text style={styles.switchTitle}>Сумма может меняться</Text>
-                    </View>
-                    <AppSwitch
-                      value={isVarianceOpen}
-                      onValueChange={(value) => {
-                        setVarianceOpen(value);
-                        clearError('variance');
-                      }}
-                      accessibilityLabel="Сумма может меняться"
-                    />
-                  </View>
-                  {isVarianceOpen ? (
+                  {isApproximate ? (
                     <View>
                       <View ref={varianceFieldRef} collapsable={false} style={styles.varianceBlock}>
                         <View
@@ -500,11 +554,11 @@ export function PaymentFormSheet({
                             placeholder="0"
                             placeholderTextColor={theme.colors.textMuted}
                             keyboardType="number-pad"
-                            accessibilityLabel="Вилка отклонения в рублях"
+                            accessibilityLabel={`Вилка отклонения, ${currency}`}
                             onFocus={onInputFocus}
                             style={[styles.input, styles.inputBare]}
                           />
-                          <Text style={styles.inputSuffix}>₽</Text>
+                          <Text style={styles.inputSuffix}>{currencySymbol(currency)}</Text>
                         </View>
                         {errors.variance ? (
                           <Text style={styles.error}>{errors.variance}</Text>
@@ -512,7 +566,7 @@ export function PaymentFormSheet({
                       </View>
                     </View>
                   ) : null}
-                  {amountPreview && (isApproximate || isVarianceOpen) ? (
+                  {amountPreview && isApproximate ? (
                     <Text style={styles.preview}>{amountPreview}</Text>
                   ) : null}
                 </View>
@@ -980,9 +1034,9 @@ const createStyles = (theme: Theme) =>
     },
     /** The sum keeps a real hit width, so the caret is never squeezed to "0". */
     heroAmountInput: {
-      flexGrow: 0,
-      flexShrink: 0,
-      minWidth: 96,
+      flex: 1,
+      flexShrink: 1,
+      minWidth: AMOUNT_INPUT_MIN_WIDTH,
       paddingHorizontal: 0,
       paddingVertical: 4,
       fontSize: 26,
@@ -991,15 +1045,38 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
       ...webInputReset,
     },
-    heroCurrency: {
-      fontSize: 22,
+    amountControls: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: AMOUNT_CONTROL_GAP,
+      minWidth: 0,
+      flexShrink: 1,
+    },
+    amountControlTouch: {
+      minWidth: MIN_TOUCH,
+      minHeight: MIN_TOUCH,
+      flexShrink: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    currencyPill: {
+      flexDirection: 'row',
+      gap: spacing.xxs,
+      paddingHorizontal: spacing.xs,
+    },
+    currencyText: {
+      minWidth: spacing.md,
+      textAlign: 'center',
+      fontSize: typography.body.fontSize,
       fontWeight: '600',
       color: theme.colors.textSecondary,
     },
+
     /** Whole left half of the sum line: a tap here focuses the input. */
     amountHit: {
       flex: 1,
-      minWidth: 0,
+      flexShrink: 1,
+      minWidth: AMOUNT_INPUT_MIN_WIDTH,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,

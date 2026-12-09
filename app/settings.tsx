@@ -4,7 +4,6 @@ import { router } from 'expo-router';
 import {
   Bell,
   Check,
-  ChevronLeft,
   ChevronRight,
   Download,
   FileText,
@@ -30,6 +29,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AppSwitch } from '@/components/AppSwitch';
 import { CategoryManagerSheet } from '@/components/CategoryManagerSheet';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useCategories } from '@/hooks/useCategories';
 import { usePeriodPayments } from '@/hooks/usePeriodPayments';
@@ -44,7 +44,7 @@ import {
 } from '@/storage/settingsStore';
 import { resetSyncMeta } from '@/storage/syncStore';
 import type { Theme, ThemeMeta } from '@/theme';
-import { MIN_TOUCH, THEME_META, radius, spacing, surfaceChrome, typography } from '@/theme';
+import { MIN_TOUCH, SCREEN_MAX_WIDTH, THEME_META, radius, spacing, surfaceChrome, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { confirmAction, notifyAction } from '@/utils/confirm';
 import { formatMoney, pluralRu } from '@/utils/format';
@@ -182,13 +182,13 @@ export default function SettingsScreen() {
     await shareExportBundle();
   };
 
-  const handleImport = () => {
+  const handleImport = async () => {
     const bundle = parseImportBundle(importText);
     if (bundle === null) {
       setImportError('Это не похоже на экспорт Vesper. Проверьте JSON.');
       return;
     }
-    applyBundle(bundle);
+    await applyBundle(bundle);
     setImportText('');
     setImportOpen(false);
     setImportError(null);
@@ -282,37 +282,19 @@ export default function SettingsScreen() {
     <View style={styles.root}>
       <AmbientBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.header}>
-          <Pressable
-            onPress={goBackOrHome}
-            accessibilityRole="button"
-            accessibilityLabel="Назад"
-            style={({ pressed }) => [styles.headerPlate, pressed && styles.pressed]}
-          >
-            <ChevronLeft
-              size={20}
-              color={isMono ? theme.colors.monoPlateIcon : theme.colors.textSecondary}
-              strokeWidth={2}
-            />
-          </Pressable>
-          <Text style={styles.headerTitle}>Настройки</Text>
-          <Pressable
-            onPress={() => router.replace('/account')}
-            accessibilityRole="button"
-            accessibilityLabel="Аккаунт"
-            style={({ pressed }) => [styles.headerPlate, pressed && styles.pressed]}
-          >
-            {accountInitial ? (
+        <ScreenHeader
+          title="Настройки"
+          onBack={goBackOrHome}
+          rightLabel="Аккаунт"
+          onOpenRight={() => router.replace('/account')}
+          right={
+            accountInitial ? (
               <Text style={styles.headerInitial}>{accountInitial}</Text>
             ) : (
-              <UserRound
-                size={20}
-                color={isMono ? theme.colors.monoPlateIcon : theme.colors.textSecondary}
-                strokeWidth={2}
-              />
-            )}
-          </Pressable>
-        </View>
+              <UserRound size={18} color={theme.colors.headerIcon} strokeWidth={2} />
+            )
+          }
+        />
 
         <ScrollView
           contentContainerStyle={styles.content}
@@ -660,40 +642,14 @@ const createStyles = (theme: Theme) =>
     safeArea: {
       flex: 1,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-    },
-    headerPlate: {
-      width: 40,
-      height: 40,
-      /** Same circle as the home header on every theme. */
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: theme.borderWidth,
-      borderColor: theme.variant === 'mono' ? theme.colors.monoPlateBorder : theme.colors.border,
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPlate : theme.colors.surface,
-      ...(theme.variant === 'horizon' ? theme.shadows.pill : {}),
-    },
     headerInitial: {
       fontSize: 15,
       fontWeight: '800',
       color: theme.colors.textPrimary,
     },
-    headerTitle: {
-      ...typography.headline,
-      flex: 1,
-      textAlign: 'center',
-      fontSize: 17,
-      color: theme.colors.textPrimary,
-    },
     content: {
       width: '100%',
-      maxWidth: 640,
+      maxWidth: SCREEN_MAX_WIDTH,
       alignSelf: 'center',
       gap: spacing.md,
       paddingHorizontal: spacing.lg,

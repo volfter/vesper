@@ -1,21 +1,54 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
 import { act, createElement, useEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import { CategoriesProvider, useCategories, type CategoriesState } from '@/hooks/useCategories';
 import { usePaymentSync, type PaymentSync, type PaymentSyncOptions } from '@/hooks/usePaymentSync';
 import { PaymentsProvider, usePeriodPayments, type PeriodState } from '@/hooks/usePeriodPayments';
-import { ensureWorkspace, fetchWorkspaceSnapshot, joinWorkspaceByCode, pushOccurrences, pushPayments, type WorkspaceInfo, type WorkspaceSnapshot } from '@/lib/cloudApi';
-import { saveDemoFlag, saveOccurrenceAmounts, savePaidRegistry, savePayments, savePeriod } from '@/storage/localStore';
+import { ensureWorkspace, fetchWorkspaceSnapshot, joinWorkspaceByCode, pushOccurrences, pushPayments, softDeletePayments, type WorkspaceInfo, type WorkspaceSnapshot } from '@/lib/cloudApi';
+import { loadCategories, saveCategories } from '@/storage/categoriesStore';
+import { loadDemoFlag, loadPaidRegistry, saveDemoFlag, saveOccurrenceAmounts, savePaidRegistry, savePayments, savePeriod } from '@/storage/localStore';
 import { clearCloudLink, EMPTY_SYNC_META, loadCloudLink, loadSyncMeta, markOccurrenceDirty, markPaymentDirty, saveCloudLink, saveSyncMeta } from '@/storage/syncStore';
 import type { Payment } from '@/types';
+import { CATEGORY_PRESETS } from '@/utils/categories';
+import { shiftISODate, todayISO } from '@/utils/dateEngine';
+import { toFormValues } from '@/utils/paymentValues';
+import { cancelReminders, rescheduleReminders } from '@/utils/reminders';
 
+type NetworkState = { isConnected: boolean | null; isInternetReachable: boolean | null };
+const mockNetwork: { state: NetworkState; listener: ((state: NetworkState) => void) | null } = {
+  state: { isConnected: true, isInternetReachable: true }, listener: null,
+};
+const setNetwork = async (state: NetworkState) => {
+  mockNetwork.state = state;
+  await act(async () => { mockNetwork.listener?.(state); });
+};
 const mockSession: { user: { id: string } | null; syncEnabled: boolean } = { user: null, syncEnabled: true };
 jest.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: mockSession.user }) }));
-jest.mock('@/hooks/useSettings', () => ({ useSettings: () => ({ settings: { syncEnabled: mockSession.syncEnabled } }) }));
+const mockSettings = { isLoaded: true, remindersEnabled: true, reminderTime: '09:00' };
+jest.mock('@/hooks/useSettings', () => ({ useSettings: () => ({
+  isLoaded: mockSettings.isLoaded,
+  settings: { ...mockSettings, syncEnabled: mockSession.syncEnabled },
+}) }));
+jest.mock('@/utils/reminders', () => {
+  const actual = jest.requireActual<typeof import('@/utils/reminders')>('@/utils/reminders');
+  return { ...actual, rescheduleReminders: jest.fn(actual.rescheduleReminders) };
+});
+jest.mock('expo-notifications', () => ({
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+  cancelAllScheduledNotificationsAsync: jest.fn(async () => undefined),
+  getPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  scheduleNotificationAsync: jest.fn(async () => 'notification-id'),
+}));
 jest.mock('@/lib/supabase', () => ({ isSupabaseConfigured: true }));
 jest.mock('@react-native-community/netinfo', () => ({
-  __esModule: true, default: { addEventListener: () => () => {} },
+  __esModule: true, default: { addEventListener: (listener: (state: NetworkState) => void) => {
+    mockNetwork.listener = listener;
+    listener(mockNetwork.state);
+    return () => { mockNetwork.listener = null; };
+  } },
 }));
 jest.mock('@/lib/cloudApi', () => ({
   ensureWorkspace: jest.fn(async () => ({ workspaceId: 'workspace', role: 'owner', inviteCode: 'TEST', name: null })),
@@ -40,7 +73,7 @@ const sharedId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const workspace = (id = workspaceId): WorkspaceInfo => ({ workspaceId: id, role: 'member', inviteCode: 'TEST', name: null });
 const payment: Payment = {
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', workspaceId, userId: 'user',
-  kind: 'income', title: 'Salary', amount: 1000, variance: null, isApproximate: false,
+  kind: 'income', title: 'Salary', amount: 1000, currency: 'USD', variance: null, isApproximate: false,
   scheduleType: 'once', intervalValue: 1, intervalUnit: 'month', dayOfMonth: null,
   startDate: '2026-12-09', endDate: null, isActive: true, remindOnDate: false,
   updatedAt: '2026-12-01T00:00:00.000Z',
@@ -48,10 +81,11 @@ const payment: Payment = {
 const remote: WorkspaceSnapshot = { payments: [payment], paid: {}, amounts: {}, occurrenceIds: [] };
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
-  return { promise, resolve };
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
 }
-const latest: { sync?: PaymentSync; period?: PeriodState } = {};
+const latest: { sync?: PaymentSync; period?: PeriodState; categories?: CategoriesState } = {};
 function Harness(props: PaymentSyncOptions) {
   const sync = usePaymentSync(props);
   useEffect(() => { latest.sync = sync; }, [sync]);
@@ -62,6 +96,11 @@ function ProviderHarness() {
   useEffect(() => { latest.period = period; latest.sync = period.sync; }, [period]);
   return null;
 }
+function CategoryHarness() {
+  const categories = useCategories();
+  useEffect(() => { latest.categories = categories; }, [categories]);
+  return createElement(ProviderHarness);
+}
 let root: Root;
 let options: PaymentSyncOptions;
 beforeEach(async () => {
@@ -71,10 +110,17 @@ beforeEach(async () => {
   jest.mocked(pushPayments).mockReset().mockResolvedValue(undefined);
   jest.mocked(pushOccurrences).mockReset().mockResolvedValue(undefined);
   jest.mocked(joinWorkspaceByCode).mockReset();
+  mockNetwork.state = { isConnected: true, isInternetReachable: true };
+  mockNetwork.listener = null;
   mockSession.user = null;
   mockSession.syncEnabled = true;
+  mockSettings.isLoaded = true;
+  mockSettings.remindersEnabled = true;
+  mockSettings.reminderTime = '09:00';
   latest.sync = undefined;
   latest.period = undefined;
+  latest.categories = undefined;
+  await Promise.all([null, 'ws_user', workspaceId, sharedId].map((id) => saveCategories(id, [])));
   await clearCloudLink('user');
   await saveSyncMeta(EMPTY_SYNC_META);
   await savePayments([]);
@@ -91,6 +137,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await act(async () => { root.unmount(); });
+  await cancelReminders();
   jest.restoreAllMocks();
 });
 const render = async () => {
@@ -102,6 +149,189 @@ const renderProvider = async () => {
     root.render(createElement(PaymentsProvider, null, createElement(ProviderHarness)));
   });
 };
+
+const renderCategoryProvider = async () => {
+  await act(async () => {
+    root.render(createElement(PaymentsProvider, null,
+      createElement(CategoriesProvider, null, createElement(CategoryHarness))));
+  });
+};
+
+describe('network recovery', () => {
+  it.each(['payment', 'deletion', 'occurrence', 'legacy-state'] as const)('automatically pulls and pushes queued %s changes on reconnect', async (kind) => {
+    const id = `${payment.id}@2026-12-09`;
+    mockNetwork.state = { isConnected: false, isInternetReachable: false };
+    await saveSyncMeta({ ...EMPTY_SYNC_META,
+      dirty: kind === 'payment' ? { [payment.id]: true } : {},
+      tombstones: kind === 'deletion' ? { [payment.id]: payment.updatedAt } : {},
+      occurrenceDirty: kind === 'occurrence' ? { [id]: { paid: payment.updatedAt } } : {},
+      stateDirty: kind === 'legacy-state',
+    });
+    await render();
+    expect(latest.sync!.status).toBe('offline');
+    expect(fetchWorkspaceSnapshot).not.toHaveBeenCalled();
+    await setNetwork({ isConnected: true, isInternetReachable: false });
+    expect(fetchWorkspaceSnapshot).not.toHaveBeenCalled();
+    await setNetwork({ isConnected: true, isInternetReachable: true });
+    expect(fetchWorkspaceSnapshot).toHaveBeenCalledWith(workspaceId);
+    expect(latest.sync!.status).toBe('synced');
+    if (kind === 'payment') expect(pushPayments).toHaveBeenCalledWith([expect.objectContaining({ id: payment.id })]);
+    if (kind === 'deletion') expect(softDeletePayments).toHaveBeenCalledWith([payment.id], workspaceId);
+    if (kind === 'occurrence') expect(pushOccurrences).toHaveBeenCalled();
+    expect(await loadSyncMeta()).toMatchObject({ dirty: {}, tombstones: {}, occurrenceDirty: {}, stateDirty: false });
+    const calls = jest.mocked(fetchWorkspaceSnapshot).mock.calls.length;
+    await setNetwork({ isConnected: true, isInternetReachable: true });
+    expect(fetchWorkspaceSnapshot).toHaveBeenCalledTimes(calls);
+  });
+
+  it.each(['guest', 'disabled', 'demo', 'clean'] as const)('does not upload on reconnect for %s sessions', async (mode) => {
+    mockNetwork.state = { isConnected: false, isInternetReachable: false };
+    if (mode !== 'clean') await markPaymentDirty(payment.id);
+    options = { ...options, userId: mode === 'guest' ? null : 'user',
+      syncEnabled: mode !== 'disabled', isDemoData: mode === 'demo' };
+    await render();
+    await setNetwork({ isConnected: true, isInternetReachable: true });
+    expect(fetchWorkspaceSnapshot).not.toHaveBeenCalled();
+    expect(pushPayments).not.toHaveBeenCalled();
+  });
+
+  it('retries recovery when the previous in-flight request fails after reconnect', async () => {
+    await markPaymentDirty(payment.id);
+    const pull = deferred<WorkspaceSnapshot>();
+    jest.mocked(fetchWorkspaceSnapshot).mockReturnValueOnce(pull.promise);
+    await render();
+    await setNetwork({ isConnected: false, isInternetReachable: false });
+    await setNetwork({ isConnected: true, isInternetReachable: true });
+    await act(async () => { pull.reject(new Error('Connection lost')); });
+    expect(fetchWorkspaceSnapshot).toHaveBeenCalledTimes(2);
+    expect(pushPayments).toHaveBeenCalledWith([expect.objectContaining({ id: payment.id })]);
+    expect(latest.sync!.status).toBe('synced');
+  });
+});
+
+describe('replacement imports', () => {
+  it.each([false, true])('keeps omitted cloud rows deleted after syncing and reloading (empty import: %s)', async (empty) => {
+    const cloudOnly = { ...payment, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' };
+    await savePayments([payment]);
+    await saveSyncMeta({ ...EMPTY_SYNC_META, remote: { [payment.id]: true, [cloudOnly.id]: true } });
+    await renderProvider();
+    const imported = empty ? [] : [{ ...payment, title: 'Imported' }];
+    await act(async () => {
+      await latest.period!.applyBundle({ version: 1, payments: imported, paid: {}, amounts: {}, period: null });
+    });
+    const removed = empty ? [payment.id, cloudOnly.id] : [cloudOnly.id];
+    expect(Object.keys((await loadSyncMeta()).tombstones).sort()).toEqual(removed.sort());
+    jest.mocked(fetchWorkspaceSnapshot).mockResolvedValue({ ...remote, payments: [payment, cloudOnly] });
+    jest.mocked(softDeletePayments).mockImplementationOnce(async () => {
+      jest.mocked(fetchWorkspaceSnapshot).mockResolvedValue({ ...remote, payments: imported });
+    });
+    mockSession.user = { id: 'user' };
+    await renderProvider();
+    expect(latest.period!.payments).toMatchObject(imported);
+    expect(softDeletePayments).toHaveBeenCalledWith(expect.arrayContaining(removed), workspaceId);
+    await act(async () => { await latest.period!.reloadFromStorage(); latest.sync!.syncNow(); });
+    expect(latest.period!.payments).toMatchObject(imported);
+    expect((await loadSyncMeta()).tombstones).toEqual({});
+  });
+
+  it('protects an import while an older cloud pull is in flight', async () => {
+    await savePayments([payment]);
+    mockSession.user = { id: 'user' };
+    const pull = deferred<WorkspaceSnapshot>();
+    jest.mocked(fetchWorkspaceSnapshot).mockReturnValueOnce(pull.promise);
+    await renderProvider();
+    await act(async () => {
+      await latest.period!.applyBundle({ version: 1, payments: [], paid: {}, amounts: {}, period: null });
+    });
+    await act(async () => { pull.resolve(remote); });
+    expect(latest.period!.payments).toEqual([]);
+    expect(softDeletePayments).toHaveBeenCalledWith([payment.id], workspaceId);
+  });
+
+  it('restores imported rows with pending tombstones and clears the persisted demo flag', async () => {
+    await saveDemoFlag(true);
+    await saveSyncMeta({ ...EMPTY_SYNC_META, tombstones: { [payment.id]: payment.updatedAt } });
+    await renderProvider();
+    await act(async () => {
+      await latest.period!.applyBundle({ version: 1, payments: [payment], paid: {}, amounts: {}, period: null });
+    });
+    expect(await loadDemoFlag()).toBe(false);
+    expect(await loadSyncMeta()).toMatchObject({ tombstones: {}, dirty: { [payment.id]: expect.any(String) } });
+    await act(async () => { await latest.period!.reloadFromStorage(); });
+    expect(latest.period!.isDemoData).toBe(false);
+    expect(latest.period!.payments).toMatchObject([payment]);
+  });
+});
+
+describe('category reconciliation', () => {
+  it('seeds only missing or corrupt storage and preserves saved empty arrays', async () => {
+    const key = 'vesper/categories/v1/local';
+    await AsyncStorage.removeItem(key);
+    expect(await loadCategories(null)).toEqual(CATEGORY_PRESETS);
+    await AsyncStorage.setItem(key, 'not JSON');
+    expect(await loadCategories(null)).toEqual(CATEGORY_PRESETS);
+    await AsyncStorage.setItem(key, '{}');
+    expect(await loadCategories(null)).toEqual(CATEGORY_PRESETS);
+    await saveCategories(null, []);
+    expect(await loadCategories(null)).toEqual([]);
+    await AsyncStorage.setItem(key, '[" ", null]');
+    expect(await loadCategories(null)).toEqual([]);
+  });
+
+  it('reconciles the latest imported labels after a delayed category hydration', async () => {
+    const stored = deferred<string | null>();
+    const getItem = AsyncStorage.getItem;
+    jest.spyOn(AsyncStorage, 'getItem').mockImplementation((key) =>
+      key === 'vesper/categories/v1/local' ? stored.promise : getItem(key));
+    await renderCategoryProvider();
+    await act(async () => {
+      await latest.period!.applyBundle({ version: 1, payments: [{ ...payment, category: 'Latest' }], paid: {}, amounts: {}, period: null });
+    });
+    expect(latest.categories!.isHydrated).toBe(false);
+    await act(async () => { stored.resolve('["Saved"]'); });
+    expect(latest.categories!.categories).toEqual(['Saved', 'Latest']);
+  });
+  it('adds imported categories and cloud categories while preserving standalone tabs', async () => {
+    await saveCategories(null, ['Standalone']);
+    await renderCategoryProvider();
+    const imported = { ...payment, category: 'Imported' };
+    await act(async () => {
+      await latest.period!.applyBundle({ version: 1, payments: [imported], paid: {}, amounts: {}, period: null });
+    });
+    expect(latest.categories!.categories).toEqual(['Standalone', 'Imported']);
+    expect(await loadCategories(null)).toEqual(['Standalone', 'Imported']);
+    await saveCategories(workspaceId, ['Cloud standalone']);
+    const partner = { ...payment, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', category: 'Partner' };
+    jest.mocked(fetchWorkspaceSnapshot).mockResolvedValue({ ...remote, payments: [imported, partner] });
+    mockSession.user = { id: 'user' };
+    await renderCategoryProvider();
+    expect(latest.categories!.categories).toEqual(['Cloud standalone', 'Imported', 'Partner']);
+    expect(await loadCategories(workspaceId)).toEqual(['Cloud standalone', 'Imported', 'Partner']);
+  });
+
+  it('keeps an explicitly emptied list empty across removal, reload, and provider remount', async () => {
+    await saveCategories(null, ['Only']);
+    await savePayments([{ ...payment, category: 'Only' }]);
+    await renderCategoryProvider();
+    await act(async () => { latest.categories!.removeCategory('Only'); });
+    expect(latest.period!.payments[0]!.category).toBeUndefined();
+    expect(latest.categories!.categories).toEqual([]);
+    expect(await loadCategories(null)).toEqual([]);
+    await act(async () => { root.unmount(); });
+    root = createRoot();
+    await renderCategoryProvider();
+    expect(latest.categories!.categories).toEqual([]);
+  });
+
+  it('renames categories together with payment records without resurrecting the old name', async () => {
+    await savePayments([{ ...payment, category: 'Old' }]);
+    await renderCategoryProvider();
+    await act(async () => { latest.categories!.renameCategory('Old', 'New'); });
+    expect(latest.categories!.categories).toEqual(['New']);
+    expect(latest.period!.payments[0]!.category).toBe('New');
+    expect(await loadCategories(null)).toEqual(['New']);
+  });
+});
 
 describe('restoring the selected workspace', () => {
   it('waits for the account-scoped cached selection after a guest mount', async () => {
@@ -257,6 +487,35 @@ describe('occurrence upload revisions', () => {
 });
 
 describe('real payment provider integration', () => {
+  it('keeps income editable with its currency, outside the expense feed and totals', async () => {
+    const today = todayISO();
+    const income = { ...payment, startDate: today };
+    const expense: Payment = {
+      ...income, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', kind: 'expense', currency: 'EUR', amount: 200,
+    };
+    await savePeriod({ start: today, end: shiftISODate(today, 13) });
+    await savePayments([income, expense]);
+    await saveOccurrenceAmounts({ [`${income.id}@${today}`]: 1200 });
+    await renderProvider();
+    expect(latest.period!.rows.map((row) => row.payment.id)).toEqual([expense.id]);
+    expect(latest.period!.visibleRows.map((row) => row.payment.id)).toEqual([expense.id]);
+    expect(latest.period!.summary.byCurrency).toMatchObject([{ currency: 'EUR', remainingTotal: 200 }]);
+    expect(latest.period!.marks.get(today)).toMatchObject({ total: 1, income: 1 });
+    expect(latest.period!.nextIncome).toMatchObject({ payment: income, currency: 'USD', amount: 1200 });
+
+    await act(async () => {
+      latest.period!.savePayment({ ...toFormValues(income), currency: 'KZT' }, { id: income.id });
+    });
+    expect(latest.period!.nextIncome).toMatchObject({ currency: 'KZT', amount: 1200 });
+    expect(latest.period!.payments.find((entry) => entry.id === income.id)?.currency).toBe('KZT');
+    let deleted: ReturnType<PeriodState['deletePayment']> = null;
+    await act(async () => { deleted = latest.period!.deletePayment(income.id); });
+    expect(latest.period!.nextIncome).toBeNull();
+    await act(async () => { latest.period!.restorePayment(deleted!); });
+    expect(latest.period!.nextIncome).toMatchObject({ currency: 'KZT', amount: 1200 });
+    expect(latest.period!.rows).toHaveLength(1);
+  });
+
   it('restores a shared cache after sign-in without changing the partner’s creator', async () => {
     const sharedPayment = { ...payment, workspaceId: sharedId, userId: 'partner' };
     await savePayments([sharedPayment]);
@@ -327,6 +586,77 @@ describe('real payment provider integration', () => {
     const cleared = await loadSyncMeta();
     expect(cleared.occurrenceDirty[id]!.paid).not.toBe(first.occurrenceDirty[id]!.paid);
     expect(latest.period!.rows[0]!.occurrence).toMatchObject({ isPaid: false, actualAmount: null });
+  });
+});
+
+describe('provider-owned local reminders', () => {
+  it.each(['guest', 'sync-disabled'] as const)('updates paid, unpaid and undo reminders immediately in %s mode before persistence', async (mode) => {
+    mockSession.user = mode === 'guest' ? null : { id: 'user' };
+    mockSession.syncEnabled = mode === 'guest';
+    const due = shiftISODate(todayISO(), 10);
+    const id = `${payment.id}@${due}`;
+    const other = `${payment.id}@${shiftISODate(due, 1)}`;
+    const paid = { isPaid: true, paidAt: payment.updatedAt };
+    const stored = { [other]: paid };
+    await savePayments([{ ...payment, startDate: due, remindOnDate: true }]);
+    await savePeriod({ start: todayISO(), end: shiftISODate(todayISO(), 2) });
+    await savePaidRegistry(stored);
+    await renderProvider();
+    expect(latest.period!.rows).toEqual([]);
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+
+    const persistence = deferred<void>();
+    const setItem = AsyncStorage.setItem;
+    jest.spyOn(AsyncStorage, 'setItem').mockImplementation((key, value) =>
+      key === 'vesper/paid-occurrences/v1'
+        ? persistence.promise.then(() => setItem(key, value))
+        : setItem(key, value));
+    try {
+      jest.mocked(rescheduleReminders).mockClear();
+      jest.mocked(Notifications.cancelAllScheduledNotificationsAsync).mockClear();
+      await act(async () => { latest.period!.togglePaid(id); });
+      expect(rescheduleReminders).toHaveBeenLastCalledWith(
+        latest.period!.payments, { remindersEnabled: true, reminderTime: '09:00' },
+        { ...stored, [id]: expect.objectContaining({ isPaid: true }) },
+      );
+      expect(Notifications.cancelAllScheduledNotificationsAsync).toHaveBeenCalledTimes(1);
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+      expect(await loadPaidRegistry()).toEqual(stored);
+
+      await act(async () => { latest.period!.togglePaid(id); });
+      expect(rescheduleReminders).toHaveBeenLastCalledWith(latest.period!.payments, expect.anything(), stored);
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+      await act(async () => { latest.period!.setPaidOverride(id, paid); });
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+      await act(async () => { latest.period!.setPaidOverride(id, null); });
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(3);
+      await act(async () => { latest.period!.setPaidOverride(id, { isPaid: false, paidAt: null }); });
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(4);
+      expect(rescheduleReminders).toHaveBeenCalledTimes(5);
+      expect(ensureWorkspace).not.toHaveBeenCalled();
+      expect(pushOccurrences).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => { persistence.resolve(); });
+    }
+  });
+
+  it('waits for hydration and follows reminder settings without rebuilding for period-only changes', async () => {
+    mockSettings.isLoaded = false;
+    await savePayments([{ ...payment, startDate: shiftISODate(todayISO(), 10), remindOnDate: true }]);
+    await renderProvider();
+    expect(rescheduleReminders).not.toHaveBeenCalled();
+    mockSettings.isLoaded = true;
+    await renderProvider();
+    expect(rescheduleReminders).toHaveBeenCalledTimes(1);
+    await act(async () => { latest.period!.setPeriod('2027-01-01', '2027-01-10'); });
+    expect(rescheduleReminders).toHaveBeenCalledTimes(1);
+    mockSettings.reminderTime = '00:30';
+    await renderProvider();
+    expect(rescheduleReminders).toHaveBeenCalledTimes(2);
+    mockSettings.remindersEnabled = false;
+    await renderProvider();
+    expect(rescheduleReminders).toHaveBeenCalledTimes(3);
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
   });
 });
 

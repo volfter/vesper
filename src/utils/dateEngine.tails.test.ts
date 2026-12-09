@@ -7,6 +7,7 @@ import {
   occurrenceId,
   overdueDays,
   periodEnd,
+  scheduleIncomeAroundToday,
   scheduleOverdue,
   schedulePayments,
   scheduleUpcoming,
@@ -22,6 +23,7 @@ function makePayment(overrides: Partial<Payment> = {}): Payment {
     kind: 'expense',
     title: 'Аренда',
     amount: 30000,
+    currency: 'RUB',
     variance: null,
     isApproximate: false,
     scheduleType: 'monthly_date',
@@ -134,6 +136,98 @@ describe('scheduleUpcoming', () => {
   });
 });
 
+describe('income occurrences around today', () => {
+  const today = '2026-12-09';
+  const income = (overrides: Partial<Payment> = {}) => makePayment({ kind: 'income', ...overrides });
+
+  it('ignores expenses and inactive income', () => {
+    expect(scheduleIncomeAroundToday([], today)).toEqual({ nextIncome: null, lastIncome: null });
+    expect(scheduleIncomeAroundToday([makePayment(), income({ isActive: false })], today))
+      .toEqual({ nextIncome: null, lastIncome: null });
+  });
+
+  it('selects the closest dates across unsorted entries and includes today only as next', () => {
+    const once = (id: string, startDate: string) => income({ id, startDate, scheduleType: 'once' });
+    const result = scheduleIncomeAroundToday([
+      once('future', '2026-12-15'), once('old', '2026-11-01'),
+      once('today', today), once('yesterday', '2026-12-08'),
+    ], today);
+    expect(result.nextIncome?.occurrence.dueDate).toBe(today);
+    expect(result.nextIncome?.payment.id).toBe('today');
+    expect(result.lastIncome?.occurrence.dueDate).toBe('2026-12-08');
+  });
+
+  it.each([
+    ['2020-01-01', 'lastIncome', 'nextIncome'],
+    ['2030-01-01', 'nextIncome', 'lastIncome'],
+  ] as const)('finds a lone receipt on %s beyond the tail horizon', (startDate, present, absent) => {
+    const result = scheduleIncomeAroundToday([income({ scheduleType: 'once', startDate, amount: null })], today);
+    expect(result[present]?.occurrence.dueDate).toBe(startDate);
+    expect(result[present]?.payment.amount).toBeNull();
+    expect(result[absent]).toBeNull();
+  });
+
+  it('retains the final occurrence of an ended monthly schedule', () => {
+    const result = scheduleIncomeAroundToday([income({ endDate: '2026-09-15' })], today);
+    expect(result.nextIncome).toBeNull();
+    expect(result.lastIncome?.occurrence.dueDate).toBe('2026-09-15');
+  });
+
+  it('does not invent occurrences before a future schedule starts', () => {
+    const result = scheduleIncomeAroundToday([income({ startDate: '2030-12-20', dayOfMonth: 15 })], today);
+    expect(result.nextIncome?.occurrence.dueDate).toBe('2031-01-15');
+    expect(result.lastIncome).toBeNull();
+  });
+
+  it('finds recent daily income without hitting the history occurrence cap', () => {
+    const result = scheduleIncomeAroundToday([income({
+      scheduleType: 'interval', intervalUnit: 'day', startDate: '2000-01-01',
+    })], today);
+    expect(result.nextIncome?.occurrence.dueDate).toBe(today);
+    expect(result.lastIncome?.occurrence.dueDate).toBe('2026-12-08');
+  });
+
+  it.each([
+    ['day', 3, '2026-12-01', '2026-12-07', '2026-12-10'],
+    ['week', 2, '2026-11-25', '2026-11-25', '2026-12-09'],
+    ['month', 3, '2026-01-31', '2026-10-31', '2027-01-31'],
+    ['year', 2, '2024-02-29', '2026-02-28', '2028-02-29'],
+  ] as const)('honors %s interval anchors and long cycles', (intervalUnit, intervalValue, startDate, last, next) => {
+    const result = scheduleIncomeAroundToday([income({
+      scheduleType: 'interval', intervalUnit, intervalValue, startDate,
+    })], today);
+    expect(result.lastIncome?.occurrence.dueDate).toBe(last);
+    expect(result.nextIncome?.occurrence.dueDate).toBe(next);
+  });
+
+  it.each(['monthly_date', 'interval'] as const)('keeps month-end clamping for %s', (scheduleType) => {
+    const payment = income({ scheduleType, startDate: '2027-01-31', dayOfMonth: 31 });
+    const onFebruary = scheduleIncomeAroundToday([payment], '2027-02-28');
+    expect(onFebruary.lastIncome?.occurrence.dueDate).toBe('2027-01-31');
+    expect(onFebruary.nextIncome?.occurrence.dueDate).toBe('2027-02-28');
+    const onMarch = scheduleIncomeAroundToday([payment], '2027-03-01');
+    expect(onMarch.lastIncome?.occurrence.dueDate).toBe('2027-02-28');
+    expect(onMarch.nextIncome?.occurrence.dueDate).toBe('2027-03-31');
+  });
+
+  it('respects an interval stop date even when the final receipt is years ago', () => {
+    const result = scheduleIncomeAroundToday([income({
+      scheduleType: 'interval', intervalUnit: 'year', intervalValue: 2,
+      startDate: '2020-02-29', endDate: '2024-02-28',
+    })], today);
+    expect(result.lastIncome?.occurrence.dueDate).toBe('2022-02-28');
+    expect(result.nextIncome).toBeNull();
+  });
+
+  it('breaks same-day ties consistently regardless of input order', () => {
+    const payments = [income({ id: 'b' }), income({ id: 'a' })];
+    const result = scheduleIncomeAroundToday(payments, today);
+    expect(result.nextIncome?.payment.id).toBe('a');
+    expect(result.lastIncome?.payment.id).toBe('a');
+    expect(scheduleIncomeAroundToday([...payments].reverse(), today)).toEqual(result);
+  });
+});
+
 describe('payment form schedule regressions', () => {
   it('offsets future selected dates, including repeated quick-chip taps', () => {
     const first = shiftISODate('2027-01-30', 7);
@@ -203,6 +297,30 @@ describe('payment form schedule regressions', () => {
       overdueCount: 0,
       overdueTotal: 0,
     });
+  });
+});
+
+describe('monthly estimates respect schedule end dates', () => {
+  it.each(['monthly_date', 'interval'] as const)('excludes ended %s schedules without deleting their history', (scheduleType) => {
+    const payment = makePayment({ scheduleType, endDate: '2026-12-15' });
+    expect(monthlyEquivalent(payment, '2026-12-16')).toBeNull();
+    expect(monthlyEquivalent(payment, '2026-12-15')).toBe(30000);
+    expect(monthlyEquivalent(payment, '2026-12-14')).toBe(30000);
+    expect(dueDates(schedulePayments([payment], { start: '2026-12-01', end: '2026-12-31' })))
+      .toEqual(['2026-12-15']);
+  });
+
+  it.each([
+    ['day', 2, 450000], ['week', 2, 65000], ['month', 3, 10000], ['year', 2, 1250],
+  ] as const)('keeps ongoing %s interval estimates and excludes them once ended', (intervalUnit, intervalValue, expected) => {
+    const payment = makePayment({ scheduleType: 'interval', intervalUnit, intervalValue });
+    expect(monthlyEquivalent(payment, '2026-12-09')).toBe(expected);
+    expect(monthlyEquivalent({ ...payment, endDate: '2026-12-08' }, '2026-12-09')).toBeNull();
+  });
+
+  it('keeps one-off and unpriced definitions outside recurring totals', () => {
+    expect(monthlyEquivalent(makePayment({ scheduleType: 'once' }), '2026-12-09')).toBeNull();
+    expect(monthlyEquivalent(makePayment({ amount: null }), '2026-12-09')).toBeNull();
   });
 });
 

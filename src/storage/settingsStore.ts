@@ -7,7 +7,7 @@ export const MIN_REMIND_DAYS = 1;
 export const MAX_REMIND_DAYS = 30;
 
 export interface AppSettings {
-  /** One of the six palettes (#36). */
+  /** One of the eight palettes (#36). */
   themeId: ThemeId;
   /** Mood-boosting quote of the day above the feed (#42). */
   quotesEnabled: boolean;
@@ -59,10 +59,23 @@ export function normalizeReminderTime(raw: string): string | null {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
+/** Palettes that were renamed or dropped before release keep their stored choice. */
+const LEGACY_THEME_IDS: Record<string, ThemeId> = {
+  'warm-journal': 'vellum',
+  'horizon-night': 'dark-minimal',
+  'horizon-day': 'light-minimal',
+};
+
 /** Old builds stored `dark | light | system`; map them onto the six themes. */
 function migrateTheme(parsed: Record<string, unknown>): ThemeId {
   if (isThemeId(parsed.themeId)) {
     return parsed.themeId;
+  }
+  const renamed = typeof parsed.themeId === 'string'
+    ? LEGACY_THEME_IDS[parsed.themeId]
+    : undefined;
+  if (renamed) {
+    return renamed;
   }
   if (parsed.theme === 'light') {
     return 'light-minimal';

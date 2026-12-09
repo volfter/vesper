@@ -24,6 +24,7 @@ function payment(id: string): Payment {
     kind: 'expense',
     title: 'Аренда',
     amount: 42_000,
+    currency: 'RUB',
     variance: null,
     isApproximate: false,
     scheduleType: 'monthly_date',

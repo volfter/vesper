@@ -7,13 +7,15 @@ export type IntervalUnit = 'day' | 'week' | 'month' | 'year';
 /** Money direction of an entry: a charge to pay or money coming in. */
 export type PaymentKind = 'expense' | 'income';
 
+export type Currency = 'RUB' | 'USD' | 'EUR' | 'KZT';
+
 /** Binary schedule switch shared by both entry forms. */
 export type RepeatMode = 'once' | 'recurring';
 
 /**
  * A scheduled money entry inside a workspace: an obligation to pay
  * ("Аренда", "Коммуналка") or money coming in ("Зарплата").
- * Amounts are stored in the smallest display unit — whole rubles.
+ * Amounts are stored in whole units of the record's currency, not minor units.
  */
 export interface Payment {
   id: string;
@@ -29,6 +31,7 @@ export interface Payment {
   category?: string;
   /** Empty form input saves `null`, with no approximate flag or variance. */
   amount: number | null;
+  currency: Currency;
   /** Optional spread for an approximate amount; exact/empty form inputs save `null`. */
   variance: number | null;
   /** True when the amount is an estimate and should render with "≈". */
@@ -68,7 +71,7 @@ export interface Payment {
 /** Fields absent in exports and cloud rows from older releases. */
 export type PaymentDefaults = Pick<
   Payment,
-  'kind' | 'endDate' | 'isActive' | 'remindOnDate' | 'remindEnabled' | 'remindDaysBefore'
+  'kind' | 'currency' | 'endDate' | 'isActive' | 'remindOnDate' | 'remindEnabled' | 'remindDaysBefore'
 >;
 
 /** Missing fields stay distinguishable from explicit false/null until merging. */
@@ -83,9 +86,10 @@ export interface PaymentFormValues {
   title: string;
   /** Optional category; omitted keeps the payment uncategorised. */
   category?: string;
-  /** `null` for an empty amount input; otherwise a positive whole-ruble amount. */
+  /** `null` for an empty amount input; otherwise a positive whole-unit amount. */
   amount: number | null;
-  /** Optional ± spread in rubles; `null` when empty or not approximate. */
+  currency: Currency;
+  /** Optional ± spread in the record's currency; `null` when empty or not approximate. */
   variance: number | null;
   isApproximate: boolean;
   scheduleType: ScheduleType;

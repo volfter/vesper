@@ -4,6 +4,7 @@ export type {
   CompatiblePayment,
   PaymentFormValues,
   PaymentKind,
+  Currency,
   RepeatMode,
   ScheduleType,
   IntervalUnit,

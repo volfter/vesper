@@ -10,15 +10,16 @@ import {
   type Colors,
   type ThemeId,
 } from './colors';
-import { MIN_TOUCH, radius, spacing } from './layout';
+import { MIN_TOUCH, SCREEN_MAX_WIDTH, radius, spacing } from './layout';
 import { typography } from './typography';
 
 /**
  * Visual character of a palette (#36). Components read it to change geometry,
  * blur and chrome — not just colours: minimal is matte, glass is translucent,
- * mono is editorial and flat, horizon floats its cards over a landscape.
+ * mono is editorial and flat, vellum is warm paper. Nothing rides the flat
+ * `mono` chrome and only swaps its hues for the black/graphite/red set.
  */
-export type ThemeVariant = 'minimal' | 'glass' | 'mono' | 'horizon';
+export type ThemeVariant = 'minimal' | 'glass' | 'mono' | 'vellum';
 
 /**
  * Gradient ramps. Both stops come from the theme accent, so segmented
@@ -38,6 +39,10 @@ interface Structure {
   /** Top corners of bottom sheets. */
   sheetRadius: number;
   borderWidth: number;
+  /** Diameter of the paid checkbox control. */
+  checkSize: number;
+  /** Corners of that control: a circle, or a rounded tile on Nothing. */
+  checkRadius: number;
   /** Hairline of an overdue row on monochrome themes. */
   overdueBorderWidth: number;
   /** Web-only backdrop blur behind translucent glass cards. */
@@ -59,6 +64,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     controlRadius: 12,
     sheetRadius: 22,
     borderWidth: 1,
+    checkSize: 28,
+    checkRadius: 14,
     overdueBorderWidth: 1,
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
@@ -72,6 +79,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     controlRadius: 14,
     sheetRadius: 26,
     borderWidth: 1,
+    checkSize: 28,
+    checkRadius: 14,
     overdueBorderWidth: 1,
     cardBackdropBlur: 24,
     sheetBackdropBlur: 28,
@@ -86,6 +95,9 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     controlRadius: 14,
     sheetRadius: 28,
     borderWidth: 1,
+    /** The bento check collapses to one tight 22 px circle. */
+    checkSize: 22,
+    checkRadius: 999,
     /** Overdue rows keep the same hairline; contrast comes from the fill. */
     overdueBorderWidth: 1,
     cardBackdropBlur: 0,
@@ -94,18 +106,21 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     backdropGradient: null,
     backdropScene: null,
   },
-  'horizon-night': {
-    variant: 'horizon',
-    /** Atmospheric geometry: soft cards over one continuous landscape. */
-    cardRadius: 18,
+  'nothing': {
+    variant: 'mono',
+    /** Nothing OS plates: 20 px cards, 14 px controls, fully round pills. */
+    cardRadius: 20,
     controlRadius: 14,
-    sheetRadius: 26,
+    sheetRadius: 20,
     borderWidth: 1,
+    /** The check is a 22 px white tile with 7 px corners, not a circle. */
+    checkSize: 22,
+    checkRadius: 7,
+    /** A late charge keeps a thin red frame instead of a glowing shadow. */
     overdueBorderWidth: 1,
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
     cardHighlight: null,
-    /** The landscape is painted by `AmbientBackdrop`, not by a screen wash. */
     backdropGradient: null,
     backdropScene: null,
   },
@@ -115,6 +130,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     controlRadius: 12,
     sheetRadius: 22,
     borderWidth: 1,
+    checkSize: 28,
+    checkRadius: 14,
     overdueBorderWidth: 1,
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
@@ -128,6 +145,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     controlRadius: 14,
     sheetRadius: 26,
     borderWidth: 1,
+    checkSize: 28,
+    checkRadius: 14,
     overdueBorderWidth: 1,
     cardBackdropBlur: 24,
     sheetBackdropBlur: 28,
@@ -141,6 +160,9 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     controlRadius: 8,
     sheetRadius: 12,
     borderWidth: 1,
+    /** The Swiss ledger squares the check off on its 8 px grid. */
+    checkSize: 22,
+    checkRadius: 999,
     overdueBorderWidth: 1.5,
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
@@ -148,12 +170,14 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     backdropGradient: null,
     backdropScene: null,
   },
-  'horizon-day': {
-    variant: 'horizon',
-    cardRadius: 18,
-    controlRadius: 14,
-    sheetRadius: 26,
+  'vellum': {
+    variant: 'vellum',
+    cardRadius: 16,
+    controlRadius: 12,
+    sheetRadius: 22,
     borderWidth: 1,
+    checkSize: 28,
+    checkRadius: 14,
     overdueBorderWidth: 1,
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
@@ -179,6 +203,7 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME_ID): Theme {
   const colors = paletteFor(id);
   const isDark = meta?.isDark ?? true;
   const structure = STRUCTURES[id] ?? FALLBACK_STRUCTURE;
+  const isFlat = structure.variant === 'mono' || structure.variant === 'vellum';
 
   return {
     ...structure,
@@ -189,30 +214,30 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME_ID): Theme {
     gradients: {
       /* Monochrome stays flat: the same tone twice, no sheen, no ramp. */
       accent:
-        structure.variant === 'mono'
+        isFlat
           ? [colors.accent, colors.accent]
           : [colors.accent, lighten(colors.accent, 0.22)],
       /* The paid check follows the checkbox cue: `paid` unless a theme
          separates the small indicator from the reserved paid colour. */
       paid:
-        structure.variant === 'mono'
-          ? [colors.paid, colors.paid]
+        isFlat
+          ? [colors.checkboxChecked, colors.checkboxChecked]
           : [colors.checkboxChecked, lighten(colors.checkboxChecked, 0.18)],
     },
     shadows: {
       card: {
         shadowColor: colors.shadow,
         shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: structure.variant === 'mono' ? 0 : isDark ? 0.3 : 0.1,
+        shadowOpacity: isFlat ? 0 : isDark ? 0.3 : 0.1,
         shadowRadius: 18,
-        elevation: structure.variant === 'mono' ? 0 : 6,
+        elevation: isFlat ? 0 : 6,
       },
       pill: {
         shadowColor: colors.shadow,
         shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: structure.variant === 'mono' ? 0 : isDark ? 0.3 : 0.14,
+        shadowOpacity: isFlat ? 0 : isDark ? 0.3 : 0.14,
         shadowRadius: 12,
-        elevation: structure.variant === 'mono' ? 0 : 5,
+        elevation: isFlat ? 0 : 5,
       },
     },
   };
@@ -274,5 +299,5 @@ export {
   type ThemeId,
   type ThemeMeta,
 } from './colors';
-export { spacing, radius, typography, MIN_TOUCH };
+export { spacing, radius, typography, MIN_TOUCH, SCREEN_MAX_WIDTH };
 export type { TypographyToken } from './typography';

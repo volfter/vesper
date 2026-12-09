@@ -30,6 +30,7 @@ const payment: Payment = {
   kind: 'expense',
   title: 'Аренда',
   amount: 1000,
+  currency: 'EUR',
   variance: null,
   isApproximate: false,
   scheduleType: 'monthly_date',
@@ -197,6 +198,7 @@ describe('editing and quick pause actions', () => {
     expect(values.remindEnabled).toBe(true);
     expect(values.remindDaysBefore).toBe(7);
     expect(values.endDate).toBe(payment.endDate);
+    expect(values.currency).toBe('EUR');
     expect(payment.isActive).toBe(false);
   });
 });

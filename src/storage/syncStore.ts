@@ -213,6 +213,29 @@ export function trackOccurrences(remote: OccurrenceVersions, recovered: Occurren
   });
 }
 
+/** Queue a replacement import atomically, including deletions of known cloud rows. */
+export function markPaymentsReplaced(previousIds: readonly string[], importedIds: readonly string[]): Promise<void> {
+  return enqueue(async () => {
+    const meta = await readMeta();
+    const imported = new Set(importedIds);
+    const dirty = { ...meta.dirty };
+    const tombstones = { ...meta.tombstones };
+    for (const id of new Set([...previousIds, ...Object.keys(meta.remote), ...Object.keys(dirty)])) {
+      if (!imported.has(id)) {
+        delete dirty[id];
+        tombstones[id] = changeStamp(tombstones[id]);
+      }
+    }
+    for (const id of imported) {
+      delete tombstones[id];
+      dirty[id] = changeStamp(dirty[id]);
+    }
+    const occurrenceDirty = Object.fromEntries(Object.entries(meta.occurrenceDirty)
+      .filter(([id]) => imported.has(id.slice(0, id.lastIndexOf('@')))));
+    await writeMeta({ ...meta, dirty, tombstones, occurrenceDirty });
+  });
+}
+
 export function markAllPaymentsDirty(ids: readonly string[]): Promise<void> {
   return enqueue(async () => {
     const meta = await readMeta();

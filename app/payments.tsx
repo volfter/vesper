@@ -1,5 +1,5 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import {
-  ChevronLeft,
   Pause,
   Play,
   Search,
@@ -19,21 +19,27 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddEntryFab, type AddEntryChoice } from '@/components/AddEntryFab';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { CurrencyFilterButton } from '@/components/CurrencyFilterButton';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { UndoSnackbar } from '@/components/UndoSnackbar';
 import { useCategories } from '@/hooks/useCategories';
 import { usePeriodPayments, type PaymentDeletionSnapshot } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, SCREEN_MAX_WIDTH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import type { Payment, PaymentFormValues, PaymentKind, RepeatMode } from '@/types';
+import type { Currency, Payment, PaymentFormValues, PaymentKind, RepeatMode } from '@/types';
 import {
   monthlyEquivalent,
   nextDueDate,
 } from '@/utils/dateEngine';
 import {
+  CURRENCY_PRESETS,
   formatDayMonth,
+  formatCurrencyTotals,
+  normalizeCurrency,
   formatMoney,
   formatPaymentAmount,
   formatScheduleLabel,
@@ -42,6 +48,9 @@ import {
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
 import { toFormValues } from '@/utils/paymentValues';
+
+/** Every supported currency, offered by the filter dropdown. */
+const CURRENCY_OPTIONS: readonly Currency[] = CURRENCY_PRESETS.map((preset) => preset.value);
 
 interface DefinitionEntry {
   payment: Payment;
@@ -62,7 +71,6 @@ interface EditorTarget {
 export default function AllPaymentsScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const isMono = theme.variant === 'mono';
   const { payments, today, savePayment, deletePayment, restorePayment } =
     usePeriodPayments();
   const {
@@ -72,7 +80,11 @@ export default function AllPaymentsScreen() {
     removeCategory,
   } = useCategories();
 
+  const { kind } = useLocalSearchParams<{ kind?: string }>();
+  const kindFilter = kind === 'income' || kind === 'expense' ? kind : 'all';
   const [query, setQuery] = useState('');
+  /** `null` keeps every record, whatever its currency. */
+  const [currencyFilter, setCurrencyFilter] = useState<Currency | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [deleted, setDeleted] = useState<PaymentDeletionSnapshot | null>(null);
 
@@ -81,7 +93,7 @@ export default function AllPaymentsScreen() {
       payments.map((payment) => ({
         payment,
         next: nextDueDate(payment, today),
-        monthly: monthlyEquivalent(payment),
+        monthly: monthlyEquivalent(payment, today),
       })),
     [payments, today],
   );
@@ -89,25 +101,31 @@ export default function AllPaymentsScreen() {
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return entries
+      .filter((entry) => kindFilter === 'all' || entry.payment.kind === kindFilter)
+      .filter(
+        (entry) =>
+          currencyFilter === null ||
+          normalizeCurrency(entry.payment.currency) === currencyFilter,
+      )
       .filter((entry) => needle === '' || entry.payment.title.toLowerCase().includes(needle))
       .sort((left, right) =>
         (left.next ?? '9999-12-31').localeCompare(right.next ?? '9999-12-31'),
       );
-  }, [entries, query]);
+  }, [entries, query, kindFilter, currencyFilter]);
 
   const totals = useMemo(() => {
-    let expenseMonthly = 0;
-    let incomeMonthly = 0;
+    const expenseMonthly: Partial<Record<Currency, number>> = {};
+    const incomeMonthly: Partial<Record<Currency, number>> = {};
     let paused = 0;
     for (const entry of entries) {
       if (!entry.payment.isActive) {
         paused += 1;
         continue;
       }
-      if (entry.payment.kind === 'income') {
-        incomeMonthly += entry.monthly ?? 0;
-      } else {
-        expenseMonthly += entry.monthly ?? 0;
+      if (entry.monthly !== null) {
+        const currency = normalizeCurrency(entry.payment.currency);
+        const amounts = entry.payment.kind === 'income' ? incomeMonthly : expenseMonthly;
+        amounts[currency] = (amounts[currency] ?? 0) + entry.monthly;
       }
     }
     return { expenseMonthly, incomeMonthly, paused };
@@ -160,22 +178,7 @@ export default function AllPaymentsScreen() {
     <View style={styles.root}>
       <AmbientBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.header}>
-          <Pressable
-            onPress={goBackOrHome}
-            accessibilityRole="button"
-            accessibilityLabel="Назад"
-            style={({ pressed }) => [styles.headerPlate, pressed && styles.pressed]}
-          >
-            <ChevronLeft
-              size={20}
-              color={isMono ? theme.colors.monoPlateIcon : theme.colors.textSecondary}
-              strokeWidth={2}
-            />
-          </Pressable>
-          <Text style={styles.headerTitle}>Все записи</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+        <ScreenHeader title="Все записи" onBack={goBackOrHome} />
 
         <ScrollView
           contentContainerStyle={styles.content}
@@ -188,41 +191,61 @@ export default function AllPaymentsScreen() {
             </View>
             <View style={styles.summaryText}>
               <Text style={styles.summaryValue}>
-                {formatMoney(Math.round(totals.expenseMonthly))} в месяц
+                {formatCurrencyTotals(totals.expenseMonthly)} в месяц
               </Text>
               <Text style={styles.summaryHint}>
                 {entries.length} {pluralRu(entries.length, ['запись', 'записи', 'записей'])}
                 {totals.paused > 0 ? ` · ${totals.paused} на паузе` : ''}
               </Text>
-              {totals.incomeMonthly > 0 ? (
+              {Object.keys(totals.incomeMonthly).length > 0 ? (
                 <Text style={styles.summaryIncome}>
-                  + {formatMoney(Math.round(totals.incomeMonthly))} в месяц поступлений
+                  + {formatCurrencyTotals(totals.incomeMonthly)} в месяц поступлений
                 </Text>
               ) : null}
             </View>
           </View>
 
-          <View style={styles.searchShell}>
-            <Search size={16} color={theme.colors.textMuted} strokeWidth={2.2} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Поиск по названию"
-              placeholderTextColor={theme.colors.textMuted}
-              accessibilityLabel="Поиск по названию платежа"
-              style={styles.searchInput}
+          <View style={styles.filterRow}>
+            <View style={styles.searchShell}>
+              <Search size={16} color={theme.colors.textMuted} strokeWidth={2.2} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Поиск по названию"
+                placeholderTextColor={theme.colors.textMuted}
+                accessibilityLabel="Поиск по названию платежа"
+                style={styles.searchInput}
+              />
+            </View>
+            <CurrencyFilterButton
+              value={currencyFilter}
+              options={CURRENCY_OPTIONS}
+              onChange={setCurrencyFilter}
             />
           </View>
+
+          <SegmentedControl
+            accessibilityLabel="Тип записей"
+            options={[
+              { value: 'all', label: 'Все' },
+              { value: 'expense', label: 'Платежи' },
+              { value: 'income', label: 'Поступления' },
+            ]}
+            value={kindFilter}
+            onChange={(value) => router.setParams({ kind: value })}
+          />
 
           {visible.length === 0 ? (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>
-                {entries.length === 0 ? 'Пока нет записей' : 'Ничего не нашлось'}
+                {kindFilter === 'income' && currencyFilter === null && query.trim() === ''
+                  ? 'Пока нет поступлений'
+                  : entries.length === 0 ? 'Пока нет записей' : 'Ничего не нашлось'}
               </Text>
               <Text style={styles.emptyText}>
                 {entries.length === 0
                   ? 'Добавьте платёж или поступление кнопкой «+» в правом нижнем углу'
-                  : 'Попробуйте другое название'}
+                  : 'Измените фильтр или название, либо добавьте запись кнопкой «+»'}
               </Text>
             </View>
           ) : (
@@ -242,7 +265,8 @@ export default function AllPaymentsScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={[
                         payment.title,
-                        isIncome ? 'поступление' : 'платёж',
+                        isIncome ? 'Поступление' : 'Платёж',
+                        formatPaymentAmount(payment),
                         formatScheduleLabel(payment),
                         next ? `ближайшая дата ${formatDayMonth(next)}` : 'дат больше нет',
                         isPaused ? 'на паузе' : null,
@@ -263,7 +287,7 @@ export default function AllPaymentsScreen() {
                           </Text>
                           {isIncome ? (
                             <View style={styles.incomeBadge}>
-                              <Text style={styles.incomeBadgeText}>поступление</Text>
+                              <Text style={styles.incomeBadgeText}>Поступление</Text>
                             </View>
                           ) : null}
                           {isPaused ? (
@@ -299,7 +323,7 @@ export default function AllPaymentsScreen() {
                         </Text>
                         {monthly !== null ? (
                           <Text style={styles.monthly}>
-                            ≈ {formatMoney(Math.round(monthly))}/мес
+                            ≈ {formatMoney(Math.round(monthly), payment.currency)}/мес
                           </Text>
                         ) : null}
                       </View>
@@ -391,20 +415,6 @@ const createStyles = (theme: Theme) =>
     safeArea: {
       flex: 1,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-    },
-    headerTitle: {
-      ...typography.headline,
-      flex: 1,
-      textAlign: 'center',
-      fontSize: 18,
-      color: theme.colors.textPrimary,
-    },
     /** Quiet 36 px circle; `hitSlop` keeps the finger target at 48. */
     iconButton: {
       width: 36,
@@ -416,23 +426,10 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.inputFill,
     },
-    /** Same 40px circle as the home header; balances the back plate. */
-    headerPlate: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: theme.borderWidth,
-      borderColor: theme.variant === 'mono' ? theme.colors.monoPlateBorder : theme.colors.glassBorder,
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPlate : theme.colors.inputFill,
-    },
-    /** Balances the back button so the title stays centred. */
-    headerSpacer: {
-      width: 40,
-      height: 40,
-    },
     content: {
+      width: '100%',
+      maxWidth: SCREEN_MAX_WIDTH,
+      alignSelf: 'center',
       gap: spacing.sm,
       paddingHorizontal: spacing.lg,
       paddingBottom: spacing.xxxl + spacing.xxl,
@@ -445,13 +442,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: radius.card,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
-      /**
-       * Horizon: an opaque plate. The night card is translucent sugar over the
-       * landscape, and the backdrop crescent bled through its corner as a
-       * stray grey circle.
-       */
-      backgroundColor:
-        theme.variant === 'horizon' ? theme.colors.sheetSurface : theme.colors.glass,
+      backgroundColor: theme.colors.glass,
     },
     summaryIcon: {
       width: 40,
@@ -481,7 +472,15 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
       color: theme.colors.paid,
     },
+    /** Search and the currency filter share one row; nothing sits below it. */
+    filterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
     searchShell: {
+      flex: 1,
+      minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,

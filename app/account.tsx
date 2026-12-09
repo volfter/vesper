@@ -2,7 +2,6 @@ import dayjs from 'dayjs';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import {
-  ChevronLeft,
   CloudCheck,
   CloudOff,
   Copy,
@@ -28,6 +27,7 @@ import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AppSwitch } from '@/components/AppSwitch';
 import { AuthForm } from '@/components/AuthForm';
 import { KeyboardAwareView } from '@/components/KeyboardAwareView';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { usePeriodPayments } from '@/hooks/usePeriodPayments';
@@ -36,7 +36,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { useSessionDraft } from '@/hooks/useSessionDraft';
 import { loadSyncMeta, type SyncMeta } from '@/storage/syncStore';
 import type { Theme } from '@/theme';
-import { radius, spacing, surfaceChrome, typography } from '@/theme';
+import { SCREEN_MAX_WIDTH, radius, spacing, surfaceChrome, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { confirmAction, notifyAction } from '@/utils/confirm';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
@@ -94,7 +94,7 @@ export default function AccountScreen() {
 
   const lastSynced = sync.lastSyncedAt
     ? dayjs(sync.lastSyncedAt).format('D MMM, HH:mm')
-    : 'ещё не было';
+    : 'Ещё не было';
   const pending = syncMeta ? pendingChanges(syncMeta) : 0;
 
   const handleSignOut = async () => {
@@ -157,33 +157,13 @@ export default function AccountScreen() {
     <KeyboardAwareView style={styles.root}>
       <AmbientBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.header}>
-          <Pressable
-            onPress={goBackOrHome}
-            accessibilityRole="button"
-            accessibilityLabel="Назад"
-            style={({ pressed }) => [styles.headerPlate, pressed && styles.pressed]}
-          >
-            <ChevronLeft
-              size={20}
-              color={isMono ? theme.colors.monoPlateIcon : theme.colors.textSecondary}
-              strokeWidth={2}
-            />
-          </Pressable>
-          <Text style={styles.headerTitle}>Аккаунт</Text>
-          <Pressable
-            onPress={() => router.replace('/settings')}
-            accessibilityRole="button"
-            accessibilityLabel="Настройки"
-            style={({ pressed }) => [styles.headerPlate, pressed && styles.pressed]}
-          >
-            <Settings
-              size={20}
-              color={isMono ? theme.colors.monoPlateIcon : theme.colors.textSecondary}
-              strokeWidth={2}
-            />
-          </Pressable>
-        </View>
+        <ScreenHeader
+          title="Аккаунт"
+          onBack={goBackOrHome}
+          rightLabel="Настройки"
+          onOpenRight={() => router.replace('/settings')}
+          right={<Settings size={18} color={theme.colors.headerIcon} strokeWidth={2} />}
+        />
 
         <ScrollView
           ref={scrollRef}
@@ -336,7 +316,7 @@ export default function AccountScreen() {
                   <Text style={styles.cardTitle}>Совместный доступ</Text>
                   {sync.role ? (
                     <Text style={styles.roleBadge}>
-                      {sync.role === 'owner' ? 'владелец' : 'участник'}
+                      {sync.role === 'owner' ? 'Владелец' : 'Участник'}
                     </Text>
                   ) : null}
                 </View>
@@ -421,34 +401,9 @@ const createStyles = (theme: Theme) =>
     safeArea: {
       flex: 1,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-    },
-    headerPlate: {
-      width: 40,
-      height: 40,
-      /** Same circle as the home header on every theme. */
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: theme.borderWidth,
-      borderColor: theme.variant === 'mono' ? theme.colors.monoPlateBorder : theme.colors.border,
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPlate : theme.colors.surface,
-    },
-    headerTitle: {
-      ...typography.headline,
-      flex: 1,
-      textAlign: 'center',
-      fontSize: 17,
-      color: theme.colors.textPrimary,
-    },
     content: {
       width: '100%',
-      maxWidth: 640,
+      maxWidth: SCREEN_MAX_WIDTH,
       alignSelf: 'center',
       gap: spacing.md,
       paddingHorizontal: spacing.lg,

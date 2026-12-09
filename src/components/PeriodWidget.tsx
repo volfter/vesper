@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import type { NextIncome } from '@/hooks/usePeriodPayments';
+import type { NextIncome, PeriodIncome } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
 import { glassBackdropFilter } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
@@ -16,8 +16,11 @@ interface PeriodWidgetProps {
   /** Inclusive day count of the period. */
   days: number;
   summary: OccurrenceSummary;
+  /** Money in over the selected window, resolved by the store. */
+  periodIncome: PeriodIncome;
   /** Nearest receipt still ahead, resolved by the store from today on. */
   nextIncome: NextIncome | null;
+  lastIncome: NextIncome | null;
   /** Opens `PeriodSheet` — the only place the window is edited. */
   onEditPeriod: () => void;
   /** Opens the month grid that filters the feed by day. */
@@ -26,6 +29,7 @@ interface PeriodWidgetProps {
   onOpenCalculator: () => void;
   /** Opens `IncomeFormSheet` from the empty receipt column. */
   onAddIncome: () => void;
+  onViewIncomes: () => void;
   /** A day filter is active, so the calendar button reads as pressed. */
   isDayFiltered: boolean;
 }
@@ -39,22 +43,22 @@ export function PeriodWidget({
   endDate,
   days,
   summary,
+  periodIncome,
   nextIncome,
+  lastIncome,
   onEditPeriod,
   onOpenCalendar,
   onOpenCalculator,
   onAddIncome,
+  onViewIncomes,
   isDayFiltered,
 }: PeriodWidgetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const isHorizon = theme.variant === 'horizon';
 
   return (
-    <View style={[styles.card, isHorizon && styles.cardHorizon]}>
-      {!isHorizon ? (
-        <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-      ) : null}
+    <View style={styles.card}>
+      <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
       <PeriodSummaryBar
         startDate={startDate}
         endDate={endDate}
@@ -65,9 +69,16 @@ export function PeriodWidget({
         onOpenCalculator={onOpenCalculator}
       />
 
-      {!isHorizon ? <View style={styles.separator} /> : null}
+      <View style={styles.separator} />
 
-      <PeriodStatsCard summary={summary} nextIncome={nextIncome} onAddIncome={onAddIncome} />
+      <PeriodStatsCard
+        summary={summary}
+        periodIncome={periodIncome}
+        nextIncome={nextIncome}
+        lastIncome={lastIncome}
+        onAddIncome={onAddIncome}
+        onViewIncomes={onViewIncomes}
+      />
     </View>
   );
 }
@@ -81,15 +92,6 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.glass,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
-      /* The horizon cards float over a painted sky, so they need a soft lift. */
-      ...(theme.variant === 'horizon' ? theme.shadows.card : {}),
-    },
-    /** Horizon: the period and stats sit directly on the sky — no card box. */
-    cardHorizon: {
-      backgroundColor: 'transparent',
-      borderWidth: 0,
-      shadowOpacity: 0,
-      elevation: 0,
     },
     /** One hairline instead of the old dashed rule and nested plates. */
     separator: {

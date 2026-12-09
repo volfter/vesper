@@ -64,8 +64,7 @@ export async function loadCategories(workspaceId: string | null): Promise<string
       return [...CATEGORY_PRESETS];
     }
     const parsed: unknown = JSON.parse(raw);
-    const list = Array.isArray(parsed) ? cleanList(parsed) : [];
-    return list.length > 0 ? list : [...CATEGORY_PRESETS];
+    return Array.isArray(parsed) ? cleanList(parsed) : [...CATEGORY_PRESETS];
   } catch {
     // Corrupted or unavailable storage must never break the tab row.
     return [...CATEGORY_PRESETS];

@@ -21,6 +21,7 @@ export interface PeriodSummaryText {
   paidCountLabel: string;
   /** "Просрочено 1 200 ₽ · 2 платежа" or `null` when nothing is overdue. */
   overdueLabel: string | null;
+  overdueAmountLabel: string;
   /** 0…1 share of paid occurrences for the thin progress rule. */
   paidProgress: number;
   /** Screen-reader sentence for the whole block. */
@@ -31,33 +32,42 @@ export interface PeriodSummaryText {
  * Turns an `OccurrenceSummary` into display strings. A single place keeps the
  * compact bar and the wide column telling exactly the same story.
  */
-export function describePeriodSummary(summary: OccurrenceSummary): PeriodSummaryText {
+export function describePeriodSummary(summary: OccurrenceSummary, separator = ' · '): PeriodSummaryText {
   const isEmpty = summary.totalCount === 0;
   const allPaid = summary.totalCount > 0 && summary.paidCount === summary.totalCount;
 
-  const totalKnown = summary.paidTotal + summary.remainingTotal;
-  const totalLabel =
-    totalKnown > 0
-      ? `${summary.hasApproximateAmounts ? '≈\u00A0' : ''}${formatMoney(totalKnown)}`
-      : '—';
+  const groups = summary.byCurrency;
+  const totalLabel = groups
+    .filter((group) => group.paidTotal + group.remainingTotal > 0)
+    .map((group) => `${group.hasApproximateAmounts ? '≈\u00A0' : ''}${formatMoney(
+      group.paidTotal + group.remainingTotal, group.currency,
+    )}`).join(separator) || '—';
   const totalRangeLabel = summary.hasVariances
-    ? formatMoneyRange(
-        summary.paidTotal + summary.remainingMin,
-        summary.paidTotal + summary.remainingMax,
-      )
+    ? groups.map((group) => formatMoneyRange(
+        group.paidTotal + group.remainingMin,
+        group.paidTotal + group.remainingMax,
+        group.currency,
+      )).join(separator)
     : null;
+  const zeroLabel = groups.map((group) => formatMoney(0, group.currency)).join(separator) || formatMoney(0);
+  const paidTotalLabel = groups.map((group) => formatMoney(group.paidTotal, group.currency))
+    .join(separator) || formatMoney(0);
+  const overdueAmountLabel = groups.filter((group) => group.overdueCount > group.overdueUnpricedCount)
+    .map((group) => formatMoney(group.overdueTotal, group.currency)).join(separator);
 
   const extras = summary.unpricedTitles.join(', ');
-  const hasRemainingSum = summary.remainingTotal > 0;
+  const hasRemainingSum = groups.some((group) => group.remainingTotal > 0);
   /** "+" marks unpriced names only while priced money remains next to them. */
   const extrasTag = hasRemainingSum && extras !== '' ? `+ ${extras}` : null;
   const remainingLabel = isEmpty
     ? '—'
     : hasRemainingSum
-      ? `${summary.hasApproximateAmounts ? '≈\u00A0' : ''}${formatMoney(summary.remainingTotal)}`
+      ? groups.filter((group) => group.remainingTotal > 0)
+        .map((group) => `${group.hasApproximateAmounts ? '≈\u00A0' : ''}${formatMoney(group.remainingTotal, group.currency)}`)
+        .join(separator)
       : extras !== ''
         ? extras
-        : formatMoney(0);
+        : zeroLabel;
 
   const overduePricedCount = summary.overdueCount - summary.overdueUnpricedCount;
   const overduePlural = (count: number) =>
@@ -65,7 +75,7 @@ export function describePeriodSummary(summary: OccurrenceSummary): PeriodSummary
   const overdueLabel =
     summary.overdueCount > 0
       ? overduePricedCount > 0
-        ? `Просрочено ${formatMoney(summary.overdueTotal)} · ${overduePlural(overduePricedCount)}${
+        ? `Просрочено ${overdueAmountLabel} · ${overduePlural(overduePricedCount)}${
             summary.overdueUnpricedCount > 0 ? ` + ${summary.overdueUnpricedCount} без суммы` : ''
           }`
         : `Просрочено ${overduePlural(summary.overdueCount)} без суммы`
@@ -74,7 +84,7 @@ export function describePeriodSummary(summary: OccurrenceSummary): PeriodSummary
   const spoken = isEmpty
     ? 'В периоде нет платежей'
     : allPaid
-      ? 'Все платежи закрыты, осталось 0 ₽'
+      ? `Все платежи закрыты, осталось ${zeroLabel}`
       : `Осталось ${remainingLabel}${extrasTag ? ` и ${extras}` : ''}`;
 
   return {
@@ -89,12 +99,13 @@ export function describePeriodSummary(summary: OccurrenceSummary): PeriodSummary
     )}`,
     extrasTag,
     extras,
-    paidTotalLabel: formatMoney(summary.paidTotal),
+    paidTotalLabel,
     paidCountLabel: `${summary.paidCount} ${pluralRu(
       summary.paidCount,
       ['платёж', 'платежа', 'платежей'],
     )}`,
     overdueLabel,
+    overdueAmountLabel,
     paidProgress: summary.totalCount > 0 ? summary.paidCount / summary.totalCount : 0,
     spoken,
   };

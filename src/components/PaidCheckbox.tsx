@@ -37,7 +37,7 @@ export function PaidCheckbox({ checked }: { checked: boolean }) {
         ]}
       >
         {isMono ? (
-          // Monochrome: a flat white (or ink) disc with an inverted check.
+          // Flat chrome: a solid white (or ink) tile with an inverted check.
           <View style={[styles.fill, styles.fillMono]}>
             <Check size={12} color={theme.colors.monoCheckInk} strokeWidth={3.6} />
           </View>
@@ -60,10 +60,11 @@ export function PaidCheckbox({ checked }: { checked: boolean }) {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    /** Geometry comes from the theme: 28 px chip or a 22 px rounded tile. */
     ring: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: theme.checkSize,
+      height: theme.checkSize,
+      borderRadius: theme.checkRadius,
       borderWidth: 1.5,
       borderColor: theme.colors.checkboxBorder,
       alignItems: 'center',
@@ -72,12 +73,8 @@ const createStyles = (theme: Theme) =>
     ringChecked: {
       borderColor: 'transparent',
     },
-    /** Monochrome bento: one tight 22px circle instead of the 28px chip. */
+    /** Flat chrome: graphite outline instead of the hued checkbox ring. */
     ringMono: {
-      width: 22,
-      height: 22,
-      borderRadius: 999,
-      borderWidth: 1.5,
       borderColor: theme.colors.monoCheckBorder,
     },
     fillClip: {
@@ -86,7 +83,7 @@ const createStyles = (theme: Theme) =>
       left: 1,
       right: 1,
       bottom: 1,
-      borderRadius: 999,
+      borderRadius: theme.checkRadius,
       overflow: 'hidden',
     },
     fillClipMono: {
