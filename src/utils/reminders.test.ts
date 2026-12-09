@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import dayjs from 'dayjs';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -8,8 +9,17 @@ import { DEFAULT_SETTINGS, type AppSettings } from '@/storage/settingsStore';
 import { savePaidRegistry } from '@/storage/localStore';
 import type { Payment } from '@/types';
 import { occurrenceId, shiftISODate, todayISO } from '@/utils/dateEngine';
-import { formatDayMonth, formatMoney } from '@/utils/format';
-import { cancelReminders, parseReminderTime, rescheduleReminders } from '@/utils/reminders';
+import { formatDateInput, formatDayMonth, formatMoney } from '@/utils/format';
+import {
+  cancelReminders,
+  configureNotifications,
+  describeReminderMoment,
+  parseReminderTime,
+  previewReminder,
+  requestNotificationPermission,
+  rescheduleReminders,
+  sameDayReminderClock,
+} from '@/utils/reminders';
 
 /** In-memory AsyncStorage: the paid registry is read by the scheduler. */
 jest.mock('@react-native-async-storage/async-storage', () => {
@@ -36,6 +46,12 @@ jest.mock('@react-native-async-storage/async-storage', () => {
   };
 });
 
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: { executionEnvironment: 'bare' },
+  ExecutionEnvironment: { Bare: 'bare', Standalone: 'standalone', StoreClient: 'storeClient' },
+}));
+
 jest.mock('expo-notifications', () => ({
   __esModule: true,
   AndroidImportance: { DEFAULT: 3 },
@@ -51,7 +67,12 @@ jest.mock('expo-notifications', () => ({
 const scheduleNotification = jest.mocked(Notifications.scheduleNotificationAsync);
 const cancelNotifications = jest.mocked(Notifications.cancelAllScheduledNotificationsAsync);
 const getPermissions = jest.mocked(Notifications.getPermissionsAsync);
+const setChannel = jest.mocked(Notifications.setNotificationChannelAsync);
+const setHandler = jest.mocked(Notifications.setNotificationHandler);
 const grantedPermission = { granted: true } as Notifications.NotificationPermissionsStatus;
+/** The mocked constants object is plain data, so tests rewrite it per case. */
+const constants = Constants as unknown as { executionEnvironment: string };
+const flush = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -125,9 +146,11 @@ function scheduledTimes(): string[] {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  constants.executionEnvironment = ExecutionEnvironment.Bare;
   scheduleNotification.mockReset().mockResolvedValue('notification-id');
   cancelNotifications.mockReset().mockResolvedValue(undefined);
   getPermissions.mockReset().mockResolvedValue(grantedPermission);
+  setChannel.mockReset().mockResolvedValue(null);
   await savePaidRegistry({});
 });
 afterEach(async () => {
@@ -153,6 +176,162 @@ describe('parseReminderTime', () => {
     expect(parseReminderTime('24:00')).toEqual({ hour: 9, minute: 0 });
     expect(parseReminderTime('12:60')).toEqual({ hour: 12, minute: 0 });
     expect(parseReminderTime('noon')).toEqual({ hour: 9, minute: 0 });
+  });
+});
+
+describe('sameDayReminderClock', () => {
+  const now = new Date(2026, 11, 9, 14, 30, 0, 0);
+
+  it('moves a spent same-day clock to the next full hour', () => {
+    expect(sameDayReminderClock(new Date(2026, 11, 9, 9, 0, 0, 0), now)).toBe('15:00');
+    // The moment that equals "now" cannot fire either.
+    expect(sameDayReminderClock(new Date(2026, 11, 9, 14, 30, 0, 0), now)).toBe('15:00');
+  });
+
+  it('leaves a moment that is still ahead untouched', () => {
+    expect(sameDayReminderClock(new Date(2026, 11, 9, 20, 0, 0, 0), now)).toBeNull();
+  });
+
+  it('ignores other days and a day with no hour left', () => {
+    expect(sameDayReminderClock(new Date(2026, 11, 8, 9, 0, 0, 0), now)).toBeNull();
+    const late = new Date(2026, 11, 9, 23, 10, 0, 0);
+    expect(sameDayReminderClock(new Date(2026, 11, 9, 9, 0, 0, 0), late)).toBeNull();
+    expect(sameDayReminderClock(null, now)).toBeNull();
+  });
+});
+
+describe('configureNotifications', () => {
+  it('creates the Android channel outside Expo Go', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    constants.executionEnvironment = ExecutionEnvironment.Standalone;
+
+    configureNotifications();
+    await flush();
+
+    expect(setChannel).toHaveBeenCalledTimes(1);
+    expect(setChannel.mock.calls[0]![0]).toBe('payments');
+    expect(setHandler).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the channel inside Expo Go but keeps the handler', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    constants.executionEnvironment = ExecutionEnvironment.StoreClient;
+
+    configureNotifications();
+    await flush();
+
+    // Expo Go's native channel manager throws a NullPointerException on Android.
+    expect(setChannel).not.toHaveBeenCalled();
+    expect(setHandler).toHaveBeenCalledTimes(1);
+  });
+
+  it('swallows a rejected native channel manager', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    setChannel.mockRejectedValueOnce(new Error('ExpoNotificationChannelManager.setNotificationChannelAsync'));
+
+    expect(() => configureNotifications()).not.toThrow();
+    await flush();
+
+    expect(setChannel).toHaveBeenCalledTimes(1);
+    expect(setHandler).toHaveBeenCalledTimes(1);
+  });
+
+  it('never touches the channel on iOS', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+
+    configureNotifications();
+    await flush();
+
+    expect(setChannel).not.toHaveBeenCalled();
+  });
+});
+
+describe('web reminders', () => {
+  interface ShownNotification {
+    title: string;
+    body?: string;
+  }
+  const shownNotifications: ShownNotification[] = [];
+
+  class FakeNotification {
+    static permission: NotificationPermission = 'default';
+    static requestPermission = jest.fn(async (): Promise<NotificationPermission> => 'granted');
+    constructor(title: string, options?: { body?: string }) {
+      shownNotifications.push({ title, body: options?.body });
+    }
+  }
+
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+
+  function withBrowser(): void {
+    Object.defineProperty(globalThis, 'window', {
+      value: { Notification: FakeNotification },
+      configurable: true,
+      writable: true,
+    });
+  }
+
+  beforeEach(() => {
+    shownNotifications.length = 0;
+    FakeNotification.permission = 'default';
+    FakeNotification.requestPermission.mockClear();
+    jest.replaceProperty(Platform, 'OS', 'web');
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      Object.defineProperty(globalThis, 'window', originalWindow);
+    }
+  });
+
+  it('asks the browser for permission instead of reporting a failure', async () => {
+    withBrowser();
+
+    expect(await requestNotificationPermission()).toBe(true);
+    expect(FakeNotification.requestPermission).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses a granted browser permission without a second prompt', async () => {
+    FakeNotification.permission = 'granted';
+    withBrowser();
+
+    expect(await requestNotificationPermission()).toBe(true);
+    expect(FakeNotification.requestPermission).not.toHaveBeenCalled();
+  });
+
+  it('reports a missing Notification API as no permission', async () => {
+    expect(await requestNotificationPermission()).toBe(false);
+  });
+
+  it('keeps the nearest nudge in a page timer instead of the native queue', async () => {
+    FakeNotification.permission = 'granted';
+    withBrowser();
+    jest.useFakeTimers();
+    const moment = dayjs().add(2, 'minute').format('YYYY-MM-DDTHH:mm');
+
+    const scheduled = await rescheduleReminders(
+      [charge('rent', shiftISODate(todayISO(), 5), { remindAt: moment })],
+      SETTINGS,
+      {},
+    );
+
+    jest.advanceTimersByTime(3 * 60 * 1000);
+    expect(scheduled).toBe(1);
+    expect(scheduleNotification).not.toHaveBeenCalled();
+    expect(shownNotifications).toHaveLength(1);
+    expect(shownNotifications[0]!.body).toContain('rent');
+  });
+
+  it('schedules nothing in a page without browser permission', async () => {
+    FakeNotification.permission = 'denied';
+    withBrowser();
+
+    expect(
+      await rescheduleReminders([charge('rent', shiftISODate(todayISO(), 5))], SETTINGS, {}),
+    ).toBe(0);
   });
 });
 
@@ -218,6 +397,55 @@ describe('rescheduleReminders', () => {
     expect(scheduleNotification).not.toHaveBeenCalled();
   });
 
+  it('fires at the record clock instead of the settings time', async () => {
+    const scheduled = await rescheduleReminders(
+      [
+        charge('pay_evening', shiftISODate(today, 10), { remindTime: '21:15' }),
+        charge('pay_midnight', shiftISODate(today, 10), { remindTime: '00:05' }),
+        charge('pay_default', shiftISODate(today, 10)),
+      ],
+      SETTINGS,
+    );
+
+    expect(scheduled).toBe(3);
+    // Midnight must stay 00:05, while the record without a clock keeps 09:00.
+    expect(scheduledTimes()).toEqual([
+      `${shiftISODate(today, 7)} 00:05`,
+      `${shiftISODate(today, 7)} 09:00`,
+      `${shiftISODate(today, 7)} 21:15`,
+    ]);
+  });
+
+  it('announces a receipt a day early when the form moved it', async () => {
+    const scheduled = await rescheduleReminders(
+      [receipt('salary', shiftISODate(today, 5), {
+        remindOnDate: false, remindEnabled: true, remindDaysBefore: 1,
+      })],
+      SETTINGS,
+    );
+
+    expect(scheduled).toBe(1);
+    expect(scheduledTimes()).toEqual([at(4)]);
+  });
+
+  it('pins «Своё» to the nearest occurrence and ignores a past moment', async () => {
+    const due = shiftISODate(today, 10);
+    const custom = `${shiftISODate(today, 6)}T18:30`;
+
+    expect(await rescheduleReminders(
+      [charge('pay_rent', due, { remindAt: custom })],
+      SETTINGS,
+    )).toBe(1);
+    expect(scheduledTimes()).toEqual([`${shiftISODate(today, 6)} 18:30`]);
+
+    // A moment that already passed never schedules; the preset lead takes over.
+    await rescheduleReminders(
+      [charge('pay_rent', due, { remindAt: `${shiftISODate(today, -1)}T18:30` })],
+      SETTINGS,
+    );
+    expect(scheduledTimes().at(-1)).toBe(at(7));
+  });
+
   it('never reminds about an occurrence that is already paid', async () => {
     const due = shiftISODate(today, 10);
     await savePaidRegistry({
@@ -273,6 +501,67 @@ describe('rescheduleReminders', () => {
     expect(scheduledTimes()).toEqual(expected.slice(0, limit));
     // The farthest repeat is the one that got cut.
     expect(scheduledTimes()).not.toContain(at(59));
+  });
+});
+
+describe('reminder preview', () => {
+  const today = todayISO();
+  const base = {
+    kind: 'expense' as const,
+    remindOnDate: false,
+    remindEnabled: true,
+    remindDaysBefore: 3,
+    remindTime: '08:15',
+    remindAt: null,
+    scheduleType: 'once' as const,
+    intervalValue: 1,
+    intervalUnit: 'month' as const,
+    dayOfMonth: null,
+    startDate: shiftISODate(today, 10),
+    endDate: null,
+  };
+
+  it('predicts the preset moment with the record clock', () => {
+    const preview = previewReminder(base, '09:00');
+    expect(preview.dueDate).toBe(shiftISODate(today, 10));
+    expect(preview.at).not.toBeNull();
+    expect(describeReminderMoment(preview.at!)).toBe(
+      `${formatDateInput(shiftISODate(today, 7))} в 08:15`,
+    );
+    expect(preview.past).toBe(false);
+  });
+
+  it('falls back to the settings clock for older records', () => {
+    const preview = previewReminder({ ...base, remindTime: undefined }, '09:00');
+    expect(describeReminderMoment(preview.at!)).toBe(
+      `${formatDateInput(shiftISODate(today, 7))} в 09:00`,
+    );
+  });
+
+  it('warns about a relative moment that is already past', () => {
+    // Due tomorrow with a 3-day lead: the nudge was two days ago.
+    const preview = previewReminder({ ...base, startDate: shiftISODate(today, 1) }, '09:00');
+    expect(preview.past).toBe(true);
+    expect(preview.at).not.toBeNull();
+  });
+
+  it('falls back to the preset when the picked moment has passed', () => {
+    const preview = previewReminder({ ...base, remindAt: `${shiftISODate(today, -1)}T18:00` }, '09:00');
+    expect(preview.customPast).toBe(true);
+    expect(preview.past).toBe(false);
+    expect(describeReminderMoment(preview.at!)).toBe(
+      `${formatDateInput(shiftISODate(today, 7))} в 08:15`,
+    );
+  });
+
+  it('prefers a future custom moment and stays silent when disabled', () => {
+    const preview = previewReminder({ ...base, remindAt: `${shiftISODate(today, 4)}T18:30` }, '09:00');
+    expect(preview.customPast).toBe(false);
+    expect(describeReminderMoment(preview.at!)).toBe(
+      `${formatDateInput(shiftISODate(today, 4))} в 18:30`,
+    );
+    const off = previewReminder({ ...base, remindEnabled: false }, '09:00');
+    expect(off).toEqual({ at: null, dueDate: null, customPast: false, past: false });
   });
 });
 

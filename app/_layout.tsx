@@ -1,14 +1,18 @@
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from '@/hooks/useAuth';
 import { CategoriesProvider } from '@/hooks/useCategories';
-import { PaymentsProvider } from '@/hooks/usePeriodPayments';
-import { SettingsProvider } from '@/hooks/useSettings';
+import { PaymentsProvider, usePeriodPayments } from '@/hooks/usePeriodPayments';
+import { SettingsProvider, useSettings } from '@/hooks/useSettings';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { configureNotifications } from '@/utils/reminders';
+
+// Hold the native splash from the very first frame; AppShell lets it go.
+SplashScreen.preventAutoHideAsync();
 
 /** Status bar and stack background follow the selected theme (#6). */
 function RootNavigator() {
@@ -31,6 +35,27 @@ function RootNavigator() {
   );
 }
 
+/**
+ * Boot gate: the native splash lifts once the stored theme and the local
+ * payments are in memory. Auth and the cloud settle in the background — the
+ * app is fully usable as a guest, so neither may hold the first frame.
+ */
+function AppShell() {
+  const { isLoaded } = useSettings();
+  const { isHydrated } = usePeriodPayments();
+  const isReady = isLoaded && isHydrated;
+
+  useEffect(() => {
+    if (!isReady) {
+      return;
+    }
+    // Expected to reject where no native splash exists, e.g. on the web.
+    SplashScreen.hideAsync().catch(() => undefined);
+  }, [isReady]);
+
+  return <RootNavigator />;
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
@@ -39,7 +64,7 @@ export default function RootLayout() {
           <AuthProvider>
             <PaymentsProvider>
               <CategoriesProvider>
-                <RootNavigator />
+                <AppShell />
               </CategoriesProvider>
             </PaymentsProvider>
           </AuthProvider>

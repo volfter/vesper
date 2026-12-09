@@ -183,14 +183,14 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.textPrimary,
     },
-    /** Light dim: the records under the menu stay readable. */
+    /** Same dense dim as every sheet: the feed never glares through the menu. */
     scrim: {
       position: 'absolute',
       top: 0,
       right: 0,
       bottom: 0,
       left: 0,
-      backgroundColor: theme.colors.overlayLight,
+      backgroundColor: theme.colors.overlay,
     },
     menu: {
       position: 'absolute',

@@ -1,9 +1,12 @@
-import { ChevronLeft, Trash2, X } from 'lucide-react-native';
+import dayjs from 'dayjs';
+import { CalendarDays, ChevronLeft, Clock, Trash2, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   Animated,
   Keyboard,
+  Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,25 +18,39 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
+import { useSettings } from '@/hooks/useSettings';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, glassBackdropFilter, radius, spacing, typography, webInputReset } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, RepeatMode } from '@/types';
 import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, digitsOnly, formatDateInput, parseAmountInput, validateDateInput } from '@/utils/format';
-import { paymentScheduleValues } from '@/utils/paymentValues';
+import { shiftISODate, toISODate } from '@/utils/dateEngine';
+import { parseReminderMoment, paymentScheduleValues } from '@/utils/paymentValues';
 import { hapticImpactLight, hapticSelection, hapticWarning } from '@/utils/haptics';
+import {
+  describeReminderMoment,
+  previewReminder,
+  reminderIsEnabled,
+  requestNotificationPermission,
+  sameDayReminderClock,
+} from '@/utils/reminders';
 
 import { AppSwitch } from './AppSwitch';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DateField } from './DateField';
 import { GlassBackdrop } from './GlassSurface';
-import { KeyboardAwareView } from './KeyboardAwareView';
+import { ReminderDatePicker } from './ReminderDatePicker';
+import { ReminderMomentPicker } from './ReminderMomentPicker';
 import { RepeatStepFields, type RepeatUnit } from './RepeatStepFields';
 import { SlidingChoiceChips, useChoiceChipsAnimation } from './SegmentedControl';
+import { SheetTitle } from './SheetTitle';
 
 const AMOUNT_INPUT_MIN_WIDTH = 56;
 const AMOUNT_CONTROL_GAP = 6;
+/** Largest sum type size; the input drops below it only to stay on one line. */
+const AMOUNT_FONT_MAX = 28;
 
 /** Name a receipt gets when the user leaves the field empty. */
 export const DEFAULT_INCOME_TITLE = 'Зачисление';
@@ -43,6 +60,12 @@ const QUICK_DATES = [
   { label: 'Завтра', offset: 1 },
   { label: '+7 дн.', offset: 7 },
 ] as const;
+
+/** Lead times of a receipt nudge (#41); a pinned day overrides them. */
+const REMIND_PRESETS: readonly { days: number; label: string }[] = [
+  { days: 0, label: 'В день поступления' },
+  { days: 1, label: 'За 1 день' },
+];
 
 interface IncomeFormSheetProps {
   /** `null` opens the form in create mode. */
@@ -102,6 +125,7 @@ export function IncomeFormSheet({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const { settings, updateSettings } = useSettings();
   const isEditing = initialIncome !== null;
 
   const [currency, setCurrency] = useState(() => normalizeCurrency(initialIncome?.currency));
@@ -132,27 +156,57 @@ export function IncomeFormSheet({
   // The "+" menu and the widget row decide the regularity; the form never
   // re-asks it (#46).
   const repeat = initialRepeat(initialIncome, startingRepeat);
+  /** The heading names the schedule, so it matches the record being saved. */
+  const sheetTitleText = isEditing
+    ? 'Изменить поступление'
+    : repeat === 'recurring'
+      ? 'Регулярное поступление'
+      : 'Разовое поступление';
   const [unit, setUnit] = useState<RepeatUnit>(() => initialUnit(initialIncome));
   const [stepText, setStepText] = useState(() => String(initialStep(initialIncome)));
   const [date, setDate] = useState(initialIncome?.startDate ?? defaultDate);
   const [dateText, setDateText] = useState(() => formatDateInput(date));
-  const [remindOnDate, setRemindOnDate] = useState(initialIncome?.remindOnDate ?? false);
+  // Receipt reminders: off by default, on the due day unless moved a day early.
+  const wasReminding = initialIncome !== null && reminderIsEnabled(initialIncome);
+  const [remindEnabled, setRemindEnabled] = useState(wasReminding);
+  const [remindLead, setRemindLead] = useState<0 | 1>(
+    wasReminding && initialIncome?.remindOnDate === false ? 1 : 0,
+  );
+  /** Own clock; older records have none and keep the settings time. */
+  const [remindTime, setRemindTime] = useState(
+    initialIncome?.remindTime ?? settings.reminderTime,
+  );
+  /** A pinned day overrides the presets and keeps the clock from the time row. */
+  const [remindAt, setRemindAt] = useState<string | null>(initialIncome?.remindAt ?? null);
+  /** The clock and the pinned day live in their own compact sheets. */
+  const [isTimePickerOpen, setTimePickerOpen] = useState(false);
+  const [isDatePickerOpen, setDatePickerOpen] = useState(false);
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isConfirmOpen, setConfirmOpen] = useState(false);
   /** The whole sum line focuses the digits, not just the rendered text. */
   const amountInputRef = useRef<TextInputInstance>(null);
   const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
+  /** Footer rides above the keyboard while the sheet top stays put (#32). */
+  const { inset: keyboardInset, topGap, onLayout: onHostLayout } = useKeyboardInset();
 
   const trimmedTitle = title.trim();
   const amountValue = parseAmountInput(amountText);
   const varianceValue = amountValue !== null && isApproximate ? parseAmountInput(varianceText) : null;
   const amountFontSize = amountWidth > 0
-    ? Math.min(typography.title.fontSize, Math.max(typography.label.fontSize,
+    ? Math.min(AMOUNT_FONT_MAX, Math.max(typography.label.fontSize,
       (amountWidth - spacing.xs) / (Math.max(1, amountText.length) * 0.7 * fontScale)))
-    : typography.title.fontSize;
+    : AMOUNT_FONT_MAX;
   const step = Number(stepText);
+  const remindOnDate = remindLead === 0;
+  const remindDaysBefore = remindLead === 1 ? 1 : initialIncome?.remindDaysBefore ?? 1;
+  // Preserve a clamped 29–31 anchor only while the original date is unchanged.
+  const dayOfMonthText =
+    date === initialIncome?.startDate && initialIncome.dayOfMonth != null
+      ? String(initialIncome.dayOfMonth)
+      : '';
 
-  const draft = { title, currency, amountText, varianceText, isApproximate, repeat, unit, stepText, dateText, remindOnDate };
+  const draft = { title, currency, amountText, varianceText, isApproximate, repeat, unit, stepText, dateText, remindEnabled, remindLead, remindTime, remindAt };
 
   const buildValues = (): PaymentFormValues => {
     return {
@@ -163,18 +217,15 @@ export function IncomeFormSheet({
       currency,
       variance: varianceValue,
       isApproximate: amountValue !== null && isApproximate,
-      ...paymentScheduleValues({
-        repeat, unit, stepText,
-        dayOfMonthText: date === initialIncome?.startDate && initialIncome.dayOfMonth != null
-          ? String(initialIncome.dayOfMonth)
-          : '',
-      }, date),
+      ...paymentScheduleValues({ repeat, unit, stepText, dayOfMonthText }, date),
       startDate: date,
       endDate: repeat === 'once' ? null : initialIncome?.endDate ?? null,
       isActive: initialIncome?.isActive ?? true,
       remindOnDate,
-      remindEnabled: initialIncome?.remindEnabled ?? false,
-      remindDaysBefore: initialIncome?.remindDaysBefore ?? 3,
+      remindEnabled,
+      remindDaysBefore,
+      remindTime,
+      remindAt: remindEnabled ? remindAt : null,
     };
   };
 
@@ -224,9 +275,114 @@ export function IncomeFormSheet({
     onSubmit(buildValues());
   };
 
+  /** The same inputs the scheduler will read once the form is submitted. */
+  const reminderInput = {
+    kind: 'income' as const,
+    remindOnDate,
+    remindEnabled,
+    remindDaysBefore,
+    remindTime,
+    remindAt,
+    ...paymentScheduleValues({ repeat, unit, stepText, dayOfMonthText }, date),
+    startDate: date,
+    endDate: repeat === 'once' ? null : initialIncome?.endDate ?? null,
+  };
+  const remindPreview = previewReminder(reminderInput, settings.reminderTime);
+  /** "Напомнит 07.12.2026 в 09:00", red only when that moment is already down. */
+  const remindSummary = remindEnabled && remindPreview.at !== null
+    ? {
+        text: `Напомнит ${describeReminderMoment(remindPreview.at)}`,
+        warn: remindPreview.past || remindPreview.customPast,
+      }
+    : null;
+  /** At most one compact line below the summary; a blocked permission wins. */
+  const reminderNotice = permissionDenied
+    ? Platform.OS === 'web'
+      ? 'Браузер не дал разрешение на уведомления'
+      : 'Нет разрешения на уведомления'
+    : null;
+  /** The global switch is the only thing left to fix, so offer it right here. */
+  const remindersOff = !settings.remindersEnabled;
+  const today = dayjs().format('YYYY-MM-DD');
+  const hasCustomMoment = remindAt !== null;
+  /** The date sheet opens on the pinned day, or on the first day still ahead. */
+  const customDateValue =
+    remindAt !== null ? remindAt.slice(0, 10) : date > today ? date : today;
+  /** The day the date pill reads: the pinned day, else the computed nudge. */
+  const remindDay = hasCustomMoment
+    ? remindAt.slice(0, 10)
+    : remindPreview.at !== null
+      ? toISODate(remindPreview.at)
+      : customDateValue;
+  /** Lead chips live under the calendar grid and stay relative days. */
+  const dueDate = remindPreview.dueDate;
+  const reminderQuickPicks = dueDate === null
+    ? []
+    : REMIND_PRESETS.map((preset) => ({
+        label: preset.label,
+        date: shiftISODate(dueDate, -preset.days),
+      }));
+
+  /** The pinned day keeps the clock picked in the time row. */
+  const applyRemindDate = (iso: string) => {
+    setDatePickerOpen(false);
+    setRemindAt(`${iso}T${remindTime}`);
+  };
+
+  /** A lead chip stores the relative day, so later repeats keep the same lead. */
+  const applyRemindPreset = (iso: string) => {
+    setDatePickerOpen(false);
+    setRemindAt(null);
+    // A receipt nudge only knows «on the day» and «a day earlier».
+    setRemindLead(dueDate !== null && dayjs(dueDate).isAfter(dayjs(iso), 'day') ? 1 : 0);
+  };
+
+  const applyRemindTime = (clock: string) => {
+    setTimePickerOpen(false);
+    setRemindTime(clock);
+    // A pinned moment keeps its day and takes the new clock.
+    if (remindAt !== null) {
+      setRemindAt(`${remindAt.slice(0, 10)}T${clock}`);
+    }
+  };
+
+  /** Turns the global switch on from the form; the provider reschedules itself. */
+  const enableGlobalReminders = async () => {
+    hapticSelection();
+    setPermissionDenied(false);
+    updateSettings({ remindersEnabled: true });
+    const granted = await requestNotificationPermission();
+    setPermissionDenied(!granted);
+  };
+
+  const toggleReminders = async (value: boolean) => {
+    hapticSelection();
+    setPermissionDenied(false);
+    setRemindEnabled(value);
+    if (!value) {
+      return;
+    }
+    // The default 09:00 is already spent on some days: a nudge that lands
+    // today moves to the next free hour instead of a red "already passed".
+    const moment = previewReminder({ ...reminderInput, remindEnabled: true }, settings.reminderTime);
+    const pinned = parseReminderMoment(remindAt);
+    const clock = sameDayReminderClock(pinned ?? moment.at);
+    if (clock !== null) {
+      setRemindTime(clock);
+      if (remindAt !== null) {
+        setRemindAt(`${remindAt.slice(0, 10)}T${clock}`);
+      }
+    }
+    // The permission prompt belongs to this explicit switch, not to launch (#15).
+    const granted = await requestNotificationPermission();
+    // The choice stays saved even when delivery is blocked: the notes below
+    // explain what the system or the browser still needs.
+    setPermissionDenied(!granted);
+  };
+
   return (
     <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={requestClose}>
-      <View style={styles.overlay}>
+      <View style={styles.overlay} onLayout={onHostLayout}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={requestClose}
@@ -234,18 +390,19 @@ export function IncomeFormSheet({
           accessibilityLabel="Закрыть форму поступления"
         />
 
-        <KeyboardAwareView style={styles.keyboard} pointerEvents="box-none">
-          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.xl) }]}>
+        <View
+          style={[styles.keyboard, { paddingBottom: keyboardInset }]}
+          pointerEvents="box-none"
+        >
+          <View
+            style={[
+              styles.sheet,
+              { marginTop: topGap, paddingBottom: Math.max(insets.bottom, spacing.md) },
+            ]}
+          >
             <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
             <View style={styles.header}>
-              <View style={styles.headerText}>
-                <Text style={styles.overline}>
-                  {isEditing ? 'РЕДАКТИРОВАНИЕ' : 'НОВОЕ ПОСТУПЛЕНИЕ'}
-                </Text>
-                <Text style={styles.sheetTitle}>
-                  {isEditing ? 'Изменить поступление' : 'Добавить поступление'}
-                </Text>
-              </View>
+              <SheetTitle text={sheetTitleText} />
               <Pressable
                 onPress={requestClose}
                 accessibilityRole="button"
@@ -271,8 +428,9 @@ export function IncomeFormSheet({
                     onChangeText={(text) => {
                       setTitle(text);
                     }}
-                    placeholder="Название поступления, например Зарплата"
-                    placeholderTextColor={theme.colors.textMuted}
+                    placeholder="Название"
+                    /* Muted ink drops to ~2.9:1 on the dark palettes; secondary reads. */
+                    placeholderTextColor={theme.colors.textSecondary}
                     maxLength={64}
                     autoCorrect={false}
                     accessibilityLabel="Название поступления"
@@ -441,16 +599,105 @@ export function IncomeFormSheet({
               <View style={styles.section}>
                 <View style={styles.switchRow}>
                   <View style={styles.switchText}>
-                    <Text style={styles.switchTitle}>Напомнить в день поступления</Text>
+                    <Text style={styles.switchTitle}>Напомнить о поступлении</Text>
                   </View>
                   <AppSwitch
-                    value={remindOnDate}
-                    onValueChange={(value) => {
-                      setRemindOnDate(value);
-                    }}
-                    accessibilityLabel="Напомнить в день поступления"
+                    value={remindEnabled}
+                    onValueChange={(value) => void toggleReminders(value)}
+                    accessibilityLabel="Напомнить о поступлении"
                   />
                 </View>
+
+                {remindEnabled ? (
+                  <>
+                    {/* One row, two equal fields: the day and the clock. */}
+                    <View style={styles.remindPickers}>
+                      <View style={styles.remindField}>
+                        <Text style={styles.remindFieldLabel}>Дата</Text>
+                        <Pressable
+                          onPress={() => {
+                            hapticSelection();
+                            setDatePickerOpen(true);
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Дата напоминания ${formatDateInput(remindDay)}. Изменить`}
+                          style={({ pressed }) => [styles.remindPill, pressed && styles.pressed]}
+                        >
+                          <CalendarDays
+                            size={14}
+                            color={theme.colors.textSecondary}
+                            strokeWidth={2.2}
+                          />
+                          <Text style={styles.remindPillText} numberOfLines={1}>
+                            {formatDateInput(remindDay)}
+                          </Text>
+                        </Pressable>
+                      </View>
+                      <View style={styles.remindField}>
+                        <Text style={styles.remindFieldLabel}>Время</Text>
+                        <Pressable
+                          onPress={() => {
+                            hapticSelection();
+                            setTimePickerOpen(true);
+                          }}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Время напоминания ${remindTime}. Изменить`}
+                          style={({ pressed }) => [styles.remindPill, pressed && styles.pressed]}
+                        >
+                          <Clock size={14} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                          <Text style={styles.remindPillText} numberOfLines={1}>
+                            {remindTime}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+
+                    {remindSummary ? (
+                      <Text
+                        style={[styles.remindNote, remindSummary.warn && styles.remindWarn]}
+                      >
+                        {remindSummary.text}
+                      </Text>
+                    ) : null}
+                    {reminderNotice ? (
+                      <View style={styles.permissionRow}>
+                        <Text
+                          style={[
+                            styles.remindNote,
+                            permissionDenied && styles.remindWarn,
+                            styles.permissionText,
+                          ]}
+                        >
+                          {reminderNotice}
+                        </Text>
+                        {permissionDenied && Platform.OS !== 'web' ? (
+                          <Pressable
+                            onPress={() => void Linking.openSettings()}
+                            accessibilityRole="button"
+                            accessibilityLabel="Открыть настройки системы"
+                            style={({ pressed }) => [
+                              styles.permissionButton,
+                              pressed && styles.pressed,
+                            ]}
+                          >
+                            <Text style={styles.permissionButtonText}>Открыть настройки</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ) : remindersOff ? (
+                      <Pressable
+                        onPress={() => void enableGlobalReminders()}
+                        accessibilityRole="button"
+                        accessibilityLabel="Уведомления выключены в Настройках. Включить"
+                        style={({ pressed }) => [styles.reminderLink, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.reminderLinkText}>
+                          Уведомления выключены в Настройках · Включить ›
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </>
+                ) : null}
               </View>
             </ScrollView>
 
@@ -482,19 +729,36 @@ export function IncomeFormSheet({
               ) : null}
             </View>
           </View>
-        </KeyboardAwareView>
+        </View>
 
         <ConfirmDialog
           visible={isConfirmOpen}
           title="Отменить изменения?"
           message="Введённые данные не сохранятся."
-          cancelLabel="Продолжить"
-          confirmLabel="Не сохранять"
+          cancelLabel="Вернуться к редактированию"
+          confirmLabel="Выйти без сохранения"
           onCancel={() => setConfirmOpen(false)}
           onConfirm={() => {
             setConfirmOpen(false);
             onClose();
           }}
+        />
+
+        <ReminderMomentPicker
+          visible={isTimePickerOpen}
+          value={remindTime}
+          onCancel={() => setTimePickerOpen(false)}
+          onConfirm={applyRemindTime}
+        />
+
+        <ReminderDatePicker
+          visible={isDatePickerOpen}
+          value={remindDay}
+          minimumDate={today}
+          quickPicks={reminderQuickPicks}
+          onQuickPick={applyRemindPreset}
+          onClose={() => setDatePickerOpen(false)}
+          onConfirm={applyRemindDate}
         />
       </View>
     </Modal>
@@ -512,8 +776,13 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       justifyContent: 'flex-end',
     },
+    /**
+     * Pinned between the fixed top gap and the keyboard: the scroll area gives
+     * way, the header and the footer stay exactly where they are.
+     */
     sheet: {
-      maxHeight: '92%',
+      flex: 1,
+      justifyContent: 'space-between',
       borderTopLeftRadius: theme.sheetRadius,
       borderTopRightRadius: theme.sheetRadius,
       borderWidth: 1,
@@ -538,36 +807,20 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 22,
       paddingTop: 20,
       paddingBottom: 0,
-      marginBottom: 20,
-    },
-    headerText: {
-      flex: 1,
-      gap: 2,
-    },
-    overline: {
-      ...typography.overline,
-      fontSize: 10,
-      letterSpacing: 1.2,
-      color: theme.colors.textMuted,
-    },
-    sheetTitle: {
-      ...typography.headline,
-      fontSize: 19,
-      color: theme.colors.textPrimary,
+      marginBottom: 14,
     },
     closeButton: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.xs,
+      width: 36,
+      height: 36,
+      borderRadius: theme.controlRadius,
       alignItems: 'center',
       justifyContent: 'center',
     },
     scroll: {
-      flexGrow: 0,
-      flexShrink: 1,
+      flex: 1,
     },
     scrollContent: {
-      gap: 22,
+      gap: 16,
       paddingHorizontal: 22,
       paddingTop: 0,
       paddingBottom: 24,
@@ -582,7 +835,7 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-      paddingVertical: 12,
+      paddingVertical: 4,
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border,
       backgroundColor: 'transparent',
@@ -594,9 +847,9 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       minWidth: 0,
       paddingHorizontal: 0,
-      paddingVertical: 4,
-      fontSize: 18,
-      fontWeight: '600',
+      paddingVertical: 10,
+      fontSize: 16,
+      fontWeight: '500',
       color: theme.colors.textPrimary,
       ...webInputReset,
     },
@@ -606,8 +859,8 @@ const createStyles = (theme: Theme) =>
       flexShrink: 1,
       minWidth: AMOUNT_INPUT_MIN_WIDTH,
       paddingHorizontal: 0,
-      paddingVertical: 4,
-      fontSize: 26,
+      paddingVertical: 10,
+      fontSize: AMOUNT_FONT_MAX,
       fontWeight: '700',
       letterSpacing: -0.4,
       color: theme.colors.textPrimary,
@@ -733,6 +986,79 @@ const createStyles = (theme: Theme) =>
       fontSize: 14,
       color: theme.colors.textPrimary,
     },
+    /* ---------- Receipt reminder ---------- */
+    /** Two equal columns: the day and the clock share one pill style. */
+    remindPickers: {
+      flexDirection: 'row',
+      gap: 12,
+    },
+    remindField: {
+      flex: 1,
+    },
+    remindFieldLabel: {
+      marginBottom: 6,
+      fontSize: 12,
+      color: theme.colors.textSecondary,
+    },
+    remindPill: {
+      height: 40,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    remindPillText: {
+      flexShrink: 1,
+      fontSize: 13.5,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
+    },
+    remindNote: {
+      ...typography.caption,
+      fontSize: 11.5,
+      color: theme.colors.textMuted,
+    },
+    remindWarn: {
+      ...typography.caption,
+      fontSize: 11.5,
+      fontWeight: '600',
+      color: theme.colors.danger,
+    },
+    permissionRow: {
+      gap: spacing.xs,
+    },
+    permissionText: {
+      flexShrink: 1,
+    },
+    permissionButton: {
+      alignSelf: 'flex-start',
+      minHeight: 34,
+      justifyContent: 'center',
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.accentBorder,
+      backgroundColor: theme.colors.accentSoft,
+    },
+    permissionButtonText: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: theme.colors.accent,
+    },
+    /** A quiet accent line that fixes the global switch without leaving the form. */
+    reminderLink: {
+      alignSelf: 'flex-start',
+    },
+    reminderLinkText: {
+      ...typography.caption,
+      fontSize: 11.5,
+      fontWeight: '600',
+      color: theme.colors.accent,
+    },
     footer: {
       gap: spacing.xxs,
       paddingHorizontal: 22,
@@ -747,7 +1073,7 @@ const createStyles = (theme: Theme) =>
             : theme.colors.backgroundElevated,
     },
     saveButton: {
-      height: 48,
+      height: 46,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 14,

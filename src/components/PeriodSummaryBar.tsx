@@ -2,7 +2,7 @@ import { CalendarDays, Calculator, Pencil } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing } from '@/theme';
+import { radius, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { formatDayMonth, formatDaysShort } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
@@ -23,8 +23,8 @@ interface PeriodSummaryBarProps {
 }
 
 /**
- * Header of the period plate: the tappable window title and the two 40×40
- * icon plates that open the calculator and the month grid.
+ * Header of the period plate: the tappable window title with its day count
+ * and the two 38×38 icon plates that open the calculator and the month grid.
  */
 export function PeriodSummaryBar({
   startDate,
@@ -48,10 +48,12 @@ export function PeriodSummaryBar({
   )}, ${formatDaysShort(days)}`;
 
   return (
-    <View style={styles.head}>
-      {/* Title and the icon plates share one axis: the buttons hug the right
-          edge of the date line, the meta caption sits under both of them. */}
-      <View style={styles.headRow}>
+    // Date and meta share the left column; the two compact plates hug the
+    // right edge on the axis of the date line.
+    <View style={styles.headRow}>
+      <View style={styles.headLeft}>
+        {/* Only the text block is tappable: the press area ends with the
+            subtitle instead of stretching over the empty space on the right. */}
         <Pressable
           onPress={() => {
             hapticSelection();
@@ -60,93 +62,111 @@ export function PeriodSummaryBar({
           accessibilityRole="button"
           accessibilityLabel={`${periodSpoken}. Изменить период`}
           accessibilityHint="Открыть выбор границ периода"
+          hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
           style={({ pressed }) => [styles.periodZone, pressed && styles.periodZonePressed]}
         >
-          <Text style={styles.periodTitle} numberOfLines={1}>
-            {formatDayMonth(startDate)} — {formatDayMonth(endDate)}
+          <View style={styles.periodTitleRow}>
+            <Text
+              style={styles.periodTitle}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
+              {formatDayMonth(startDate)} — {formatDayMonth(endDate)}
+            </Text>
+            <Pencil size={11} color={theme.colors.textMuted} strokeWidth={2.4} />
+          </View>
+
+          {/* Two lines instead of one ellipsized line: the label never eats
+              the day count on a narrow phone. */}
+          <Text style={styles.periodMetaLabel} numberOfLines={1}>
+            АКТИВНЫЙ ПЕРИОД
           </Text>
-          <Pencil size={11} color={theme.colors.textMuted} strokeWidth={2.4} />
+          <Text style={styles.periodMetaDays} numberOfLines={1}>
+            {formatDaysShort(days).toUpperCase()}
+          </Text>
         </Pressable>
-
-        <View style={styles.actions}>
-          <Pressable
-            onPress={() => {
-              hapticSelection();
-              onOpenCalculator();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Калькулятор периода"
-            accessibilityHint="Открыть калькулятор с суммами периода"
-            style={({ pressed }) => [
-              styles.iconButton,
-              isMono && styles.iconButtonMono,
-              isNothing && styles.iconButtonRound,
-              pressed && styles.iconButtonPressed,
-            ]}
-          >
-            <Calculator size={18} color={plateIcon} strokeWidth={2} />
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              hapticSelection();
-              onOpenCalendar();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={
-              isDayFiltered ? 'Календарь, есть фильтр по дню' : 'Календарь периода'
-            }
-            accessibilityHint="Открыть сетку месяца и выбрать день"
-            style={({ pressed }) => [
-              styles.iconButton,
-              isMono && styles.iconButtonMono,
-              isNothing && styles.iconButtonRound,
-              isDayFiltered && (isMono ? styles.iconButtonMonoActive : styles.iconButtonActive),
-              pressed && styles.iconButtonPressed,
-            ]}
-          >
-            <CalendarDays
-              size={18}
-              color={isDayFiltered ? activeIcon : plateIcon}
-              strokeWidth={2}
-            />
-            {isDayFiltered ? <View style={styles.filterDot} /> : null}
-          </Pressable>
-        </View>
       </View>
 
-      <Text style={styles.periodMeta} numberOfLines={1}>
-        АКТИВНЫЙ ПЕРИОД · {formatDaysShort(days).toUpperCase()}
-      </Text>
+      <View style={styles.actions}>
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            onOpenCalculator();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Калькулятор периода"
+          accessibilityHint="Открыть калькулятор с суммами периода"
+          hitSlop={3}
+          style={({ pressed }) => [
+            styles.iconButton,
+            isMono && styles.iconButtonMono,
+            isNothing && styles.iconButtonRound,
+            pressed && styles.iconButtonPressed,
+          ]}
+        >
+          <Calculator size={18} color={plateIcon} strokeWidth={2} />
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            onOpenCalendar();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isDayFiltered ? 'Календарь, есть фильтр по дню' : 'Календарь периода'
+          }
+          accessibilityHint="Открыть сетку месяца и выбрать день"
+          hitSlop={3}
+          style={({ pressed }) => [
+            styles.iconButton,
+            isMono && styles.iconButtonMono,
+            isNothing && styles.iconButtonRound,
+            isDayFiltered && (isMono ? styles.iconButtonMonoActive : styles.iconButtonActive),
+            pressed && styles.iconButtonPressed,
+          ]}
+        >
+          <CalendarDays
+            size={18}
+            color={isDayFiltered ? activeIcon : plateIcon}
+            strokeWidth={2}
+          />
+          {isDayFiltered ? <View style={styles.filterDot} /> : null}
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    head: {
-      gap: 2,
-    },
-    /** Date line and the icon plates sit on one axis; buttons hug the right. */
     headRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       justifyContent: 'space-between',
       gap: spacing.xs,
-      minHeight: MIN_TOUCH,
     },
-    /** The date line edits the window; it carries no plate of its own. */
-    periodZone: {
+    headLeft: {
       flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
       minWidth: 0,
-      minHeight: MIN_TOUCH,
+    },
+    /** Content-sized hit area: date line plus the two subtitle lines only. */
+    periodZone: {
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
+      paddingVertical: 4,
+      paddingRight: 8,
       borderRadius: radius.md,
     },
     periodZonePressed: {
       opacity: 0.66,
+    },
+    periodTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      minWidth: 0,
     },
     periodTitle: {
       flexShrink: 1,
@@ -155,10 +175,17 @@ const createStyles = (theme: Theme) =>
       letterSpacing: -0.3,
       color: theme.colors.textPrimary,
     },
-    periodMeta: {
+    periodMetaLabel: {
+      marginTop: 2,
       fontSize: 11,
-      fontWeight: '600',
-      letterSpacing: 0.8,
+      fontWeight: '500',
+      letterSpacing: 0.6,
+      color: theme.colors.textMuted,
+    },
+    periodMetaDays: {
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 0.6,
       color: theme.colors.textSecondary,
     },
     actions: {
@@ -166,10 +193,10 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
     },
-    /** 40×40: a quiet geometric plate, never a pill or a wide plate. */
+    /** 38×38: a compact geometric plate, never a pill or a wide plate. */
     iconButton: {
-      width: 40,
-      height: 40,
+      width: 38,
+      height: 38,
       borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
@@ -186,7 +213,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.monoPlateBorder,
       backgroundColor: theme.colors.monoPlate,
     },
-    /** Nothing: the same 40 px circle as the header plates. */
+    /** Nothing: the same round plate as the header icons. */
     iconButtonRound: {
       borderRadius: radius.pill,
     },

@@ -132,7 +132,6 @@ interface PaletteSpec {
   danger: string;
   sheetSurface: string;
   inputFill: string;
-  overlay: string;
   divider: string;
   grabber: string;
 }
@@ -158,7 +157,6 @@ const SPECS: readonly PaletteSpec[] = [
     danger: '#F87171',
     sheetSurface: '#121316',
     inputFill: '#1A1C21',
-    overlay: 'rgba(5, 6, 8, 0.74)',
     divider: '#22252B',
     grabber: '#3A3D42',
   },
@@ -185,7 +183,6 @@ const SPECS: readonly PaletteSpec[] = [
     danger: '#FB7185',
     sheetSurface: 'rgba(10, 14, 28, 0.76)',
     inputFill: 'rgba(255, 255, 255, 0.06)',
-    overlay: 'rgba(3, 5, 12, 0.76)',
     divider: 'rgba(255, 255, 255, 0.09)',
     grabber: 'rgba(255, 255, 255, 0.22)',
   },
@@ -253,7 +250,6 @@ const SPECS: readonly PaletteSpec[] = [
     danger: '#E4E4E8',
     sheetSurface: '#1B1A20',
     inputFill: '#26252B',
-    overlay: 'rgba(8, 8, 10, 0.82)',
     divider: 'rgba(255, 255, 255, 0.08)',
     grabber: '#3A3940',
   },
@@ -336,7 +332,6 @@ const SPECS: readonly PaletteSpec[] = [
     danger: '#D71921',
     sheetSurface: '#111111',
     inputFill: '#1C1C1C',
-    overlay: 'rgba(0, 0, 0, 0.72)',
     divider: 'rgba(255, 255, 255, 0.10)',
     grabber: '#2A2A2A',
   },
@@ -360,7 +355,6 @@ const SPECS: readonly PaletteSpec[] = [
     danger: '#DC2626',
     sheetSurface: '#FFFFFF',
     inputFill: '#F1F0EB',
-    overlay: 'rgba(24, 22, 18, 0.32)',
     divider: '#E8E6E0',
     grabber: 'rgba(20, 21, 23, 0.20)',
   },
@@ -387,7 +381,6 @@ const SPECS: readonly PaletteSpec[] = [
     danger: '#DC2626',
     sheetSurface: 'rgba(248, 251, 255, 0.78)',
     inputFill: 'rgba(255, 255, 255, 0.72)',
-    overlay: 'rgba(15, 23, 42, 0.26)',
     divider: 'rgba(15, 23, 42, 0.08)',
     grabber: 'rgba(15, 23, 42, 0.18)',
   },
@@ -453,7 +446,6 @@ const SPECS: readonly PaletteSpec[] = [
     danger: '#3F3F46',
     sheetSurface: '#FFFFFF',
     inputFill: '#F4F4F5',
-    overlay: 'rgba(9, 9, 11, 0.28)',
     divider: '#E4E4E7',
     grabber: 'rgba(9, 9, 11, 0.20)',
   },
@@ -497,7 +489,6 @@ const SPECS: readonly PaletteSpec[] = [
     checkboxBorder: '#6A6762',
     sheetSurface: '#FFFFFF',
     inputFill: '#EFECE4',
-    overlay: 'rgba(31, 33, 36, 0.30)',
     divider: 'rgba(31, 33, 36, 0.08)',
     grabber: '#E4DFD4',
   },
@@ -782,13 +773,12 @@ function buildPalette(spec: PaletteSpec) {
     /** Hairline separators. */
     divider: spec.divider,
 
-    /** Modal scrim above the screen. */
-    overlay: spec.overlay,
     /**
-     * Light dim under an anchored dropdown: unlike a modal scrim it keeps the
-     * screen readable, so the menu still reads as a popover of that screen.
+     * One dense scrim under every modal, sheet and popover menu. Derived from
+     * the mode rather than per-theme values, so no palette can drift back to
+     * a weak dim that lets the feed dots and text glare through.
      */
-    overlayLight: 'rgba(0, 0, 0, 0.35)',
+    overlay: isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(15, 23, 42, 0.56)',
     /** Opaque sheet surface (forms, period editor). */
     sheetSurface: spec.sheetSurface,
     /** Fill for text inputs and quiet buttons. */

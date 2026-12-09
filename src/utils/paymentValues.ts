@@ -21,9 +21,44 @@ export function paymentDefaults(
       ? value.remindOnDate : fallback.remindOnDate ?? false,
     remindEnabled: typeof value.remindEnabled === 'boolean'
       ? value.remindEnabled : fallback.remindEnabled ?? false,
-    remindDaysBefore: typeof lead === 'number' && Number.isInteger(lead) && lead >= 1 && lead <= 30
+    // 0 is valid: such a nudge fires on the due day itself.
+    remindDaysBefore: typeof lead === 'number' && Number.isInteger(lead) && lead >= 0 && lead <= 30
       ? lead : 3,
   };
+}
+
+/**
+ * "YYYY-MM-DDTHH:mm" → local Date; `null` for a malformed or impossible
+ * value. Plain `new Date(string)` happily rolls "31.02" over to March, so the
+ * parsed parts are compared back to the input.
+ */
+export function parseReminderMoment(value: string | null | undefined): Date | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const date = new Date(year, month - 1, day, hour, minute, 0, 0);
+  const same =
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day &&
+    date.getHours() === hour &&
+    date.getMinutes() === minute;
+  return same ? date : null;
+}
+
+/** Canonical storage form of a picked moment; `null` when the parts overflow. */
+export function normalizeReminderMoment(raw: string | null | undefined): string | null {
+  const date = parseReminderMoment(raw);
+  return date === null ? null : dayjs(date).format('YYYY-MM-DDTHH:mm');
 }
 
 /** Raw inputs stay separate from saved values so invalid drafts are not lost. */
@@ -131,5 +166,8 @@ export function toFormValues(payment: Payment): PaymentFormValues {
     remindOnDate: payment.remindOnDate,
     remindEnabled: payment.remindEnabled,
     remindDaysBefore: payment.remindDaysBefore,
+    remindTime: payment.remindTime,
+    // Absent and `null` both mean "no pinned moment": the presets decide.
+    remindAt: payment.remindAt,
   };
 }

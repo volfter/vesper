@@ -37,6 +37,13 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# personal AI tooling and rules (local only)
+.qoder/
+CLAUDE.md
+
 # generated native folders
 /ios
 /android
+
+# design sources (local only)
+*.ai

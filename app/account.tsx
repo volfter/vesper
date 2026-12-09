@@ -353,7 +353,7 @@ export default function AccountScreen() {
                       setJoinCode(text.toUpperCase());
                       setJoinError(null);
                     }}
-                    placeholder="КОД ПРИГЛАШЕНИЯ"
+                    placeholder="Код партнёра"
                     placeholderTextColor={theme.colors.textMuted}
                     autoCapitalize="characters"
                     autoCorrect={false}

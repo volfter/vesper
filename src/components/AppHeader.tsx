@@ -1,40 +1,15 @@
 import { Settings, UserRound } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
+import { VesperLogo } from '@/components/VesperLogo';
 import { usePeriodPayments } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { radius, spacing, typography } from '@/theme';
+import { radius, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
-/** Four-point star: concave flares, the classic "sparkle" glyph. */
-const SPARKLE_PATH =
-  'M12 2c.5 5 4.5 9 9.5 9.5-5 .5-9 4.5-9.5 9.5-.5-5-4.5-9-9.5-9.5C7.5 11 11.5 7 12 2Z';
-
-interface SparkleProps {
-  size: number;
-  color: string;
-  /** Adds a translucent halo so the star reads as glowing on dark glass. */
-  glow?: boolean;
-}
-
-function Sparkle({ size, color, glow = false }: SparkleProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      {glow ? (
-        <Path
-          d={SPARKLE_PATH}
-          fill="none"
-          stroke={color}
-          strokeOpacity={0.2}
-          strokeWidth={4.5}
-          strokeLinejoin="round"
-        />
-      ) : null}
-      <Path d={SPARKLE_PATH} fill={color} />
-    </Svg>
-  );
-}
+/** Length of the one-off wink a tap on the wordmark triggers. */
+const WINK_MS = 1300;
 
 interface AppHeaderProps {
   /** First letter of the signed-in account, `null` for a guest. */
@@ -56,6 +31,30 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
   const styles = useThemedStyles(createStyles);
   const { sync } = usePeriodPayments();
   const isMono = theme.variant === 'mono';
+
+  // The wordmark stays still; a tap only starts one short wink of the stars.
+  const [isWinking, setWinking] = useState(false);
+  const winkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (winkTimer.current !== null) {
+        clearTimeout(winkTimer.current);
+      }
+    },
+    [],
+  );
+
+  const wink = () => {
+    if (winkTimer.current !== null) {
+      clearTimeout(winkTimer.current);
+    }
+    setWinking(true);
+    winkTimer.current = setTimeout(() => {
+      winkTimer.current = null;
+      setWinking(false);
+    }, WINK_MS);
+  };
 
   // Green means the queue reached the cloud; monochrome settles for pure ink.
   const syncTone =
@@ -94,20 +93,14 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
         ) : null}
       </Pressable>
 
-      <View style={styles.brand} pointerEvents="none">
-        <View style={styles.wordmarkWrap}>
-          <Text style={styles.wordmark} numberOfLines={1}>
-            Vesper
-          </Text>
-          {/* Absolute, so the superscript pair never shifts the centred wordmark. */}
-          <View style={styles.sparkles}>
-            <Sparkle size={16} color={theme.colors.sparkle} glow={!isMono && theme.variant !== 'vellum'} />
-            <View style={styles.sparkleSmall}>
-              <Sparkle size={9} color={theme.colors.sparkleSoft} />
-            </View>
-          </View>
-        </View>
-      </View>
+      <Pressable
+        onPress={wink}
+        accessibilityRole="image"
+        accessibilityLabel="Vesper"
+        style={styles.brand}
+      >
+        <VesperLogo variant="wordmark" twinkle={isWinking} />
+      </Pressable>
 
       <Pressable
         onPress={onOpenSettings}
@@ -191,27 +184,5 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: spacing.sm,
-    },
-    wordmarkWrap: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-    sparkles: {
-      position: 'absolute',
-      top: -4,
-      right: -22,
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-    },
-    sparkleSmall: {
-      top: 12,
-      right: 4,
-    },
-    wordmark: {
-      ...typography.headline,
-      fontSize: 17,
-      fontWeight: '800',
-      letterSpacing: 2.4,
-      color: theme.colors.textPrimary,
     },
   });

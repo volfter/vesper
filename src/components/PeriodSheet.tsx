@@ -1,7 +1,9 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Modal,
   Pressable,
   ScrollView,
@@ -18,7 +20,7 @@ import { buildMonthWeeks, type CalendarDay } from '@/utils/calendar';
 import { inclusiveDays, periodEnd, toISODate } from '@/utils/dateEngine';
 import {
   formatDayMonth,
-  formatDays,
+  formatDaysShort,
   formatMonthTitle,
   WEEKDAYS_SHORT,
 } from '@/utils/format';
@@ -27,7 +29,8 @@ import { hapticSelection } from '@/utils/haptics';
 import { GlassBackdrop } from './GlassSurface';
 import { ChoiceChips } from './SegmentedControl';
 
-type Boundary = 'start' | 'end';
+/** Which edge the next tap on the grid edits. */
+type Step = 'start' | 'end';
 type Preset = '7' | '14' | '30' | 'month' | 'today';
 
 interface PeriodSheetProps {
@@ -48,10 +51,17 @@ const PRESETS: readonly { value: Preset; label: string }[] = [
 
 const CELL_WIDTH = `${100 / 7}%` as `${number}%`;
 
+/** Peak of the day-circle pop and the duration of each half of it. */
+const PULSE_PEAK = 1.16;
+const PULSE_HALF_MS = 90;
+/** The band fades in when it appears, never blinks on a re-pick. */
+const BAND_FADE_MS = 180;
+
 /**
  * Period editor in its own sheet (#11). Everything is a draft: the store is
  * written only by "Применить", so "Отмена" always restores the old range.
- * The active boundary is visible before the tap, and month navigation is free.
+ * A ready period opens on its end edge; the footer switcher moves the focus
+ * between the two bounds without dropping the other one.
  */
 export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: PeriodSheetProps) {
   const theme = useTheme();
@@ -59,35 +69,106 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
   const insets = useSafeAreaInsets();
 
   const [draftStart, setDraftStart] = useState(startDate);
-  const [draftEnd, setDraftEnd] = useState(endDate);
-  const [active, setActive] = useState<Boundary>('start');
+  const [draftEnd, setDraftEnd] = useState<string | null>(endDate);
+  /** A ready period opens on its end edge: one tap moves the closing date. */
+  const [step, setStep] = useState<Step>('end');
+  const [pulseIso, setPulseIso] = useState<string | null>(null);
+  /** Scale of the pressed day circle; every other cell stays at rest. */
+  const [pulseScale] = useState(() => new Animated.Value(1));
+  const [bandFade] = useState(() => new Animated.Value(1));
   const [visibleMonth, setVisibleMonth] = useState<Dayjs>(() =>
     dayjs(startDate).startOf('month'),
   );
 
   const weeks = useMemo(() => buildMonthWeeks(visibleMonth), [visibleMonth]);
-  const days = inclusiveDays(draftStart, draftEnd);
-  const activeValue = active === 'start' ? draftStart : draftEnd;
+  const hasRange = draftEnd !== null && draftEnd !== draftStart;
+  const days = draftEnd === null ? null : inclusiveDays(draftStart, draftEnd);
+
+  useEffect(
+    () => () => {
+      pulseScale.stopAnimation();
+      bandFade.stopAnimation();
+    },
+    [bandFade, pulseScale],
+  );
+
+  /** Short pop of the tapped circle, so the tap reads even with muted haptics. */
+  const pulseDay = (iso: string) => {
+    setPulseIso(iso);
+    pulseScale.stopAnimation();
+    pulseScale.setValue(1);
+    Animated.sequence([
+      Animated.timing(pulseScale, {
+        toValue: PULSE_PEAK,
+        duration: PULSE_HALF_MS,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(pulseScale, {
+        toValue: 1,
+        duration: PULSE_HALF_MS,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        setPulseIso(null);
+      }
+    });
+  };
+
+  /** The band grows from zero only when it appears, never on a re-pick. */
+  const revealBand = () => {
+    bandFade.setValue(0);
+    Animated.timing(bandFade, {
+      toValue: 1,
+      duration: BAND_FADE_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  };
 
   const pickDay = (iso: string) => {
     hapticSelection();
-    if (active === 'start') {
+    pulseDay(iso);
+
+    if (step === 'start') {
+      // The end survives while it still closes the range from the new start.
+      const keepsEnd = draftEnd !== null && iso <= draftEnd;
       setDraftStart(iso);
-      // Crossing the opposite edge explicitly moves it instead of silently
-      // keeping an inverted range (#11).
-      if (iso > draftEnd) {
-        setDraftEnd(iso);
-      }
-    } else {
-      setDraftEnd(iso);
-      if (iso < draftStart) {
-        setDraftStart(iso);
-      }
+      setDraftEnd(keepsEnd ? draftEnd : null);
+      setStep('end');
+      return;
     }
+
+    // A date before the start reopens the window from there; the end stays.
+    if (iso < draftStart) {
+      setDraftStart(iso);
+      return;
+    }
+
+    if (!hasRange) {
+      revealBand();
+    }
+    setDraftEnd(iso);
+  };
+
+  const editStart = () => {
+    hapticSelection();
+    setStep('start');
+  };
+
+  const editEnd = () => {
+    hapticSelection();
+    setStep('end');
   };
 
   const applyPreset = (preset: Preset) => {
     hapticSelection();
+    if (!hasRange) {
+      revealBand();
+    }
+    setStep('end');
     if (preset === 'month') {
       const first = dayjs(today).startOf('month');
       setDraftStart(toISODate(first));
@@ -96,8 +177,7 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
       return;
     }
     // "С сегодня" keeps the current duration and only moves the window.
-    const span =
-      preset === 'today' ? inclusiveDays(draftStart, draftEnd) : Number(preset);
+    const span = preset === 'today' ? (days ?? 1) : Number(preset);
     setDraftStart(today);
     setDraftEnd(periodEnd(today, span));
     setVisibleMonth(dayjs(today).startOf('month'));
@@ -108,11 +188,14 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
     setVisibleMonth((current) => current.add(delta, 'month'));
   };
 
-  const renderDay = (cell: CalendarDay) => {
+  const renderDay = (cell: CalendarDay, indexInWeek: number) => {
     const isStart = cell.iso === draftStart;
-    const isEnd = cell.iso === draftEnd;
-    const inRange = cell.iso >= draftStart && cell.iso <= draftEnd;
+    const isEnd = draftEnd !== null && draftEnd !== draftStart && cell.iso === draftEnd;
+    const inRange =
+      draftEnd !== null && draftEnd !== draftStart && cell.iso >= draftStart && cell.iso <= draftEnd;
     const isToday = cell.iso === today;
+    const isBound = isStart || isEnd;
+    const pulse = pulseIso === cell.iso ? { transform: [{ scale: pulseScale }] } : null;
 
     return (
       <Pressable
@@ -121,33 +204,29 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
         style={styles.cell}
         accessibilityRole="button"
         accessibilityLabel={`${formatDayMonth(cell.iso)}${isStart ? ', начало' : ''}${isEnd ? ', конец' : ''}`}
-        accessibilityState={{ selected: cell.iso === activeValue }}
+        accessibilityState={{ selected: cell.iso === (step === 'start' ? draftStart : draftEnd) }}
       >
-        {inRange ? <View style={styles.band} /> : null}
-        {isEnd ? (
-          <View style={[styles.day, styles.endCapsule]}>
-            <Text style={styles.dayTextOnAccent}>{cell.day}</Text>
-          </View>
-        ) : (
-          <View
+        {inRange ? (
+          <Animated.View
             style={[
-              styles.day,
-              isStart && styles.dayStart,
-              isToday && !isStart && styles.dayToday,
-              cell.iso === activeValue && styles.dayActive,
+              styles.band,
+              isStart && styles.bandFromCenter,
+              isEnd && styles.bandToCenter,
+              !isStart && indexInWeek === 0 && styles.bandRowStart,
+              !isEnd && indexInWeek === 6 && styles.bandRowEnd,
+              { opacity: bandFade },
             ]}
-          >
-            <Text
-              style={[
-                styles.dayText,
-                inRange && styles.dayTextActive,
-                isStart && styles.dayTextStart,
-                cell.iso === activeValue && styles.dayTextActiveStrong,
-              ]}
-            >
-              {cell.day}
-            </Text>
-          </View>
+          />
+        ) : null}
+        {isBound ? (
+          <Animated.View style={[styles.day, styles.dayBound, pulse]}>
+            <Text style={styles.dayTextOnAccent}>{cell.day}</Text>
+            {isToday ? <View style={styles.todayDot} /> : null}
+          </Animated.View>
+        ) : (
+          <Animated.View style={[styles.day, isToday && styles.dayToday, pulse]}>
+            <Text style={[styles.dayText, inRange && styles.dayTextOnBand]}>{cell.day}</Text>
+          </Animated.View>
         )}
       </Pressable>
     );
@@ -166,7 +245,6 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
           <GlassBackdrop tone="sheet" radius={theme.sheetRadius} />
           <View style={styles.header}>
             <View style={styles.headerText}>
-              <Text style={styles.overline}>ПЕРИОД</Text>
               <Text style={styles.title}>Изменить период</Text>
             </View>
             <Pressable
@@ -184,38 +262,6 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
             showsVerticalScrollIndicator={false}
           >
             <ChoiceChips options={PRESETS} value={null} onChange={applyPreset} />
-
-            <View style={styles.boundaries}>
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  setActive('start');
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active === 'start' }}
-                accessibilityLabel={`Начало периода ${formatDayMonth(draftStart)}`}
-                style={[
-                  styles.boundary,
-                  active === 'start' && styles.boundaryActive,
-                ]}
-              >
-                <Text style={styles.boundaryLabel}>НАЧАЛО</Text>
-                <Text style={styles.boundaryValue}>{formatDayMonth(draftStart)}</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  setActive('end');
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active === 'end' }}
-                accessibilityLabel={`Конец периода ${formatDayMonth(draftEnd)}`}
-                style={[styles.boundary, active === 'end' && styles.boundaryActive]}
-              >
-                <Text style={styles.boundaryLabel}>КОНЕЦ</Text>
-                <Text style={styles.boundaryValue}>{formatDayMonth(draftEnd)}</Text>
-              </Pressable>
-            </View>
 
             <View style={styles.monthRow}>
               <Pressable
@@ -261,7 +307,7 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
               <View key={`week-${weekIndex}`} style={styles.week}>
                 {week.map((cell, indexInWeek) =>
                   cell ? (
-                    renderDay(cell)
+                    renderDay(cell, indexInWeek)
                   ) : (
                     <View key={`empty-${weekIndex}-${indexInWeek}`} style={styles.cell} />
                   ),
@@ -271,9 +317,56 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
           </ScrollView>
 
           <View style={styles.footer}>
-            <Text style={styles.footerLabel}>
-              {formatDayMonth(draftStart)} — {formatDayMonth(draftEnd)} · {formatDays(days)}
-            </Text>
+            <View style={styles.status}>
+              <Pressable
+                onPress={editStart}
+                accessibilityRole="button"
+                accessibilityState={{ selected: step === 'start' }}
+                accessibilityLabel={`Начало периода: ${formatDayMonth(draftStart)}`}
+                hitSlop={spacing.xs}
+                style={({ pressed }) => [
+                  styles.statusChip,
+                  step === 'start' && styles.statusChipActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  style={[styles.statusChipText, step === 'start' && styles.statusChipTextActive]}
+                >
+                  {`с\u00A0${formatDayMonth(draftStart)}`}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={editEnd}
+                accessibilityRole="button"
+                accessibilityState={{ selected: step === 'end' }}
+                accessibilityLabel={
+                  draftEnd === null
+                    ? 'Конец периода не выбран'
+                    : `Конец периода: ${formatDayMonth(draftEnd)}`
+                }
+                hitSlop={spacing.xs}
+                style={({ pressed }) => [
+                  styles.statusChip,
+                  step === 'end' && styles.statusChipActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusChipText,
+                    draftEnd === null && styles.statusChipTextPlaceholder,
+                    step === 'end' && styles.statusChipTextActive,
+                  ]}
+                >
+                  {draftEnd === null ? 'до\u00A0—' : `до\u00A0${formatDayMonth(draftEnd)}`}
+                </Text>
+              </Pressable>
+              {days !== null ? (
+                <Text style={styles.duration}>{`· ${formatDaysShort(days)}`}</Text>
+              ) : null}
+            </View>
+            <View style={styles.footerDivider} />
             <View style={styles.footerActions}>
               <Pressable
                 onPress={onClose}
@@ -284,11 +377,20 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
               </Pressable>
               <Pressable
                 onPress={() => {
+                  if (draftEnd === null) {
+                    return;
+                  }
                   hapticSelection();
                   onApply(draftStart, draftEnd);
                 }}
+                disabled={draftEnd === null}
                 accessibilityRole="button"
-                style={({ pressed }) => [styles.apply, pressed && styles.pressed]}
+                accessibilityState={{ disabled: draftEnd === null }}
+                style={({ pressed }) => [
+                  styles.apply,
+                  draftEnd === null && styles.applyDisabled,
+                  pressed && styles.pressed,
+                ]}
               >
                 <Text style={styles.applyText}>Применить</Text>
               </Pressable>
@@ -334,17 +436,11 @@ const createStyles = (theme: Theme) =>
     },
     headerText: {
       flex: 1,
-      gap: 2,
-    },
-    overline: {
-      ...typography.overline,
-      fontSize: 10,
-      letterSpacing: 1.2,
-      color: theme.colors.textMuted,
     },
     title: {
-      ...typography.headline,
-      fontSize: 19,
+      ...typography.title,
+      fontSize: 20,
+      lineHeight: 26,
       color: theme.colors.textPrimary,
     },
     close: {
@@ -358,38 +454,6 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
       paddingHorizontal: spacing.lg,
       paddingBottom: spacing.sm,
-    },
-    boundaries: {
-      flexDirection: 'row',
-      gap: spacing.xs,
-    },
-    boundary: {
-      flex: 1,
-      minHeight: 44,
-      justifyContent: 'center',
-      gap: 2,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
-    },
-    boundaryActive: {
-      borderColor: theme.variant === 'mono' ? theme.colors.monoRingArc : theme.colors.accent,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.accentSoft,
-    },
-    boundaryLabel: {
-      ...typography.overline,
-      fontSize: 9.5,
-      letterSpacing: 1,
-      color: theme.colors.textMuted,
-    },
-    boundaryValue: {
-      ...typography.headline,
-      fontSize: 16,
-      color: theme.colors.textPrimary,
     },
     monthRow: {
       flexDirection: 'row',
@@ -452,6 +516,23 @@ const createStyles = (theme: Theme) =>
       borderBottomWidth: theme.variant === 'mono' ? 1 : 0,
       borderColor: theme.colors.monoRowBorder,
     },
+    /** Starts under the middle of the start circle, so no stub sticks out. */
+    bandFromCenter: {
+      left: '50%',
+    },
+    /** Stops under the middle of the end circle, hiding its right edge. */
+    bandToCenter: {
+      right: '50%',
+    },
+    /** Week wrap: the band turns the corner instead of a hard square cut. */
+    bandRowStart: {
+      borderTopLeftRadius: radius.xs,
+      borderBottomLeftRadius: radius.xs,
+    },
+    bandRowEnd: {
+      borderTopRightRadius: radius.xs,
+      borderBottomRightRadius: radius.xs,
+    },
     day: {
       minWidth: 34,
       minHeight: 34,
@@ -460,48 +541,40 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    dayStart: {
-      borderWidth: 1.5,
-      borderColor: theme.variant === 'mono' ? theme.colors.monoRingArc : theme.colors.accent,
-    },
-    dayToday: {
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoRingArc : theme.colors.glassBorderStrong,
-    },
-    dayActive: {
-      backgroundColor:
-        theme.variant === 'mono' ? 'transparent' : theme.colors.accentSoft,
-      borderWidth: theme.variant === 'mono' ? 1 : 0,
-      borderColor: theme.colors.monoRingArc,
-    },
-    endCapsule: {
+    /** Both bounds share one solid accent circle. */
+    dayBound: {
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+    },
+    /** Today keeps a thin contrasting ring while it stays outside the bounds. */
+    dayToday: {
+      borderWidth: 1.5,
+      borderColor: theme.colors.textPrimary,
+    },
+    /** Inside a solid bound circle today sinks to a tiny dot under the number. */
+    todayDot: {
+      position: 'absolute',
+      bottom: 3,
+      width: 3,
+      height: 3,
+      borderRadius: radius.pill,
+      backgroundColor: theme.colors.background,
     },
     dayText: {
       fontSize: 14,
       fontWeight: '600',
       color: theme.colors.textMuted,
     },
-    dayTextActive: {
+    dayTextOnBand: {
       color: theme.colors.textPrimary,
-    },
-    dayTextStart: {
-      color: theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.accent,
-      fontWeight: '700',
-    },
-    dayTextActiveStrong: {
-      color: theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.accent,
-      fontWeight: '800',
     },
     dayTextOnAccent: {
       fontSize: 14,
-      fontWeight: '800',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
+      fontWeight: '700',
+      /** Page ink on the solid accent plate, so both bounds read as cut-outs. */
+      color: theme.colors.background,
       letterSpacing: -0.2,
     },
     footer: {
-      gap: spacing.xs,
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.sm,
       borderTopWidth: StyleSheet.hairlineWidth,
@@ -513,18 +586,57 @@ const createStyles = (theme: Theme) =>
             ? 'transparent'
             : theme.colors.backgroundElevated,
     },
-    footerLabel: {
-      ...typography.body,
-      fontSize: 14,
+    /** Light single line: both bounds and the span, no full-width plate. */
+    status: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.xs,
+    },
+    statusChip: {
+      height: 32,
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    statusChipActive: {
+      backgroundColor: theme.colors.chipActiveSurface,
+    },
+    statusChipText: {
+      fontSize: 12.5,
+      fontWeight: '600',
       color: theme.colors.textSecondary,
+    },
+    statusChipTextActive: {
+      color: theme.colors.accent,
+    },
+    statusChipTextPlaceholder: {
+      color: theme.colors.textMuted,
+    },
+    duration: {
+      fontSize: 13,
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
+    },
+    /** Hairline that keeps the status line away from the action pair. */
+    footerDivider: {
+      height: 1,
+      marginTop: spacing.sm,
+      backgroundColor: theme.colors.border,
     },
     footerActions: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
+      paddingTop: spacing.sm,
     },
     cancel: {
+      /** Shares the row equally with "Применить": both actions read alike. */
+      flex: 1,
       height: 48,
+      alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: spacing.md,
       borderRadius: radius.sm,
@@ -544,6 +656,9 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       borderRadius: radius.sm,
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+    },
+    applyDisabled: {
+      opacity: 0.45,
     },
     applyText: {
       fontSize: 14,

@@ -4,9 +4,14 @@
  * yields `null` instead of running anything.
  */
 
-/** Accepts the glyphs the keypad and the quick pills print. */
+/**
+ * Accepts the glyphs the keypad and the quick pills print. Whitespace is
+ * dropped entirely, so grouped thousands ("1 490", "1\u00A0490") collapse into
+ * one number and a decimal comma becomes a dot.
+ */
 export function normalizeExpression(input: string): string {
   return input
+    .replace(/\s/g, '')
     .replace(/[−–—]/g, '-')
     .replace(/[×х]/g, '*')
     .replace(/÷/g, '/')
@@ -21,7 +26,7 @@ export function normalizeExpression(input: string): string {
 export function evaluateExpression(input: string): number | null {
   const source = normalizeExpression(input);
 
-  if (source.trim() === '') {
+  if (source === '') {
     return 0;
   }
 
@@ -118,4 +123,26 @@ export function evaluateExpression(input: string): number | null {
     return null;
   }
   return total;
+}
+
+/**
+ * Value to show while the user is still typing: the result of the whole
+ * expression when it parses, otherwise the longest parseable prefix
+ * ("123 ×" → 123). Keeps the big display alive between operands instead of
+ * flickering a dash after every operator.
+ */
+export function evaluateLiveExpression(input: string): number | null {
+  let candidate = input.trimEnd();
+
+  for (;;) {
+    const value = evaluateExpression(candidate);
+    if (value !== null) {
+      return value;
+    }
+    // Only a dangling operator means "still typing"; anything else is broken math.
+    if (!/[+\-×÷*/%,]$/.test(candidate)) {
+      return null;
+    }
+    candidate = candidate.slice(0, -1).trimEnd();
+  }
 }

@@ -53,6 +53,8 @@ create table if not exists public.payments (
   remind_on_date boolean not null default false,
   remind_enabled boolean not null default false,
   remind_days_before integer default 3,
+  remind_time text,
+  remind_at text,
   updated_at timestamptz not null default now(),
   deleted_at timestamptz
 );
@@ -87,6 +89,10 @@ alter table public.payments add column if not exists remind_on_date boolean not 
 alter table public.payments add column if not exists remind_enabled boolean not null default false;
 alter table public.payments add column if not exists remind_days_before integer default 3;
 alter table public.payments alter column remind_days_before set default 3;
+-- Per-record reminder clock ("HH:mm") and an absolute "YYYY-MM-DDTHH:mm" nudge.
+-- Both stay nullable: rows without them fall back to the settings time.
+alter table public.payments add column if not exists remind_time text;
+alter table public.payments add column if not exists remind_at text;
 alter table public.payments add column if not exists end_date text;
 alter table public.payments add column if not exists is_active boolean not null default true;
 alter table public.payments add column if not exists updated_at timestamptz not null default now();

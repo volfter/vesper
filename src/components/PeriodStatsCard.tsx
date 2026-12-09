@@ -1,108 +1,67 @@
 import { ChevronRight } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { NextIncome, PeriodIncome } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { radius, spacing, surfaceChrome, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { OccurrenceSummary } from '@/utils/dateEngine';
-import { formatDayMonth, formatIncomeTotals, formatMoney } from '@/utils/format';
+import { formatDayMonth, formatIncomeTotals, formatMoney, pluralRu } from '@/utils/format';
 import { describePeriodSummary } from '@/utils/periodSummary';
 
+import { GlassBackdrop } from './GlassSurface';
+import { PeriodSummaryBar } from './PeriodSummaryBar';
+
 interface PeriodStatsCardProps {
+  startDate: string;
+  endDate: string;
+  /** Inclusive day count of the period. */
+  days: number;
+  /** A day filter is active, so the calendar button reads as pressed. */
+  isDayFiltered: boolean;
+  /** Opens `PeriodSheet` — the only place the window is edited. */
+  onEditPeriod: () => void;
+  /** Opens the month grid that filters the feed by day. */
+  onOpenCalendar: () => void;
+  /** Opens `CalculatorSheet` over the screen. */
+  onOpenCalculator: () => void;
   summary: OccurrenceSummary;
   /** Money in over the active period, already summed by the store. */
   periodIncome: PeriodIncome;
   /** Nearest receipt still ahead, resolved by the store from today on. */
   nextIncome: NextIncome | null;
   lastIncome: NextIncome | null;
-  /** Opens `IncomeFormSheet` from the empty receipt column. */
+  /** Opens `IncomeFormSheet` from the empty receipt plate. */
   onAddIncome: () => void;
   onViewIncomes: () => void;
 }
 
-/** " · +44 ₽" after the date, empty for an amountless "Зачисление". */
-function formatIncomeSuffix(income: NextIncome): string {
-  return income.amount !== null
-    ? ` · +${formatMoney(income.amount, income.currency)}`
-    : '';
-}
-
-/** Nothing gauge: 4 px round dots on a 14 px step, two rows deep. */
-const MATRIX_DOT_RADIUS = 4;
-const MATRIX_STEP = 14;
-const MATRIX_ROWS = 2;
-const MATRIX_MIN_COLUMNS = 3;
-const MATRIX_MAX_COLUMNS = 16;
-
 /**
- * Paid-share scale of the `nothing` theme (reference: Primary Storage). Paid
- * dots burn in brand red, the remaining ones stay pure white, so the share
- * reads as one hardware gauge instead of a filled bar. Columns follow the
- * measured column width; purely decorative, the column carries the label.
+ * Bento of the period block: three standalone plates instead of one framed
+ * box. The first card owns the editable period header and the full-width
+ * "Всего за период" row with its paid bar; two equal cards under it close the
+ * block — money left and money in. Every sum keeps one line and scales down
+ * instead of being cut on a 360 px screen.
  */
-function PaidDotMatrix({ share }: { share: number }) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles);
-  const [width, setWidth] = useState(0);
-  const columns =
-    width > 0
-      ? Math.min(
-          MATRIX_MAX_COLUMNS,
-          Math.max(
-            MATRIX_MIN_COLUMNS,
-            Math.floor((width + MATRIX_STEP - MATRIX_DOT_RADIUS * 2) / MATRIX_STEP),
-          ),
-        )
-      : MATRIX_MIN_COLUMNS;
-  const total = columns * MATRIX_ROWS;
-  const filled = Math.round((Math.max(0, Math.min(100, share)) / 100) * total);
-  const trailing = MATRIX_STEP - MATRIX_DOT_RADIUS * 2;
-  const svgWidth = columns * MATRIX_STEP - trailing;
-  const svgHeight = MATRIX_ROWS * MATRIX_STEP - trailing;
-
-  return (
-    <View
-      style={styles.matrix}
-      onLayout={(event) => {
-        const next = Math.round(event.nativeEvent.layout.width);
-        setWidth((current) => (Math.abs(current - next) >= 1 ? next : current));
-      }}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Svg width={svgWidth} height={svgHeight}>
-        {Array.from({ length: total }, (_, index) => (
-          <Circle
-            key={index}
-            cx={(index % columns) * MATRIX_STEP + MATRIX_DOT_RADIUS}
-            cy={Math.floor(index / columns) * MATRIX_STEP + MATRIX_DOT_RADIUS}
-            r={MATRIX_DOT_RADIUS}
-            fill={index < filled ? theme.colors.accent : theme.colors.textPrimary}
-          />
-        ))}
-      </Svg>
-    </View>
-  );
-}
-
-/**
- * Three equal financial columns split by vertical hairlines: money out reads
- * white, the paid share emerald, and receipts sit in their own column —
- * charges and receipts never mix. Every column keeps its name and sum at the
- * top and one compact anchor row at the bottom, so the three baselines line up.
- */
-export function PeriodStatsCard({ summary, periodIncome, nextIncome, lastIncome, onAddIncome, onViewIncomes }: PeriodStatsCardProps) {
+export function PeriodStatsCard({
+  startDate,
+  endDate,
+  days,
+  isDayFiltered,
+  onEditPeriod,
+  onOpenCalendar,
+  onOpenCalculator,
+  summary,
+  periodIncome,
+  nextIncome,
+  lastIncome,
+  onAddIncome,
+  onViewIncomes,
+}: PeriodStatsCardProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** Nothing swaps the paid-share bar for its dot-matrix gauge. */
-  const isNothing = theme.id === 'nothing';
-  const { width } = useWindowDimensions();
-  const isNarrow = width < 390;
-  const labels = describePeriodSummary(summary, '\n');
+  const labels = describePeriodSummary(summary);
   const isMixed = summary.byCurrency.length > 1;
 
   // The bar reads the paid share of everything priced in the period.
@@ -112,24 +71,24 @@ export function PeriodStatsCard({ summary, periodIncome, nextIncome, lastIncome,
   const paidShare = Math.max(0, Math.min(100, Math.round(paidPercent)));
   const paidShareWidth = `${paidShare}%` as `${number}%`;
 
-  // Bottom anchors of the "Осталось" column: one micro-badge per fact.
-  const overdueBadgeLabel =
-    summary.overdueCount > 0
-      ? labels.overdueAmountLabel !== ''
-        ? `Просрочено · ${labels.overdueAmountLabel}`
-        : `Просрочено · ${summary.overdueCount} шт.`
-      : null;
+  // Bottom anchor of "Осталось": what the fact is on top, its figures below.
+  const overdueValue =
+    summary.overdueCount === 0
+      ? null
+      : labels.overdueAmountLabel !== ''
+        ? labels.overdueAmountLabel
+        : `${summary.overdueCount} ${pluralRu(summary.overdueCount, ['платёж', 'платежа', 'платежей'])}`;
   const unpricedCount = summary.unpricedTitles.length;
-  const unpricedBadgeLabel =
+  const unpricedValue =
     unpricedCount === 0
       ? null
       : unpricedCount === 1
-        ? summary.unpricedTitles[0]
-        : `+ ${unpricedCount} без суммы`;
+        ? `+ ${summary.unpricedTitles[0]}`
+        : `${unpricedCount} ${pluralRu(unpricedCount, ['платёж', 'платежа', 'платежей'])}`;
   const remainingSpoken = [
     `Осталось ${labels.remainingLabel}`,
-    overdueBadgeLabel,
-    unpricedBadgeLabel,
+    overdueValue !== null ? `Просрочено ${overdueValue}` : null,
+    unpricedValue !== null ? `Без суммы ${unpricedValue}` : null,
   ]
     .filter((part): part is string => part !== null)
     .join(', ');
@@ -137,226 +96,353 @@ export function PeriodStatsCard({ summary, periodIncome, nextIncome, lastIncome,
   const incomeValue = formatIncomeTotals(periodIncome.totals);
   // One quiet anchor: the nearest receipt wins, the last one is a fallback.
   const incomeNeighbor = nextIncome ?? lastIncome;
-  const incomeNote = incomeNeighbor
-    ? `${nextIncome ? 'ближ.' : 'посл.'} ${formatDayMonth(incomeNeighbor.dueDate)}${formatIncomeSuffix(incomeNeighbor)}`
+  const incomeWhenLabel = nextIncome ? 'Ближайшее' : lastIncome ? 'Последнее' : null;
+  // The date lives on its own line: a combined caption gets ellipsized in a
+  // half-width plate, and a clipped date is worse than a missing one.
+  const incomeDate = incomeNeighbor ? formatDayMonth(incomeNeighbor.dueDate) : null;
+  // A lone receipt equal to the big total above is already on screen: repeating
+  // the same sum under the date is noise, so only the date stays.
+  const totalEntries = Object.entries(periodIncome.totals).filter(
+    (entry): entry is [string, number] => typeof entry[1] === 'number',
+  );
+  const singleTotal = totalEntries.length === 1 ? (totalEntries[0] ?? null) : null;
+  const isSingleReceipt =
+    singleTotal !== null &&
+    incomeNeighbor !== null &&
+    incomeNeighbor.amount !== null &&
+    incomeNeighbor.currency === singleTotal[0] &&
+    incomeNeighbor.amount === singleTotal[1];
+  const incomeAmount = incomeNeighbor
+    ? incomeNeighbor.amount !== null
+      ? `+${formatMoney(incomeNeighbor.amount, incomeNeighbor.currency)}`
+      : 'Зачисление'
     : null;
+  const showIncomeAmount = incomeAmount !== null && !isSingleReceipt;
 
   return (
-    <>
-      <View style={styles.grid}>
-        <View style={styles.column} accessible accessibilityLabel={remainingSpoken}>
-          <View style={styles.colTop}>
-            <Text style={[styles.colLabel, isNarrow && styles.colLabelNarrow]}>
-              Осталось
-            </Text>
-            <Text
-              style={[styles.colValue, isNarrow && styles.colValueNarrow]}
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
-            >
-              {labels.remainingLabel}
-            </Text>
-          </View>
-          {/* Quiet anchors instead of chips: overdue first, then the
-              unpriced names, all sitting on the bottom line of the grid. */}
-          <View style={[styles.colBottom, styles.badgeStack]}>
-            {overdueBadgeLabel ? (
-              <Text style={styles.overdueNote} numberOfLines={1}>
-                {overdueBadgeLabel}
-              </Text>
-            ) : null}
-            {unpricedBadgeLabel ? (
-              <Text style={styles.unpricedNote} numberOfLines={1}>
-                {unpricedBadgeLabel}
-              </Text>
-            ) : null}
-          </View>
-        </View>
+    <View style={styles.stack}>
+      {/* Card 1: the editable period and the money it sums up. */}
+      <View style={styles.card}>
+        <GlassBackdrop tone="card" radius={radius.card} corners="all" />
+        <PeriodSummaryBar
+          startDate={startDate}
+          endDate={endDate}
+          days={days}
+          isDayFiltered={isDayFiltered}
+          onEditPeriod={onEditPeriod}
+          onOpenCalendar={onOpenCalendar}
+          onOpenCalculator={onOpenCalculator}
+        />
 
-        <View style={styles.columnDivider} />
+        <View style={styles.rule} />
 
+        {/* Full-width total: the one figure that owns the card. */}
         <View
-          style={styles.column}
+          style={styles.totalBlock}
           accessible
-          accessibilityLabel={`Всего ${labels.totalLabel}, Оплачено ${labels.paidTotalLabel}`}
+          accessibilityLabel={`Всего за период ${labels.totalLabel}, оплачено ${labels.paidTotalLabel}`}
         >
-          <View style={styles.colTop}>
-            <Text style={[styles.colLabel, isNarrow && styles.colLabelNarrow]}>
-              Всего
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel} numberOfLines={1}>
+              Всего за период
             </Text>
             <Text
-              style={[styles.colValue, styles.colValueTotal, isNarrow && styles.colValueNarrow]}
+              style={styles.totalValue}
+              numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.6}
+              minimumFontScale={0.75}
             >
               {labels.totalLabel}
             </Text>
           </View>
-          {/* Progress and its caption form one bottom anchor. */}
-          <View style={styles.colBottom}>
-            {isNothing ? (
-              <PaidDotMatrix share={paidShare} />
-            ) : isMono ? (
-              <View
-                style={styles.progressTrack}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <View
-                  style={[
-                    styles.progressFill,
-                    { width: paidShareWidth },
-                  ]}
-                />
-              </View>
-            ) : null}
-            <Text
-              style={[styles.colNote, isMono ? styles.colNotePaidMono : styles.colNotePaid]}
-              adjustsFontSizeToFit={isMono}
-              minimumFontScale={0.7}
-            >
-              Оплачено {labels.paidTotalLabel}
-              {isMixed ? `\n${summary.paidCount} из ${summary.totalCount} платежей` : ''}
+          <View
+            style={styles.progressTrack}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View style={[styles.progressFill, { width: paidShareWidth }]} />
+          </View>
+          <Text
+            style={[styles.paidNote, isMono && styles.paidNoteMono]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+          >
+            Оплачено {labels.paidTotalLabel}
+          </Text>
+        </View>
+      </View>
+
+      {/* Two standalone plates under it: charge facts left, money in right. */}
+      <View style={styles.miniRow}>
+        <View style={styles.miniCard} accessible accessibilityLabel={remainingSpoken}>
+          <GlassBackdrop tone="card" radius={radius.card} corners="all" />
+          <View style={styles.miniHead}>
+            <Text style={styles.miniLabel} numberOfLines={1}>
+              Осталось
             </Text>
+            <Text
+              style={styles.miniValue}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
+              {labels.remainingLabel}
+            </Text>
+          </View>
+          <View style={styles.miniBottom}>
+            {overdueValue ? (
+              <View style={styles.bottomStack}>
+                <Text style={styles.bottomKicker} numberOfLines={1}>
+                  Просрочено
+                </Text>
+                <Text
+                  style={[styles.bottomValue, styles.overdueValue]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                >
+                  {overdueValue}
+                </Text>
+              </View>
+            ) : unpricedValue ? (
+              <View style={styles.bottomStack}>
+                <Text style={styles.bottomKicker} numberOfLines={1}>
+                  Без суммы
+                </Text>
+                <Text
+                  style={[styles.bottomValue, styles.unpricedValue]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                >
+                  {unpricedValue}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.miniCaption} numberOfLines={1}>
+                к оплате
+              </Text>
+            )}
           </View>
         </View>
 
-        <View style={styles.columnDivider} />
-
-        <View style={styles.column}>
-          <View style={styles.colTop}>
-            <Pressable
-              style={({ pressed }) => [styles.incomeHeader, pressed && styles.pressed]}
-              onPress={onViewIncomes}
-              hitSlop={{ top: spacing.xs, left: spacing.xs, right: spacing.xs }}
-              accessibilityRole="button"
-              accessibilityLabel="Поступления"
-              accessibilityHint="Открыть список поступлений"
-            >
+        <Pressable
+          onPress={onViewIncomes}
+          accessibilityRole="button"
+          accessibilityLabel="Поступления"
+          accessibilityHint="Открыть список поступлений"
+          style={({ pressed }) => [styles.miniCard, pressed && styles.pressed]}
+        >
+          <GlassBackdrop tone="card" radius={radius.card} corners="all" />
+          <View style={styles.miniHead}>
+            <View style={styles.incomeHeader}>
               <Text style={styles.incomeHeaderText} numberOfLines={1}>
                 Поступления
               </Text>
               <ChevronRight size={typography.label.fontSize} color={theme.colors.textSecondary} />
-            </Pressable>
+            </View>
             <Text
-              style={[styles.colValue, isNarrow && styles.colValueNarrow]}
+              style={styles.miniValue}
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.6}
+              minimumFontScale={0.75}
             >
               {incomeValue}
             </Text>
           </View>
-          {incomeNote ? (
-            <Text
-              style={[styles.incomeNote, nextIncome ? styles.incomeNoteNext : styles.incomeNoteLast]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-            >
-              {incomeNote}
-            </Text>
-          ) : (
-            <Pressable
-              onPress={onAddIncome}
-              accessibilityRole="button"
-              accessibilityLabel="Добавить поступление"
-              hitSlop={spacing.xs}
-              style={({ pressed }) => [styles.addIncome, pressed && styles.pressed]}
-            >
-              <Text
-                style={[styles.addIncomeText, isMono ? styles.addIncomeTextMono : null]}
-                numberOfLines={1}
+          <View style={styles.miniBottom}>
+            {incomeNeighbor ? (
+              <View style={styles.bottomStack}>
+                {/* Label and date share a wrapping row: the date moves to its
+                    own line on a narrow plate instead of being ellipsized. */}
+                <View style={styles.bottomLine}>
+                  <Text
+                    style={[styles.bottomKicker, nextIncome ? styles.kickerNext : styles.kickerLast]}
+                    numberOfLines={1}
+                  >
+                    {incomeWhenLabel}
+                  </Text>
+                  <Text style={styles.bottomDate} numberOfLines={1}>
+                    {incomeDate}
+                  </Text>
+                </View>
+                {showIncomeAmount ? (
+                  <Text
+                    style={styles.bottomValue}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
+                    {incomeAmount}
+                  </Text>
+                ) : null}
+              </View>
+            ) : (
+              <Pressable
+                onPress={onAddIncome}
+                accessibilityRole="button"
+                accessibilityLabel="Добавить поступление"
+                hitSlop={spacing.xs}
+                style={({ pressed }) => [styles.addIncome, pressed && styles.pressed]}
               >
-                + Добавить
-              </Text>
-            </Pressable>
-          )}
-        </View>
+                <Text
+                  style={[styles.addIncomeText, isMono && styles.addIncomeTextMono]}
+                  numberOfLines={1}
+                >
+                  + Добавить
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        </Pressable>
       </View>
-    </>
+    </View>
   );
 }
 
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
-    grid: {
+const createStyles = (theme: Theme) => {
+  /** One fill, hairline and glass optics shared by all three plates. */
+  const plateChrome = {
+    backgroundColor: theme.colors.surface,
+    ...surfaceChrome(theme),
+    /** Bento content plates: the 24 px card radius of the app. */
+    borderRadius: radius.card,
+  };
+
+  return StyleSheet.create({
+    /** Card 1, then the two plates of the lower row as its siblings. */
+    stack: {
+      gap: 10,
+      /** The 12 px feed gap plus 4 here keeps 16 px before the section header. */
+      marginBottom: spacing.xxs,
+    },
+    /** Card 1: the editable period and the total it sums up. */
+    card: {
+      padding: 18,
+      ...plateChrome,
+    },
+    /** Hairline between the period header and the money block. */
+    rule: {
+      height: 1,
+      marginTop: 14,
+      marginBottom: 12,
+      backgroundColor: theme.colors.border,
+    },
+    totalBlock: {
+      gap: 6,
+    },
+    totalRow: {
       flexDirection: 'row',
-      alignItems: 'stretch',
-    },
-    /** Equal columns: the head sits at the top, the anchor row at the bottom. */
-    column: {
-      flex: 1,
-      flexShrink: 1,
-      minWidth: 0,
+      alignItems: 'baseline',
       justifyContent: 'space-between',
-      gap: 6,
+      gap: spacing.xs,
     },
-    colTop: {
-      gap: 6,
-    },
-    colBottom: {
-      gap: 6,
-    },
-    /** The two micro-badges of "Осталось" sit tighter than the note anchors. */
-    badgeStack: {
-      gap: 5,
-    },
-    columnDivider: {
-      width: 1,
-      marginHorizontal: 10,
-      backgroundColor: theme.colors.glassBorder,
-    },
-    colLabel: {
-      fontSize: typography.caption.fontSize,
-      lineHeight: typography.caption.lineHeight,
+    /** The label gives way first: the sum never wraps or gets cut. */
+    totalLabel: {
+      flexShrink: 1,
+      fontSize: typography.label.fontSize,
+      lineHeight: typography.label.lineHeight,
       fontWeight: '500',
       color: theme.colors.textSecondary,
     },
-    /** Narrow screens: slightly tighter label so the full copy fits. */
-    colLabelNarrow: {
-      fontSize: 11,
-    },
-    colValue: {
+    totalValue: {
+      flexShrink: 0,
       fontSize: 20,
       fontWeight: '700',
       letterSpacing: -0.6,
       color: theme.colors.textPrimary,
     },
-    /** Narrow screens: keep the requested 20 px; adjustsFontSizeToFit handles the rest. */
-    colValueNarrow: {
-      fontSize: 20,
-    },
-    colValueTotal: {
-      color: theme.colors.textPrimary,
-    },
-    colNote: {
-      fontSize: 11,
-      fontWeight: '500',
-      color: theme.colors.textMuted,
-    },
-    colNotePaid: {
-      color: theme.colors.emerald,
-    },
-    colNotePaidMono: {
-      color: theme.colors.textSecondary,
-      letterSpacing: 0.2,
-    },
-    /** Total + progress share the column: the bar spans the whole cell. */
     progressTrack: {
       height: 4,
-      borderRadius: 999,
+      borderRadius: radius.pill,
       overflow: 'hidden',
       backgroundColor: theme.colors.monoRingTrack,
     },
     progressFill: {
       height: '100%',
-      borderRadius: 999,
+      borderRadius: radius.pill,
       backgroundColor: theme.colors.monoRingArc,
     },
-    /** Nothing gauge: measures itself so the dot columns fit the cell. */
-    matrix: {
-      alignSelf: 'stretch',
+    paidNote: {
+      fontSize: 11,
+      fontWeight: '500',
+      color: theme.colors.emerald,
+    },
+    paidNoteMono: {
+      color: theme.colors.textSecondary,
+      letterSpacing: 0.2,
+    },
+    /** Two standalone plates under the card, one bottom anchor in each. */
+    miniRow: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      gap: 10,
+    },
+    miniCard: {
+      flex: 1,
+      minWidth: 0,
+      justifyContent: 'space-between',
+      gap: spacing.xs,
+      padding: 14,
+      ...plateChrome,
+    },
+    miniHead: {
+      gap: 4,
+    },
+    miniLabel: {
+      fontSize: typography.label.fontSize,
+      lineHeight: typography.label.lineHeight,
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
+    },
+    miniValue: {
+      fontSize: 20,
+      fontWeight: '700',
+      letterSpacing: -0.5,
+      color: theme.colors.textPrimary,
+    },
+    /** Both plates pin their anchor to the same bottom line. */
+    miniBottom: {
+      justifyContent: 'flex-end',
+    },
+    miniCaption: {
+      fontSize: 11,
+      fontWeight: '500',
+      color: theme.colors.textMuted,
+    },
+    /** Two-line anchor: the fact on top, its figures right under it. */
+    bottomStack: {
+      gap: 2,
+    },
+    bottomKicker: {
+      fontSize: 11,
+      fontWeight: '500',
+      color: theme.colors.textMuted,
+    },
+    /** Date of the nearest or last receipt: never truncated with an ellipsis. */
+    bottomLine: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      flexWrap: 'wrap',
+      columnGap: 4,
+    },
+    bottomDate: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    bottomValue: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+    },
+    overdueValue: {
+      color: theme.colors.overdueText,
+    },
+    unpricedValue: {
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
     },
     incomeHeader: {
       flexDirection: 'row',
@@ -370,19 +456,14 @@ const createStyles = (theme: Theme) =>
       fontWeight: '500',
       color: theme.colors.textSecondary,
     },
-    /** One-line neighbour: the nearest receipt, or the last one as a fallback. */
-    incomeNote: {
-      fontSize: 11,
-      fontWeight: '500',
-    },
-    incomeNoteNext: {
+    /** Receipt neighbour: nearest first, the last one as a fallback. */
+    kickerNext: {
       color: theme.colors.textSecondary,
     },
-    incomeNoteLast: {
+    kickerLast: {
       color: theme.colors.textMuted,
     },
     addIncome: {
-      minHeight: MIN_TOUCH,
       justifyContent: 'flex-end',
     },
     addIncomeText: {
@@ -396,26 +477,5 @@ const createStyles = (theme: Theme) =>
     pressed: {
       opacity: 0.65,
     },
-    /** Overdue anchor: plain warm red text, no plate behind it. */
-    overdueNote: {
-      fontSize: 11,
-      fontWeight: '600',
-      letterSpacing: 0.1,
-      color: theme.variant === 'vellum' ? theme.colors.dangerBadgeText : theme.colors.overdueText,
-      ...(theme.variant === 'vellum' ? {
-        alignSelf: 'flex-start',
-        maxWidth: '100%',
-        overflow: 'hidden',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: radius.xs,
-        backgroundColor: theme.colors.dangerBadgeSurface,
-      } : {}),
-    },
-    /** Quiet secondary note for names that carry no price. */
-    unpricedNote: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: theme.colors.textMuted,
-    },
   });
+};

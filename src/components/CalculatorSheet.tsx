@@ -1,7 +1,15 @@
 import * as Clipboard from 'expo-clipboard';
 import { Check, ChevronDown, ChevronUp, Copy, X } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { NextIncome } from '@/hooks/usePeriodPayments';
@@ -9,12 +17,11 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, glassBackdropFilter, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
-import { evaluateExpression } from '@/utils/expression';
+import { evaluateExpression, evaluateLiveExpression } from '@/utils/expression';
 import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDayMonth, formatMoney } from '@/utils/format';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 
 import { GlassBackdrop } from './GlassSurface';
-import { SegmentedControl } from './SegmentedControl';
 
 interface CalculatorSheetProps {
   summary: OccurrenceSummary;
@@ -58,6 +65,51 @@ function roundCents(value: number): number {
 }
 
 /**
+ * Readable history line: grouped thousands and one space on each side of every
+ * operator, so `1234+1534` reads as `1 234 + 1 534`.
+ */
+function formatExpression(text: string): string {
+  const spaced = text
+    .replace(/-/g, '−')
+    .replace(/([+−×÷])/g, ' $1 ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    // A leading sign is unary: it hugs its number instead of floating alone.
+    .replace(/^([−+])\s+/, '$1');
+  return groupDigits(spaced);
+}
+
+/** A sign that can dangle at the end of the expression while typing. */
+function endsWithOperator(text: string): boolean {
+  return /[+−×÷-]$/.test(text);
+}
+
+/**
+ * Manual entry plus one subtraction per checked charge. A dangling operator at
+ * the seam is dropped, so the chain never shows two signs in a row: `25 +`
+ * with a checked 50 reads as `25 − 50`.
+ */
+function composeExpression(base: string, amounts: readonly number[]): string {
+  let output = base.trim();
+  for (const amount of amounts) {
+    if (endsWithOperator(output)) {
+      output = output.slice(0, -1).trimEnd();
+    }
+    output = output === '' ? `− ${amount}` : `${output} − ${amount}`;
+  }
+  return output;
+}
+
+/** Ordinary money stays grouped; runaway results collapse into a short exponent. */
+function formatTotalAmount(value: number): string {
+  const rounded = roundCents(value);
+  if (Math.abs(rounded) >= 1e12) {
+    return rounded.toExponential(2).replace('.', ',');
+  }
+  return groupDigits(String(rounded)).replace(/ /g, '\u00A0').replace(/^-/, '−');
+}
+
+/**
  * Calculator over the active period: quick pills pull the known totals in,
  * the checklist subtracts single charges, and the keypad does the rest.
  * Evaluation goes through the safe parser in `utils/expression` — never `eval`.
@@ -79,10 +131,12 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
   const [isListOpen, setIsListOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   /**
-   * Set by the quick pills: the next digit starts a fresh number instead of
-   * appending to the pulled total (`− 5 444` then `5` → `5`).
+   * Set by "=" and the quick pills: the next digit starts a fresh number
+   * instead of appending to the just-calculated result (`492` then `5` → `5`).
    */
   const [awaitsNewNumber, setAwaitsNewNumber] = useState(false);
+  /** The entry line scrolls sideways: keep its tail in view while typing. */
+  const entryScrollRef = useRef<ScrollViewInstance>(null);
 
   /**
    * Checklist of what can still be taken off the card balance: one row per
@@ -111,34 +165,112 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
     return list;
   }, [rows, currency]);
 
+  const hasItems = items.length > 0;
   const checkedItems = items.filter((item) => checked.has(item.id));
-  const fullExpression = [expression.trim(), ...checkedItems.map((item) => `- ${item.amount}`)]
-    .filter((part) => part !== '')
-    .join(' ');
-  const total = evaluateExpression(fullExpression);
+  const fullExpression = composeExpression(
+    expression,
+    checkedItems.map((item) => item.amount),
+  );
+  const total = evaluateLiveExpression(fullExpression);
   const totalValue = total === null ? null : String(roundCents(total));
-  const displayTotal = totalValue === null ? '—' : `${groupDigits(totalValue).replace(/ /g, '\u00A0').replace(/^-/, '−')}\u00A0${currencySymbol(currency)}`;
-  const displayExpression = groupDigits(fullExpression);
+  /** "=" commits only complete arithmetic; a dangling operator stays a preview. */
+  const exactTotal = evaluateExpression(fullExpression);
+  /** The result line only earns its place once an operation is actually there. */
+  const hasOperation = /[+−×÷%]/.test(fullExpression);
+  const displayEntry = fullExpression === '' ? '0' : formatExpression(fullExpression);
+  /** Blank while a single number is typed; the row keeps its height regardless. */
+  const displayResult = !hasOperation
+    ? ''
+    : total === null
+      ? '= —'
+      : `= ${formatTotalAmount(total)}\u00A0${currencySymbol(currency)}`;
 
   const totalSum = remainingTotal + paidTotal;
   const incomeAmount = nextIncome?.currency === currency ? nextIncome.amount : null;
+  /** Zero subtractions are dead weight: show only the pills that change the number. */
+  const hasQuickPills = totalSum > 0 || incomeAmount !== null;
 
+  /**
+   * Keypad input with the rules every system calculator shares: one operator
+   * between operands (a second one replaces the first), one comma per number,
+   * a leading comma becomes `0,`, and zeros never pile up in front.
+   */
   const append = (chunk: string) => {
     hapticSelection();
-    const startsNumber = /^\d+$/.test(chunk) || chunk === ',';
+    const isDigit = /^\d+$/.test(chunk);
+    // What is on screen is what gets edited: a checked deduction first moves
+    // into the manual chain, so the next key acts on the visible formula.
+    const hasChecked = checkedItems.length > 0;
+    const checkedBase = hasChecked
+      ? composeExpression(expression, checkedItems.map((item) => item.amount))
+      : null;
     setExpression((current) => {
-      if (awaitsNewNumber && startsNumber) {
-        return chunk === ',' ? '0,' : chunk;
+      const source = checkedBase ?? current;
+      const trimmed = source.trimEnd();
+      const operand = trimmed.split(/[+−×÷%]/).pop() ?? '';
+
+      if (chunk === '%') {
+        return trimmed === '' || /[+−×÷%]$/.test(trimmed) ? source : `${trimmed}%`;
       }
-      return current === '0' && /^\d+$/.test(chunk) ? chunk : `${current}${chunk}`;
+
+      if (chunk === ',' || isDigit) {
+        // After "=" or a pill the next digit opens a clean number.
+        const freshStart = awaitsNewNumber || operand.endsWith('%');
+        if (chunk === ',') {
+          if (freshStart) return '0,';
+          // One separator per number: a dot can arrive with a fractional pill.
+          if (operand.includes(',') || operand.includes('.')) return source;
+          return operand === '' ? (trimmed === '' ? '0,' : `${trimmed} 0,`) : `${trimmed},`;
+        }
+        const digits = chunk.replace(/^0+/, '') || '0';
+        if (freshStart) return digits;
+        if (operand === '0') return `${trimmed.slice(0, -1)}${digits}`;
+        if (operand === '') return trimmed === '' ? digits : `${trimmed} ${digits}`;
+        return `${trimmed}${chunk}`;
+      }
+
+      // Operator: exactly one sign between operands.
+      if (trimmed === '') return `0 ${chunk}`;
+      if (endsWithOperator(trimmed)) {
+        const last = trimmed.slice(-1);
+        return last === chunk ? source : `${trimmed.slice(0, -1).trimEnd()} ${chunk}`;
+      }
+      if (trimmed.endsWith(',')) return `${trimmed}0 ${chunk}`;
+      return `${trimmed} ${chunk}`;
     });
-    setAwaitsNewNumber(false);
+    if (hasChecked) setChecked(new Set());
+    setAwaitsNewNumber(chunk === '%');
     setIsCopied(false);
   };
 
-  const subtract = (amount: number) => {
+  /**
+   * Quick pill: drops its clean amount into the expression, no sign attached.
+   * After an operator it completes the pending operand (`25 +` → `25 + 1534`),
+   * otherwise it replaces the trailing number. The next digit starts a fresh
+   * number — the sign stays the user's call.
+   */
+  const insertAmount = (amount: number) => {
     hapticSelection();
-    setExpression((current) => `${current}${current === '' ? '' : ' '}- ${roundCents(amount)}`);
+    const value = String(roundCents(amount));
+    const hasChecked = checkedItems.length > 0;
+    const checkedBase = hasChecked
+      ? composeExpression(expression, checkedItems.map((item) => item.amount))
+      : null;
+    setExpression((current) => {
+      const trimmed = (checkedBase ?? current).trimEnd();
+      // A committed result is a clean slate: the pill starts a positive number.
+      if (trimmed === '' || awaitsNewNumber) {
+        return value;
+      }
+      if (endsWithOperator(trimmed)) {
+        return `${trimmed} ${value}`;
+      }
+      if (/[\d.,]$/.test(trimmed)) {
+        return trimmed.replace(/[\d.,]+$/, value);
+      }
+      return value;
+    });
+    if (hasChecked) setChecked(new Set());
     setAwaitsNewNumber(true);
     setIsCopied(false);
   };
@@ -154,15 +286,19 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
     }
     if (key === '⌫') {
       hapticSelection();
-      setExpression((current) => current.slice(0, -1));
+      const composed = checkedItems.length > 0
+        ? composeExpression(expression, checkedItems.map((item) => item.amount))
+        : null;
+      setExpression((current) => (composed ?? current).slice(0, -1));
+      if (composed !== null) setChecked(new Set());
       setIsCopied(false);
       setAwaitsNewNumber(false);
       return;
     }
     if (key === '=') {
-      if (totalValue === null) return;
+      if (exactTotal === null) return;
       hapticImpactLight();
-      setExpression(totalValue);
+      setExpression(String(roundCents(exactTotal)));
       setChecked(new Set());
       setAwaitsNewNumber(true);
       setIsCopied(false);
@@ -243,135 +379,116 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
           >
-            <SegmentedControl
-              compact
+            <View
+              style={styles.currencyRow}
+              accessibilityRole="tablist"
               accessibilityLabel="Валюта расчёта"
-              options={CURRENCY_PRESETS}
-              value={currency}
-              onChange={(value) => {
-                setCurrency(value);
-                setExpression('');
-                setChecked(new Set());
-                setIsCopied(false);
-                setAwaitsNewNumber(false);
-              }}
-            />
-            <View style={[styles.display, isMono ? styles.displayMono : null]}>
-              <Text style={styles.expression} numberOfLines={2}>
-                {displayExpression === '' ? '0' : displayExpression}
-              </Text>
-              <View style={styles.totalRow}>
-                <Text
-                  style={[
-                    styles.total,
-                    total === null
-                      ? styles.totalMuted
-                      : total < 0
-                        ? styles.totalNegative
-                        : null,
-                  ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.6}
-                >
-                  {displayTotal}
-                </Text>
-                <Pressable
-                  onPress={() => void copyTotal()}
-                  disabled={total === null}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={isCopied ? 'Итог скопирован' : 'Скопировать итог'}
-                  style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
-                >
-                  {isCopied ? (
-                    <Check size={15} color={theme.colors.emerald} strokeWidth={2.6} />
-                  ) : (
-                    <Copy size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                  )}
-                </Pressable>
-              </View>
-            </View>
-
-            <View style={styles.pills}>
-              <Pressable
-                onPress={() => subtract(remainingTotal)}
-                accessibilityRole="button"
-                accessibilityLabel={`Вычесть остаток ${formatMoney(remainingTotal, currency)}`}
-                style={({ pressed }) => [
-                  styles.pill,
-                  isMono ? styles.pillMono : null,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.pillText}>− Осталось ({formatMoney(remainingTotal, currency)})</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => subtract(totalSum)}
-                accessibilityRole="button"
-                accessibilityLabel={`Вычесть всё ${formatMoney(totalSum, currency)}`}
-                style={({ pressed }) => [
-                  styles.pill,
-                  isMono ? styles.pillMono : null,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.pillText}>− Всего ({formatMoney(totalSum, currency)})</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => subtract(paidTotal)}
-                accessibilityRole="button"
-                accessibilityLabel={`Вычесть оплаченное ${formatMoney(paidTotal, currency)}`}
-                style={({ pressed }) => [
-                  styles.pill,
-                  isMono ? styles.pillMono : null,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.pillText}>− Оплачено ({formatMoney(paidTotal, currency)})</Text>
-              </Pressable>
-
-              {incomeAmount !== null ? (
-                <Pressable
-                  onPress={() => {
-                    hapticSelection();
-                    setExpression((current) => `${current}${current === '' ? '' : ' '}+ ${incomeAmount}`);
-                    setAwaitsNewNumber(true);
-                    setIsCopied(false);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Прибавить поступление ${formatMoney(incomeAmount, currency)}`}
-                  style={({ pressed }) => [
-                    styles.pill,
-                    styles.pillIncome,
-                    isMono ? styles.pillIncomeMono : null,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.pillText,
-                      styles.pillIncomeText,
-                      isMono ? styles.pillIncomeTextMono : null,
+            >
+              {CURRENCY_PRESETS.map((preset) => {
+                const isActive = preset.value === currency;
+                return (
+                  <Pressable
+                    key={preset.value}
+                    onPress={() => {
+                      hapticSelection();
+                      setCurrency(preset.value);
+                      setExpression('');
+                      setChecked(new Set());
+                      setIsCopied(false);
+                      setAwaitsNewNumber(false);
+                    }}
+                    hitSlop={6}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: isActive }}
+                    accessibilityLabel={`Валюта ${preset.label}`}
+                    style={({ pressed }) => [
+                      styles.currencyPill,
+                      isActive && styles.currencyPillActive,
+                      pressed && styles.pressed,
                     ]}
                   >
-                    + Поступление ({formatMoney(incomeAmount, currency)})
-                  </Text>
-                </Pressable>
-              ) : null}
+                    <Text style={[styles.currencyText, isActive && styles.currencyTextActive]}>
+                      {preset.symbol}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
+            {hasQuickPills ? (
+              <View style={styles.pills}>
+                {remainingTotal > 0 ? (
+                  <Pressable
+                    onPress={() => insertAmount(remainingTotal)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Осталось, ${formatMoney(remainingTotal, currency)}`}
+                    style={({ pressed }) => [
+                      styles.pill,
+                      isMono ? styles.pillMono : null,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.pillText}>Осталось ({formatMoney(remainingTotal, currency)})</Text>
+                  </Pressable>
+                ) : null}
+
+                {totalSum > 0 ? (
+                  <Pressable
+                    onPress={() => insertAmount(totalSum)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Всего, ${formatMoney(totalSum, currency)}`}
+                    style={({ pressed }) => [
+                      styles.pill,
+                      isMono ? styles.pillMono : null,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.pillText}>Всего ({formatMoney(totalSum, currency)})</Text>
+                  </Pressable>
+                ) : null}
+
+                {paidTotal > 0 ? (
+                  <Pressable
+                    onPress={() => insertAmount(paidTotal)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Оплачено, ${formatMoney(paidTotal, currency)}`}
+                    style={({ pressed }) => [
+                      styles.pill,
+                      isMono ? styles.pillMono : null,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.pillText}>Оплачено ({formatMoney(paidTotal, currency)})</Text>
+                  </Pressable>
+                ) : null}
+
+                {incomeAmount !== null ? (
+                  <Pressable
+                    onPress={() => insertAmount(incomeAmount)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Поступление, ${formatMoney(incomeAmount, currency)}`}
+                    style={({ pressed }) => [
+                      styles.pill,
+                      isMono ? styles.pillMono : null,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.pillText}>
+                      Поступление ({formatMoney(incomeAmount, currency)})
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
 
             <Pressable
               onPress={() => {
                 hapticSelection();
                 setIsListOpen((current) => !current);
               }}
+              disabled={!hasItems}
               accessibilityRole="button"
-              accessibilityState={{ expanded: isListOpen }}
+              accessibilityState={{ expanded: isListOpen && hasItems, disabled: !hasItems }}
               accessibilityLabel={`Платежи периода, ${items.length}`}
               style={({ pressed }) => [
                 styles.accordion,
@@ -379,20 +496,24 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.accordionTitle}>Платежи периода · {items.length}</Text>
+              <Text style={[styles.accordionTitle, !hasItems && styles.accordionTitleMuted]}>
+                Платежи периода · {items.length}
+              </Text>
               {checkedCount > 0 ? (
                 <View style={styles.countPill}>
                   <Text style={styles.countText}>{checkedCount}</Text>
                 </View>
               ) : null}
-              {isListOpen ? (
-                <ChevronUp size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-              ) : (
-                <ChevronDown size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-              )}
+              {hasItems ? (
+                isListOpen ? (
+                  <ChevronUp size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
+                ) : (
+                  <ChevronDown size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
+                )
+              ) : null}
             </Pressable>
 
-            {isListOpen ? (
+            {isListOpen && hasItems ? (
               items.length > 0 ? (
                 <View style={styles.checklist}>
                   {items.map((item) => {
@@ -438,6 +559,68 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                 <Text style={styles.emptyHint}>Нет неоплаченных платежей с суммой</Text>
               )
             ) : null}
+          </ScrollView>
+
+          <View style={styles.console}>
+            {/* Display sits flush above the keypad: digits land where the finger taps. */}
+            <View style={[styles.display, isMono ? styles.displayMono : null]}>
+              <View style={styles.displayText}>
+                {/* Active entry sits on top: digits never jump rows when an operator lands. */}
+                <ScrollView
+                  ref={entryScrollRef}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.entryScroll}
+                  contentContainerStyle={styles.entryContent}
+                  onContentSizeChange={() =>
+                    entryScrollRef.current?.scrollToEnd({ animated: false })
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.entry,
+                      !hasOperation && total !== null && total < 0
+                        ? styles.entryNegative
+                        : null,
+                    ]}
+                    accessibilityLabel="Ввод"
+                  >
+                    {displayEntry}
+                  </Text>
+                </ScrollView>
+                <Text
+                  style={[
+                    styles.result,
+                    displayResult === ''
+                      ? null
+                      : total === null
+                        ? styles.resultMuted
+                        : total < 0
+                          ? styles.resultNegative
+                          : null,
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.6}
+                >
+                  {displayResult}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => void copyTotal()}
+                disabled={total === null}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={isCopied ? 'Итог скопирован' : 'Скопировать итог'}
+                style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+              >
+                {isCopied ? (
+                  <Check size={15} color={theme.colors.emerald} strokeWidth={2.6} />
+                ) : (
+                  <Copy size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                )}
+              </Pressable>
+            </View>
 
             <View style={styles.keypad}>
               {KEYPAD_ROWS.map((row) => (
@@ -483,7 +666,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                 </View>
               ))}
             </View>
-          </ScrollView>
+          </View>
         </View>
       </View>
     </Modal>
@@ -549,8 +732,16 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
       paddingBottom: spacing.xs,
     },
+    /** Pinned console: the display and the keys never scroll out of reach. */
+    console: {
+      gap: spacing.sm,
+      marginTop: spacing.sm,
+    },
+    /** Two-story right-aligned console: active entry above, live result below. */
     display: {
-      gap: 2,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.xs,
       borderRadius: theme.cardRadius,
@@ -562,30 +753,46 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.monoInputBorder,
       backgroundColor: theme.colors.monoInput,
     },
-    expression: {
-      ...typography.caption,
-      fontSize: 12,
-      color: theme.colors.textMuted,
-      textAlign: 'right',
+    displayText: {
+      flex: 1,
+      minWidth: 0,
+      gap: spacing.xxs,
     },
-    totalRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
+    /** The active entry, always the big top line; long chains scroll sideways. */
+    entryScroll: {
+      flexGrow: 0,
+      flexShrink: 0,
+      minHeight: 38,
+    },
+    entryContent: {
+      flexGrow: 1,
       justifyContent: 'flex-end',
-      gap: spacing.xs,
     },
-    total: {
-      flexShrink: 1,
-      fontSize: 30,
+    entry: {
+      fontSize: 34,
+      lineHeight: 38,
       fontWeight: '700',
       letterSpacing: -1,
+      fontVariant: ['tabular-nums'],
       color: theme.colors.textPrimary,
       textAlign: 'right',
     },
-    totalMuted: {
+    entryNegative: {
+      color: theme.colors.coral,
+    },
+    /** Live result under the entry; blank (but reserved) until an operator lands. */
+    result: {
+      minHeight: 20,
+      fontSize: 16,
+      lineHeight: 20,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+      textAlign: 'right',
+    },
+    resultMuted: {
       color: theme.colors.textMuted,
     },
-    totalNegative: {
+    resultNegative: {
       color: theme.colors.coral,
     },
     copyButton: {
@@ -595,10 +802,38 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    /** Content-driven height: a missing income pill leaves no empty row behind. */
     pills: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 8,
+      alignItems: 'flex-start',
+      alignContent: 'flex-start',
+      gap: spacing.xs,
+    },
+    currencyRow: {
+      flexDirection: 'row',
+      alignSelf: 'flex-start',
+      gap: spacing.xs,
+    },
+    currencyPill: {
+      minWidth: MIN_TOUCH,
+      height: 32,
+      paddingHorizontal: spacing.sm,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    currencyPillActive: {
+      backgroundColor: theme.colors.accent,
+    },
+    currencyText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.colors.textSecondary,
+    },
+    currencyTextActive: {
+      color: theme.colors.textOnAccent,
     },
     pill: {
       minHeight: 34,
@@ -609,28 +844,14 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.controlEdge,
       backgroundColor: theme.colors.controlFill,
     },
-    pillIncome: {
-      borderColor: theme.colors.paidBorder,
-      backgroundColor: theme.colors.paidSurface,
-    },
     pillMono: {
       borderColor: theme.colors.monoInputBorder,
-      backgroundColor: theme.colors.monoInput,
-    },
-    pillIncomeMono: {
-      borderColor: theme.colors.monoPlateBorder,
       backgroundColor: theme.colors.monoInput,
     },
     pillText: {
       fontSize: 12,
       fontWeight: '600',
       color: theme.colors.textSecondary,
-    },
-    pillIncomeText: {
-      color: theme.colors.emerald,
-    },
-    pillIncomeTextMono: {
-      color: theme.colors.monoRingArc,
     },
     /** Tactile plate: the whole row reads as the accordion trigger. */
     accordion: {
@@ -650,6 +871,9 @@ const createStyles = (theme: Theme) =>
       fontSize: 13,
       fontWeight: '600',
       color: theme.colors.textSecondary,
+    },
+    accordionTitleMuted: {
+      color: theme.colors.textMuted,
     },
     accordionMono: {
       borderColor: theme.colors.monoInputBorder,
@@ -776,7 +1000,7 @@ const createStyles = (theme: Theme) =>
       opacity: 0.6,
     },
     keyLabel: {
-      fontSize: 18,
+      fontSize: 20,
       fontWeight: '600',
       color: theme.colors.textPrimary,
     },

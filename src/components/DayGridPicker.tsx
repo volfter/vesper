@@ -9,6 +9,16 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { buildMonthWeeks, type CalendarDay } from '@/utils/calendar';
 import { toISODate } from '@/utils/dateEngine';
 import { formatMonthTitle, WEEKDAYS_SHORT } from '@/utils/format';
+import { hapticSelection } from '@/utils/haptics';
+
+/** A one-tap day below the grid; the caller resolves the offsets it wants. */
+export interface DayQuickPick {
+  label: string;
+  /** ISO day the chip lands on. */
+  date: string;
+  /** Past the picker's minimum, e.g. an end date before the start. */
+  disabled?: boolean;
+}
 
 interface DayGridPickerProps {
   /** Picked day, the grid opens on its month. */
@@ -16,6 +26,10 @@ interface DayGridPickerProps {
   /** Earliest selectable day, ISO date. */
   minimumDate: string | null;
   onSelect: (iso: string) => void;
+  /** Quick days drawn below the month grid, e.g. today / tomorrow / +7. */
+  quickPicks?: readonly DayQuickPick[];
+  /** A chip that means more than a date (a reminder lead) handles its own tap. */
+  onQuickPick?: (iso: string) => void;
 }
 
 const CELL_WIDTH = `${100 / 7}%` as `${number}%`;
@@ -30,12 +44,24 @@ function startOfMonth(iso: string): Dayjs {
  * the web entry point renders this instead — same month-grid look as the
  * period calendar, one month at a time, with the minimum day enforced.
  */
-export function DayGridPicker({ value, minimumDate, onSelect }: DayGridPickerProps) {
+export function DayGridPicker({ value, minimumDate, onSelect, quickPicks, onQuickPick }: DayGridPickerProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
   const [month, setMonth] = useState(() => startOfMonth(value));
+  const [syncedValue, setSyncedValue] = useState(value);
   const weeks = useMemo(() => buildMonthWeeks(month), [month]);
+
+  // A quick pick can jump over a month edge: follow it instead of leaving the
+  // grid on a month that no longer holds the selected day. Derived during
+  // render, so no effect and no second paint are involved.
+  if (value !== syncedValue) {
+    setSyncedValue(value);
+    const next = startOfMonth(value);
+    if (!next.isSame(month, 'month')) {
+      setMonth(next);
+    }
+  }
 
   const minDay = minimumDate === null ? null : dayjs(minimumDate).startOf('day');
   const canGoBack = minDay === null || month.isAfter(minDay, 'month');
@@ -48,7 +74,10 @@ export function DayGridPicker({ value, minimumDate, onSelect }: DayGridPickerPro
       <Pressable
         key={cell.iso}
         disabled={isDisabled}
-        onPress={() => onSelect(cell.iso)}
+        onPress={() => {
+          hapticSelection();
+          onSelect(cell.iso);
+        }}
         accessibilityRole="button"
         accessibilityLabel={cell.iso}
         accessibilityState={{ selected: isSelected, disabled: isDisabled }}
@@ -118,6 +147,48 @@ export function DayGridPicker({ value, minimumDate, onSelect }: DayGridPickerPro
           </View>
         ))}
       </View>
+
+      {quickPicks && quickPicks.length > 0 ? (
+        <View style={styles.quickRow}>
+          {quickPicks.map((pick) => {
+            const isSelected = pick.date === value;
+            const isDisabled = pick.disabled === true;
+            return (
+              <Pressable
+                key={pick.label}
+                onPress={() => {
+                  hapticSelection();
+                  if (onQuickPick) {
+                    onQuickPick(pick.date);
+                  } else {
+                    onSelect(pick.date);
+                  }
+                }}
+                disabled={isDisabled}
+                accessibilityRole="button"
+                accessibilityLabel={pick.label}
+                accessibilityState={{ selected: isSelected, disabled: isDisabled }}
+                style={({ pressed }) => [
+                  styles.quickChip,
+                  isSelected && styles.quickChipSelected,
+                  isDisabled && styles.quickChipDisabled,
+                  pressed && !isDisabled && styles.pressed,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.quickText,
+                    isSelected && styles.quickTextSelected,
+                    isDisabled && styles.quickTextDisabled,
+                  ]}
+                >
+                  {pick.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -129,6 +200,42 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.xs,
+    },
+    /** One-tap days sit under the grid, right above the sheet actions. */
+    quickRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginTop: spacing.sm,
+    },
+    quickChip: {
+      height: 34,
+      justifyContent: 'center',
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.controlEdge,
+      backgroundColor: theme.colors.controlFill,
+    },
+    quickChipSelected: {
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentSoft,
+    },
+    quickChipDisabled: {
+      opacity: 0.45,
+    },
+    quickText: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+    },
+    quickTextSelected: {
+      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.accent,
+    },
+    quickTextDisabled: {
+      color: theme.colors.textMuted,
     },
     monthButton: {
       width: MIN_TOUCH,

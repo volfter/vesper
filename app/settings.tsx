@@ -1,5 +1,3 @@
-import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import dayjs from 'dayjs';
 import { router } from 'expo-router';
 import {
   Bell,
@@ -15,6 +13,7 @@ import {
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -29,6 +28,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AppSwitch } from '@/components/AppSwitch';
 import { CategoryManagerSheet } from '@/components/CategoryManagerSheet';
+import { ReminderMomentPicker } from '@/components/ReminderMomentPicker';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useCategories } from '@/hooks/useCategories';
@@ -39,7 +39,6 @@ import {
   MAX_REMIND_DAYS,
   MIN_REMIND_DAYS,
   clampRemindDays,
-  normalizeReminderTime,
   type AppSettings,
 } from '@/storage/settingsStore';
 import { resetSyncMeta } from '@/storage/syncStore';
@@ -69,14 +68,7 @@ const THEME_GROUPS = ['Тёмные', 'Светлые'] as const;
 
 /** "за 5 дн." / "за 1 день" — short label of the custom days chip. */
 function daysChipLabel(days: number): string {
-  return `за ${days} дн.`;
-}
-
-type PromptKind = 'time' | 'days';
-
-interface PromptState {
-  kind: PromptKind;
-  value: string;
+  return days === 0 ? 'в день' : `за ${days} дн.`;
 }
 
 export default function SettingsScreen() {
@@ -89,12 +81,15 @@ export default function SettingsScreen() {
   const { categories, addCategory, renameCategory, removeCategory } = useCategories();
 
   const [reminderStatus, setReminderStatus] = useState<string | null>(null);
+  const [permissionDenied, setPermissionDenied] = useState(false);
   const [isImportOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [isCategoriesOpen, setCategoriesOpen] = useState(false);
-  const [prompt, setPrompt] = useState<PromptState | null>(null);
+  /** The custom lead time is a small numeric prompt; the clock has its own sheet. */
+  const [daysPrompt, setDaysPrompt] = useState<string | null>(null);
   const [promptError, setPromptError] = useState<string | null>(null);
+  const [isTimePickerOpen, setTimePickerOpen] = useState(false);
 
   const applySettings = (patch: Partial<AppSettings>) => {
     updateSettings(patch);
@@ -103,72 +98,54 @@ export default function SettingsScreen() {
   const handleReminders = async (patch: Partial<AppSettings>) => {
     hapticSelection();
     const next: AppSettings = { ...settings, ...patch };
+    setPermissionDenied(false);
     applySettings(patch);
+    let granted = true;
     if (next.remindersEnabled) {
       // Asked here, on the explicit switch, not on app launch (#15).
-      await requestNotificationPermission();
+      granted = await requestNotificationPermission();
+      // The switch keeps the user's choice; the status line below explains what
+      // the system or the browser still blocks.
+      setPermissionDenied(!granted);
     }
     const count = await rescheduleReminders(payments, next);
     if (!next.remindersEnabled) {
       setReminderStatus('Напоминания выключены');
+    } else if (!granted) {
+      setReminderStatus(
+        Platform.OS === 'web'
+          ? 'Браузер не дал разрешение на уведомления'
+          : 'Нет разрешения на уведомления',
+      );
     } else if (count > 0) {
       setReminderStatus(`Запланировано: ${count}`);
     } else {
-      setReminderStatus('Нужно разрешение на уведомления');
+      setReminderStatus('Нет подходящих платежей для напоминания');
     }
   };
 
-  const openPrompt = (kind: PromptKind) => {
+  const openPrompt = () => {
     hapticSelection();
     setPromptError(null);
-    setPrompt({
-      kind,
-      value:
-        kind === 'time'
-          ? settings.reminderTime
-          : String(settings.remindDaysBefore),
-    });
+    setDaysPrompt(String(settings.remindDaysBefore));
   };
 
-  /** Android gets the system clock dialog; iOS and web use the prompt below. */
-  const openTimePrompt = () => {
-    if (Platform.OS !== 'android') {
-      openPrompt('time');
-      return;
-    }
+  /** One compact wheel on every platform instead of three different clocks. */
+  const openTimePicker = () => {
     hapticSelection();
-    DateTimePickerAndroid.open({
-      value: pickerValue,
-      mode: 'time',
-      is24Hour: true,
-      onChange: (event, date) => {
-        if (event.type === 'set' && date) {
-          void handleReminders({ reminderTime: dayjs(date).format('HH:mm') });
-        }
-      },
-    });
+    setTimePickerOpen(true);
   };
 
   const closePrompt = () => {
-    setPrompt(null);
+    setDaysPrompt(null);
     setPromptError(null);
   };
 
   const submitPrompt = () => {
-    if (prompt === null) {
+    if (daysPrompt === null) {
       return;
     }
-    if (prompt.kind === 'time') {
-      const value = normalizeReminderTime(prompt.value);
-      if (value === null) {
-        setPromptError('Введите время как ЧЧ:ММ');
-        return;
-      }
-      closePrompt();
-      void handleReminders({ reminderTime: value });
-      return;
-    }
-    const days = Number(prompt.value.trim());
+    const days = Number(daysPrompt.trim());
     if (!Number.isInteger(days) || days < MIN_REMIND_DAYS || days > MAX_REMIND_DAYS) {
       setPromptError(`Введите число от ${MIN_REMIND_DAYS} до ${MAX_REMIND_DAYS}`);
       return;
@@ -231,13 +208,6 @@ export default function SettingsScreen() {
   const isCustomDays = !REMIND_PRESETS.some((preset) => preset.days === settings.remindDaysBefore);
   const isCustomTime = !TIME_PRESETS.includes(settings.reminderTime);
   const accountInitial = user ? user.name.charAt(0).toUpperCase() : null;
-  // iOS spinner needs a real Date; "HH:mm" on its own does not parse.
-  const [rawHour, rawMinute] = settings.reminderTime.split(':').map(Number);
-  const pickerValue = dayjs()
-    .hour(Number.isInteger(rawHour) ? Number(rawHour) : 9)
-    .minute(Number.isInteger(rawMinute) ? Number(rawMinute) : 0)
-    .second(0)
-    .toDate();
 
   const renderThemeCard = (meta: ThemeMeta) => {
     const isActive = settings.themeId === meta.id;
@@ -341,6 +311,11 @@ export default function SettingsScreen() {
               />
             </View>
 
+            <Text style={styles.hint}>
+              О приходе денег — чтобы вовремя раскидать по счетам. Напоминания по конкретным
+              платежам настраиваются в их карточках.
+            </Text>
+
             <Text style={styles.subLabel}>Срок по умолчанию</Text>
             <View style={styles.pills}>
               {REMIND_PRESETS.map((preset) => {
@@ -364,7 +339,7 @@ export default function SettingsScreen() {
                 );
               })}
               <Pressable
-                onPress={() => openPrompt('days')}
+                onPress={openPrompt}
                 accessibilityRole="button"
                 accessibilityLabel="Своё количество дней"
                 accessibilityState={{ selected: isCustomDays }}
@@ -402,7 +377,7 @@ export default function SettingsScreen() {
                 );
               })}
               <Pressable
-                onPress={openTimePrompt}
+                onPress={openTimePicker}
                 accessibilityRole="button"
                 accessibilityLabel="Своё время напоминания"
                 accessibilityState={{ selected: isCustomTime }}
@@ -425,6 +400,27 @@ export default function SettingsScreen() {
                 {reminderStatus ?? 'Разрешение спрашивается при включении'}
               </Text>
             </View>
+            {Platform.OS === 'web' ? (
+              <Text style={styles.hint}>
+                В браузере напомним, пока открыта вкладка. На телефоне — в любое время.
+              </Text>
+            ) : null}
+            {permissionDenied ? (
+              Platform.OS === 'web' ? (
+                <Text style={styles.hint}>
+                  Разрешите уведомления для этого сайта в настройках браузера.
+                </Text>
+              ) : (
+                <Pressable
+                  onPress={() => void Linking.openSettings()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Открыть настройки системы"
+                  style={({ pressed }) => [styles.permissionButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.permissionButtonText}>Открыть настройки системы</Text>
+                </Pressable>
+              )
+            ) : null}
           </View>
 
           <View style={styles.card}>
@@ -549,7 +545,7 @@ export default function SettingsScreen() {
       </Modal>
 
       <Modal
-        visible={prompt !== null}
+        visible={daysPrompt !== null}
         transparent
         animationType="fade"
         onRequestClose={closePrompt}
@@ -562,40 +558,19 @@ export default function SettingsScreen() {
             accessibilityLabel="Закрыть"
           />
           <View style={styles.promptCard}>
-            <Text style={styles.promptTitle}>
-              {prompt?.kind === 'time' ? 'Своё время' : 'Своё количество дней'}
-            </Text>
-            {prompt?.kind === 'time' && Platform.OS === 'ios' ? (
-              <DateTimePicker
-                value={pickerValue}
-                mode="time"
-                display="spinner"
-                is24Hour
-                themeVariant={theme.isDark ? 'dark' : 'light'}
-                accentColor={theme.colors.accent}
-                onChange={(_event, date) => {
-                  if (date) {
-                    setPrompt((current) =>
-                      current === null
-                        ? current
-                        : { ...current, value: dayjs(date).format('HH:mm') },
-                    );
-                  }
-                }}
-              />
-            ) : null}
+            <Text style={styles.promptTitle}>Своё количество дней</Text>
             <TextInput
-              value={prompt?.value ?? ''}
+              value={daysPrompt ?? ''}
               onChangeText={(text) => {
-                setPrompt((current) => (current === null ? current : { ...current, value: text }));
+                setDaysPrompt(text);
                 setPromptError(null);
               }}
               autoFocus
-              placeholder={prompt?.kind === 'time' ? 'ЧЧ:ММ' : '1–30'}
+              placeholder="1–30"
               placeholderTextColor={theme.colors.textMuted}
-              keyboardType={prompt?.kind === 'time' ? 'numbers-and-punctuation' : 'number-pad'}
-              maxLength={prompt?.kind === 'time' ? 5 : 2}
-              accessibilityLabel={prompt?.kind === 'time' ? 'Время' : 'Количество дней'}
+              keyboardType="number-pad"
+              maxLength={2}
+              accessibilityLabel="Количество дней"
               onSubmitEditing={submitPrompt}
               style={styles.promptInput}
             />
@@ -619,6 +594,16 @@ export default function SettingsScreen() {
           </View>
         </View>
       </Modal>
+
+      <ReminderMomentPicker
+        visible={isTimePickerOpen}
+        value={settings.reminderTime}
+        onCancel={() => setTimePickerOpen(false)}
+        onConfirm={(clock) => {
+          setTimePickerOpen(false);
+          void handleReminders({ reminderTime: clock });
+        }}
+      />
 
       {isCategoriesOpen ? (
         <CategoryManagerSheet
@@ -713,15 +698,20 @@ const createStyles = (theme: Theme) =>
     themeGroup: {
       gap: 6,
     },
-    /** One swatch row per theme: preview plate, name, active check. */
+    /** Two compact swatches per row: the whole picker is half as tall. */
     themeGrid: {
-      gap: 6,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      gap: 8,
     },
     themeCard: {
+      width: '48.5%',
+      height: 54,
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-      padding: 7,
+      paddingHorizontal: 8,
       borderRadius: theme.controlRadius,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
@@ -735,29 +725,29 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
     },
     themePreview: {
-      width: 58,
-      height: 38,
+      width: 34,
+      height: 34,
       borderRadius: 8,
-      padding: 6,
+      padding: 4,
       justifyContent: 'space-between',
       overflow: 'hidden',
     },
     themePreviewCard: {
-      height: 14,
-      borderRadius: 4,
+      height: 10,
+      borderRadius: 3,
     },
     themePreviewDots: {
       flexDirection: 'row',
-      gap: 4,
+      gap: 3,
     },
     themeDot: {
-      width: 8,
-      height: 8,
+      width: 6,
+      height: 6,
       borderRadius: radius.pill,
     },
     themeName: {
       flex: 1,
-      fontSize: 12.5,
+      fontSize: 12,
       fontWeight: '600',
       color: theme.colors.textSecondary,
     },
@@ -798,6 +788,22 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
+    },
+    /** Refused permission: turns the status line into an actionable row. */
+    permissionButton: {
+      alignSelf: 'flex-start',
+      minHeight: 34,
+      justifyContent: 'center',
+      paddingHorizontal: 14,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.accentBorder,
+      backgroundColor: theme.colors.accentSoft,
+    },
+    permissionButtonText: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: theme.colors.accent,
     },
     /* ---------- Rows and data list ---------- */
     linkRow: {

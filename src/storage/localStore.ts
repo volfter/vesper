@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { IntervalUnit, Payment, ScheduleType } from '@/types';
-import { paymentDefaults } from '@/utils/paymentValues';
+import { normalizeReminderMoment, paymentDefaults } from '@/utils/paymentValues';
+import { normalizeReminderTime } from './settingsStore';
 
 /** Paid state is stored per occurrence id, so the schedule stays derivable. */
 export interface PaidOverride {
@@ -185,6 +186,16 @@ function normalizePayment(value: unknown): Payment | null {
     category:
       typeof value.category === 'string' && value.category.trim() !== ''
         ? value.category.trim()
+        : undefined,
+    // Per-record reminder clock and moment stay optional: `undefined` keeps the
+    // settings fallback for records saved before these fields existed.
+    remindTime:
+      typeof value.remindTime === 'string'
+        ? normalizeReminderTime(value.remindTime) ?? undefined
+        : undefined,
+    remindAt:
+      typeof value.remindAt === 'string'
+        ? normalizeReminderMoment(value.remindAt) ?? undefined
         : undefined,
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : EPOCH_ISO,
   };

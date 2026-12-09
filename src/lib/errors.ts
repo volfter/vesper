@@ -24,6 +24,20 @@ export function errorCode(error: unknown): string | null {
   return null;
 }
 
+/**
+ * Names the column a PostgREST/Postgres error complains about (`PGRST204`,
+ * `42703`). Optional columns are written best-effort: a stale schema cache
+ * must never wedge the sync queue, so the caller drops the column and retries.
+ */
+export function missingColumnName(error: unknown): string | null {
+  const message = rawMessage(error);
+  const match =
+    /Could not find the '([^']+)' column/i.exec(message) ??
+    /column "([^"]+)" of relation/i.exec(message) ??
+    /column "?([A-Za-z0-9_]+)"? does not exist/i.exec(message);
+  return match?.[1] ?? null;
+}
+
 /** Turns Supabase/Postgres failures into short Russian messages for the UI. */
 export function describeError(error: unknown): string {
   const message = rawMessage(error);

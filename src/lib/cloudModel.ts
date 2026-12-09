@@ -1,8 +1,9 @@
 import type { AmountRegistry, PaidOverride, PaidRegistry } from '@/storage/localStore';
+import { normalizeReminderTime } from '@/storage/settingsStore';
 import type { OccurrenceVersions } from '@/storage/syncStore';
 import type { CompatiblePayment, Currency, IntervalUnit, Payment, PaymentKind, ScheduleType } from '@/types';
 import { normalizeCurrency } from '@/utils/format';
-import { paymentDefaults } from '@/utils/paymentValues';
+import { normalizeReminderMoment, paymentDefaults } from '@/utils/paymentValues';
 import { isUUID, uuidFromString } from '@/utils/uuid';
 
 /** Row shape of `public.payments` (snake_case, server-owned). */
@@ -27,6 +28,9 @@ export interface PaymentRow {
   remind_on_date: boolean;
   remind_enabled: boolean;
   remind_days_before: number | null;
+  /** Per-record clock and absolute nudge; absent on rows from older releases. */
+  remind_time?: string | null;
+  remind_at?: string | null;
   updated_at: string;
   deleted_at?: string | null;
 }
@@ -118,6 +122,8 @@ export function buildPaymentRow(
     remind_on_date: defaults.remindOnDate,
     remind_enabled: defaults.remindEnabled,
     remind_days_before: defaults.remindDaysBefore,
+    remind_time: payment.remindTime ?? null,
+    remind_at: payment.remindAt ?? null,
     updated_at: payment.updatedAt,
     deleted_at: deletedAt,
   };
@@ -162,6 +168,10 @@ export function rowToPayment(row: PaymentRow): CompatiblePayment | null {
     remindEnabled: typeof row.remind_enabled === 'boolean' ? row.remind_enabled : undefined,
     remindDaysBefore: row.remind_days_before === undefined
       ? undefined : paymentDefaults({ remindDaysBefore: toNumber(row.remind_days_before) }).remindDaysBefore,
+    remindTime: typeof row.remind_time === 'string'
+      ? normalizeReminderTime(row.remind_time) ?? undefined : undefined,
+    remindAt: typeof row.remind_at === 'string'
+      ? normalizeReminderMoment(row.remind_at) ?? undefined : undefined,
     updatedAt: typeof row.updated_at === 'string' ? row.updated_at : new Date(0).toISOString(),
   };
 }

@@ -55,6 +55,27 @@ describe('payment compatibility across local storage and cloud', () => {
     expect(parseImportBundle(JSON.stringify(exported))?.payments).toEqual(local);
   });
 
+  it('round-trips the per-record reminder clock and pinned moment', () => {
+    const original = { ...payment, remindTime: '08:30', remindAt: '2026-01-28T18:00' };
+    const row = buildPaymentRow(original, payment.workspaceId, payment.userId);
+    expect(row.remind_time).toBe('08:30');
+    expect(row.remind_at).toBe('2026-01-28T18:00');
+
+    const decoded = rowToPayment(row)!;
+    expect(decoded.remindTime).toBe('08:30');
+    expect(decoded.remindAt).toBe('2026-01-28T18:00');
+
+    // Old rows lack the columns entirely: both stay absent, not empty strings.
+    const legacy = rowToPayment({ ...row, remind_time: undefined, remind_at: undefined })!;
+    expect(legacy.remindTime).toBeUndefined();
+    expect(legacy.remindAt).toBeUndefined();
+
+    // A broken moment and an impossible clock are dropped, never queued.
+    const broken = rowToPayment({ ...row, remind_time: '25:00', remind_at: '2026-02-31T09:00' })!;
+    expect(broken.remindTime).toBeUndefined();
+    expect(broken.remindAt).toBeUndefined();
+  });
+
   it('loads incomplete legacy records with safe defaults instead of dropping them', async () => {
     const legacy: Partial<Payment> = { ...payment };
     for (const field of ['kind', 'currency', 'isActive', 'endDate', 'remindOnDate', 'remindEnabled', 'remindDaysBefore'] as const) {
@@ -110,9 +131,14 @@ describe('payment compatibility across local storage and cloud', () => {
     }).payments[0]?.currency).toBe('USD');
   });
 
-  it.each([0, -1, 31, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('uses the same fallback for invalid lead %s', (lead) => {
+  it.each([-1, 31, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('uses the same fallback for invalid lead %s', (lead) => {
     expect(paymentDefaults({ remindDaysBefore: lead }).remindDaysBefore).toBe(3);
     expect(remotePayment({ remind_days_before: lead }).remindDaysBefore).toBe(3);
+  });
+
+  it('keeps a zero lead, which fires on the due day itself', () => {
+    expect(paymentDefaults({ remindDaysBefore: 0 }).remindDaysBefore).toBe(0);
+    expect(remotePayment({ remind_days_before: 0 }).remindDaysBefore).toBe(0);
   });
 });
 

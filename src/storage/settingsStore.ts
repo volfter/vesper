@@ -2,8 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { DEFAULT_THEME_ID, isThemeId, type ThemeId } from '@/theme/colors';
 
-/** Days before a charge when its reminder fires; any value in 1…30. */
-export const MIN_REMIND_DAYS = 1;
+/** Days before the due date when its reminder fires; 0 is the due day itself. */
+export const MIN_REMIND_DAYS = 0;
 export const MAX_REMIND_DAYS = 30;
 
 export interface AppSettings {

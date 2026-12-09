@@ -64,6 +64,17 @@ export interface Payment {
   remindEnabled?: boolean;
   /** Lead time in days (1–30); `3` when the reminder is switched on. */
   remindDaysBefore?: number;
+  /**
+   * Local clock of this record's reminder, "HH:mm". `undefined` keeps the
+   * global settings time, so older records need no migration.
+   */
+  remindTime?: string;
+  /**
+   * Absolute local reminder moment, "YYYY-MM-DDTHH:mm". When it is still in
+   * the future, the nearest upcoming occurrence is announced at this moment
+   * instead of its relative lead time; presets clear it.
+   */
+  remindAt?: string | null;
   /** ISO datetime of the last edit — last-write-wins marker for sync (#7). */
   updatedAt: string;
 }
@@ -107,4 +118,8 @@ export interface PaymentFormValues {
   remindEnabled?: boolean;
   /** Lead time in days (1–30); omitted means `3`. */
   remindDaysBefore?: number;
+  /** Record clock "HH:mm"; omitted keeps the settings time. */
+  remindTime?: string;
+  /** Absolute "YYYY-MM-DDTHH:mm" nudge picked with «Своё»; `null` = presets. */
+  remindAt?: string | null;
 }

@@ -1,4 +1,3 @@
-import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import dayjs from 'dayjs';
 import { Calendar, RotateCcw, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
@@ -155,22 +154,8 @@ export function DateField({
   const openPicker = () => {
     // A visible keyboard would cover the picker modal (#32).
     Keyboard.dismiss();
-    const initial = dayjs(pickerValue).toDate();
-    if (Platform.OS === 'android') {
-      DateTimePickerAndroid.open({
-        value: initial,
-        mode: 'date',
-        onChange: (event, date) => {
-          if (event.type === 'set' && date) {
-            commitDate(date);
-          }
-        },
-        minimumDate: minimumDate ? dayjs(minimumDate).toDate() : undefined,
-      });
-      return;
-    }
-    // iOS shows the inline native picker in the modal below; web has no native
-    // build, so the same modal hosts `DayGridPicker` instead (#22).
+    // One custom sheet on every platform: the native dialogs render a whole
+    // different control on iOS, Android and web.
     setPickerOpen(true);
   };
 
@@ -297,32 +282,38 @@ export function DateField({
               accessibilityLabel="Закрыть календарь"
             />
             <View style={styles.pickerCard}>
-              <Text style={styles.pickerTitle}>{label}</Text>
-              {Platform.OS === 'web' ? (
-                <DayGridPicker
-                  value={pickerValue}
-                  minimumDate={minimumDate}
-                  onSelect={(iso) => {
-                    commitDate(dayjs(iso).toDate());
-                    setPickerOpen(false);
-                  }}
-                />
-              ) : (
-                <DateTimePicker
-                  value={dayjs(pickerValue).toDate()}
-                  mode="date"
-                  display="inline"
-                  themeVariant={theme.isDark ? 'dark' : 'light'}
-                  accentColor={theme.colors.accent}
-                  minimumDate={minimumDate ? dayjs(minimumDate).toDate() : undefined}
-                  onChange={(event, date) => {
-                    if (event.type === 'set' && date) {
-                      commitDate(date);
-                      setPickerOpen(false);
-                    }
-                  }}
-                />
-              )}
+              <View style={styles.pickerHeader}>
+                <Text style={styles.pickerTitle}>{label}</Text>
+                <Pressable
+                  onPress={() => setPickerOpen(false)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Закрыть"
+                  style={({ pressed }) => [styles.pickerClose, pressed && styles.pressed]}
+                >
+                  <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
+                </Pressable>
+              </View>
+              <DayGridPicker
+                value={pickerValue}
+                minimumDate={minimumDate}
+                quickPicks={quickPicks?.map((pick) => {
+                  const iso = shiftISODate(todayIso, pick.offset);
+                  return {
+                    label: pick.label,
+                    date: iso,
+                    disabled: minimumDate !== null && iso < minimumDate,
+                  };
+                })}
+                onQuickPick={(iso) => {
+                  commitDate(dayjs(iso).toDate());
+                  setPickerOpen(false);
+                }}
+                onSelect={(iso) => {
+                  commitDate(dayjs(iso).toDate());
+                  setPickerOpen(false);
+                }}
+              />
               <Pressable
                 onPress={() => setPickerOpen(false)}
                 accessibilityRole="button"
@@ -356,15 +347,14 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: 8,
     },
-    /** Same 36px capsule and pill corners as every chip in the forms. */
+    /** Content-sized capsule: the mask is never squeezed by a fixed width. */
     field: {
       flexDirection: 'row',
       alignItems: 'center',
-      height: 36,
-      flexGrow: 0,
+      minHeight: 36,
+      alignSelf: 'flex-start',
       flexShrink: 0,
-      paddingLeft: 14,
-      paddingRight: 2,
+      paddingHorizontal: 14,
       borderRadius: radius.pill,
       borderWidth: 1,
       borderColor: theme.colors.controlEdge,
@@ -373,9 +363,13 @@ const createStyles = (theme: Theme) =>
     fieldInvalid: {
       borderColor: theme.colors.danger,
     },
-    /** Fixed width: the mask is always ДД.ММ.ГГГГ, so the capsule never jumps. */
+    /**
+     * Native measures the mask itself, so a larger system font grows the
+     * capsule instead of scrolling the day digit out of view. Web inputs have
+     * no intrinsic width, so they keep an explicit one.
+     */
     input: {
-      width: 96,
+      ...(Platform.OS === 'web' ? { width: 104 } : { minWidth: 84 }),
       paddingVertical: 4,
       color: theme.colors.textPrimary,
       fontSize: 15,
@@ -384,7 +378,7 @@ const createStyles = (theme: Theme) =>
       ...webInputReset,
     },
     compactInput: {
-      width: 88,
+      ...(Platform.OS === 'web' ? { width: 96 } : { minWidth: 78 }),
       fontSize: 14,
     },
     inlineIcon: {
@@ -463,6 +457,19 @@ const createStyles = (theme: Theme) =>
     pickerTitle: {
       ...typography.headline,
       color: theme.colors.textPrimary,
+    },
+    pickerHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.xs,
+    },
+    pickerClose: {
+      width: 32,
+      height: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.sm,
     },
     pickerDone: {
       minHeight: MIN_TOUCH,

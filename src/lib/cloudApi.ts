@@ -6,12 +6,18 @@ import {
   type OccurrenceRow,
   type PaymentRow,
 } from '@/lib/cloudModel';
-import { describeError, errorCode } from '@/lib/errors';
+import { describeError, errorCode, missingColumnName } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { AmountRegistry, PaidRegistry } from '@/storage/localStore';
 import type { OccurrenceVersions } from '@/storage/syncStore';
 import type { CompatiblePayment, Payment } from '@/types';
 import { isUUID } from '@/utils/uuid';
+
+/**
+ * Columns the app can push without: older deployments may not have them yet,
+ * and losing the reminder fields is always better than blocking the queue.
+ */
+const OPTIONAL_PAYMENT_COLUMNS = new Set(['remind_at', 'remind_time']);
 
 /** Workspace the signed-in user reads and writes. */
 export interface WorkspaceInfo {
@@ -187,9 +193,31 @@ export async function pushPayments(rows: readonly PaymentRow[]): Promise<void> {
   if (valid.length === 0) {
     return;
   }
-  const { error } = await supabase.from('payments').upsert([...valid], { onConflict: 'id' });
-  if (error) {
-    throw new Error(describeError(error));
+
+  // Reminder fields are new optional columns. A PostgREST schema cache that has
+  // not reloaded yet answers with PGRST204; dropping the column and retrying
+  // keeps the queue draining instead of blocking it forever.
+  let payload = valid.map((row) => ({ ...row }) as Record<string, unknown>);
+  for (;;) {
+    const { error } = await supabase.from('payments').upsert(payload, { onConflict: 'id' });
+    if (!error) {
+      return;
+    }
+    const column = missingColumnName(error);
+    // A required column is a real schema gap: keep the queue blocked and show
+    // the actionable message instead of silently dropping data.
+    if (
+      column === null ||
+      !OPTIONAL_PAYMENT_COLUMNS.has(column) ||
+      !payload.some((row) => column in row)
+    ) {
+      throw new Error(describeError(error));
+    }
+    payload = payload.map((row) => {
+      const next = { ...row };
+      delete next[column];
+      return next;
+    });
   }
 }
 

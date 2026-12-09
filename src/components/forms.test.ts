@@ -17,6 +17,7 @@ import { CalculatorSheet } from '@/components/CalculatorSheet';
 import { PeriodStatsCard } from '@/components/PeriodStatsCard';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
+import { ReminderMomentPicker } from '@/components/ReminderMomentPicker';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/settingsStore';
 import { buildTheme, isThemeId, THEME_IDS, THEME_META, type ThemeId } from '@/theme';
 import type { Currency, Payment, PaymentFormValues } from '@/types';
@@ -40,7 +41,20 @@ jest.mock('lucide-react-native', () => ({
   UserRound: 'UserRound', CalendarDays: 'CalendarDays', Calculator: 'Calculator',
   ChevronRight: 'ChevronRight', Plus: 'Plus',
   ChevronDown: () => null, ChevronUp: () => null, Copy: () => null,
-  Coins: () => null,
+  Coins: () => null, Clock: () => null,
+}));
+// The sheets import the reminder scheduler, so stub the native module instead of
+// letting expo-notifications print its Expo Go warning in every test file.
+jest.mock('expo-notifications', () => ({
+  __esModule: true,
+  AndroidImportance: { DEFAULT: 3 },
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  cancelAllScheduledNotificationsAsync: jest.fn(async () => undefined),
+  getPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  requestPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  scheduleNotificationAsync: jest.fn(async () => 'notification-id'),
 }));
 jest.mock('@/theme/ThemeProvider', () => {
   const { buildTheme } = jest.requireActual<typeof import('@/theme')>('@/theme');
@@ -67,7 +81,10 @@ jest.mock('@/components/AmbientBackdrop', () => ({ AmbientBackdrop: () => null }
 jest.mock('@/components/AddEntryFab', () => ({ AddEntryFab: 'AddEntryFab' }));
 jest.mock('@/components/UndoSnackbar', () => ({ UndoSnackbar: 'UndoSnackbar' }));
 jest.mock('@/hooks/useSettings', () => ({
-  useSettings: () => ({ settings: { themeId: mockThemeId, remindDaysBefore: 3, reminderTime: '09:00' } }),
+  useSettings: () => ({
+    settings: { themeId: mockThemeId, remindDaysBefore: 3, reminderTime: '09:00' },
+    updateSettings: (patch: unknown) => mockUpdateSettings(patch),
+  }),
 }));
 jest.mock('@/hooks/useKeyboardScroll', () => ({
   useKeyboardScroll: () => ({ ref: { current: null }, onInputFocus: jest.fn() }),
@@ -95,12 +112,19 @@ const payment: Payment = {
   updatedAt: '2026-12-01T00:00:00.000Z',
 };
 let mockThemeId: ThemeId = 'dark-minimal';
+/** The compact link in the reminder block turns the global switch on. */
+const mockUpdateSettings = jest.fn();
 const mockRoute: { kind?: string } = {};
 const mockPeriod = {
   today: '2026-12-09', payments: [] as Payment[], savePayment: jest.fn(),
   deletePayment: jest.fn((id: string) => ({ payment: { ...payment, id }, paid: {}, amounts: {} })),
   restorePayment: jest.fn(),
   sync: { status: 'synced' },
+};
+/** Period header props of every stats-card render. */
+const periodHeader = {
+  startDate: '2026-12-09', endDate: '2026-12-22', days: 14, isDayFiltered: false,
+  onEditPeriod: jest.fn(), onOpenCalendar: jest.fn(), onOpenCalculator: jest.fn(),
 };
 beforeEach(() => {
   jest.clearAllMocks();
@@ -180,7 +204,7 @@ describe('Vellum theme', () => {
     }
   });
 
-  it('keeps the overdue badge compact inside the remaining column', async () => {
+  it('stacks the overdue label over its sum in the remaining plate', async () => {
     mockThemeId = 'vellum';
     const overdue = {
       payment: { ...payment, kind: 'expense' as const, amount: 534, currency: 'RUB' as const, isActive: true },
@@ -188,19 +212,20 @@ describe('Vellum theme', () => {
     };
     root = createRoot();
     await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
       summary: summarizeOccurrences([overdue], '2026-12-09'),
       periodIncome: { totals: {} },
       nextIncome: null, lastIncome: null,
       onAddIncome: jest.fn(), onViewIncomes: jest.fn(),
     })));
-    const badge = root.container.queryAll((node) => typeof node.props.children === 'string'
-      && node.props.children.startsWith('Просрочено ·'))[0]!;
-    expect(badge.props.numberOfLines).toBe(1);
-    expect(StyleSheet.flatten(badge.props.style)).toMatchObject({
-      alignSelf: 'flex-start', maxWidth: '100%', overflow: 'hidden',
-      paddingHorizontal: 6, paddingVertical: 2, backgroundColor: '#E4E3D7',
-      color: '#1C1E21',
-    });
+    const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
+    expect(text('Просрочено').props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(text('Просрочено').props.style))
+      .toMatchObject({ fontSize: 11, fontWeight: '500' });
+    const sum = root.container.queryAll((node) => node.props.children === formatMoney(534, 'RUB')).at(-1)!;
+    expect(sum.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(StyleSheet.flatten(sum.props.style))
+      .toMatchObject({ fontSize: 12, fontWeight: '700', color: '#1C1E21' });
   });
 
   it('round-trips the selection through AsyncStorage without changing other settings', async () => {
@@ -354,6 +379,109 @@ describe('Vellum theme', () => {
       return style?.backgroundColor === '#FFFFFF' && style?.borderColor === '#E4DFD4' && style?.borderWidth === 1;
     });
     expect(sheet.length).toBeGreaterThan(0);
+  });
+});
+
+describe('period sheet stepping', () => {
+  const mount = async (
+    onApply = jest.fn(),
+    startDate = '2026-12-01',
+    endDate = '2026-12-31',
+  ) => {
+    root = createRoot();
+    await act(() => root.render(createElement(PeriodSheet, {
+      startDate: startDate, endDate: endDate, today: '2026-12-09',
+      onApply, onClose: jest.fn(),
+    })));
+    return onApply;
+  };
+  const control = (label: string) => byLabel(label);
+  const startChip = (iso: string) => control(`Начало периода: ${formatDayMonth(iso)}`);
+  const endChip = (iso: string) => control(`Конец периода: ${formatDayMonth(iso)}`);
+  const bandOf = (label: string) => root.container.queryAll((node) =>
+    StyleSheet.flatten(node.props.style)?.position === 'absolute' &&
+    node.parent?.props.accessibilityLabel === label)[0]!;
+  const applyControl = () => root.container.queryAll((node) =>
+    node.type === 'Pressable' && node.props.accessibilityState?.disabled !== undefined)[0]!;
+
+  it('opens on the end edge and moves only the closing date', async () => {
+    const onApply = await mount();
+    expect(endChip('2026-12-31').props.accessibilityState.selected).toBe(true);
+    expect(startChip('2026-12-01').props.accessibilityState.selected).toBe(false);
+
+    await act(() => byLabel(formatDayMonth('2026-12-22')).props.onPress());
+    expect(startChip('2026-12-01').props.accessibilityState.selected).toBe(false);
+    expect(endChip('2026-12-22').props.accessibilityState.selected).toBe(true);
+    expect(root.container.queryAll((node) => node.props.children === '· 22\u00A0дн.')).toHaveLength(1);
+
+    // The band starts under the start circle and stops under the end one.
+    expect(StyleSheet.flatten(bandOf(`${formatDayMonth('2026-12-01')}, начало`).props.style))
+      .toMatchObject({ left: '50%', right: 0 });
+    expect(StyleSheet.flatten(bandOf(`${formatDayMonth('2026-12-22')}, конец`).props.style))
+      .toMatchObject({ left: 0, right: '50%' });
+    // The band turns the corner on Sunday and reopens it on Monday.
+    expect(StyleSheet.flatten(bandOf(formatDayMonth('2026-12-13')).props.style))
+      .toMatchObject({ borderTopRightRadius: 8, borderBottomRightRadius: 8 });
+    expect(StyleSheet.flatten(bandOf(formatDayMonth('2026-12-14')).props.style))
+      .toMatchObject({ borderTopLeftRadius: 8, borderBottomLeftRadius: 8 });
+
+    await act(() => applyControl().props.onPress());
+    expect(onApply).toHaveBeenCalledWith('2026-12-01', '2026-12-22');
+  });
+
+  it('turns an earlier tap into the new start and keeps the end', async () => {
+    const onApply = await mount(jest.fn(), '2026-12-09', '2026-12-22');
+    await act(() => byLabel(formatDayMonth('2026-12-05')).props.onPress());
+    expect(startChip('2026-12-05').props.accessibilityState.selected).toBe(false);
+    expect(endChip('2026-12-22').props.accessibilityState.selected).toBe(true);
+    await act(() => applyControl().props.onPress());
+    expect(onApply).toHaveBeenCalledWith('2026-12-05', '2026-12-22');
+  });
+
+  it('switches the edited edge from the footer and drops only an inverted end', async () => {
+    await mount(jest.fn(), '2026-12-09', '2026-12-22');
+    await act(() => startChip('2026-12-09').props.onPress());
+    expect(startChip('2026-12-09').props.accessibilityState.selected).toBe(true);
+    await act(() => byLabel(formatDayMonth('2026-12-12')).props.onPress());
+    expect(startChip('2026-12-12').props.accessibilityState.selected).toBe(false);
+    expect(endChip('2026-12-22').props.accessibilityState.selected).toBe(true);
+
+    await act(() => startChip('2026-12-12').props.onPress());
+    await act(() => byLabel(formatDayMonth('2026-12-25')).props.onPress());
+    expect(control('Конец периода не выбран').props.accessibilityState.selected).toBe(true);
+    expect(applyControl().props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('keeps one clean title without the period overline', async () => {
+    await mount();
+    expect(root.container.queryAll((node) => node.props.children === 'ПЕРИОД')).toHaveLength(0);
+    const title = root.container.queryAll((node) => node.props.children === 'Изменить период')[0]!;
+    expect(StyleSheet.flatten(title.props.style)).toMatchObject({
+      fontSize: 20, fontWeight: '700',
+    });
+  });
+
+  it('keeps the status line light and the action pair equal', async () => {
+    await mount();
+    const chip = (node: any) => StyleSheet.flatten(node.props.style({ pressed: false }));
+    // Both bounds are content-sized pills, not halves of a wide plate.
+    expect(chip(startChip('2026-12-01'))).toMatchObject({
+      height: 32, paddingHorizontal: 14, borderRadius: 999,
+    });
+    expect(chip(endChip('2026-12-31'))).toMatchObject({
+      height: 32, paddingHorizontal: 14, borderRadius: 999,
+    });
+    expect(root.container.queryAll((node) => node.props.children === '· 31\u00A0дн.')).toHaveLength(1);
+
+    const action = (label: string) => {
+      const text = root.container.queryAll((node) => node.props.children === label)[0]!;
+      return StyleSheet.flatten(text.parent!.props.style({ pressed: false }));
+    };
+    const cancel = action('Отмена');
+    const apply = action('Применить');
+    expect(cancel).toMatchObject({ flex: 1, height: 48, borderRadius: 12 });
+    expect(apply).toMatchObject({ flex: 1, height: 48, borderRadius: 12 });
+    expect(cancel.borderRadius).toBe(apply.borderRadius);
   });
 });
 
@@ -632,6 +760,143 @@ describe('expense editing', () => {
     await act(() => byType('ConfirmDialog').props.onCancel());
     expect(endField().props.draftValue).toBe('31.12.');
   });
+
+  it('falls back to the due-day preset when a relative nudge is already past', async () => {
+    const onSubmit = jest.fn();
+    root = createRoot();
+    // A charge that already ended has no upcoming date, so a 1–3 day lead would
+    // fire in the past; the switch must move to «В день платежа» instead.
+    await act(() => root.render(createElement(PaymentFormSheet, {
+      initialPayment: {
+        ...payment, kind: 'expense', scheduleType: 'once', startDate: '2020-01-10',
+        endDate: null, remindEnabled: false, remindDaysBefore: 3,
+      },
+      defaultDate: '2026-12-09', onClose: jest.fn(), onSubmit, onDelete: null,
+    })));
+    await act(async () => {
+      byLabel('Напомнить о платеже').props.onPress();
+    });
+    await act(() => byLabel('Сохранить платёж').props.onPress());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      remindEnabled: true, remindDaysBefore: 0,
+    }));
+  });
+
+  it('turns the global reminders on from the compact link', async () => {
+    root = createRoot();
+    await act(() => root.render(createElement(PaymentFormSheet, {
+      initialPayment: null, defaultDate: '2026-12-09',
+      onClose: jest.fn(), onSubmit: jest.fn(), onDelete: null,
+    })));
+    await act(async () => {
+      byLabel('Напомнить о платеже').props.onPress();
+    });
+    await act(async () => {
+      byLabel('Уведомления выключены в Настройках. Включить').props.onPress();
+    });
+    // The link fixes the switch in place instead of sending the draft to /settings.
+    expect(mockUpdateSettings).toHaveBeenCalledWith({ remindersEnabled: true });
+  });
+});
+
+describe('reminder layout', () => {
+  const datePill = () => root.container.queryAll((node) =>
+    typeof node.props.accessibilityLabel === 'string' &&
+    node.props.accessibilityLabel.startsWith('Дата напоминания'))[0]!;
+
+  it('reads the nudge as two pills and takes the lead from the calendar', async () => {
+    const onSubmit = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(PaymentFormSheet, {
+      initialPayment: {
+        ...payment, kind: 'expense', scheduleType: 'monthly_date', dayOfMonth: 31,
+        startDate: '2020-01-31', endDate: null, isActive: true,
+        remindEnabled: false, remindDaysBefore: 0,
+      },
+      defaultDate: '2026-12-09', onClose: jest.fn(), onSubmit, onDelete: null,
+    })));
+    await act(async () => {
+      byLabel('Напомнить о платеже').props.onPress();
+    });
+    // No chip row any more: the day and the clock read as equal pills.
+    expect(datePill().props.accessibilityLabel).toMatch(
+      /^Дата напоминания \d{2}\.\d{2}\.\d{4}\. Изменить$/,
+    );
+    expect(root.container.queryAll((node) =>
+      typeof node.props.accessibilityLabel === 'string' &&
+      node.props.accessibilityLabel.startsWith('Время напоминания')).length).toBe(1);
+    await act(async () => {
+      datePill().props.onPress();
+    });
+    // The lead chips sit under the grid and still mean relative days.
+    await act(async () => {
+      byLabel('За 1 день').props.onPress();
+    });
+    await act(() => byLabel('Сохранить платёж').props.onPress());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      remindEnabled: true, remindDaysBefore: 1, remindAt: null,
+    }));
+  });
+
+  it('maps the receipt preset to its one-day lead', async () => {
+    const onSubmit = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(IncomeFormSheet, {
+      initialIncome: {
+        ...payment, scheduleType: 'monthly_date', dayOfMonth: 31,
+        startDate: '2020-01-31', endDate: null,
+        remindEnabled: false, remindOnDate: false, remindDaysBefore: 0,
+      },
+      defaultDate: '2026-12-09', onClose: jest.fn(), onSubmit, onDelete: null,
+    })));
+    await act(async () => {
+      byLabel('Напомнить о поступлении').props.onPress();
+    });
+    await act(async () => {
+      datePill().props.onPress();
+    });
+    await act(async () => {
+      byLabel('За 1 день').props.onPress();
+    });
+    await act(() => byLabel('Сохранить поступление').props.onPress());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      remindOnDate: false, remindDaysBefore: 1, remindAt: null,
+    }));
+  });
+});
+
+describe('reminder time wheel', () => {
+  const openWheel = async (value: string, onConfirm: (clock: string) => void) => {
+    root = createRoot();
+    await act(() => root.render(createElement(ReminderMomentPicker, {
+      visible: true, value, onCancel: jest.fn(), onConfirm,
+    })));
+  };
+
+  it('keeps a midnight clock instead of falling back to 09:00', async () => {
+    const onConfirm = jest.fn();
+    await openWheel('00:30', onConfirm);
+    expect(byLabel('Часы 00').props.accessibilityState.selected).toBe(true);
+    expect(byLabel('Минуты 30').props.accessibilityState.selected).toBe(true);
+    await act(() => byLabel('Готово').props.onPress());
+    expect(onConfirm).toHaveBeenCalledWith('00:30');
+  });
+
+  it('takes a tapped neighbour row and applies it on confirm', async () => {
+    const onConfirm = jest.fn();
+    await openWheel('09:00', onConfirm);
+    await act(() => byLabel('Минуты 45').props.onPress());
+    expect(byLabel('Минуты 45').props.accessibilityState.selected).toBe(true);
+    await act(() => byLabel('Готово').props.onPress());
+    expect(onConfirm).toHaveBeenCalledWith('09:45');
+  });
+
+  it('applies a quick clock preset in one tap', async () => {
+    const onConfirm = jest.fn();
+    await openWheel('09:00', onConfirm);
+    await act(() => byLabel('21:00').props.onPress());
+    expect(onConfirm).toHaveBeenCalledWith('21:00');
+  });
 });
 
 describe('amount row layout', () => {
@@ -796,6 +1061,7 @@ describe('income discovery', () => {
     const onViewIncomes = jest.fn();
     root = createRoot();
     await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
       summary: summarizeOccurrences([], '2026-12-09'),
       periodIncome: { totals: { RUB: 488 } },
       nextIncome: { payment, currency: 'USD', amount: 1000, dueDate: '2026-12-10' },
@@ -804,7 +1070,11 @@ describe('income discovery', () => {
     })));
     const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
     expect(text(`+${formatMoney(488)}`).props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
-    expect(text(`ближ. ${formatDayMonth('2026-12-10')} · +${formatMoney(1000, 'USD')}`).props.numberOfLines).toBe(1);
+    // Caption and date share a stack: the date is never clipped into "15 д…".
+    expect(text('Ближайшее').props.numberOfLines).toBe(1);
+    expect(text(formatDayMonth('2026-12-10')).props.numberOfLines).toBe(1);
+    expect(text(`+${formatMoney(1000, 'USD')}`).props)
+      .toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
     await act(() => byLabel('Поступления').props.onPress());
     expect(onViewIncomes).toHaveBeenCalledTimes(1);
   });
@@ -814,6 +1084,7 @@ describe('income discovery', () => {
     const onAddIncome = jest.fn();
     root = createRoot();
     await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
       summary: summarizeOccurrences([], '2026-12-09'),
       periodIncome: { totals: {} },
       nextIncome: null, lastIncome: null,
@@ -822,7 +1093,8 @@ describe('income discovery', () => {
     const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
     expect(text(formatMoney(0))).toBeTruthy();
     expect(root.container.queryAll((node) => typeof node.props.children === 'string' &&
-      node.props.children.startsWith('посл. '))).toHaveLength(0);
+      (node.props.children.startsWith('Последнее ·') || node.props.children.startsWith('Ближайшее ·'))))
+      .toHaveLength(0);
     expect(StyleSheet.flatten(byLabel('Добавить поступление').props.style({ pressed: false })))
       .toMatchObject({ justifyContent: 'flex-end' });
     await act(() => byLabel('Добавить поступление').props.onPress());
@@ -831,12 +1103,13 @@ describe('income discovery', () => {
     expect(onViewIncomes).toHaveBeenCalledTimes(1);
   });
 
-  it.each(THEME_IDS)('keeps one neighbour line in %s', async (themeId) => {
+  it.each(THEME_IDS)('keeps two neighbour lines in %s', async (themeId) => {
     mockThemeId = themeId;
     const theme = buildTheme(themeId);
     const onViewIncomes = jest.fn();
     root = createRoot();
     await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
       summary: summarizeOccurrences([], '2026-12-10'),
       periodIncome: { totals: { RUB: 488 } },
       nextIncome: { ...receipt, dueDate: '2026-12-15' },
@@ -849,12 +1122,17 @@ describe('income discovery', () => {
       .toMatchObject({ fontSize: 12, color: theme.colors.textSecondary });
     expect(byType('ChevronRight').props).toMatchObject({ size: 12, color: theme.colors.textSecondary });
     expect(text(`+${formatMoney(488)}`)).toBeTruthy();
-    const nextNote = text(`ближ. ${formatDayMonth('2026-12-15')} · +${formatMoney(444)}`);
-    expect(nextNote.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
-    expect(StyleSheet.flatten(nextNote.props.style))
-      .toMatchObject({ fontSize: 11, color: theme.colors.textSecondary });
+    const nextKicker = text('Ближайшее');
+    expect(nextKicker.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(nextKicker.props.style))
+      .toMatchObject({ fontSize: 11, fontWeight: '500', color: theme.colors.textSecondary });
+    expect(text(formatDayMonth('2026-12-15')).props.numberOfLines).toBe(1);
+    const nextSum = text(`+${formatMoney(444)}`);
+    expect(nextSum.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(StyleSheet.flatten(nextSum.props.style))
+      .toMatchObject({ fontSize: 12, fontWeight: '700', color: theme.colors.textPrimary });
     expect(root.container.queryAll((node) => typeof node.props.children === 'string' &&
-      node.props.children.startsWith('посл. '))).toHaveLength(0);
+      node.props.children.startsWith('Последнее ·'))).toHaveLength(0);
     expect(byLabel('Добавить поступление')).toBeUndefined();
     expect(text('Нет будущих')).toBeUndefined();
     expect(text('Не задано')).toBeUndefined();
@@ -868,6 +1146,7 @@ describe('income discovery', () => {
     const onAddIncome = jest.fn();
     root = createRoot();
     await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
       summary: summarizeOccurrences([], '2026-12-10'),
       periodIncome: { totals: amount === null ? {} : { RUB: amount } },
       nextIncome: null,
@@ -875,32 +1154,47 @@ describe('income discovery', () => {
       onAddIncome, onViewIncomes,
     })));
     const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
-    const note = text(`посл. ${formatDayMonth('2026-12-07')}${amount === null ? '' : ` · +${formatMoney(amount)}`}`);
-    expect(note.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
-    expect(StyleSheet.flatten(note.props.style))
-      .toMatchObject({ fontSize: 11, color: theme.colors.textMuted });
+    const kicker = text('Последнее');
+    expect(kicker.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(kicker.props.style))
+      .toMatchObject({ fontSize: 11, fontWeight: '500', color: theme.colors.textMuted });
+    expect(text(formatDayMonth('2026-12-07')).props.numberOfLines).toBe(1);
+    if (amount === null) {
+      const sum = text('Зачисление');
+      expect(sum.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    } else {
+      // A lone receipt equal to the period total is already in the header: the
+      // same sum is not repeated under the date.
+      const sums = root.container.queryAll(
+        (node) => node.props.children === `+${formatMoney(amount)}`,
+      );
+      expect(sums).toHaveLength(1);
+    }
     expect(root.container.queryAll((node) => typeof node.props.children === 'string' &&
-      node.props.children.startsWith('ближ. '))).toHaveLength(0);
+      node.props.children.startsWith('Ближайшее ·'))).toHaveLength(0);
     expect(byLabel('Добавить поступление')).toBeUndefined();
     await act(() => byLabel('Поступления').props.onPress());
     expect(onViewIncomes).toHaveBeenCalledTimes(1);
     expect(onAddIncome).not.toHaveBeenCalled();
   });
 
-  it.each([null, 999999999])('keeps the upcoming note with amount %s on one scalable line', async (amount) => {
+  it.each([null, 999999999])('keeps the upcoming sum with amount %s on one scalable line', async (amount) => {
     root = createRoot();
     await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
       summary: summarizeOccurrences([], '2026-12-09'),
       periodIncome: { totals: { RUB: 488 } },
       lastIncome: null,
       nextIncome: { payment, currency: 'RUB', amount, dueDate: '2026-12-15' },
       onAddIncome: jest.fn(), onViewIncomes: jest.fn(),
     })));
-    const value = `ближ. ${formatDayMonth('2026-12-15')}${amount === null ? '' : ` · +${formatMoney(amount)}`}`;
-    const text = root.container.queryAll((node) => node.props.children === value)[0]!;
-    expect(text.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
+    const kicker = text('Ближайшее');
+    expect(kicker.props.numberOfLines).toBe(1);
+    const sum = text(amount === null ? 'Зачисление' : `+${formatMoney(amount)}`);
+    expect(sum.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
     expect(root.container.queryAll((node) => typeof node.props.children === 'string' &&
-      node.props.children.startsWith('посл. '))).toHaveLength(0);
+      node.props.children.startsWith('Последнее ·'))).toHaveLength(0);
     expect(byLabel('Добавить поступление')).toBeUndefined();
   });
 
@@ -967,24 +1261,67 @@ describe('calculator result commitment and precision', () => {
   const keys = async (...labels: string[]) => {
     for (const label of labels) await act(async () => { byLabel(label).props.onPress(); });
   };
-  const expectTotal = (text: string) => {
-    expect(root.container.queryAll((node) => node.props.children === `${text}\u00A0₽`).length).toBeGreaterThan(0);
+  /** Top line: the active entry; its grouping spaces are plain, not non-breaking. */
+  const expectEntry = (text: string) => {
+    expect(byLabel('Ввод').props.children).toBe(text.replace(/\u00A0/g, ' '));
+  };
+  /** Bottom line: the live result, present only while the entry holds an operator. */
+  const expectResult = (text: string) => {
+    expect(root.container.queryAll((node) => node.props.children === `= ${text}\u00A0₽`).length).toBeGreaterThan(0);
+  };
+  const expectNoResult = () => {
+    expect(root.container.queryAll((node) => typeof node.props.children === 'string' &&
+      node.props.children.startsWith('= ')).length).toBe(0);
   };
 
   it('commits addition before multiplication and starts a fresh number after equals', async () => {
     await mount();
     await keys('2', '+', '3', 'Равно', '×', '4', 'Равно');
-    expectTotal('20');
+    expectEntry('20');
+    expectNoResult();
     await keys('7');
-    expectTotal('7');
+    expectEntry('7');
   });
 
   it('keeps zero results usable as an operand and preserves their decimal separator', async () => {
     await mount();
     await keys('2', '−', '2', 'Равно', '×', '4', 'Равно');
-    expectTotal('0');
+    expectEntry('0');
     await keys(',', '5');
-    expectTotal('0,5');
+    expectEntry('0,5');
+  });
+
+  it('replaces a dangling operator instead of chaining signs', async () => {
+    await mount();
+    await keys('9', '6', '5', '4', '+');
+    expect(root.container.queryAll((node) => node.props.children === '9 654 +').length).toBeGreaterThan(0);
+    await keys('+', '−', '1', '0');
+    expectResult('9\u00A0644');
+    expect(root.container.queryAll((node) => node.props.children === '9 654 − 10').length).toBeGreaterThan(0);
+  });
+
+  it('keeps one comma per number and never stacks leading zeros', async () => {
+    await mount();
+    await keys(',', '5', ',', '2');
+    expectEntry('0,52');
+    await keys('Очистить', '0', '0', '7');
+    expectEntry('7');
+    await keys('Очистить', '0', '0');
+    expectEntry('0');
+  });
+
+  it('starts a fresh number after a quick pill instead of gluing digits', async () => {
+    const expense = { ...payment, kind: 'expense' as const, isActive: true, currency: 'RUB' as const,
+      scheduleType: 'once' as const, startDate: '2026-12-09', endDate: null, amount: 100, title: 'RUB bill' };
+    const rows = schedulePayments([expense], { start: '2026-12-09', end: '2026-12-09' });
+    root = createRoot();
+    await act(() => root.render(createElement(CalculatorSheet, {
+      rows, summary: summarizeOccurrences(rows, '2026-12-09'), nextIncome: null, onClose: jest.fn(),
+    })));
+    await act(() => byLabel(`Осталось, ${formatMoney(100, 'RUB')}`).props.onPress());
+    expectEntry('100');
+    await keys('7');
+    expectEntry('7');
   });
 
   it.each([
@@ -995,11 +1332,17 @@ describe('calculator result commitment and precision', () => {
   ])('copies the displayed precision for $value before and after equals', async ({ keys: input, value, shown }) => {
     await mount();
     await keys(...input);
-    expectTotal(shown);
+    if (input.some((key) => ['+', '−', '×', '÷', '%'].includes(key))) {
+      expectResult(shown);
+    } else {
+      expectEntry(shown);
+      expectNoResult();
+    }
     await keys('Скопировать итог');
     expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(value);
     await keys('Равно');
-    expectTotal(shown);
+    expectEntry(shown);
+    expectNoResult();
     await keys('Скопировать итог');
     expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(value);
   });
@@ -1007,7 +1350,7 @@ describe('calculator result commitment and precision', () => {
   it('does not commit invalid arithmetic or allow copying it', async () => {
     await mount();
     await keys('2', '+', 'Равно', '3');
-    expectTotal('5');
+    expectResult('5');
     await keys('Очистить', '1', '÷', '0', 'Равно');
     expect(byLabel('Скопировать итог').props.disabled).toBe(true);
     expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
@@ -1027,7 +1370,7 @@ describe('calculator result commitment and precision', () => {
     await keys('Равно');
     expect(checkbox().props.accessibilityState.checked).toBe(false);
     await keys('Равно', '×', '4', 'Равно');
-    expect(root.container.queryAll((node) => node.props.children === formatMoney(28, 'USD')).length).toBeGreaterThan(0);
+    expectEntry('28');
   });
 });
 
@@ -1043,20 +1386,20 @@ describe('currency-isolated calculator', () => {
       rows, summary: summarizeOccurrences(rows, '2026-12-09'),
       nextIncome: { payment, currency: 'USD', amount: 1000, dueDate: '2026-12-10' }, onClose: jest.fn(),
     })));
-    expect(byLabel('Валюта расчёта').props.value).toBe('RUB');
-    expect(byLabel(`Прибавить поступление ${formatMoney(1000, 'USD')}`)).toBeUndefined();
-    await act(() => byLabel(`Вычесть остаток ${formatMoney(100, 'RUB')}`).props.onPress());
+    expect(byLabel('Валюта RUB ₽').props.accessibilityState.selected).toBe(true);
+    expect(byLabel(`Поступление, ${formatMoney(1000, 'USD')}`)).toBeUndefined();
+    await act(() => byLabel(`Осталось, ${formatMoney(100, 'RUB')}`).props.onPress());
     await act(() => byLabel('Платежи периода, 1').props.onPress());
     await act(() => byLabel(`RUB bill · ${formatDayMonth('2026-12-09')}, ${formatMoney(100, 'RUB')}`).props.onPress());
-    await act(() => byLabel('Валюта расчёта').props.onChange('USD'));
-    expect(byLabel(`Вычесть остаток ${formatMoney(20, 'USD')}`)).toBeDefined();
-    expect(byLabel(`Прибавить поступление ${formatMoney(1000, 'USD')}`)).toBeDefined();
+    await act(() => byLabel('Валюта USD $').props.onPress());
+    expect(byLabel(`Осталось, ${formatMoney(20, 'USD')}`)).toBeDefined();
+    expect(byLabel(`Поступление, ${formatMoney(1000, 'USD')}`)).toBeDefined();
     const items = root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox');
     expect(items).toHaveLength(1);
     expect(items[0]!.props.accessibilityLabel).toContain('USD bill');
     expect(items[0]!.props.accessibilityState.checked).toBe(false);
-    expect(root.container.queryAll((node) => node.props.children === formatMoney(0, 'USD')).length).toBeGreaterThan(0);
-    await act(() => byLabel('Валюта расчёта').props.onChange('RUB'));
+    expect(byLabel('Ввод').props.children).toBe('0');
+    await act(() => byLabel('Валюта RUB ₽').props.onPress());
     expect(root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox')[0]!.props.accessibilityState.checked).toBe(false);
   });
 });

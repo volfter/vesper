@@ -16,7 +16,7 @@ import { OnboardingSheet } from '@/components/OnboardingSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { PaymentsPanel } from '@/components/PaymentsPanel';
 import { PeriodSheet } from '@/components/PeriodSheet';
-import { PeriodWidget } from '@/components/PeriodWidget';
+import { PeriodStatsCard } from '@/components/PeriodStatsCard';
 import { UndoSnackbar } from '@/components/UndoSnackbar';
 import { quoteForDate } from '@/data/quotes';
 import { useAuth } from '@/hooks/useAuth';
@@ -48,7 +48,7 @@ import { summarizeOccurrences } from '@/utils/dateEngine';
 /** From this width on the feed stays a readable column instead of stretching. */
 const WIDE_BREAKPOINT = 768;
 /** Air under the feed, wide enough for the floating add button. */
-const FEED_BOTTOM_PAD = spacing.xxxl + spacing.xxl;
+const FEED_BOTTOM_PAD = 96;
 
 interface EditorTarget {
   /** `null` when creating a new entry. */
@@ -364,7 +364,7 @@ export default function HomeScreen() {
             <CategoryTabs tabs={tabs} value={currentTab} onChange={setActiveTab} />
           ) : null}
 
-          <PeriodWidget
+          <PeriodStatsCard
             startDate={range.start}
             endDate={range.end}
             days={remainingDays}
@@ -526,7 +526,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: radius.pill,
     },
     skeletonWidget: {
-      height: 238,
+      height: 280,
       borderRadius: radius.xl,
     },
     skeletonRow: {

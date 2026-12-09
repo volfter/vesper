@@ -36,6 +36,7 @@ import {
   type PaidRegistry,
   type StoredPeriod,
 } from '@/storage/localStore';
+import { normalizeReminderTime } from '@/storage/settingsStore';
 import {
   markAllPaymentsDirty,
   markPaymentDeleted,
@@ -47,6 +48,7 @@ import {
 } from '@/storage/syncStore';
 import type { Currency, Payment, PaymentFormValues } from '@/types';
 import { normalizeCurrency } from '@/utils/format';
+import { normalizeReminderMoment } from '@/utils/paymentValues';
 import { rescheduleReminders } from '@/utils/reminders';
 import { isUUID, randomUUID } from '@/utils/uuid';
 import {
@@ -566,6 +568,13 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
           30,
           Math.max(1, Math.trunc(values.remindDaysBefore ?? existing?.remindDaysBefore ?? 3) || 3),
         ),
+        // Per-record clock: a malformed value falls back to the settings time.
+        remindTime:
+          typeof values.remindTime === 'string'
+            ? normalizeReminderTime(values.remindTime) ?? existing?.remindTime
+            : existing?.remindTime,
+        // «Своё» stores an absolute moment; presets clear it.
+        remindAt: normalizeReminderMoment(values.remindAt) ?? undefined,
         updatedAt: new Date().toISOString(),
       };
 

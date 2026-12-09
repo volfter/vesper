@@ -155,6 +155,8 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
     },
     safeText: {
+      paddingHorizontal: spacing.sm,
+      textAlign: 'center',
       fontSize: 14,
       fontWeight: '700',
       color: theme.colors.textPrimary,
@@ -172,6 +174,8 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.dangerSoft,
     },
     dangerText: {
+      paddingHorizontal: spacing.sm,
+      textAlign: 'center',
       fontSize: 14,
       fontWeight: '700',
       color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.danger,

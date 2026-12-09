@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, spacing } from '@/theme';
-import { withAlpha } from '@/theme/colors';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { PaymentKind, RepeatMode } from '@/types';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
@@ -37,7 +36,8 @@ interface AddEntryFabProps {
 /**
  * Speed dial in the bottom-right corner: the "+" turns 45° into a cross and
  * four mini circles rise above it, each with a compact dark label on its left.
- * The scrim only dims the screen — tapping it or any option folds the dial.
+ * The same dense scrim as every sheet dims the screen — tapping it or any
+ * option folds the dial.
  */
 export function AddEntryFab({ onSelect }: AddEntryFabProps) {
   const theme = useTheme();
@@ -191,7 +191,7 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     scrim: {
-      backgroundColor: withAlpha(theme.colors.shadow, theme.isDark ? 0.45 : 0.18),
+      backgroundColor: theme.colors.overlay,
     },
     dial: {
       position: 'absolute',
