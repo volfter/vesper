@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from '@/hooks/useAuth';
@@ -58,18 +59,23 @@ function AppShell() {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <SettingsProvider>
-        <ThemeProvider>
-          <AuthProvider>
-            <PaymentsProvider>
-              <CategoriesProvider>
-                <AppShell />
-              </CategoriesProvider>
-            </PaymentsProvider>
-          </AuthProvider>
-        </ThemeProvider>
-      </SettingsProvider>
-    </SafeAreaProvider>
+    /** Swipeable feed rows need one shared gesture host (#31). */
+    <GestureHandlerRootView style={gestureRoot}>
+      <SafeAreaProvider>
+        <SettingsProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <PaymentsProvider>
+                <CategoriesProvider>
+                  <AppShell />
+                </CategoriesProvider>
+              </PaymentsProvider>
+            </AuthProvider>
+          </ThemeProvider>
+        </SettingsProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const gestureRoot = { flex: 1 } as const;

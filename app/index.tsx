@@ -10,6 +10,7 @@ import { AppHeader } from '@/components/AppHeader';
 import { CalculatorSheet } from '@/components/CalculatorSheet';
 import { CalendarSheet } from '@/components/CalendarSheet';
 import { CategoryTabs, type FeedTab } from '@/components/CategoryTabs';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { OccurrenceAmountModal } from '@/components/OccurrenceAmountModal';
 import { OnboardingSheet } from '@/components/OnboardingSheet';
@@ -26,6 +27,7 @@ import {
   type PaymentDeletionSnapshot,
 } from '@/hooks/usePeriodPayments';
 import { useSettings } from '@/hooks/useSettings';
+import { closeOpenSwipeRow } from '@/lib/swipeRows';
 import type { PaidOverride } from '@/storage/localStore';
 import type { Theme } from '@/theme';
 import { radius, spacing, useResponsive } from '@/theme';
@@ -44,6 +46,7 @@ import {
 } from '@/utils/categories';
 import { hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { summarizeOccurrences } from '@/utils/dateEngine';
+import { toFormValues } from '@/utils/paymentValues';
 
 /** Air under the feed, wide enough for the floating add button. */
 const FEED_BOTTOM_PAD = 96;
@@ -89,6 +92,7 @@ export default function HomeScreen() {
     isHydrated,
     awaitingChoice,
     isDemoData,
+    hints,
     remainingDays,
     selectDate,
     clearSelectedDate,
@@ -102,6 +106,7 @@ export default function HomeScreen() {
     seedDemo,
     startEmpty,
     clearDemo,
+    markHintShown,
   } = usePeriodPayments();
   const { user } = useAuth();
   const {
@@ -121,6 +126,8 @@ export default function HomeScreen() {
   const [isCalculatorOpen, setCalculatorOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>(ALL_CATEGORY_TAB);
   const [undo, setUndo] = useState<UndoEntry | null>(null);
+  /** Row left swipe: the record waits here for its confirmation (#31). */
+  const [deleteTarget, setDeleteTarget] = useState<Payment | null>(null);
 
   const quote = settings.quotesEnabled ? quoteForDate(today) : null;
 
@@ -262,6 +269,45 @@ export default function HomeScreen() {
     }
   };
 
+  /** Row left swipe «Пауза» / «Возобновить» (#31): the feed redraws at once. */
+  const handleTogglePause = useCallback(
+    (payment: Payment) => {
+      savePayment({ ...toFormValues(payment), isActive: !payment.isActive }, { id: payment.id });
+    },
+    [savePayment],
+  );
+
+  /** Row left swipe «Удалить» (#31): the record waits for its confirmation. */
+  const requestDelete = useCallback((payment: Payment) => setDeleteTarget(payment), []);
+
+  const confirmRowDelete = useCallback(() => {
+    const payment = deleteTarget;
+    setDeleteTarget(null);
+    if (!payment) {
+      return;
+    }
+    const snapshot = deletePayment(payment.id);
+    // Removing the last record of the open tab falls back to «Все» (#47).
+    if (
+      currentTab !== ALL_CATEGORY_TAB &&
+      paymentCategory(payment) === currentTab &&
+      rows.filter(
+        (row) => row.payment.id !== payment.id && paymentCategory(row.payment) === currentTab,
+      ).length === 0
+    ) {
+      setActiveTab(ALL_CATEGORY_TAB);
+    }
+    if (snapshot) {
+      setUndo({ kind: 'deleted', snapshot });
+    }
+  }, [currentTab, deletePayment, deleteTarget, rows]);
+
+  /** The peek runs once per store, not once per feed mount (#31). */
+  const markRowEditHintShown = useCallback(
+    () => markHintShown('rowEditHintShown'),
+    [markHintShown],
+  );
+
   /** Editing keeps the direction of the record: a receipt stays a receipt. */
   const openEditor = (payment: Payment) =>
     setEditor({
@@ -327,6 +373,10 @@ export default function HomeScreen() {
       onToggle={handleToggle}
       onEdit={(payment) => openEditor(payment)}
       onEditAmount={(payment, occurrence) => setAmountTarget({ payment, occurrence })}
+      onTogglePause={handleTogglePause}
+      onDelete={requestDelete}
+      peekEditHint={!hints.rowEditHintShown}
+      onPeekEditHintShown={markRowEditHintShown}
       onClearSelection={clearSelectedDate}
       onOpenAllPayments={() => router.push('/payments')}
       onAddPayment={() => startCreating({ kind: 'expense', repeat: 'once' })}
@@ -378,6 +428,9 @@ export default function HomeScreen() {
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          /* A scrolled feed folds the open swipe strip (#31). */
+          onScrollBeginDrag={closeOpenSwipeRow}
+          onScroll={closeOpenSwipeRow}
         >
           <AppHeader
             accountInitial={user ? user.name.charAt(0).toUpperCase() : null}
@@ -487,6 +540,18 @@ export default function HomeScreen() {
              whole window, one row per occurrence. */
           rows={rows.filter((row) => row.payment.kind !== 'income')}
           onClose={() => setCalculatorOpen(false)}
+        />
+      ) : null}
+
+      {deleteTarget ? (
+        <ConfirmDialog
+          visible
+          title={`Удалить ${deleteTarget.kind === 'income' ? 'поступление' : 'платёж'}?`}
+          message={`«${deleteTarget.title}» исчезнет из ленты. Запись можно вернуть сразу после удаления.`}
+          confirmLabel="Удалить"
+          cancelLabel="Оставить"
+          onConfirm={confirmRowDelete}
+          onCancel={() => setDeleteTarget(null)}
         />
       ) : null}
 

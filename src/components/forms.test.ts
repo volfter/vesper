@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { act, createElement } from 'react';
+import { act, createElement, type ReactNode, type Ref } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 
@@ -43,6 +43,57 @@ jest.mock('lucide-react-native', () => ({
   ChevronDown: () => null, ChevronUp: () => null, Copy: () => null,
   Coins: () => null, Clock: () => null,
 }));
+// Reanimated's entry point boots the Worklets native module, which jest cannot
+// load; the row only needs the hooks and an `Animated.View` host.
+jest.mock('react-native-reanimated', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    __esModule: true,
+    default: { View, createAnimatedComponent: <T,>(component: T): T => component },
+    useSharedValue: <T,>(init: T) => ({ value: init }),
+    useAnimatedStyle: <T,>(factory: () => T): T => factory(),
+    withTiming: <T,>(value: T): T => value,
+    withDelay: <T,>(_delay: number, animation: T): T => animation,
+    withSequence: () => 0,
+    cancelAnimation: () => undefined,
+  };
+});
+// The swipe strip pulls Reanimated and Worklets native modules in; the row's own
+// tree is what these tests read, so the shell is replaced with a plain host.
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const progress = { value: 0 };
+  // React 19 hands `ref` to a function component as a plain prop.
+  const Swipeable = (props: {
+    ref?: Ref<unknown>;
+    children?: ReactNode;
+    onSwipeableClose?: () => void;
+    renderLeftActions?: (progress: unknown, translation: unknown, api: unknown) => ReactNode;
+    renderRightActions?: (progress: unknown, translation: unknown, api: unknown) => ReactNode;
+  }) => {
+    // `close()` lands on the end-of-close event, as it does in the real strip.
+    React.useImperativeHandle(props.ref, () => ({
+      close: () => props.onSwipeableClose?.(),
+      openLeft() {},
+      openRight() {},
+      reset() {},
+    }));
+    const methods = { close() {}, openLeft() {}, openRight() {}, reset() {} };
+    return React.createElement(
+      View,
+      { testID: 'swipeable' },
+      props.renderLeftActions?.(progress, progress, methods),
+      props.renderRightActions?.(progress, progress, methods),
+      props.children,
+    );
+  };
+  return {
+    __esModule: true,
+    default: Swipeable,
+    SwipeDirection: { LEFT: 'left', RIGHT: 'right' },
+  };
+});
 // The sheets import the reminder scheduler, so stub the native module instead of
 // letting expo-notifications print its Expo Go warning in every test file.
 jest.mock('expo-notifications', () => ({
@@ -314,8 +365,11 @@ describe('Vellum theme', () => {
     const onToggle = jest.fn();
     const onEdit = jest.fn();
     const onEditAmount = jest.fn();
+    const onTogglePause = jest.fn();
+    const onDelete = jest.fn();
     const render = (isPaid: boolean) => createElement(PaymentRow, {
-      payment: entry, occurrence: { ...occurrence, isPaid }, today: '2026-12-09', onToggle, onEdit, onEditAmount,
+      payment: entry, occurrence: { ...occurrence, isPaid }, today: '2026-12-09',
+      onToggle, onEdit, onEditAmount, onTogglePause, onDelete,
     });
     root = createRoot();
     mockThemeId = 'light-minimal';
@@ -328,7 +382,7 @@ describe('Vellum theme', () => {
     const titleNode = root.container.queryAll((node) => node.props.children === entry.title)[0]!;
     expect(titleNode.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
     expect(StyleSheet.flatten(titleNode.parent!.props.style)).toMatchObject({ paddingRight: 8 });
-    const row = controls()[0]!.parent!;
+    const row = controls().find((node) => String(node.props.accessibilityHint).startsWith('Открыть форму'))!.parent!;
     expect(StyleSheet.flatten(row.props.style)).toMatchObject({
       flexDirection: 'row', minHeight: 46, borderWidth: 1, backgroundColor: '#FFFFFF',
       borderBottomColor: 'rgba(31, 33, 36, 0.08)',
@@ -348,6 +402,10 @@ describe('Vellum theme', () => {
     expect(onEdit).toHaveBeenCalledWith(entry);
     expect(onEditAmount).toHaveBeenCalledWith(entry, occurrence);
     expect(onToggle).toHaveBeenCalledWith(occurrence.id);
+    expect(onTogglePause).toHaveBeenCalledWith(entry);
+    expect(onDelete).toHaveBeenCalledWith(entry);
+    /* Long press no longer hides the form behind the sum field (#31). */
+    expect(controls().some((node) => node.props.onLongPress !== undefined)).toBe(false);
     await act(() => root.render(render(true)));
     const amount = root.container.queryAll((node) => node.props.minimumFontScale === 0.75)[0]!;
     expect(StyleSheet.flatten(amount.props.style).color).toBe('#6A6762');

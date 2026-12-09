@@ -48,6 +48,13 @@ interface PaymentsPanelProps {
   onToggle: (occurrenceId: string) => void;
   onEdit: (payment: Payment) => void;
   onEditAmount: (payment: Payment, occurrence: PaymentOccurrence) => void;
+  /** Row left swipe: pause or resume the record (#31). */
+  onTogglePause: (payment: Payment) => void;
+  /** Row left swipe: delete the record after a confirmation (#31). */
+  onDelete: (payment: Payment) => void;
+  /** The swipe is still untaught: the first row peeks once (#31). */
+  peekEditHint: boolean;
+  onPeekEditHintShown: () => void;
   onClearSelection: () => void;
   onOpenAllPayments: () => void;
   /** Empty state: opens the payment form for the active period. */
@@ -163,6 +170,10 @@ export function PaymentsPanel({
   onToggle,
   onEdit,
   onEditAmount,
+  onTogglePause,
+  onDelete,
+  peekEditHint,
+  onPeekEditHintShown,
   onClearSelection,
   onOpenAllPayments,
   onAddPayment,
@@ -309,6 +320,8 @@ export function PaymentsPanel({
                   onToggle={onToggle}
                   onEdit={onEdit}
                   onEditAmount={onEditAmount}
+                  onTogglePause={onTogglePause}
+                  onDelete={onDelete}
                 />
               ))}
             </View>
@@ -366,7 +379,7 @@ export function PaymentsPanel({
         </>
       ) : (
         <View style={styles.list}>
-          {periodRows.map((row) => (
+          {periodRows.map((row, index) => (
             <PaymentRow
               key={row.occurrence.id}
               payment={row.payment}
@@ -375,6 +388,11 @@ export function PaymentsPanel({
               onToggle={onToggle}
               onEdit={onEdit}
               onEditAmount={onEditAmount}
+              onTogglePause={onTogglePause}
+              onDelete={onDelete}
+              /* The hint lives on the first strip of the feed, once (#31). */
+              peekEdit={index === 0 && peekEditHint}
+              onPeekEditShown={onPeekEditHintShown}
             />
           ))}
           {footer}
