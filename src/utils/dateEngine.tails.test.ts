@@ -8,6 +8,7 @@ import {
   overdueDays,
   periodEnd,
   scheduleIncomeAroundToday,
+  scheduleIncomeSequence,
   scheduleOverdue,
   schedulePayments,
   scheduleUpcoming,
@@ -225,6 +226,40 @@ describe('income occurrences around today', () => {
     expect(result.nextIncome?.payment.id).toBe('a');
     expect(result.lastIncome?.payment.id).toBe('a');
     expect(scheduleIncomeAroundToday([...payments].reverse(), today)).toEqual(result);
+  });
+});
+
+describe('income sequence ahead of today', () => {
+  const today = '2026-12-09';
+  const income = (overrides: Partial<Payment> = {}) => makePayment({ kind: 'income', ...overrides });
+  const once = (id: string, startDate: string) => income({ id, startDate, scheduleType: 'once' });
+
+  it('orders the nearest receipts across unsorted entries and caps the list', () => {
+    const rows = scheduleIncomeSequence(
+      [once('late', '2026-12-30'), once('today', today), once('soon', '2026-12-15')],
+      today,
+      2,
+    );
+    expect(dueDates(rows)).toEqual([today, '2026-12-15']);
+    expect(rows.map((row) => row.payment.id)).toEqual(['today', 'soon']);
+  });
+
+  it('skips expenses, paused receipts and receipts already behind today', () => {
+    const rows = scheduleIncomeSequence(
+      [
+        makePayment(),
+        income({ isActive: false }),
+        once('old', '2026-11-01'),
+        income({ id: 'monthly', startDate: '2026-12-20', dayOfMonth: 20 }),
+      ],
+      today,
+    );
+    expect(dueDates(rows)).toEqual(['2026-12-20', '2027-01-20', '2027-02-20']);
+  });
+
+  it('returns an empty sequence when nothing is scheduled ahead', () => {
+    expect(scheduleIncomeSequence([], today)).toEqual([]);
+    expect(scheduleIncomeSequence([income({ endDate: '2026-09-15' })], today)).toEqual([]);
   });
 });
 

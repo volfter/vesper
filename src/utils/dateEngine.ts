@@ -21,6 +21,9 @@ const MAX_OCCURRENCES = 1000;
  */
 export const TAIL_HORIZON_DAYS = 60;
 
+/** Default window: 14 days from today, both bounds counted (#11). */
+export const DEFAULT_PERIOD_DAYS = 14;
+
 export type ISODate = string;
 
 export interface DateRange {
@@ -431,6 +434,37 @@ export function scheduleIncomeAroundToday(
     }
   }
   return { nextIncome, lastIncome };
+}
+
+/**
+ * Up to `count` nearest receipt dates from `today`, soonest first. The stats
+ * plate and the smart presets of the period sheet read the same sequence, so
+ * money in never has to be re-scheduled inside a component.
+ */
+export function scheduleIncomeSequence(
+  payments: readonly Payment[],
+  today: ISODate,
+  count = 3,
+): ScheduledPayment[] {
+  if (count <= 0) {
+    return [];
+  }
+  const horizon = shiftISODate(today, 366);
+  const rows: ScheduledPayment[] = [];
+  for (const payment of payments) {
+    if (payment.kind !== 'income' || !payment.isActive) continue;
+    const start = payment.startDate > today ? payment.startDate : today;
+    if (start > horizon) continue;
+    // Every receipt lands exactly once: neighbors share the same schedule.
+    rows.push(...schedulePayments([payment], { start, end: horizon }).slice(0, count));
+  }
+  return rows
+    .sort(
+      (a, b) =>
+        a.occurrence.dueDate.localeCompare(b.occurrence.dueDate) ||
+        a.occurrence.id.localeCompare(b.occurrence.id),
+    )
+    .slice(0, count);
 }
 
 export function summarizeOccurrences(

@@ -10,6 +10,8 @@ export interface SegmentOption<T extends string> {
   value: T;
   label: string;
   accessibilityLabel?: string;
+  /** Small emerald dot before the label: the receipt-driven presets. */
+  dot?: boolean;
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -95,10 +97,12 @@ export function ChoiceChips<T extends string>({ options, value, onChange }: Choi
             accessibilityState={{ selected: isActive }}
             style={({ pressed }) => [
               styles.chip,
+              option.dot === true && styles.chipWithDot,
               isActive && styles.chipActive,
               pressed && styles.pressed,
             ]}
           >
+            {option.dot === true ? <View style={styles.chipDot} /> : null}
             <Text style={[styles.chipLabel, isActive && styles.chipLabelActive]}>
               {option.label}
             </Text>
@@ -308,6 +312,18 @@ const createStyles = (theme: Theme) =>
     chipActive: {
       borderColor: theme.colors.chipActiveBorder,
       backgroundColor: theme.colors.chipActiveSurface,
+    },
+    /** Receipt-driven preset: the dot marks the money-in shortcut. */
+    chipWithDot: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    chipDot: {
+      width: 6,
+      height: 6,
+      borderRadius: radius.pill,
+      backgroundColor: theme.colors.emerald,
     },
     chipLabel: {
       fontSize: 12,

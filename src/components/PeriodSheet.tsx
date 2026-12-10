@@ -1,6 +1,6 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -28,16 +28,25 @@ import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
-import { ChoiceChips } from './SegmentedControl';
+import { ChoiceChips, type SegmentOption } from './SegmentedControl';
 
 /** Which edge the next tap on the grid edits. */
 type Step = 'start' | 'end';
-type Preset = '7' | '14' | '30' | 'month' | 'today';
+type Preset =
+  | '7'
+  | '14'
+  | '30'
+  | 'month'
+  | 'today'
+  | 'next-income'
+  | 'between-incomes';
 
 interface PeriodSheetProps {
   startDate: string;
   endDate: string;
   today: string;
+  /** Receipt dates from today on, soonest first: two unlock the smart presets. */
+  upcomingIncomeDates: readonly string[];
   onApply: (start: string, end: string) => void;
   onClose: () => void;
 }
@@ -57,14 +66,28 @@ const PULSE_PEAK = 1.16;
 const PULSE_HALF_MS = 90;
 /** The band fades in when it appears, never blinks on a re-pick. */
 const BAND_FADE_MS = 180;
+/** Soft halo of the active footer chip: a calm breath while the bound is edited. */
+const HALO_PEAK_SCALE = 1.12;
+const HALO_PEAK_OPACITY = 0.7;
+const HALO_BREATH_MS = 1250;
+/** Rest state of a breath: expanded and fully faded, so the restart is seamless. */
+const HALO_REST = 1;
 
 /**
  * Period editor in its own sheet (#11). Everything is a draft: the store is
  * written only by "Применить", so "Отмена" always restores the old range.
  * A ready period opens on its end edge; the footer switcher moves the focus
- * between the two bounds without dropping the other one.
+ * between the two bounds without dropping the other one. The active footer
+ * chip keeps a soft continuous breath, and receipts lead the quick presets.
  */
-export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: PeriodSheetProps) {
+export function PeriodSheet({
+  startDate,
+  endDate,
+  today,
+  upcomingIncomeDates,
+  onApply,
+  onClose,
+}: PeriodSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
@@ -78,6 +101,11 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
   /** Scale of the pressed day circle; every other cell stays at rest. */
   const [pulseScale] = useState(() => new Animated.Value(1));
   const [bandFade] = useState(() => new Animated.Value(1));
+  /** Breath of the halo: 0 is collapsed and opaque, 1 expanded and gone. */
+  const [haloBreath] = useState(() => new Animated.Value(HALO_REST));
+  /** Bumped on every focus switch, so the halo restarts its breath. */
+  const [focusPulse, setFocusPulse] = useState(0);
+  const haloRun = useRef<Animated.CompositeAnimation | null>(null);
   const [visibleMonth, setVisibleMonth] = useState<Dayjs>(() =>
     dayjs(startDate).startOf('month'),
   );
@@ -86,13 +114,89 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
   const hasRange = draftEnd !== null && draftEnd !== draftStart;
   const days = draftEnd === null ? null : inclusiveDays(draftStart, draftEnd);
 
+  const nextIncomeDate = upcomingIncomeDates[0] ?? null;
+  const followingIncomeDate = upcomingIncomeDates[1] ?? null;
+
+  /** Receipt-driven presets lead the row: money in defines the next window. */
+  const presetOptions = useMemo<SegmentOption<Preset>[]>(() => {
+    const smart: SegmentOption<Preset>[] = [];
+    if (nextIncomeDate !== null && nextIncomeDate > today) {
+      smart.push({
+        value: 'next-income',
+        label: `До след. поступления (${formatDayMonth(nextIncomeDate)})`,
+        dot: true,
+      });
+    }
+    if (nextIncomeDate !== null && followingIncomeDate !== null) {
+      smart.push({
+        value: 'between-incomes',
+        label: `Между поступлениями (${formatDayMonth(nextIncomeDate)} — ${formatDayMonth(followingIncomeDate)})`,
+        dot: true,
+      });
+    }
+    return smart.length > 0 ? [...smart, ...PRESETS] : [...PRESETS];
+  }, [followingIncomeDate, nextIncomeDate, today]);
+
+  /** The halo only travels by transform and opacity, so it runs on the UI thread. */
+  const haloStyle = useMemo(
+    () => ({
+      opacity: haloBreath.interpolate({
+        inputRange: [0, 1],
+        outputRange: [HALO_PEAK_OPACITY, 0],
+      }),
+      transform: [
+        {
+          scale: haloBreath.interpolate({
+            inputRange: [0, 1],
+            outputRange: [1, HALO_PEAK_SCALE],
+          }),
+        },
+      ],
+    }),
+    [haloBreath],
+  );
+
   useEffect(
     () => () => {
       pulseScale.stopAnimation();
       bandFade.stopAnimation();
+      haloBreath.stopAnimation();
     },
-    [bandFade, pulseScale],
+    [bandFade, haloBreath, pulseScale],
   );
+
+  /**
+   * The breathing halo: it pulses around the active footer chip from the moment
+   * the sheet opens and across focus switches, and stops for good on the first
+   * grid tap or preset. Unmounting the sheet stops and releases it as well.
+   */
+  useEffect(() => {
+    haloBreath.setValue(HALO_REST);
+    const run = Animated.loop(
+      Animated.sequence([
+        Animated.timing(haloBreath, { toValue: 0, duration: 0, useNativeDriver: true }),
+        Animated.timing(haloBreath, {
+          toValue: HALO_REST,
+          duration: HALO_BREATH_MS,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    haloRun.current = run;
+    run.start();
+    return () => {
+      run.stop();
+      haloRun.current = null;
+    };
+  }, [focusPulse, haloBreath]);
+
+  /** A tap answers the question: the pulse stops at once and the ring rests. */
+  const stopHalo = useCallback(() => {
+    haloRun.current?.stop();
+    haloRun.current = null;
+    haloBreath.setValue(HALO_REST);
+  }, [haloBreath]);
 
   /** Short pop of the tapped circle, so the tap reads even with muted haptics. */
   const pulseDay = (iso: string) => {
@@ -132,6 +236,7 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
 
   const pickDay = (iso: string) => {
     hapticSelection();
+    stopHalo();
     pulseDay(iso);
 
     if (step === 'start') {
@@ -157,16 +262,25 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
 
   const editStart = () => {
     hapticSelection();
+    if (step === 'start') {
+      return;
+    }
     setStep('start');
+    setFocusPulse((count) => count + 1);
   };
 
   const editEnd = () => {
     hapticSelection();
+    if (step === 'end') {
+      return;
+    }
     setStep('end');
+    setFocusPulse((count) => count + 1);
   };
 
   const applyPreset = (preset: Preset) => {
     hapticSelection();
+    stopHalo();
     if (!hasRange) {
       revealBand();
     }
@@ -176,6 +290,19 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
       setDraftStart(toISODate(first));
       setDraftEnd(toISODate(first.endOf('month')));
       setVisibleMonth(first);
+      return;
+    }
+    // A receipt opens the window; its own month shows the closing edge.
+    if (preset === 'next-income' && nextIncomeDate !== null) {
+      setDraftStart(today);
+      setDraftEnd(nextIncomeDate);
+      setVisibleMonth(dayjs(nextIncomeDate).startOf('month'));
+      return;
+    }
+    if (preset === 'between-incomes' && nextIncomeDate !== null && followingIncomeDate !== null) {
+      setDraftStart(nextIncomeDate);
+      setDraftEnd(followingIncomeDate);
+      setVisibleMonth(dayjs(nextIncomeDate).startOf('month'));
       return;
     }
     // "С сегодня" keeps the current duration and only moves the window.
@@ -281,7 +408,7 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            <ChoiceChips options={PRESETS} value={null} onChange={applyPreset} />
+            <ChoiceChips options={presetOptions} value={null} onChange={applyPreset} />
 
             <View style={styles.monthRow}>
               <Pressable
@@ -350,6 +477,14 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
                   pressed && styles.pressed,
                 ]}
               >
+                {step === 'start' ? (
+                  <Animated.View
+                    pointerEvents="none"
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={[styles.statusHalo, haloStyle]}
+                  />
+                ) : null}
                 <Text
                   style={[styles.statusChipText, step === 'start' && styles.statusChipTextActive]}
                 >
@@ -372,6 +507,14 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
                   pressed && styles.pressed,
                 ]}
               >
+                {step === 'end' ? (
+                  <Animated.View
+                    pointerEvents="none"
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={[styles.statusHalo, haloStyle]}
+                  />
+                ) : null}
                 <Text
                   style={[
                     styles.statusChipText,
@@ -620,6 +763,17 @@ const createStyles = (theme: Theme) =>
     },
     statusChipActive: {
       backgroundColor: theme.colors.chipActiveSurface,
+    },
+    /** Breathing ring of the active chip: it fills the plate exactly. */
+    statusHalo: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      borderRadius: radius.pill,
+      borderWidth: 1.5,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
     },
     statusChipText: {
       fontSize: 12.5,

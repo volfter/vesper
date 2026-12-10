@@ -12,6 +12,7 @@ import { CalendarSheet } from '@/components/CalendarSheet';
 import { CategoryTabs, type FeedTab } from '@/components/CategoryTabs';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
+import { NewPeriodBanner } from '@/components/NewPeriodBanner';
 import { OccurrenceAmountModal } from '@/components/OccurrenceAmountModal';
 import { OnboardingSheet } from '@/components/OnboardingSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
@@ -49,6 +50,7 @@ import {
 import { hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { summarizeOccurrences } from '@/utils/dateEngine';
 import { toFormValues } from '@/utils/paymentValues';
+import { resolveNewPeriodPlan, type NewPeriodPlan } from '@/utils/periodTransition';
 
 /** Air under the feed, wide enough for the floating add button. */
 const FEED_BOTTOM_PAD = 96;
@@ -90,6 +92,7 @@ export default function HomeScreen() {
     visibleRows,
     nextIncome,
     lastIncome,
+    upcomingIncomes,
     periodIncome,
     isHydrated,
     awaitingChoice,
@@ -134,6 +137,49 @@ export default function HomeScreen() {
   const [deleteTarget, setDeleteTarget] = useState<Payment | null>(null);
 
   const quote = settings.quotesEnabled ? quoteForDate(today) : null;
+
+  /** Receipt dates for the sheet presets and for the plate under the stats. */
+  const upcomingIncomeDates = useMemo(
+    () => upcomingIncomes.map((income) => income.dueDate),
+    [upcomingIncomes],
+  );
+
+  /** Every charge row of the feed: the plan decides which of them sit in the window. */
+  const charges = useMemo(
+    () =>
+      rows.map((row) => ({
+        dueDate: row.occurrence.dueDate,
+        isPaid: row.occurrence.isPaid,
+      })),
+    [rows],
+  );
+
+  /** Receipt after the nearest one: it can close the next window in one tap. */
+  const followingIncomeDate = useMemo(() => {
+    const anchor = nextIncome?.dueDate ?? null;
+    if (anchor === null) {
+      return null;
+    }
+    return upcomingIncomes.find((income) => income.dueDate > anchor)?.dueDate ?? null;
+  }, [nextIncome, upcomingIncomes]);
+
+  /**
+   * The plate under the stats block: the window has served its purpose.
+   * A receipt landed — open the window from it or stretch it to the next one;
+   * every charge of the window is settled or the window itself is over —
+   * restart from today. Overdue debts never hold it back.
+   */
+  const newPeriod = useMemo<NewPeriodPlan | null>(
+    () =>
+      resolveNewPeriodPlan({
+        today,
+        range,
+        nextIncomeDate: nextIncome?.dueDate ?? null,
+        followingIncomeDate,
+        charges,
+      }),
+    [charges, followingIncomeDate, nextIncome, range, today],
+  );
 
   /** Any press outside an opened swipe panel folds the row back (#31). */
   const onRootTouchStart = useSwipeRowOutsideClose();
@@ -350,6 +396,21 @@ export default function HomeScreen() {
   const startCreatingIncome = () =>
     setEditor({ payment: null, kind: 'income', repeat: 'once' });
 
+  /**
+   * The plate starts the next window: the plan already knows both bounds and
+   * whether the closing day is still unknown and needs the sheet.
+   */
+  const startNewPeriod = () => {
+    hapticSelection();
+    if (newPeriod === null) {
+      return;
+    }
+    setPeriod(newPeriod.targetStart, newPeriod.targetEnd);
+    if (newPeriod.opensSheet) {
+      setPeriodOpen(true);
+    }
+  };
+
   const undoMessage =
     undo === null
       ? ''
@@ -468,6 +529,10 @@ export default function HomeScreen() {
             isDayFiltered={selectedDate !== null}
           />
 
+          {newPeriod ? (
+            <NewPeriodBanner plan={newPeriod} onPress={startNewPeriod} />
+          ) : null}
+
           {feedContent}
         </ScrollView>
       </SafeAreaView>
@@ -532,6 +597,7 @@ export default function HomeScreen() {
           startDate={range.start}
           endDate={range.end}
           today={today}
+          upcomingIncomeDates={upcomingIncomeDates}
           onApply={(start, end) => {
             setPeriod(start, end);
             setPeriodOpen(false);
