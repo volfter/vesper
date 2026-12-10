@@ -6,7 +6,7 @@ import type {
   Payment,
   PaymentOccurrence,
 } from '@/types';
-import { CURRENCY_PRESETS, DEFAULT_CURRENCY, normalizeCurrency } from './format';
+import { CURRENCY_PRESETS, DEFAULT_CURRENCY, normalizeCurrency, roundMoney } from './format';
 
 /** Canonical storage format for a calendar day. */
 export const ISO_DATE = 'YYYY-MM-DD';
@@ -521,15 +521,16 @@ function summarizeCurrencyOccurrences(
     totalCount,
     paidCount,
     remainingCount: totalCount - paidCount,
-    remainingTotal: knownRemaining,
-    remainingMin,
-    remainingMax,
-    paidTotal: knownPaid,
+    // Kopecks at every accumulation boundary: 0,10 + 0,20 stays 0,30 (#51).
+    remainingTotal: roundMoney(knownRemaining),
+    remainingMin: roundMoney(remainingMin),
+    remainingMax: roundMoney(remainingMax),
+    paidTotal: roundMoney(knownPaid),
     hasApproximateAmounts,
     hasVariances,
     unpricedTitles: [...unpriced],
     overdueCount,
-    overdueTotal,
+    overdueTotal: roundMoney(overdueTotal),
     overdueUnpricedCount,
   };
 }
@@ -557,13 +558,13 @@ export function monthlyEquivalent(payment: Payment, from: ISODate = todayISO()):
   const step = Math.max(1, payment.intervalValue);
   switch (payment.scheduleType === 'monthly_date' ? 'month' : payment.intervalUnit) {
     case 'day':
-      return (payment.amount * 30) / step;
+      return roundMoney((payment.amount * 30) / step);
     case 'week':
-      return (payment.amount * 52) / 12 / step;
+      return roundMoney((payment.amount * 52) / 12 / step);
     case 'month':
-      return payment.amount / step;
+      return roundMoney(payment.amount / step);
     case 'year':
-      return payment.amount / 12 / step;
+      return roundMoney(payment.amount / 12 / step);
     default:
       return null;
   }

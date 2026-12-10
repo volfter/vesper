@@ -835,7 +835,8 @@ const createStyles = (theme: Theme) =>
      * the round check. No fill — a dark well behind the sum read as a hole.
      */
     amountPill: {
-      minWidth: 68,
+      /** Room for "12 830,50 ₽": kopecks must never fold into an ellipsis. */
+      minWidth: 84,
       minHeight: MIN_TOUCH,
       flexShrink: 1,
       marginRight: 10,
@@ -845,6 +846,7 @@ const createStyles = (theme: Theme) =>
       alignItems: 'flex-end',
     },
     amount: {
+      flexShrink: 0,
       fontSize: 15,
       fontWeight: '700',
       letterSpacing: -0.2,

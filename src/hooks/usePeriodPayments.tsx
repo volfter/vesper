@@ -47,7 +47,7 @@ import {
   rekeySyncEntries,
 } from '@/storage/syncStore';
 import type { Currency, Payment, PaymentFormValues } from '@/types';
-import { normalizeCurrency } from '@/utils/format';
+import { normalizeCurrency, roundMoney } from '@/utils/format';
 import { normalizeReminderMoment } from '@/utils/paymentValues';
 import { rescheduleReminders } from '@/utils/reminders';
 import { isUUID, randomUUID } from '@/utils/uuid';
@@ -881,7 +881,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       const amount = occurrence.actualAmount ?? payment.amount;
       if (amount === null) continue;
       const currency = normalizeCurrency(payment.currency);
-      totals[currency] = (totals[currency] ?? 0) + amount;
+      totals[currency] = roundMoney((totals[currency] ?? 0) + amount);
     }
     return { totals };
   }, [periodRows]);

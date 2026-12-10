@@ -16,6 +16,7 @@ import { PeriodSummaryBar } from '@/components/PeriodSummaryBar';
 import { CalculatorSheet } from '@/components/CalculatorSheet';
 import { PeriodStatsCard } from '@/components/PeriodStatsCard';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
+import { OccurrenceAmountModal } from '@/components/OccurrenceAmountModal';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { ReminderMomentPicker } from '@/components/ReminderMomentPicker';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/settingsStore';
@@ -437,6 +438,103 @@ describe('Vellum theme', () => {
       return style?.backgroundColor === '#FFFFFF' && style?.borderColor === '#E4DFD4' && style?.borderWidth === 1;
     });
     expect(sheet.length).toBeGreaterThan(0);
+  });
+});
+
+describe('decimal money input (#51)', () => {
+  it.each(['expense', 'income'] as const)('prefills and saves %s sums with kopecks', async (kind) => {
+    const onSubmit = jest.fn();
+    const decimal = { ...payment, kind, currency: 'RUB' as const, amount: 500.5, variance: 500.5, isApproximate: true };
+    root = createRoot();
+    await act(() => root.render(kind === 'expense'
+      ? createElement(PaymentFormSheet, {
+          initialPayment: decimal, defaultDate: '2026-12-09',
+          onClose: jest.fn(), onSubmit, onDelete: null,
+        })
+      : createElement(IncomeFormSheet, {
+          initialIncome: decimal, defaultDate: '2026-12-09',
+          onClose: jest.fn(), onSubmit, onDelete: null,
+        })));
+    const amountLabel = kind === 'expense' ? 'Сумма платежа' : 'Сумма поступления';
+    expect(byLabel(amountLabel).props.value).toBe('500,50');
+    expect(byLabel('Вилка отклонения, RUB').props.value).toBe('500,50');
+    // A pasted currency string collapses to the field grammar.
+    await act(() => byLabel(amountLabel).props.onChangeText('1 234,56 ₽'));
+    expect(byLabel(amountLabel).props.value).toBe('1234,56');
+    await act(() => byLabel(kind === 'expense' ? 'Сохранить платёж' : 'Сохранить поступление').props.onPress());
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({
+      amount: 1234.56, variance: 500.5, isApproximate: true,
+    }));
+  });
+
+  it('prefills a confirmed occurrence sum with two decimals and saves it back', async () => {
+    const onSave = jest.fn();
+    const occurrence = {
+      id: 'entry@2026-12-09', paymentId: 'entry', dueDate: '2026-12-09',
+      actualAmount: 12.5, isPaid: false, paidAt: null,
+    };
+    root = createRoot();
+    await act(() => root.render(createElement(OccurrenceAmountModal, {
+      payment: { ...payment, amount: 100, currency: 'RUB' }, occurrence,
+      actualAmount: 12.5, onSave, onClose: jest.fn(),
+    })));
+    const field = () => byLabel('Фактическая сумма этой оплаты');
+    expect(field().props.value).toBe('12,50');
+    await act(() => field().props.onChangeText('12.5'));
+    expect(field().props.value).toBe('12,5');
+    let save = root.container.queryAll((node) => node.props.children === 'Сохранить')[0]!;
+    while (save.type !== 'Pressable' && save.parent) {
+      save = save.parent;
+    }
+    await act(() => save.props.onPress());
+    expect(onSave).toHaveBeenCalledWith(12.5);
+  });
+});
+
+describe('kopeck sums stay whole on a narrow feed (#51)', () => {
+  it('keeps the row sum on one line with a real minimum width', async () => {
+    const entry = { ...payment, kind: 'expense' as const, currency: 'RUB' as const, amount: 12830.5 };
+    const occurrence = {
+      id: 'entry@2026-12-01', paymentId: 'entry', dueDate: '2026-12-01',
+      actualAmount: null, isPaid: false, paidAt: null,
+    };
+    root = createRoot();
+    await act(() => root.render(createElement(PaymentRow, {
+      payment: entry, occurrence, today: '2026-12-09',
+      onToggle: jest.fn(), onEdit: jest.fn(), onEditAmount: jest.fn(),
+      onTogglePause: jest.fn(), onDelete: jest.fn(),
+    })));
+    const sum = root.container.queryAll((node) => Array.isArray(node.props.children)
+      ? node.props.children.join('') === formatMoney(12830.5, 'RUB')
+      : node.props.children === formatMoney(12830.5, 'RUB')).at(-1)!;
+    expect(sum.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 });
+    expect(StyleSheet.flatten(sum.props.style)).toMatchObject({ flexShrink: 0 });
+    expect(StyleSheet.flatten(sum.parent!.props.style({ pressed: false }))).toMatchObject({ minWidth: 84 });
+  });
+
+  it('keeps the period total and mini plates on one line', async () => {
+    const entry = {
+      payment: { ...payment, kind: 'expense' as const, currency: 'RUB' as const, amount: 12830.5, isActive: true },
+      occurrence: {
+        id: 'entry@2026-12-09', paymentId: 'entry', dueDate: '2026-12-09',
+        actualAmount: null, isPaid: false, paidAt: null,
+      },
+    };
+    root = createRoot();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences([entry], '2026-12-09'),
+      periodIncome: { totals: {} },
+      nextIncome: null, lastIncome: null,
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(),
+    })));
+    const sums = root.container.queryAll((node) => node.props.children === formatMoney(12830.5, 'RUB'));
+    expect(sums.length).toBeGreaterThan(0);
+    for (const sum of sums) {
+      expect(sum.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+      expect(sum.props.minimumFontScale).toBeGreaterThanOrEqual(0.75);
+      expect(StyleSheet.flatten(sum.props.style)).toMatchObject({ flexShrink: 0 });
+    }
   });
 });
 
@@ -1026,7 +1124,7 @@ describe('amount row layout', () => {
       });
       expect(strip().parent).toBe(controls);
       expect(byLabel('Примерная сумма').parent).toBe(controls);
-      expect(controls.parent!.queryAll((node) => node.props.keyboardType === 'number-pad')).toHaveLength(1);
+      expect(controls.parent!.queryAll((node) => node.props.keyboardType === 'decimal-pad')).toHaveLength(1);
       expect(root.container.queryAll((node) => node.props.accessibilityRole === 'menu')).toHaveLength(0);
       expect(byLabel(stripLabel).props).toMatchObject({
         horizontal: true, showsHorizontalScrollIndicator: false, keyboardShouldPersistTaps: 'handled',

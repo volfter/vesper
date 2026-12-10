@@ -347,7 +347,8 @@ const createStyles = (theme: Theme) => {
       color: theme.colors.textSecondary,
     },
     totalValue: {
-      flexShrink: 1,
+      /* Sum first: the label gives way, kopecks never become an ellipsis. */
+      flexShrink: 0,
       textAlign: 'right',
       fontSize: 20,
       fontWeight: '700',
@@ -398,6 +399,7 @@ const createStyles = (theme: Theme) => {
       color: theme.colors.textSecondary,
     },
     miniValue: {
+      flexShrink: 0,
       fontSize: 20,
       fontWeight: '700',
       letterSpacing: -0.5,

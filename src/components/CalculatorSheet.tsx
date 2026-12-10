@@ -28,7 +28,7 @@ import {
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
 import { evaluateExpression, evaluateLiveExpression } from '@/utils/expression';
-import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDayMonth, formatMoney } from '@/utils/format';
+import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDayMonth, formatMoney, roundMoney } from '@/utils/format';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 
 import { GlassBackdrop } from './GlassSurface';
@@ -71,7 +71,7 @@ function groupDigits(text: string): string {
 }
 
 function roundCents(value: number): number {
-  return Math.round(value * 100) / 100;
+  return roundMoney(value);
 }
 
 /**
@@ -198,7 +198,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
       ? '= —'
       : `= ${formatTotalAmount(total)}\u00A0${currencySymbol(currency)}`;
 
-  const totalSum = remainingTotal + paidTotal;
+  const totalSum = roundMoney(remainingTotal + paidTotal);
   const incomeAmount = nextIncome?.currency === currency ? nextIncome.amount : null;
   /** Zero subtractions are dead weight: show only the pills that change the number. */
   const hasQuickPills = totalSum > 0 || incomeAmount !== null;

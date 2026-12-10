@@ -1,5 +1,5 @@
 import type { OccurrenceSummary } from './dateEngine';
-import { formatMoney, formatMoneyRange, pluralRu } from './format';
+import { formatMoney, formatMoneyRange, pluralRu, roundMoney } from './format';
 
 /** Labels of a period summary, shared by the collapsed bar and the wide stats card. */
 export interface PeriodSummaryText {
@@ -36,16 +36,24 @@ export function describePeriodSummary(summary: OccurrenceSummary, separator = ' 
   const isEmpty = summary.totalCount === 0;
   const allPaid = summary.totalCount > 0 && summary.paidCount === summary.totalCount;
 
-  const groups = summary.byCurrency;
+  const groups = summary.byCurrency.map((group) => ({
+    ...group,
+    // Summation happens here too: keep every boundary at kopecks (#51).
+    paidTotal: roundMoney(group.paidTotal),
+    remainingTotal: roundMoney(group.remainingTotal),
+    remainingMin: roundMoney(group.remainingMin),
+    remainingMax: roundMoney(group.remainingMax),
+    overdueTotal: roundMoney(group.overdueTotal),
+  }));
   const totalLabel = groups
-    .filter((group) => group.paidTotal + group.remainingTotal > 0)
+    .filter((group) => roundMoney(group.paidTotal + group.remainingTotal) > 0)
     .map((group) => `${group.hasApproximateAmounts ? '≈\u00A0' : ''}${formatMoney(
-      group.paidTotal + group.remainingTotal, group.currency,
+      roundMoney(group.paidTotal + group.remainingTotal), group.currency,
     )}`).join(separator) || '—';
   const totalRangeLabel = summary.hasVariances
     ? groups.map((group) => formatMoneyRange(
-        group.paidTotal + group.remainingMin,
-        group.paidTotal + group.remainingMax,
+        roundMoney(group.paidTotal + group.remainingMin),
+        roundMoney(group.paidTotal + group.remainingMax),
         group.currency,
       )).join(separator)
     : null;
@@ -63,7 +71,7 @@ export function describePeriodSummary(summary: OccurrenceSummary, separator = ' 
     ? '—'
     : hasRemainingSum
       ? groups.filter((group) => group.remainingTotal > 0)
-        .map((group) => `${group.hasApproximateAmounts ? '≈\u00A0' : ''}${formatMoney(group.remainingTotal, group.currency)}`)
+        .map((group) => `${group.hasApproximateAmounts ? '≈\u00A0' : ''}${formatMoney(roundMoney(group.remainingTotal), group.currency)}`)
         .join(separator)
       : extras !== ''
         ? extras

@@ -39,7 +39,7 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, RepeatMode } from '@/types';
 import { CATEGORY_PRESETS } from '@/utils/categories';
 import { shiftISODate, toISODate } from '@/utils/dateEngine';
-import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, digitsOnly, formatAmountLabel, formatDateInput, parseAmountInput } from '@/utils/format';
+import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatAmountLabel, formatDateInput, formatMoneyInput, normalizeMoneyInput, parseMoneyInput } from '@/utils/format';
 import {
   parseReminderMoment,
   paymentScheduleValues,
@@ -156,11 +156,11 @@ export function PaymentFormSheet({
   const [category, setCategory] = useState<string | null>(initialPayment?.category ?? null);
   const [amountText, setAmountText] = useState(() =>
     initialPayment?.amount !== null && initialPayment?.amount !== undefined
-      ? String(initialPayment.amount)
+      ? formatMoneyInput(initialPayment.amount)
       : '',
   );
   const [varianceText, setVarianceText] = useState(() =>
-    initialPayment?.variance ? String(initialPayment.variance) : '',
+    initialPayment?.variance ? formatMoneyInput(initialPayment.variance) : '',
   );
   const [isApproximate, setApproximate] = useState(
     initialPayment?.isApproximate === true || Boolean(initialPayment?.variance),
@@ -252,9 +252,9 @@ export function PaymentFormSheet({
     remindAt,
   };
   const trimmedTitle = title.trim();
-  const amountValue = parseAmountInput(amountText);
+  const amountValue = parseMoneyInput(amountText);
   const varianceValue =
-    amountValue !== null && isApproximate ? parseAmountInput(varianceText) : null;
+    amountValue !== null && isApproximate ? parseMoneyInput(varianceText) : null;
   const amountFontSize = amountWidth > 0
     ? Math.min(AMOUNT_FONT_MAX, Math.max(typography.label.fontSize,
       (amountWidth - spacing.xs) / (Math.max(1, amountText.length) * 0.7 * fontScale)))
@@ -601,14 +601,14 @@ export function PaymentFormSheet({
                         ref={amountInputRef}
                         value={amountText}
                         onChangeText={(text) => {
-                          setAmountText(digitsOnly(text, 9));
+                          setAmountText(normalizeMoneyInput(text, { maxIntegerDigits: 9 }));
                           if (errors.amount) {
                             setErrors((current) => ({ ...current, amount: undefined }));
                           }
                         }}
                         placeholder="0"
                         placeholderTextColor={theme.colors.textMuted}
-                        keyboardType="number-pad"
+                        keyboardType="decimal-pad"
                         accessibilityLabel="Сумма платежа"
                         onFocus={(event) => {
                           setCurrencyOpen(false);
@@ -690,14 +690,14 @@ export function PaymentFormSheet({
                           <TextInput
                             value={varianceText}
                             onChangeText={(text) => {
-                              setVarianceText(digitsOnly(text, 7));
+                              setVarianceText(normalizeMoneyInput(text, { maxIntegerDigits: 7 }));
                               if (errors.variance) {
                                 setErrors((current) => ({ ...current, variance: undefined }));
                               }
                             }}
                             placeholder="0"
                             placeholderTextColor={theme.colors.textMuted}
-                            keyboardType="number-pad"
+                            keyboardType="decimal-pad"
                             accessibilityLabel={`Вилка отклонения, ${currency}`}
                             onFocus={onInputFocus}
                             style={[styles.input, styles.inputBare]}

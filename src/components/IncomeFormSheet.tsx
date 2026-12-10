@@ -25,7 +25,7 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive, webInputReset } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, RepeatMode } from '@/types';
-import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, digitsOnly, formatDateInput, parseAmountInput, validateDateInput } from '@/utils/format';
+import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDateInput, formatMoneyInput, normalizeMoneyInput, parseMoneyInput, validateDateInput } from '@/utils/format';
 import { shiftISODate, toISODate } from '@/utils/dateEngine';
 import { parseReminderMoment, paymentScheduleValues } from '@/utils/paymentValues';
 import { hapticImpactLight, hapticSelection, hapticWarning } from '@/utils/haptics';
@@ -145,11 +145,11 @@ export function IncomeFormSheet({
   });
   const [amountText, setAmountText] = useState(() =>
     initialIncome?.amount !== null && initialIncome?.amount !== undefined
-      ? String(initialIncome.amount)
+      ? formatMoneyInput(initialIncome.amount)
       : '',
   );
   const [varianceText, setVarianceText] = useState(() =>
-    initialIncome?.variance ? String(initialIncome.variance) : '',
+    initialIncome?.variance ? formatMoneyInput(initialIncome.variance) : '',
   );
   const [isApproximate, setApproximate] = useState(
     initialIncome?.isApproximate === true || Boolean(initialIncome?.variance),
@@ -192,8 +192,8 @@ export function IncomeFormSheet({
   const { inset: keyboardInset, topGap, onLayout: onHostLayout } = useKeyboardInset();
 
   const trimmedTitle = title.trim();
-  const amountValue = parseAmountInput(amountText);
-  const varianceValue = amountValue !== null && isApproximate ? parseAmountInput(varianceText) : null;
+  const amountValue = parseMoneyInput(amountText);
+  const varianceValue = amountValue !== null && isApproximate ? parseMoneyInput(varianceText) : null;
   const amountFontSize = amountWidth > 0
     ? Math.min(AMOUNT_FONT_MAX, Math.max(typography.label.fontSize,
       (amountWidth - spacing.xs) / (Math.max(1, amountText.length) * 0.7 * fontScale)))
@@ -462,14 +462,14 @@ export function IncomeFormSheet({
                       ref={amountInputRef}
                       value={amountText}
                       onChangeText={(text) => {
-                        setAmountText(digitsOnly(text, 9));
+                        setAmountText(normalizeMoneyInput(text, { maxIntegerDigits: 9 }));
                         if (errors.amount) {
                           setErrors((current) => ({ ...current, amount: undefined }));
                         }
                       }}
                       placeholder="0"
                       placeholderTextColor={theme.colors.textMuted}
-                      keyboardType="number-pad"
+                      keyboardType="decimal-pad"
                       accessibilityLabel="Сумма поступления"
                       onFocus={(event) => {
                         setCurrencyOpen(false);
@@ -545,12 +545,12 @@ export function IncomeFormSheet({
                       <TextInput
                         value={varianceText}
                         onChangeText={(text) => {
-                          setVarianceText(digitsOnly(text, 7));
+                          setVarianceText(normalizeMoneyInput(text, { maxIntegerDigits: 7 }));
                           setErrors((current) => ({ ...current, variance: undefined }));
                         }}
                         placeholder="0"
                         placeholderTextColor={theme.colors.textMuted}
-                        keyboardType="number-pad"
+                        keyboardType="decimal-pad"
                         accessibilityLabel={`Вилка отклонения, ${currency}`}
                         onFocus={onInputFocus}
                         style={styles.varianceInput}

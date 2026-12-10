@@ -94,14 +94,24 @@ export const MONTHS_PICKER = [
   'Дек',
 ] as const;
 
-/** "14 500" — grouped digits without a currency sign. */
+/** Two-decimal money rounding: 0.1 + 0.2 → 0.3, never 0.30000000000004 (#51). */
+export function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * "14 500" — grouped digits without a currency sign (#51). A sum is rounded to
+ * kopecks first; zero kopecks stay hidden ("1 200"), non-zero ones always
+ * keep two digits ("1 200,50", "0,05").
+ */
 export function formatNumber(value: number): string {
-  const rounded = Math.round(value);
+  const rounded = roundMoney(value);
+  const cents = Math.round(Math.abs(rounded) * 100);
+  const whole = Math.floor(cents / 100);
+  const fraction = cents % 100;
   const sign = rounded < 0 ? '−' : '';
-  const grouped = Math.abs(rounded)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, THIN_SPACE);
-  return `${sign}${grouped}`;
+  const grouped = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, THIN_SPACE);
+  return fraction === 0 ? `${sign}${grouped}` : `${sign}${grouped},${String(fraction).padStart(2, '0')}`;
 }
 
 /** "14 500 ₽" */
@@ -293,19 +303,63 @@ export function parseDateInput(text: string): string | null {
   return result.ok ? result.iso : null;
 }
 
-/** Digits from a money input, `null` when nothing was typed. */
-export function parseAmountInput(text: string): number | null {
-  const digits = text.replace(/[^\d]/g, '');
-  if (digits.length === 0) {
-    return null;
-  }
-  const value = Number(digits);
-  return Number.isFinite(value) ? value : null;
+export interface MoneyInputOptions {
+  /** Digits of the whole part; the fraction is limited separately. */
+  maxIntegerDigits: number;
+  /** Fraction digits kept, two by default (kopecks). */
+  maxDecimals?: number;
 }
 
-/** Keeps a money field numeric and bounded while the user types. */
-export function digitsOnly(text: string, limit: number): string {
-  return text.replace(/[^\d]/g, '').slice(0, limit);
+/**
+ * Keeps a money field readable while the user types (#51): any paste
+ * ("1 234,56 ₽", "12.34") collapses to digits and one decimal separator, a
+ * dot becomes a comma, a leading separator grows a zero ("0,5"), leading zeros
+ * of the whole part drop, and each side is bounded on its own. A trailing
+ * comma survives, so "1200," is a legal midway state of the input.
+ */
+export function normalizeMoneyInput(text: string, options: MoneyInputOptions): string {
+  const { maxIntegerDigits, maxDecimals = 2 } = options;
+  const cleaned = text.replace(/[^\d.,]/g, '').replace(/\./g, ',');
+  if (cleaned === '') {
+    return '';
+  }
+  const separator = cleaned.indexOf(',');
+  const rawInteger = separator === -1 ? cleaned : cleaned.slice(0, separator);
+  const rawFraction = separator === -1
+    ? null
+    : cleaned.slice(separator + 1).replace(/,/g, '');
+  // A lone separator keeps a zero in front, so ",5" reads as "0,5".
+  const integer =
+    rawInteger.replace(/^0+(?=\d)/, '').slice(0, Math.max(0, maxIntegerDigits)) || '0';
+  if (rawFraction === null) {
+    return integer;
+  }
+  const fraction = rawFraction.slice(0, Math.max(0, maxDecimals));
+  return fraction === '' ? `${integer},` : `${integer},${fraction}`;
+}
+
+/** Rounds a parsed sum to kopecks and rejects empty or malformed input (#51). */
+export function parseMoneyInput(text: string): number | null {
+  const cleaned = text.replace(/\s/g, '').replace(/,/g, '.');
+  if (cleaned === '' || cleaned === '.') {
+    return null;
+  }
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? roundMoney(value) : null;
+}
+
+/** Raw field text of a stored sum: comma decimals, no grouping ("1200,50"). */
+export function formatMoneyInput(value: number): string {
+  const cents = Math.round(Math.abs(value) * 100);
+  const whole = Math.floor(cents / 100);
+  const fraction = cents % 100;
+  const sign = value < 0 ? '-' : '';
+  return fraction === 0 ? `${sign}${whole}` : `${sign}${whole},${String(fraction).padStart(2, '0')}`;
+}
+
+/** Digits from a money input, `null` when nothing was typed. */
+export function parseAmountInput(text: string): number | null {
+  return parseMoneyInput(text);
 }
 
 /** Human schedule summary for the "Все платежи" list (#16). */

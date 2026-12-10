@@ -153,6 +153,21 @@ describe('mixed-currency period summaries', () => {
       overdueLabel: 'Просрочено 2 платежа без суммы',
     });
   });
+
+  it('keeps kopeck sums free of floating-point tails (#51)', () => {
+    const summary = summarizeOccurrences([
+      makeRow({ id: 'ten', dueDate: '2026-12-01', amount: 0.1 }),
+      makeRow({ id: 'twenty', dueDate: '2026-12-02', amount: 0.2 }),
+      makeRow({ id: 'paid', dueDate: '2026-12-03', amount: 0.1, isPaid: true }),
+      makeRow({ id: 'paid2', dueDate: '2026-12-04', amount: 0.2, isPaid: true }),
+    ], '2026-12-08');
+    expect(summary.byCurrency[0]).toMatchObject({ remainingTotal: 0.3, paidTotal: 0.3 });
+    const labels = describePeriodSummary(summary);
+    expect(labels.remainingLabel).toBe('0,30\u00A0₽');
+    expect(labels.paidTotalLabel).toBe('0,30\u00A0₽');
+    expect(labels.totalLabel).toBe('0,60\u00A0₽');
+    expect(labels.spoken).toBe('Осталось 0,30\u00A0₽');
+  });
 });
 
 describe('describePeriodSummary overdue label', () => {

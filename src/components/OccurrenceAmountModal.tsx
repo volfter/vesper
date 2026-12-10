@@ -17,7 +17,7 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentOccurrence } from '@/types';
-import { currencySymbol, formatMoney, parseAmountInput } from '@/utils/format';
+import { currencySymbol, formatMoney, formatMoneyInput, normalizeMoneyInput, parseMoneyInput } from '@/utils/format';
 import { hapticImpactLight } from '@/utils/haptics';
 
 interface OccurrenceAmountModalProps {
@@ -46,11 +46,11 @@ export function OccurrenceAmountModal({
   const isMono = theme.variant === 'mono';
 
   const [text, setText] = useState(() =>
-    actualAmount !== null ? String(actualAmount) : '',
+    actualAmount !== null ? formatMoneyInput(actualAmount) : '',
   );
   const [error, setError] = useState<string | null>(null);
 
-  const value = parseAmountInput(text);
+  const value = parseMoneyInput(text);
   const fallback = payment.amount;
 
   const handleSave = () => {
@@ -111,12 +111,12 @@ export function OccurrenceAmountModal({
               <TextInput
                 value={text}
                 onChangeText={(next) => {
-                  setText(next.replace(/[^\d]/g, '').slice(0, 9));
+                  setText(normalizeMoneyInput(next, { maxIntegerDigits: 9 }));
                   setError(null);
                 }}
-                placeholder={fallback !== null ? String(fallback) : '0'}
+                placeholder={fallback !== null ? formatMoneyInput(fallback) : '0'}
                 placeholderTextColor={theme.colors.textMuted}
-                keyboardType="number-pad"
+                keyboardType="decimal-pad"
                 autoFocus
                 accessibilityLabel="Фактическая сумма этой оплаты"
                 style={styles.input}

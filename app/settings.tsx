@@ -46,7 +46,7 @@ import type { Theme, ThemeMeta } from '@/theme';
 import { MIN_TOUCH, THEME_META, radius, spacing, surfaceChrome, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { confirmAction, notifyAction } from '@/utils/confirm';
-import { formatMoney, pluralRu } from '@/utils/format';
+import { formatMoney, pluralRu, roundMoney } from '@/utils/format';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
 import {
@@ -198,11 +198,11 @@ export default function SettingsScreen() {
   };
 
   const expenseTotal = payments.reduce(
-    (sum, payment) => (payment.kind === 'income' ? sum : sum + (payment.amount ?? 0)),
+    (sum, payment) => (payment.kind === 'income' ? sum : roundMoney(sum + (payment.amount ?? 0))),
     0,
   );
   const incomeTotal = payments.reduce(
-    (sum, payment) => (payment.kind === 'income' ? sum + (payment.amount ?? 0) : sum),
+    (sum, payment) => (payment.kind === 'income' ? roundMoney(sum + (payment.amount ?? 0)) : sum),
     0,
   );
 

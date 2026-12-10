@@ -44,6 +44,7 @@ import {
   formatPaymentAmount,
   formatScheduleLabel,
   pluralRu,
+  roundMoney,
 } from '@/utils/format';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
@@ -126,7 +127,7 @@ export default function AllPaymentsScreen() {
       if (entry.monthly !== null) {
         const currency = normalizeCurrency(entry.payment.currency);
         const amounts = entry.payment.kind === 'income' ? incomeMonthly : expenseMonthly;
-        amounts[currency] = (amounts[currency] ?? 0) + entry.monthly;
+        amounts[currency] = roundMoney((amounts[currency] ?? 0) + entry.monthly);
       }
     }
     return { expenseMonthly, incomeMonthly, paused };
