@@ -52,10 +52,12 @@ import { normalizeReminderMoment } from '@/utils/paymentValues';
 import { rescheduleReminders } from '@/utils/reminders';
 import { isUUID, randomUUID } from '@/utils/uuid';
 import {
+  DEFAULT_PERIOD_DAYS,
   daysBetween,
   inclusiveDays,
   periodEnd,
   scheduleIncomeAroundToday,
+  scheduleIncomeSequence,
   scheduleOverdue,
   schedulePayments,
   shiftISODate,
@@ -65,9 +67,6 @@ import {
   type OccurrenceSummary,
   type ScheduledPayment,
 } from '@/utils/dateEngine';
-
-/** Default window: 14 days from today, both bounds counted (#11). */
-export const DEFAULT_PERIOD_DAYS = 14;
 
 /** Scheduled receipt with its resolved amount, shown by the stats card. */
 export interface NextIncome {
@@ -114,6 +113,8 @@ export interface PeriodState {
   nextIncome: NextIncome | null;
   /** Most recent income strictly before today. */
   lastIncome: NextIncome | null;
+  /** Nearest receipts from today on, soonest first: window presets read it. */
+  upcomingIncomes: NextIncome[];
   /** Money in over the period, kept out of the expense summary. */
   periodIncome: PeriodIncome;
   summary: OccurrenceSummary;
@@ -847,14 +848,9 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
 
   const summary = useMemo(() => summarizeOccurrences(rows, today), [rows, today]);
 
-  /**
-   * Nearest receipt still ahead of the user, starting today. It is resolved
-   * apart from `rows` on purpose: the stats card must never mix money in with
-   * the remaining expense total.
-   */
-  const { nextIncome, lastIncome } = useMemo(() => {
-    const neighbors = scheduleIncomeAroundToday(data.payments, today);
-    const resolveIncome = (row: ScheduledPayment | null): NextIncome | null => {
+  /** Scheduled row with its confirmed sum and currency, ready for the UI. */
+  const resolveIncome = useCallback(
+    (row: ScheduledPayment | null): NextIncome | null => {
       if (!row) return null;
       const { payment, occurrence } = withOverrides(row);
       return {
@@ -863,12 +859,34 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         dueDate: occurrence.dueDate,
         amount: occurrence.actualAmount ?? payment.amount,
       };
-    };
+    },
+    [withOverrides],
+  );
+
+  /**
+   * Nearest receipt still ahead of the user, starting today. It is resolved
+   * apart from `rows` on purpose: the stats card must never mix money in with
+   * the remaining expense total.
+   */
+  const { nextIncome, lastIncome } = useMemo(() => {
+    const neighbors = scheduleIncomeAroundToday(data.payments, today);
     return {
       nextIncome: resolveIncome(neighbors.nextIncome),
       lastIncome: resolveIncome(neighbors.lastIncome),
     };
-  }, [data.payments, today, withOverrides]);
+  }, [data.payments, resolveIncome, today]);
+
+  /**
+   * The receipts right after today, soonest first. Two of them are enough for
+   * the "до/между поступлениями" presets and for the plate under the stats.
+   */
+  const upcomingIncomes = useMemo(
+    () =>
+      scheduleIncomeSequence(data.payments, today)
+        .map((row) => resolveIncome(row))
+        .filter((income): income is NextIncome => income !== null),
+    [data.payments, resolveIncome, today],
+  );
 
   /**
    * Receipts of the selected window. They stay apart from `summary`, so money
@@ -899,6 +917,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       visibleRows,
       nextIncome,
       lastIncome,
+      upcomingIncomes,
       periodIncome,
       summary,
       remainingDays: inclusiveDays(data.range.start, data.range.end),
@@ -936,6 +955,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       visibleRows,
       nextIncome,
       lastIncome,
+      upcomingIncomes,
       periodIncome,
       summary,
       isHydrated,

@@ -431,7 +431,7 @@ describe('Vellum theme', () => {
   it.each([
     { name: 'payment', render: () => createElement(PaymentFormSheet, { ...formProps, initialPayment: { ...payment, kind: 'expense' } }) },
     { name: 'income', render: () => createElement(IncomeFormSheet, { ...formProps, initialIncome: payment }) },
-    { name: 'period', render: () => createElement(PeriodSheet, { startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-09', onApply: jest.fn(), onClose: jest.fn() }) },
+    { name: 'period', render: () => createElement(PeriodSheet, { startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-09', upcomingIncomeDates: [], onApply: jest.fn(), onClose: jest.fn() }) },
     { name: 'calculator', render: () => createElement(CalculatorSheet, { rows: [], summary: summarizeOccurrences([], '2026-12-09'), nextIncome: null, onClose: jest.fn() }) },
     { name: 'categories', render: () => createElement(CategoryManagerSheet, { categories: ['Home'], onAdd: () => null, onRename: () => null, onRemove: jest.fn(), onClose: jest.fn() }) },
   ])('applies vellum tokens to the $name sheet without changing its fields or order', async ({ render }) => {
@@ -578,7 +578,7 @@ describe('period sheet stepping', () => {
     root = createRoot();
     await act(() => root.render(createElement(PeriodSheet, {
       startDate: startDate, endDate: endDate, today: '2026-12-09',
-      onApply, onClose: jest.fn(),
+      upcomingIncomeDates: [], onApply, onClose: jest.fn(),
     })));
     return onApply;
   };
@@ -590,6 +590,13 @@ describe('period sheet stepping', () => {
     node.parent?.props.accessibilityLabel === label)[0]!;
   const applyControl = () => root.container.queryAll((node) =>
     node.type === 'Pressable' && node.props.accessibilityState?.disabled !== undefined)[0]!;
+  /** Chips keep their copy on a Text node; the press sits on its parent. */
+  const pressChip = async (label: string) => {
+    const text = root.container.queryAll((node) => node.props.children === label)[0]!;
+    await act(() => text.parent!.props.onPress());
+  };
+  const hasChip = (label: string) =>
+    root.container.queryAll((node) => node.props.children === label).length > 0;
 
   it('opens on the end edge and moves only the closing date', async () => {
     const onApply = await mount();
@@ -637,6 +644,54 @@ describe('period sheet stepping', () => {
     await act(() => byLabel(formatDayMonth('2026-12-25')).props.onPress());
     expect(control('Конец периода не выбран').props.accessibilityState.selected).toBe(true);
     expect(applyControl().props.accessibilityState.disabled).toBe(true);
+  });
+
+  it.each([
+    ['7 дней', '2026-12-15'],
+    ['14 дней', '2026-12-22'],
+    ['30 дней', '2027-01-07'],
+  ] as const)('turns the %s preset into its inclusive window', async (label, end) => {
+    const onApply = await mount();
+    await pressChip(label);
+    await act(() => applyControl().props.onPress());
+    expect(onApply).toHaveBeenCalledWith('2026-12-09', end);
+  });
+
+  it('opens the current month for the month preset', async () => {
+    const onApply = await mount();
+    await pressChip('Этот месяц');
+    await act(() => applyControl().props.onPress());
+    expect(onApply).toHaveBeenCalledWith('2026-12-01', '2026-12-31');
+  });
+
+  it('leads the quick row with the two receipt windows', async () => {
+    const onApply = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(PeriodSheet, {
+      startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-09',
+      upcomingIncomeDates: ['2026-12-15', '2026-12-30'], onApply, onClose: jest.fn(),
+    })));
+    await pressChip(`До след. поступления (${formatDayMonth('2026-12-15')})`);
+    await act(() => applyControl().props.onPress());
+    expect(onApply).toHaveBeenLastCalledWith('2026-12-09', '2026-12-15');
+
+    await pressChip(
+      `Между поступлениями (${formatDayMonth('2026-12-15')} — ${formatDayMonth('2026-12-30')})`,
+    );
+    await act(() => applyControl().props.onPress());
+    expect(onApply).toHaveBeenLastCalledWith('2026-12-15', '2026-12-30');
+  });
+
+  it('hides the between-receipts window until the next receipt is known', async () => {
+    root = createRoot();
+    await act(() => root.render(createElement(PeriodSheet, {
+      startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-09',
+      upcomingIncomeDates: ['2026-12-15'], onApply: jest.fn(), onClose: jest.fn(),
+    })));
+    expect(hasChip(`До след. поступления (${formatDayMonth('2026-12-15')})`)).toBe(true);
+    expect(hasChip(
+      `Между поступлениями (${formatDayMonth('2026-12-15')} — ${formatDayMonth('2026-12-30')})`,
+    )).toBe(false);
   });
 
   it('keeps one clean title without the period overline', async () => {
