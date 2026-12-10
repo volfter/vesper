@@ -27,6 +27,7 @@ import {
   type PaymentDeletionSnapshot,
 } from '@/hooks/usePeriodPayments';
 import { useSettings } from '@/hooks/useSettings';
+import { useSwipeRowOutsideClose } from '@/hooks/useSwipeRowOutsideClose';
 import { closeOpenSwipeRow } from '@/lib/swipeRows';
 import type { PaidOverride } from '@/storage/localStore';
 import type { Theme } from '@/theme';
@@ -130,6 +131,9 @@ export default function HomeScreen() {
   const [deleteTarget, setDeleteTarget] = useState<Payment | null>(null);
 
   const quote = settings.quotesEnabled ? quoteForDate(today) : null;
+
+  /** Any press outside an opened swipe panel folds the row back (#31). */
+  const onRootTouchStart = useSwipeRowOutsideClose();
 
   /** Only categories with at least one charge in the active period (#47). */
   const periodCategories = useMemo(
@@ -417,7 +421,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onTouchStart={onRootTouchStart}>
       <AmbientBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView

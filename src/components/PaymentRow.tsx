@@ -1,6 +1,14 @@
 import { Pause, Pencil, Play, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+  type ViewStyle,
+} from 'react-native';
 import ReanimatedSwipeable, {
   SwipeDirection,
   type SwipeableMethods,
@@ -15,7 +23,13 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { noteSwipeRowClosed, noteSwipeRowOpened, registerSwipeRow } from '@/lib/swipeRows';
+import {
+  noteSwipeActionTouch,
+  noteSwipeRowClosed,
+  noteSwipeRowOpened,
+  registerSwipeRow,
+  swipeRowHostId,
+} from '@/lib/swipeRows';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, glassBackdropFilter, radius, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
@@ -26,15 +40,24 @@ import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
 import { PaidCheckbox } from './PaidCheckbox';
 
-/** Revealed width of the «Изменить» plate on a right swipe. */
-const LEFT_ACTION_WIDTH = 96;
-/** Two compact plates behind a left swipe: pause/resume and delete. */
-const RIGHT_ACTION_WIDTH = 140;
-const RIGHT_ACTION_BUTTON_WIDTH = 64;
+/** Revealed width of the «Изменить» panel: the pill plus its 8 px air. */
+const LEFT_ACTION_WIDTH = 104;
+/**
+ * Panel behind a left swipe: two equal pills plus the 8 px that keeps the last
+ * one clear of the clip edge.
+ */
+const RIGHT_ACTION_WIDTH = 148;
+/** Air between the slid strip and the panel that follows its edge (#31). */
+const ACTION_GAP = 8;
 /** Horizontal travel that activates the pan, so vertical scrolling stays free. */
 const SWIPE_ACTIVATE_X = 20;
 /** Travel at which a released row settles into its open position. */
 const SWIPE_THRESHOLD = 44;
+/**
+ * Travel that turns a press into a drag. The browser fires `click` right after
+ * the release, so a tap that moved is never a tap (#31).
+ */
+const TAP_SLOP = 5;
 /** First-row hint: a light peek that shows the edit action is one swipe away. */
 const HINT_PEEK = 36;
 
@@ -48,28 +71,100 @@ const WEB_DRAG_STYLE: ViewStyle =
     : {};
 
 /**
- * The plate behind a strip is mounted for the row's whole life — the library
- * measures it to size the swipe — and feed rows are often translucent, so an
- * idle plate fades out instead of bleeding through the title and the digits
- * (#31). `reveal` lets the one-time hint show the plate while the row is still
- * closed.
+ * RNGH 3.x paints `touch-action: none` on the web view it attaches to, and an
+ * inline value beats the `pan-y` from `WEB_DRAG_STYLE`. `none` cancels the
+ * browser's own vertical panning, so a touch that starts on a row can no longer
+ * scroll the feed on mobile Safari or in a PWA. Put `pan-y` back once the
+ * library has attached, and keep it pinned: the value is rewritten whenever a
+ * handler is attached, enabled or disabled.
+ */
+function useWebPanYTouchAction(hostId: string) {
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      return;
+    }
+    const host = document.getElementById(hostId);
+    if (host === null) {
+      return;
+    }
+    const pin = (node: HTMLElement) => {
+      if (node.style.touchAction === 'none') {
+        node.style.touchAction = 'pan-y';
+      }
+    };
+    const pinAll = () => {
+      pin(host);
+      for (const node of host.querySelectorAll<HTMLElement>('[style]')) {
+        pin(node);
+      }
+    };
+    pinAll();
+    /* The strip rewrites its own transform every frame, so the watch stays on
+       one attribute and only reads a string before writing anything. */
+    const observer = new MutationObserver(pinAll);
+    observer.observe(host, { subtree: true, attributes: true, attributeFilter: ['style'] });
+    return () => observer.disconnect();
+  }, [hostId]);
+}
+
+/**
+ * The action panel rides the strip's own edge instead of sitting still under it
+ * (#31). `ReanimatedSwipeable` mounts both panels as `absoluteFill` layers
+ * behind the children, so a panel that never moves shows through every
+ * translucent card — glass and horizon themes included. Here the panel is
+ * pushed fully outside the clip while the strip is closed and follows the pan
+ * one-to-one, which keeps it strictly inside the space the strip has vacated.
+ * `reveal` carries the one-time hint, which nudges the strip without a pan.
+ *
+ * The panel box paints nothing: a fill across the whole width ran a full-height
+ * stripe through the 8 px air beside the strip (#31), so the fill, the frame
+ * and the corners belong to the pills alone.
  */
 function SwipePlate({
+  side,
   progress,
+  translation,
+  width,
   reveal,
   style,
+  box,
   children,
 }: {
+  /** Side of the strip the panel emerges from. */
+  side: 'left' | 'right';
   progress: SharedValue<number>;
+  translation: SharedValue<number>;
+  width: number;
   reveal?: SharedValue<number>;
   style: ViewStyle;
+  /** Transparent box that travels with the strip and only carries the pills. */
+  box: ViewStyle;
   children: ReactNode;
 }) {
-  const fade = useAnimatedStyle(() => ({
-    opacity: Math.max(progress.value, reveal?.value ?? 0) > 0.001 ? 1 : 0,
-  }));
+  const slide = useAnimatedStyle(() => {
+    const drag = translation.value;
+    const peek = (reveal?.value ?? 0) * HINT_PEEK;
+    const travel =
+      side === 'left'
+        ? drag + peek - width - ACTION_GAP
+        : drag + width + ACTION_GAP;
 
-  return <Animated.View style={[style, fade]}>{children}</Animated.View>;
+    return {
+      transform: [{ translateX: travel }],
+      opacity: Math.min(1, Math.max(progress.value, reveal?.value ?? 0)),
+    };
+  });
+
+  // The box stays untransformed on purpose: the strip measures the panel through
+  // a sibling spacer, and a shifted box reports a shifted edge, which makes the
+  // row settle at the wrong width. Only the box travels.
+  return (
+    <View style={style}>
+      <Animated.View style={[box, slide]} onTouchStart={noteSwipeActionTouch}>
+        {children}
+      </Animated.View>
+    </View>
+  );
 }
 
 interface PaymentRowProps {
@@ -119,6 +214,10 @@ export function PaymentRow({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
+  /** The web container of the strip; `useWebPanYTouchAction` finds it by id. */
+  const swipeHostId = swipeRowHostId(occurrence.id);
+  useWebPanYTouchAction(swipeHostId);
+
   const isPaid = occurrence.isPaid;
   const isIncome = payment.kind === 'income';
   const effectiveAmount = occurrence.actualAmount ?? payment.amount;
@@ -165,6 +264,42 @@ export function PaymentRow({
   const closeSwipe = useCallback(() => {
     swipeRef.current?.close();
   }, []);
+
+  /** X the current press started at, so a moved press is not a tap (#31). */
+  const pressStartX = useRef<number | null>(null);
+  /** The pan took over, so the release is a drag and not a tap (#31). */
+  const dragMoved = useRef(false);
+  /** A panel is pinned open, so a tap on the strip only folds it back (#31). */
+  const swipeOpen = useRef(false);
+
+  /** Remembers where the press began; runs for every tap zone of the strip. */
+  const takePress = useCallback((event: GestureResponderEvent) => {
+    pressStartX.current = event.nativeEvent.pageX;
+    dragMoved.current = false;
+  }, []);
+
+  /**
+   * A real tap: it neither travelled nor landed on a pinned-open strip. A drag
+   * release reaches here as `click` on web — that one is dropped, and a tap on
+   * an opened row folds the panel instead of opening the form (#31).
+   */
+  const tap = useCallback(
+    (action: () => void) => (event: GestureResponderEvent) => {
+      const start = pressStartX.current;
+      pressStartX.current = null;
+      const moved = start !== null && Math.abs(event.nativeEvent.pageX - start) > TAP_SLOP;
+      if (dragMoved.current || moved) {
+        dragMoved.current = false;
+        return;
+      }
+      if (swipeOpen.current) {
+        closeSwipe();
+        return;
+      }
+      action();
+    },
+    [closeSwipe],
+  );
 
   // One open strip at a time: the next swipe folds the previous row (#31).
   useEffect(
@@ -226,6 +361,9 @@ export function PaymentRow({
   return (
     <ReanimatedSwipeable
       ref={swipeRef}
+      /* `id` is a plain `View` prop that reaches RNGH's web container; the
+         swipeable's own prop types just do not list the pass-through. */
+      {...({ id: swipeHostId } as object)}
       leftThreshold={SWIPE_THRESHOLD}
       rightThreshold={SWIPE_THRESHOLD}
       overshootLeft={false}
@@ -233,20 +371,36 @@ export function PaymentRow({
       dragOffsetFromLeft={SWIPE_ACTIVATE_X}
       dragOffsetFromRight={-SWIPE_ACTIVATE_X}
       containerStyle={[styles.swipe, isMono ? styles.swipeMono : null, WEB_DRAG_STYLE]}
-      onSwipeableOpenStartDrag={() => noteSwipeRowOpened(occurrence.id)}
+      onSwipeableOpenStartDrag={() => {
+        dragMoved.current = true;
+        noteSwipeRowOpened(occurrence.id);
+      }}
+      onSwipeableCloseStartDrag={() => {
+        dragMoved.current = true;
+      }}
       onSwipeableWillOpen={() => hapticSelection()}
       onSwipeableOpen={(direction) => {
+        swipeOpen.current = true;
         // A right swipe is a shortcut for the form itself (#31).
         if (direction === SwipeDirection.RIGHT) {
           editFromSwipe();
         }
       }}
       onSwipeableClose={() => {
+        swipeOpen.current = false;
         noteSwipeRowClosed(occurrence.id);
         settlePause();
       }}
-      renderLeftActions={(progress) => (
-        <SwipePlate progress={progress} reveal={hint} style={styles.actionEditPlate}>
+      renderLeftActions={(progress, translation) => (
+        <SwipePlate
+          side="left"
+          progress={progress}
+          translation={translation}
+          width={LEFT_ACTION_WIDTH}
+          reveal={hint}
+          style={styles.actionEditPlate}
+          box={styles.plateBox}
+        >
           <Pressable
             onPress={editFromSwipe}
             accessibilityRole="button"
@@ -260,8 +414,15 @@ export function PaymentRow({
           </Pressable>
         </SwipePlate>
       )}
-      renderRightActions={(progress) => (
-        <SwipePlate progress={progress} style={styles.actionsPlate}>
+      renderRightActions={(progress, translation) => (
+        <SwipePlate
+          side="right"
+          progress={progress}
+          translation={translation}
+          width={RIGHT_ACTION_WIDTH}
+          style={styles.actionsPlate}
+          box={styles.plateBox}
+        >
           <View style={styles.actions}>
             <Pressable
               onPress={togglePause}
@@ -320,7 +481,8 @@ export function PaymentRow({
           ]}
         >
           <Pressable
-            onPress={editRule}
+            onPressIn={takePress}
+            onPress={tap(editRule)}
             accessibilityRole="button"
             accessibilityLabel={[
               payment.title,
@@ -402,10 +564,11 @@ export function PaymentRow({
           >
             {/* Silent 64×34 target over the digits, 10 px clear of the check. */}
             <Pressable
-              onPress={() => {
+              onPressIn={takePress}
+              onPress={tap(() => {
                 hapticSelection();
                 onEditAmount(payment, occurrence);
-              }}
+              })}
               accessibilityRole="button"
               accessibilityLabel={
                 effectiveAmount !== null
@@ -445,7 +608,8 @@ export function PaymentRow({
             </Pressable>
 
             <Pressable
-              onPress={() => onToggle(occurrence.id)}
+              onPressIn={takePress}
+              onPress={tap(() => onToggle(occurrence.id))}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: isPaid }}
               accessibilityLabel={`${payment.title}: ${stateLabel}`}
@@ -735,45 +899,77 @@ const createStyles = (theme: Theme) =>
       /** Same corner as the monochrome capsule it holds. */
       borderRadius: theme.isDark ? 18 : theme.controlRadius,
     },
-    /** Right swipe: one calm plate with the accent ink of the theme. */
+    /**
+     * Width anchor of a swipe panel. It never moves: the strip measures its
+     * panels through a sibling spacer, so the box must keep its layout edge.
+     */
     actionEditPlate: {
       width: LEFT_ACTION_WIDTH,
-      backgroundColor: theme.colors.surface,
+      /** No plate of its own: the air around the pills stays see-through. */
+      backgroundColor: 'transparent',
     },
+    /**
+     * The box that slides out of the clip together with the strip. It only
+     * carries the pills — a fill of its own painted the 8 px air beside the
+     * strip as a full-height stripe (#31).
+     */
+    plateBox: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: 'transparent',
+    },
+    /**
+     * «Изменить» pill: the only painted surface on this side, with its own
+     * fill, frame and corners, so the air before the strip reads as one gap.
+     */
     actionEdit: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
+      /** The leading 8 px stay inside the clip, clear of the pill. */
+      marginLeft: ACTION_GAP,
       paddingLeft: 10,
+      /** The trailing 8 px sit outside the clip, so the ink stays whole. */
+      paddingRight: ACTION_GAP,
+      borderRadius: theme.cardRadius,
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
     },
     actionEditText: {
+      flexShrink: 1,
       fontSize: 10.5,
       fontWeight: '700',
       letterSpacing: 0.1,
       color: theme.colors.accent,
     },
-    /** Left swipe: two compact plates pinned open until the next gesture. */
+    /** Left swipe: two equal pills pinned open until the next gesture. */
     actionsPlate: {
       width: RIGHT_ACTION_WIDTH,
+      /** No plate of its own: the air around the pills stays see-through. */
+      backgroundColor: 'transparent',
     },
     actions: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'stretch',
-      justifyContent: 'flex-end',
       gap: 6,
-      paddingLeft: 6,
+      /** No left inset: the 8 px air before «Пауза» is the slide's own gap. */
+      paddingRight: ACTION_GAP,
     },
     action: {
-      width: RIGHT_ACTION_BUTTON_WIDTH,
+      flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
       gap: 3,
-      borderRadius: radius.xs,
-      borderWidth: 1,
+      borderRadius: theme.cardRadius,
+      borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
+      backgroundColor: theme.colors.glassStrong,
     },
     /** Destructive plate: the danger wash of the active palette. */
     actionDanger: {
