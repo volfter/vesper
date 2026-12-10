@@ -4,7 +4,7 @@ import type { Payment } from '@/types';
 import type { CurrencyOccurrenceSummary, OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
 import { summarizeOccurrences } from '@/utils/dateEngine';
 import { CURRENCY_PRESETS, formatAmountLabel, formatCurrencyTotals, formatIncomeTotals, formatMoney, formatMoneyRange, formatPaymentAmount, normalizeCurrency } from '@/utils/format';
-import { describePeriodSummary } from '@/utils/periodSummary';
+import { describePeriodSummary, unpricedAccessibilityLabel, unpricedCountLabel } from '@/utils/periodSummary';
 
 function makeSummary(overrides: Partial<CurrencyOccurrenceSummary> = {}): OccurrenceSummary {
   const group: CurrencyOccurrenceSummary = {
@@ -19,6 +19,7 @@ function makeSummary(overrides: Partial<CurrencyOccurrenceSummary> = {}): Occurr
     hasApproximateAmounts: false,
     hasVariances: false,
     unpricedTitles: [],
+    unpriced: [],
     overdueCount: 0,
     overdueTotal: 0,
     overdueUnpricedCount: 0,
@@ -167,6 +168,21 @@ describe('mixed-currency period summaries', () => {
     expect(labels.paidTotalLabel).toBe('0,30\u00A0₽');
     expect(labels.totalLabel).toBe('0,60\u00A0₽');
     expect(labels.spoken).toBe('Осталось 0,30\u00A0₽');
+  });
+});
+
+describe('unpriced list labels (#52)', () => {
+  it('pluralises the sheet counter', () => {
+    expect(unpricedCountLabel(0)).toBe('0 платежей');
+    expect(unpricedCountLabel(1)).toBe('1 платёж');
+    expect(unpricedCountLabel(3)).toBe('3 платежа');
+    expect(unpricedCountLabel(5)).toBe('5 платежей');
+    expect(unpricedCountLabel(21)).toBe('21 платёж');
+  });
+
+  it('keeps the spoken sentence on the same count as the anchor', () => {
+    expect(unpricedAccessibilityLabel(4)).toBe('Показать 4 платежа без суммы');
+    expect(unpricedAccessibilityLabel(1)).toBe('Показать 1 платёж без суммы');
   });
 });
 

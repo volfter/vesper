@@ -1,6 +1,27 @@
 import type { OccurrenceSummary } from './dateEngine';
 import { formatMoney, formatMoneyRange, pluralRu, roundMoney } from './format';
 
+/**
+ * Heading of the unfolded list, shared by the card and the stats screen (#36).
+ */
+export const UNPRICED_TITLE = 'Платежи без суммы';
+
+/** Quiet stand-in for the amount of an unpriced occurrence, never «0 ₽». */
+export const UNPRICED_AMOUNT = 'без суммы';
+
+/** Empty state of the unfolded list. */
+export const UNPRICED_EMPTY = 'В периоде нет платежей без суммы';
+
+/** "7 платежей" — counter of the card anchor and the sheet heading (#52). */
+export function unpricedCountLabel(count: number): string {
+  return `${count} ${pluralRu(count, ['платёж', 'платежа', 'платежей'])}`;
+}
+
+/** Screen-reader sentence of the card trigger. */
+export function unpricedAccessibilityLabel(count: number): string {
+  return `Показать ${unpricedCountLabel(count)} без суммы`;
+}
+
 /** Labels of a period summary, shared by the collapsed bar and the wide stats card. */
 export interface PeriodSummaryText {
   isEmpty: boolean;

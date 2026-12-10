@@ -36,6 +36,12 @@ export interface ScheduledPayment {
   occurrence: PaymentOccurrence;
 }
 
+/** One unpaid occurrence without an amount, dated by its own due date (#52). */
+export interface UnpricedOccurrence {
+  title: string;
+  dueDate: ISODate;
+}
+
 export interface CurrencyOccurrenceSummary {
   currency: Currency;
   totalCount: number;
@@ -55,6 +61,12 @@ export interface CurrencyOccurrenceSummary {
   hasVariances: boolean;
   /** Titles of unpaid payments without an amount ("+ коммуналка"). */
   unpricedTitles: string[];
+  /**
+   * Every unpaid occurrence without an amount, one entry per due date (#52).
+   * Unlike `unpricedTitles` it is not deduplicated: the same name on two dates
+   * is two rows of the opened list.
+   */
+  unpriced: UnpricedOccurrence[];
   /** Unpaid occurrences due before `today` (#14). */
   overdueCount: number;
   /** Sum of overdue occurrences with a known amount (#14). */
@@ -454,8 +466,15 @@ export function summarizeOccurrences(
     hasApproximateAmounts: byCurrency.some((group) => group.hasApproximateAmounts),
     hasVariances: byCurrency.some((group) => group.hasVariances),
     unpricedTitles: [...new Set(byCurrency.flatMap((group) => group.unpricedTitles))],
+    // Units never mix here: the list carries names and dates, not money (#52).
+    unpriced: byCurrency.flatMap((group) => group.unpriced).sort(byDueDate),
     byCurrency,
   };
+}
+
+/** Oldest due date first; same-day rows keep a stable title order (#52). */
+function byDueDate(a: UnpricedOccurrence, b: UnpricedOccurrence): number {
+  return a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title);
 }
 
 function summarizeCurrencyOccurrences(
@@ -474,7 +493,8 @@ function summarizeCurrencyOccurrences(
   let overdueUnpricedCount = 0;
   let hasApproximateAmounts = false;
   let hasVariances = false;
-  const unpriced = new Set<string>();
+  const unpricedTitles = new Set<string>();
+  const unpriced: UnpricedOccurrence[] = [];
 
   for (const { payment, occurrence } of rows) {
     if (!payment.isActive) continue;
@@ -499,7 +519,8 @@ function summarizeCurrencyOccurrences(
     }
 
     if (amount === null) {
-      unpriced.add(payment.title);
+      unpricedTitles.add(payment.title);
+      unpriced.push({ title: payment.title, dueDate: occurrence.dueDate });
       continue;
     }
 
@@ -528,7 +549,8 @@ function summarizeCurrencyOccurrences(
     paidTotal: roundMoney(knownPaid),
     hasApproximateAmounts,
     hasVariances,
-    unpricedTitles: [...unpriced],
+    unpricedTitles: [...unpricedTitles],
+    unpriced: unpriced.sort(byDueDate),
     overdueCount,
     overdueTotal: roundMoney(overdueTotal),
     overdueUnpricedCount,

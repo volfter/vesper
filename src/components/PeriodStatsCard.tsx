@@ -6,8 +6,13 @@ import type { Theme } from '@/theme';
 import { radius, spacing, surfaceChrome, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { OccurrenceSummary } from '@/utils/dateEngine';
-import { formatDayMonth, formatIncomeTotals, formatMoney, pluralRu } from '@/utils/format';
-import { describePeriodSummary } from '@/utils/periodSummary';
+import { formatDayMonth, formatIncomeTotals, formatMoney } from '@/utils/format';
+import { hapticSelection } from '@/utils/haptics';
+import {
+  describePeriodSummary,
+  unpricedAccessibilityLabel,
+  unpricedCountLabel,
+} from '@/utils/periodSummary';
 
 import { GlassBackdrop } from './GlassSurface';
 import { PeriodSummaryBar } from './PeriodSummaryBar';
@@ -34,6 +39,8 @@ interface PeriodStatsCardProps {
   /** Opens `IncomeFormSheet` from the empty receipt plate. */
   onAddIncome: () => void;
   onViewIncomes: () => void;
+  /** Opens `UnpricedSheet`: every unpaid occurrence without an amount (#52). */
+  onOpenUnpriced: () => void;
 }
 
 /**
@@ -57,6 +64,7 @@ export function PeriodStatsCard({
   lastIncome,
   onAddIncome,
   onViewIncomes,
+  onOpenUnpriced,
 }: PeriodStatsCardProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -71,24 +79,16 @@ export function PeriodStatsCard({
   const paidShare = Math.max(0, Math.min(100, Math.round(paidPercent)));
   const paidShareWidth = `${paidShare}%` as `${number}%`;
 
-  // Bottom anchor of "Осталось": what the fact is on top, its figures below.
-  const overdueValue =
-    summary.overdueCount === 0
-      ? null
-      : labels.overdueAmountLabel !== ''
-        ? labels.overdueAmountLabel
-        : `${summary.overdueCount} ${pluralRu(summary.overdueCount, ['платёж', 'платежа', 'платежей'])}`;
-  const unpricedCount = summary.unpricedTitles.length;
-  const unpricedValue =
-    unpricedCount === 0
-      ? null
-      : unpricedCount === 1
-        ? `+ ${summary.unpricedTitles[0]}`
-        : `${unpricedCount} ${pluralRu(unpricedCount, ['платёж', 'платежа', 'платежей'])}`;
+  // Bottom anchor of "Осталось": one fact line, one figure line. Overdue money
+  // only exists for priced charges: unpriced overdue rows live in the list.
+  const overdueAmount = labels.overdueAmountLabel !== '' ? labels.overdueAmountLabel : null;
+  /** Occurrences, not unique names: the sheet lists exactly these (#52). */
+  const unpricedOccurrences = summary.unpriced.length;
+  const hasUnpriced = unpricedOccurrences > 0;
   const remainingSpoken = [
     `Осталось ${labels.remainingLabel}`,
-    overdueValue !== null ? `Просрочено ${overdueValue}` : null,
-    unpricedValue !== null ? `Без суммы ${unpricedValue}` : null,
+    overdueAmount !== null ? `Просрочено ${overdueAmount}` : null,
+    hasUnpriced ? `Без суммы ${unpricedCountLabel(unpricedOccurrences)}` : null,
   ]
     .filter((part): part is string => part !== null)
     .join(', ');
@@ -118,6 +118,12 @@ export function PeriodStatsCard({
       : 'Зачисление'
     : null;
   const showIncomeAmount = incomeAmount !== null && !isSingleReceipt;
+
+  /** Second line of the left plate opens the dated unpriced list (#52). */
+  const openUnpriced = () => {
+    hapticSelection();
+    onOpenUnpriced();
+  };
 
   return (
     <View style={styles.stack}>
@@ -175,9 +181,18 @@ export function PeriodStatsCard({
 
       {/* Two standalone plates under it: charge facts left, money in right. */}
       <View style={styles.miniRow}>
-        <View style={styles.miniCard} accessible accessibilityLabel={remainingSpoken}>
+        <View
+          style={styles.miniCard}
+          /* The opener below is its own button: a merged plate would swallow it. */
+          accessible={!hasUnpriced}
+          accessibilityLabel={hasUnpriced ? undefined : remainingSpoken}
+        >
           <GlassBackdrop tone="card" radius={radius.card} corners="all" />
-          <View style={styles.miniHead}>
+          <View
+            style={styles.miniHead}
+            accessible={hasUnpriced}
+            accessibilityLabel={hasUnpriced ? `Осталось ${labels.remainingLabel}` : undefined}
+          >
             <Text style={styles.miniLabel} numberOfLines={1}>
               Осталось
             </Text>
@@ -190,35 +205,77 @@ export function PeriodStatsCard({
               {labels.remainingLabel}
             </Text>
           </View>
+          {/* Two lines, never four: an overdue sum and the unpriced tail share
+              one clickable figure line, so both plates keep the same floor. */}
           <View style={styles.miniBottom}>
-            {overdueValue ? (
-              <View style={styles.bottomStack}>
+            {overdueAmount !== null ? (
+              <>
                 <Text style={styles.bottomKicker} numberOfLines={1}>
                   Просрочено
                 </Text>
-                <Text
-                  style={[styles.bottomValue, styles.overdueValue]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.8}
-                >
-                  {overdueValue}
-                </Text>
-              </View>
-            ) : unpricedValue ? (
-              <View style={styles.bottomStack}>
+                {hasUnpriced ? (
+                  <Pressable
+                    onPress={openUnpriced}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Просрочено ${overdueAmount}. ${unpricedAccessibilityLabel(unpricedOccurrences)}`}
+                    accessibilityHint="Открыть полный список с датами"
+                    hitSlop={spacing.xs}
+                    style={({ pressed }) => [styles.anchorButton, pressed && styles.pressed]}
+                  >
+                    <Text
+                      style={styles.anchorValue}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                    >
+                      <Text style={styles.overdueValue}>{overdueAmount}</Text>
+                      <Text style={styles.unpricedTail}>{`  + ${unpricedOccurrences} без суммы`}</Text>
+                    </Text>
+                    <ChevronRight
+                      size={12}
+                      color={theme.colors.textSecondary}
+                      strokeWidth={2.6}
+                    />
+                  </Pressable>
+                ) : (
+                  <Text
+                    style={[styles.bottomValue, styles.overdueValue]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
+                    {overdueAmount}
+                  </Text>
+                )}
+              </>
+            ) : hasUnpriced ? (
+              <>
                 <Text style={styles.bottomKicker} numberOfLines={1}>
                   Без суммы
                 </Text>
-                <Text
-                  style={[styles.bottomValue, styles.unpricedValue]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.8}
+                <Pressable
+                  onPress={openUnpriced}
+                  accessibilityRole="button"
+                  accessibilityLabel={unpricedAccessibilityLabel(unpricedOccurrences)}
+                  accessibilityHint="Открыть полный список с датами"
+                  hitSlop={spacing.xs}
+                  style={({ pressed }) => [styles.anchorButton, pressed && styles.pressed]}
                 >
-                  {unpricedValue}
-                </Text>
-              </View>
+                  <Text
+                    style={styles.anchorValue}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
+                    {unpricedCountLabel(unpricedOccurrences)}
+                  </Text>
+                  <ChevronRight
+                    size={12}
+                    color={theme.colors.textSecondary}
+                    strokeWidth={2.6}
+                  />
+                </Pressable>
+              </>
             ) : (
               <Text style={styles.miniCaption} numberOfLines={1}>
                 к оплате
@@ -408,6 +465,7 @@ const createStyles = (theme: Theme) => {
     /** Both plates pin their anchor to the same bottom line. */
     miniBottom: {
       justifyContent: 'flex-end',
+      gap: 2,
     },
     miniCaption: {
       fontSize: 11,
@@ -443,8 +501,26 @@ const createStyles = (theme: Theme) => {
     overdueValue: {
       color: theme.colors.overdueText,
     },
-    unpricedValue: {
+    /** Clickable figure line: value, unpriced tail and one chevron. */
+    anchorButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
+      gap: 1,
+      /** Content-sized, so its ink sits on the same floor as the right plate;
+       *  the finger target comes from the hit slop instead of extra height. */
+      paddingRight: 4,
+      borderRadius: radius.xs,
+    },
+    anchorValue: {
+      flexShrink: 1,
+      fontSize: 12,
       fontWeight: '600',
+      color: theme.colors.textPrimary,
+    },
+    /** «+ 5 без суммы»: calm ink next to the overdue sum. */
+    unpricedTail: {
       color: theme.colors.textSecondary,
     },
     incomeHeader: {

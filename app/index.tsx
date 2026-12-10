@@ -19,6 +19,7 @@ import { PaymentsPanel } from '@/components/PaymentsPanel';
 import { PeriodSheet } from '@/components/PeriodSheet';
 import { PeriodStatsCard } from '@/components/PeriodStatsCard';
 import { UndoSnackbar } from '@/components/UndoSnackbar';
+import { UnpricedSheet } from '@/components/UnpricedSheet';
 import { quoteForDate } from '@/data/quotes';
 import { useAuth } from '@/hooks/useAuth';
 import { useCategories } from '@/hooks/useCategories';
@@ -125,6 +126,8 @@ export default function HomeScreen() {
   const [amountTarget, setAmountTarget] = useState<AmountTarget | null>(null);
   const [isPeriodOpen, setPeriodOpen] = useState(false);
   const [isCalculatorOpen, setCalculatorOpen] = useState(false);
+  /** The «Ещё N» trigger of the stats card unfolds the dated unpriced list (#52). */
+  const [isUnpricedOpen, setUnpricedOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>(ALL_CATEGORY_TAB);
   const [undo, setUndo] = useState<UndoEntry | null>(null);
   /** Row left swipe: the record waits here for its confirmation (#31). */
@@ -461,6 +464,7 @@ export default function HomeScreen() {
             onOpenCalculator={() => setCalculatorOpen(true)}
             onAddIncome={startCreatingIncome}
             onViewIncomes={() => router.push({ pathname: '/payments', params: { kind: 'income' } })}
+            onOpenUnpriced={() => setUnpricedOpen(true)}
             isDayFiltered={selectedDate !== null}
           />
 
@@ -534,6 +538,10 @@ export default function HomeScreen() {
           }}
           onClose={() => setPeriodOpen(false)}
         />
+      ) : null}
+
+      {isUnpricedOpen ? (
+        <UnpricedSheet items={summary.unpriced} onClose={() => setUnpricedOpen(false)} />
       ) : null}
 
       {isCalculatorOpen ? (

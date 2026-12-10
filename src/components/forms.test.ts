@@ -15,6 +15,7 @@ import { PeriodSheet } from '@/components/PeriodSheet';
 import { PeriodSummaryBar } from '@/components/PeriodSummaryBar';
 import { CalculatorSheet } from '@/components/CalculatorSheet';
 import { PeriodStatsCard } from '@/components/PeriodStatsCard';
+import { UnpricedSheet } from '@/components/UnpricedSheet';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { OccurrenceAmountModal } from '@/components/OccurrenceAmountModal';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
@@ -23,7 +24,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/settings
 import { buildTheme, isThemeId, THEME_IDS, THEME_META, type ThemeId } from '@/theme';
 import type { Currency, Payment, PaymentFormValues } from '@/types';
 import { scheduleDueDates, schedulePayments, summarizeOccurrences, toISODate } from '@/utils/dateEngine';
-import { CURRENCY_PRESETS, formatDateInput, formatDayMonth, formatMoney } from '@/utils/format';
+import { CURRENCY_PRESETS, formatDateInput, formatDayMonth, formatDayMonthLong, formatMoney } from '@/utils/format';
 
 jest.mock('react-native/Libraries/Components/Pressable/Pressable', () => ({
   __esModule: true, default: 'Pressable',
@@ -268,7 +269,7 @@ describe('Vellum theme', () => {
       summary: summarizeOccurrences([overdue], '2026-12-09'),
       periodIncome: { totals: {} },
       nextIncome: null, lastIncome: null,
-      onAddIncome: jest.fn(), onViewIncomes: jest.fn(),
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced: jest.fn(),
     })));
     const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
     expect(text('Просрочено').props.numberOfLines).toBe(1);
@@ -546,7 +547,7 @@ describe('kopeck sums stay whole on a narrow feed (#51)', () => {
       summary: summarizeOccurrences([entry], '2026-12-09'),
       periodIncome: { totals: {} },
       nextIncome: null, lastIncome: null,
-      onAddIncome: jest.fn(), onViewIncomes: jest.fn(),
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced: jest.fn(),
     })));
     const sums = root.container.queryAll((node) => node.props.children === formatMoney(12830.5, 'RUB'));
     expect(sums.length).toBeGreaterThan(0);
@@ -1242,7 +1243,7 @@ describe('income discovery', () => {
       periodIncome: { totals: { RUB: 488 } },
       nextIncome: { payment, currency: 'USD', amount: 1000, dueDate: '2026-12-10' },
       lastIncome: null,
-      onAddIncome: jest.fn(), onViewIncomes,
+      onAddIncome: jest.fn(), onViewIncomes, onOpenUnpriced: jest.fn(),
     })));
     const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
     expect(text(`+${formatMoney(488)}`).props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
@@ -1264,7 +1265,7 @@ describe('income discovery', () => {
       summary: summarizeOccurrences([], '2026-12-09'),
       periodIncome: { totals: {} },
       nextIncome: null, lastIncome: null,
-      onAddIncome, onViewIncomes,
+      onAddIncome, onViewIncomes, onOpenUnpriced: jest.fn(),
     })));
     const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
     expect(text(formatMoney(0))).toBeTruthy();
@@ -1290,7 +1291,7 @@ describe('income discovery', () => {
       periodIncome: { totals: { RUB: 488 } },
       nextIncome: { ...receipt, dueDate: '2026-12-15' },
       lastIncome: { ...receipt, amount: 44, dueDate: '2026-12-07' },
-      onAddIncome: jest.fn(), onViewIncomes,
+      onAddIncome: jest.fn(), onViewIncomes, onOpenUnpriced: jest.fn(),
     })));
     const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
     const header = byLabel('Поступления');
@@ -1327,7 +1328,7 @@ describe('income discovery', () => {
       periodIncome: { totals: amount === null ? {} : { RUB: amount } },
       nextIncome: null,
       lastIncome: { payment, currency: 'RUB', amount, dueDate: '2026-12-07' },
-      onAddIncome, onViewIncomes,
+      onAddIncome, onViewIncomes, onOpenUnpriced: jest.fn(),
     })));
     const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
     const kicker = text('Последнее');
@@ -1362,7 +1363,7 @@ describe('income discovery', () => {
       periodIncome: { totals: { RUB: 488 } },
       lastIncome: null,
       nextIncome: { payment, currency: 'RUB', amount, dueDate: '2026-12-15' },
-      onAddIncome: jest.fn(), onViewIncomes: jest.fn(),
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced: jest.fn(),
     })));
     const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
     const kicker = text('Ближайшее');
@@ -1577,5 +1578,155 @@ describe('currency-isolated calculator', () => {
     expect(byLabel('Ввод').props.children).toBe('0');
     await act(() => byLabel('Валюта RUB ₽').props.onPress());
     expect(root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox')[0]!.props.accessibilityState.checked).toBe(false);
+  });
+});
+
+/** Unpriced occurrence: neither the definition nor the override carries money. */
+const unpricedRow = (id: string, dueDate: string, title = `Счёт ${id}`) => ({
+  payment: {
+    ...payment, id, title, kind: 'expense' as const, amount: null,
+    currency: 'RUB' as const, isActive: true,
+  },
+  occurrence: {
+    id: `${id}@${dueDate}`, paymentId: id, dueDate, actualAmount: null,
+    isPaid: false, paidAt: null,
+  },
+});
+
+describe('unpriced occurrences of the period card (#52)', () => {
+  const text = (value: string) =>
+    root.container.queryAll((node) => node.props.children === value)[0]!;
+  const overdueExpense = {
+    payment: {
+      ...payment, id: 'rent', title: 'Аренда', kind: 'expense' as const,
+      amount: 534, currency: 'RUB' as const, isActive: true,
+    },
+    occurrence: {
+      id: 'rent@2026-12-01', paymentId: 'rent', dueDate: '2026-12-01',
+      actualAmount: null, isPaid: false, paidAt: null,
+    },
+  };
+
+  it('turns the unpriced tail into one clickable count line', async () => {
+    root = createRoot();
+    const onOpenUnpriced = jest.fn();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences(
+        [unpricedRow('a', '2026-12-10'), unpricedRow('b', '2026-12-11')],
+        '2026-12-09',
+      ),
+      periodIncome: { totals: {} },
+      nextIncome: null, lastIncome: null,
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced,
+    })));
+    expect(text('Без суммы')).toBeTruthy();
+    expect(text('2 платежа').props.numberOfLines).toBe(1);
+    const opener = byLabel('Показать 2 платежа без суммы');
+    expect(opener.props.accessibilityRole).toBe('button');
+    await act(() => opener.props.onPress());
+    expect(onOpenUnpriced).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps unpriced overdue occurrences inside the single unpriced line', async () => {
+    root = createRoot();
+    const onOpenUnpriced = jest.fn();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences(
+        [unpricedRow('late-a', '2026-12-01'), unpricedRow('late-b', '2026-12-02')],
+        '2026-12-09',
+      ),
+      periodIncome: { totals: {} },
+      nextIncome: null, lastIncome: null,
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced,
+    })));
+    // No overdue money exists, so the list itself owns the overdue rows.
+    expect(root.container.queryAll((node) => node.props.children === 'Просрочено')).toHaveLength(0);
+    expect(text('Без суммы')).toBeTruthy();
+    const opener = byLabel('Показать 2 платежа без суммы');
+    expect(opener.props.accessibilityRole).toBe('button');
+    await act(() => opener.props.onPress());
+    expect(onOpenUnpriced).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a lone overdue sum without the unpriced opener', async () => {
+    root = createRoot();
+    const onOpenUnpriced = jest.fn();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences([overdueExpense], '2026-12-09'),
+      periodIncome: { totals: {} },
+      nextIncome: null, lastIncome: null,
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced,
+    })));
+    expect(text('Просрочено')).toBeTruthy();
+    expect(text(formatMoney(534))).toBeTruthy();
+    expect(root.container.queryAll(
+      (node) => node.props.accessibilityHint === 'Открыть полный список с датами',
+    )).toHaveLength(0);
+  });
+
+  it('folds the overdue sum and the unpriced tail into one figure line', async () => {
+    root = createRoot();
+    const onOpenUnpriced = jest.fn();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences([
+        overdueExpense,
+        unpricedRow('u1', '2026-12-10'),
+        unpricedRow('u2', '2026-12-11'),
+        unpricedRow('u3', '2026-12-15'),
+        unpricedRow('u4', '2026-12-18'),
+        unpricedRow('u5', '2026-12-20'),
+      ], '2026-12-09'),
+      periodIncome: { totals: {} },
+      nextIncome: null, lastIncome: null,
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced,
+    })));
+    // One label line, one figure line: the overdue sum and the tail share it.
+    expect(root.container.queryAll((node) => node.props.children === 'Просрочено')).toHaveLength(1);
+    expect(root.container.queryAll((node) => node.props.children === '  + 5 без суммы'))
+      .toHaveLength(1);
+    const amountColors = root.container
+      .queryAll((node) => node.props.children === formatMoney(534))
+      .map((node) => StyleSheet.flatten(node.props.style)?.color);
+    expect(amountColors).toContain(buildTheme(mockThemeId).colors.overdueText);
+    const opener = byLabel(`Просрочено ${formatMoney(534)}. Показать 5 платежей без суммы`);
+    expect(opener.props.accessibilityRole).toBe('button');
+    await act(() => opener.props.onPress());
+    expect(onOpenUnpriced).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('unpriced sheet (#52)', () => {
+  it('keeps equal names on different dates as separate read-only rows', async () => {
+    root = createRoot();
+    const onClose = jest.fn();
+    await act(() => root.render(createElement(UnpricedSheet, {
+      items: [
+        { title: 'Интернет', dueDate: '2026-12-05' },
+        { title: 'Интернет', dueDate: '2026-12-20' },
+      ],
+      onClose,
+    })));
+    const early = byLabel(`Интернет, ${formatDayMonthLong('2026-12-05')}, без суммы`);
+    const late = byLabel(`Интернет, ${formatDayMonthLong('2026-12-20')}, без суммы`);
+    expect(early.props.accessibilityRole).toBe('text');
+    expect(late.props.accessibilityRole).toBe('text');
+    expect(early.props.onPress).toBeUndefined();
+    expect(root.container.queryAll((node) => node.props.children === '2 платежа')).toHaveLength(1);
+    await act(() => byLabel('Закрыть').props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains an empty list instead of leaving a blank sheet', async () => {
+    root = createRoot();
+    await act(() => root.render(createElement(UnpricedSheet, {
+      items: [], onClose: jest.fn(),
+    })));
+    expect(root.container.queryAll(
+      (node) => node.props.children === 'В периоде нет платежей без суммы',
+    )).toHaveLength(1);
   });
 });
