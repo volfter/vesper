@@ -13,11 +13,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useMoneyInput } from '@/hooks/useMoneyInput';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentOccurrence } from '@/types';
-import { currencySymbol, formatMoney, formatMoneyInput, normalizeMoneyInput, parseMoneyInput } from '@/utils/format';
+import { currencySymbol, formatMoney, formatMoneyInput, parseMoneyInput } from '@/utils/format';
 import { hapticImpactLight } from '@/utils/haptics';
 
 interface OccurrenceAmountModalProps {
@@ -45,21 +46,22 @@ export function OccurrenceAmountModal({
   const insets = useSafeAreaInsets();
   const isMono = theme.variant === 'mono';
 
-  const [text, setText] = useState(() =>
+  const amount = useMoneyInput(
     actualAmount !== null ? formatMoneyInput(actualAmount) : '',
+    { maxIntegerDigits: 9 },
   );
   const [error, setError] = useState<string | null>(null);
 
-  const value = parseMoneyInput(text);
+  const value = parseMoneyInput(amount.value);
   const fallback = payment.amount;
 
   const handleSave = () => {
-    if (text.trim() !== '' && (value === null || value <= 0)) {
+    if (amount.value.trim() !== '' && (value === null || value <= 0)) {
       setError('Сумма должна быть больше нуля');
       return;
     }
     hapticImpactLight();
-    onSave(text.trim() === '' ? null : value);
+    onSave(amount.value.trim() === '' ? null : value);
   };
 
   return (
@@ -109,9 +111,11 @@ export function OccurrenceAmountModal({
 
             <View style={styles.inputShell}>
               <TextInput
-                value={text}
+                value={amount.value}
+                selection={amount.selection}
+                onSelectionChange={amount.onSelectionChange}
                 onChangeText={(next) => {
-                  setText(normalizeMoneyInput(next, { maxIntegerDigits: 9 }));
+                  amount.onChangeText(next);
                   setError(null);
                 }}
                 placeholder={fallback !== null ? formatMoneyInput(fallback) : '0'}

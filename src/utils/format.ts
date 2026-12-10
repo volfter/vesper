@@ -45,6 +45,11 @@ export function formatIncomeTotals(
 
 const THIN_SPACE = '\u00A0';
 
+/** "1 234 567" — digits split into groups of three, right to left (#51). */
+function groupIntegerDigits(digits: string): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, THIN_SPACE);
+}
+
 const MONTHS_SHORT = [
   'янв',
   'фев',
@@ -110,7 +115,7 @@ export function formatNumber(value: number): string {
   const whole = Math.floor(cents / 100);
   const fraction = cents % 100;
   const sign = rounded < 0 ? '−' : '';
-  const grouped = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, THIN_SPACE);
+  const grouped = groupIntegerDigits(whole.toString());
   return fraction === 0 ? `${sign}${grouped}` : `${sign}${grouped},${String(fraction).padStart(2, '0')}`;
 }
 
@@ -314,8 +319,10 @@ export interface MoneyInputOptions {
  * Keeps a money field readable while the user types (#51): any paste
  * ("1 234,56 ₽", "12.34") collapses to digits and one decimal separator, a
  * dot becomes a comma, a leading separator grows a zero ("0,5"), leading zeros
- * of the whole part drop, and each side is bounded on its own. A trailing
- * comma survives, so "1200," is a legal midway state of the input.
+ * of the whole part drop, and each side is bounded on its own. The whole part
+ * is grouped as it is typed ("3 487"), while a trailing comma survives, so
+ * "1200," reads as "1 200,". The digit limit counts digits only, spaces,
+ * the comma and the fraction aside.
  */
 export function normalizeMoneyInput(text: string, options: MoneyInputOptions): string {
   const { maxIntegerDigits, maxDecimals = 2 } = options;
@@ -331,16 +338,20 @@ export function normalizeMoneyInput(text: string, options: MoneyInputOptions): s
   // A lone separator keeps a zero in front, so ",5" reads as "0,5".
   const integer =
     rawInteger.replace(/^0+(?=\d)/, '').slice(0, Math.max(0, maxIntegerDigits)) || '0';
+  const grouped = groupIntegerDigits(integer);
   if (rawFraction === null) {
-    return integer;
+    return grouped;
   }
   const fraction = rawFraction.slice(0, Math.max(0, maxDecimals));
-  return fraction === '' ? `${integer},` : `${integer},${fraction}`;
+  return fraction === '' ? `${grouped},` : `${grouped},${fraction}`;
 }
 
-/** Rounds a parsed sum to kopecks and rejects empty or malformed input (#51). */
+/**
+ * Rounds a parsed sum to kopecks and rejects empty or malformed input (#51).
+ * Every kind of blank — grouping spaces, non-breaking spaces — is dropped.
+ */
 export function parseMoneyInput(text: string): number | null {
-  const cleaned = text.replace(/\s/g, '').replace(/,/g, '.');
+  const cleaned = text.replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.');
   if (cleaned === '' || cleaned === '.') {
     return null;
   }
@@ -348,13 +359,68 @@ export function parseMoneyInput(text: string): number | null {
   return Number.isFinite(value) ? roundMoney(value) : null;
 }
 
-/** Raw field text of a stored sum: comma decimals, no grouping ("1200,50"). */
+/**
+ * Field text of a stored sum: comma decimals with grouped thousands
+ * ("1 200,50"), so an edited record opens exactly as it would be typed (#51).
+ */
 export function formatMoneyInput(value: number): string {
   const cents = Math.round(Math.abs(value) * 100);
-  const whole = Math.floor(cents / 100);
+  const whole = groupIntegerDigits(String(Math.floor(cents / 100)));
   const fraction = cents % 100;
   const sign = value < 0 ? '-' : '';
   return fraction === 0 ? `${sign}${whole}` : `${sign}${whole},${String(fraction).padStart(2, '0')}`;
+}
+
+/** Money characters a caret can sit next to: digits, the comma and a raw dot. */
+function isRawMoneyChar(char: string): boolean {
+  return (char >= '0' && char <= '9') || char === ',' || char === '.';
+}
+
+/**
+ * Caret of a money field after its text is rewritten with grouping spaces
+ * (#51). `previous` is the last formatted value, `rawNext` the native edit and
+ * `formattedNext` the normalized result. The edit is located by its common
+ * prefix and suffix, then the same number of significant characters — digits,
+ * separators, never grouping spaces — picks the spot in the new string, so a
+ * digit typed mid-number keeps the caret beside it instead of the end.
+ */
+export function moneyCaretAfterFormat(
+  previous: string,
+  rawNext: string,
+  formattedNext: string,
+): number {
+  let prefix = 0;
+  const shortest = Math.min(previous.length, rawNext.length);
+  while (prefix < shortest && previous[prefix] === rawNext[prefix]) {
+    prefix += 1;
+  }
+  // A suffix never overlaps the prefix, so a repeated digit is not counted twice.
+  let suffix = 0;
+  const tail = shortest - prefix;
+  while (suffix < tail && previous[previous.length - 1 - suffix] === rawNext[rawNext.length - 1 - suffix]) {
+    suffix += 1;
+  }
+  const caret = rawNext.length - suffix;
+  let significant = 0;
+  for (let index = 0; index < caret; index += 1) {
+    if (isRawMoneyChar(rawNext[index] ?? '')) {
+      significant += 1;
+    }
+  }
+  if (significant === 0) {
+    return 0;
+  }
+  let seen = 0;
+  for (let index = 0; index < formattedNext.length; index += 1) {
+    const char = formattedNext[index] ?? '';
+    if ((char >= '0' && char <= '9') || char === ',') {
+      seen += 1;
+      if (seen === significant) {
+        return index + 1;
+      }
+    }
+  }
+  return formattedNext.length;
 }
 
 /** Digits from a money input, `null` when nothing was typed. */

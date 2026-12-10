@@ -444,7 +444,7 @@ describe('Vellum theme', () => {
 describe('decimal money input (#51)', () => {
   it.each(['expense', 'income'] as const)('prefills and saves %s sums with kopecks', async (kind) => {
     const onSubmit = jest.fn();
-    const decimal = { ...payment, kind, currency: 'RUB' as const, amount: 500.5, variance: 500.5, isApproximate: true };
+    const decimal = { ...payment, kind, currency: 'RUB' as const, amount: 3487.5, variance: 500.5, isApproximate: true };
     root = createRoot();
     await act(() => root.render(kind === 'expense'
       ? createElement(PaymentFormSheet, {
@@ -456,15 +456,35 @@ describe('decimal money input (#51)', () => {
           onClose: jest.fn(), onSubmit, onDelete: null,
         })));
     const amountLabel = kind === 'expense' ? 'Сумма платежа' : 'Сумма поступления';
-    expect(byLabel(amountLabel).props.value).toBe('500,50');
+    expect(byLabel(amountLabel).props.value).toBe('3\u00A0487,50');
     expect(byLabel('Вилка отклонения, RUB').props.value).toBe('500,50');
     // A pasted currency string collapses to the field grammar.
     await act(() => byLabel(amountLabel).props.onChangeText('1 234,56 ₽'));
-    expect(byLabel(amountLabel).props.value).toBe('1234,56');
+    expect(byLabel(amountLabel).props.value).toBe('1\u00A0234,56');
     await act(() => byLabel(kind === 'expense' ? 'Сохранить платёж' : 'Сохранить поступление').props.onPress());
     expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({
       amount: 1234.56, variance: 500.5, isApproximate: true,
     }));
+  });
+
+  it('writes the caret with the grouping and hands it back once applied', async () => {
+    root = createRoot();
+    await act(() => root.render(createElement(PaymentFormSheet, {
+      initialPayment: { ...payment, kind: 'expense', currency: 'RUB', amount: 3487.5 },
+      defaultDate: '2026-12-09', onClose: jest.fn(), onSubmit: jest.fn(), onDelete: null,
+    })));
+    const field = () => byLabel('Сумма платежа');
+    expect(field().props.value).toBe('3\u00A0487,50');
+    expect(field().props.selection).toBeUndefined();
+    // A digit typed right after the grouping space: "3 487,50" → "39 487,50".
+    await act(() => field().props.onChangeText('3 9487,50'));
+    expect(field().props.value).toBe('39\u00A0487,50');
+    expect(field().props.selection).toEqual({ start: 2, end: 2 });
+    // The field reports the same caret back, so control is released.
+    await act(() => field().props.onSelectionChange({
+      nativeEvent: { selection: { start: 2, end: 2 } },
+    }));
+    expect(field().props.selection).toBeUndefined();
   });
 
   it('prefills a confirmed occurrence sum with two decimals and saves it back', async () => {
@@ -1081,11 +1101,11 @@ describe('amount row layout', () => {
     }
     for (const preset of CURRENCY_PRESETS) {
       await selectCurrency(currencyLabel, preset.value);
-      expect(byLabel(amountLabel).props.value).toBe('999999999');
+      expect(byLabel(amountLabel).props.value).toBe('999\u00A0999\u00A0999');
       expect(StyleSheet.flatten(byLabel(amountLabel).props.style).fontSize).toBe(style.fontSize);
     }
     await act(() => byLabel('Примерная сумма').props.onPress());
-    expect(byLabel(amountLabel).props.value).toBe('999999999');
+    expect(byLabel(amountLabel).props.value).toBe('999\u00A0999\u00A0999');
     expect(StyleSheet.flatten(byLabel(amountLabel).props.style).fontSize).toBe(style.fontSize);
   });
 

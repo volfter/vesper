@@ -6,6 +6,7 @@ import {
   formatMoneyInput,
   formatNumber,
   formatVariance,
+  moneyCaretAfterFormat,
   normalizeMoneyInput,
   parseMoneyInput,
 } from '@/utils/format';
@@ -19,20 +20,26 @@ describe('normalizeMoneyInput (#51)', () => {
     expect(normalizeMoneyInput('0.5', SUM)).toBe('0,5');
   });
 
+  it('groups thousands while typing', () => {
+    expect(normalizeMoneyInput('3487', SUM)).toBe('3\u00A0487');
+    expect(normalizeMoneyInput('1234567,89', SUM)).toBe('1\u00A0234\u00A0567,89');
+    expect(normalizeMoneyInput('999999999', SUM)).toBe('999\u00A0999\u00A0999');
+  });
+
   it('collapses any paste to digits and one decimal separator', () => {
-    expect(normalizeMoneyInput('1 234,56 ₽', SUM)).toBe('1234,56');
-    expect(normalizeMoneyInput('  1\u00A0234,56\u00A0₽  ', SUM)).toBe('1234,56');
+    expect(normalizeMoneyInput('1 234,56 ₽', SUM)).toBe('1\u00A0234,56');
+    expect(normalizeMoneyInput('  1\u00A0234,56\u00A0₽  ', SUM)).toBe('1\u00A0234,56');
     expect(normalizeMoneyInput('1,234,56', SUM)).toBe('1,23');
   });
 
-  it('limits the whole part without touching the fraction', () => {
-    expect(normalizeMoneyInput('1234567890', SUM)).toBe('123456789');
-    expect(normalizeMoneyInput('1234567890,56', SUM)).toBe('123456789,56');
-    expect(normalizeMoneyInput('12345678,9', VARIANCE)).toBe('1234567,9');
+  it('limits the whole part by digits, grouping aside', () => {
+    expect(normalizeMoneyInput('1234567890', SUM)).toBe('123\u00A0456\u00A0789');
+    expect(normalizeMoneyInput('1234567890,56', SUM)).toBe('123\u00A0456\u00A0789,56');
+    expect(normalizeMoneyInput('12345678,9', VARIANCE)).toBe('1\u00A0234\u00A0567,9');
   });
 
-  it('keeps a trailing comma and cuts the fraction at two digits', () => {
-    expect(normalizeMoneyInput('1200,', SUM)).toBe('1200,');
+  it('keeps a trailing comma grouped and cuts the fraction at two digits', () => {
+    expect(normalizeMoneyInput('1200,', SUM)).toBe('1\u00A0200,');
     expect(normalizeMoneyInput('12,345', SUM)).toBe('12,34');
   });
 
@@ -51,11 +58,14 @@ describe('normalizeMoneyInput (#51)', () => {
 });
 
 describe('parseMoneyInput (#51)', () => {
-  it('parses both separators and rounds to kopecks', () => {
+  it('parses grouped text, both separators and rounds to kopecks', () => {
     expect(parseMoneyInput('12,34')).toBe(12.34);
     expect(parseMoneyInput('12.34')).toBe(12.34);
     expect(parseMoneyInput('0,05')).toBe(0.05);
     expect(parseMoneyInput('1 234,56')).toBe(1234.56);
+    expect(parseMoneyInput('1\u00A0234,56')).toBe(1234.56);
+    expect(parseMoneyInput('3 487,50')).toBe(3487.5);
+    expect(parseMoneyInput('1\u202F234,56')).toBe(1234.56);
     expect(parseMoneyInput('1200,')).toBe(1200);
   });
 
@@ -92,9 +102,31 @@ describe('formatNumber and formatMoney (#51)', () => {
     expect(DEFAULT_CURRENCY).toBe('RUB');
   });
 
-  it('writes raw field text with a comma and no grouping', () => {
-    expect(formatMoneyInput(1200)).toBe('1200');
-    expect(formatMoneyInput(1200.5)).toBe('1200,50');
+  it('writes field text with a comma and grouped thousands', () => {
+    expect(formatMoneyInput(1200)).toBe('1\u00A0200');
+    expect(formatMoneyInput(3487)).toBe('3\u00A0487');
+    expect(formatMoneyInput(1200.5)).toBe('1\u00A0200,50');
+    expect(formatMoneyInput(3487.5)).toBe('3\u00A0487,50');
     expect(formatMoneyInput(0.05)).toBe('0,05');
+  });
+});
+
+describe('moneyCaretAfterFormat (#51)', () => {
+  it('keeps the caret at the end when a new group opens', () => {
+    expect(moneyCaretAfterFormat('348', '3487', '3\u00A0487')).toBe(5);
+  });
+
+  it('keeps the caret beside a digit typed mid-number', () => {
+    expect(moneyCaretAfterFormat('3\u00A0487', '3\u00A09487', '39\u00A0487')).toBe(2);
+  });
+
+  it('keeps the caret at the deletion point', () => {
+    expect(moneyCaretAfterFormat('34\u00A0875', '34\u00A075', '3\u00A0475')).toBe(3);
+  });
+
+  it('lands at the end of a pasted sum and after a leading comma', () => {
+    expect(moneyCaretAfterFormat('', '1\u00A0234,56', '1\u00A0234,56')).toBe(8);
+    expect(moneyCaretAfterFormat('', ',5', '0,5')).toBe(2);
+    expect(moneyCaretAfterFormat('1\u00A0200', '', '')).toBe(0);
   });
 });

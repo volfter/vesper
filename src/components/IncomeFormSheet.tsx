@@ -20,12 +20,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
+import { useMoneyInput } from '@/hooks/useMoneyInput';
 import { useSettings } from '@/hooks/useSettings';
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive, webInputReset } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, RepeatMode } from '@/types';
-import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDateInput, formatMoneyInput, normalizeMoneyInput, parseMoneyInput, validateDateInput } from '@/utils/format';
+import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDateInput, formatMoneyInput, parseMoneyInput, validateDateInput } from '@/utils/format';
 import { shiftISODate, toISODate } from '@/utils/dateEngine';
 import { parseReminderMoment, paymentScheduleValues } from '@/utils/paymentValues';
 import { hapticImpactLight, hapticSelection, hapticWarning } from '@/utils/haptics';
@@ -143,13 +144,15 @@ export function IncomeFormSheet({
     const stored = initialIncome?.title ?? '';
     return stored === DEFAULT_INCOME_TITLE ? '' : stored;
   });
-  const [amountText, setAmountText] = useState(() =>
+  const amount = useMoneyInput(
     initialIncome?.amount !== null && initialIncome?.amount !== undefined
       ? formatMoneyInput(initialIncome.amount)
       : '',
+    { maxIntegerDigits: 9 },
   );
-  const [varianceText, setVarianceText] = useState(() =>
+  const variance = useMoneyInput(
     initialIncome?.variance ? formatMoneyInput(initialIncome.variance) : '',
+    { maxIntegerDigits: 7 },
   );
   const [isApproximate, setApproximate] = useState(
     initialIncome?.isApproximate === true || Boolean(initialIncome?.variance),
@@ -192,11 +195,11 @@ export function IncomeFormSheet({
   const { inset: keyboardInset, topGap, onLayout: onHostLayout } = useKeyboardInset();
 
   const trimmedTitle = title.trim();
-  const amountValue = parseMoneyInput(amountText);
-  const varianceValue = amountValue !== null && isApproximate ? parseMoneyInput(varianceText) : null;
+  const amountValue = parseMoneyInput(amount.value);
+  const varianceValue = amountValue !== null && isApproximate ? parseMoneyInput(variance.value) : null;
   const amountFontSize = amountWidth > 0
     ? Math.min(AMOUNT_FONT_MAX, Math.max(typography.label.fontSize,
-      (amountWidth - spacing.xs) / (Math.max(1, amountText.length) * 0.7 * fontScale)))
+      (amountWidth - spacing.xs) / (Math.max(1, amount.value.length) * 0.7 * fontScale)))
     : AMOUNT_FONT_MAX;
   const step = Number(stepText);
   const remindOnDate = remindLead === 0;
@@ -207,7 +210,7 @@ export function IncomeFormSheet({
       ? String(initialIncome.dayOfMonth)
       : '';
 
-  const draft = { title, currency, amountText, varianceText, isApproximate, repeat, unit, stepText, dateText, remindEnabled, remindLead, remindTime, remindAt };
+  const draft = { title, currency, amountText: amount.value, varianceText: variance.value, isApproximate, repeat, unit, stepText, dateText, remindEnabled, remindLead, remindTime, remindAt };
 
   const buildValues = (): PaymentFormValues => {
     return {
@@ -236,10 +239,10 @@ export function IncomeFormSheet({
 
   const validate = (): FormErrors => {
     const next: FormErrors = {};
-    if (amountText.trim() !== '' && (amountValue === null || amountValue <= 0)) {
+    if (amount.value.trim() !== '' && (amountValue === null || amountValue <= 0)) {
       next.amount = 'Сумма должна быть больше нуля';
     }
-    if (amountValue !== null && isApproximate && varianceText.trim() &&
+    if (amountValue !== null && isApproximate && variance.value.trim() &&
       (varianceValue === null || varianceValue <= 0)) {
       next.variance = 'Вилка должна быть больше нуля';
     }
@@ -460,9 +463,11 @@ export function IncomeFormSheet({
                   >
                     <TextInput
                       ref={amountInputRef}
-                      value={amountText}
+                      value={amount.value}
+                      selection={amount.selection}
+                      onSelectionChange={amount.onSelectionChange}
                       onChangeText={(text) => {
-                        setAmountText(normalizeMoneyInput(text, { maxIntegerDigits: 9 }));
+                        amount.onChangeText(text);
                         if (errors.amount) {
                           setErrors((current) => ({ ...current, amount: undefined }));
                         }
@@ -543,9 +548,11 @@ export function IncomeFormSheet({
                     <View style={[styles.varianceShell, errors.variance && styles.heroFieldInvalid]}>
                       <Text style={styles.varianceSymbol}>±</Text>
                       <TextInput
-                        value={varianceText}
+                        value={variance.value}
+                        selection={variance.selection}
+                        onSelectionChange={variance.onSelectionChange}
                         onChangeText={(text) => {
-                          setVarianceText(normalizeMoneyInput(text, { maxIntegerDigits: 7 }));
+                          variance.onChangeText(text);
                           setErrors((current) => ({ ...current, variance: undefined }));
                         }}
                         placeholder="0"

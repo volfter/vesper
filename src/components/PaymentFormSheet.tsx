@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
+import { useMoneyInput } from '@/hooks/useMoneyInput';
 import { useSettings } from '@/hooks/useSettings';
 import { normalizeCategoryName } from '@/storage/categoriesStore';
 import { clampRemindDays } from '@/storage/settingsStore';
@@ -39,7 +40,7 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, RepeatMode } from '@/types';
 import { CATEGORY_PRESETS } from '@/utils/categories';
 import { shiftISODate, toISODate } from '@/utils/dateEngine';
-import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatAmountLabel, formatDateInput, formatMoneyInput, normalizeMoneyInput, parseMoneyInput } from '@/utils/format';
+import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatAmountLabel, formatDateInput, formatMoneyInput, parseMoneyInput } from '@/utils/format';
 import {
   parseReminderMoment,
   paymentScheduleValues,
@@ -154,13 +155,15 @@ export function PaymentFormSheet({
   const { fontScale } = useWindowDimensions();
   const [title, setTitle] = useState(initialPayment?.title ?? '');
   const [category, setCategory] = useState<string | null>(initialPayment?.category ?? null);
-  const [amountText, setAmountText] = useState(() =>
+  const amount = useMoneyInput(
     initialPayment?.amount !== null && initialPayment?.amount !== undefined
       ? formatMoneyInput(initialPayment.amount)
       : '',
+    { maxIntegerDigits: 9 },
   );
-  const [varianceText, setVarianceText] = useState(() =>
+  const variance = useMoneyInput(
     initialPayment?.variance ? formatMoneyInput(initialPayment.variance) : '',
+    { maxIntegerDigits: 7 },
   );
   const [isApproximate, setApproximate] = useState(
     initialPayment?.isApproximate === true || Boolean(initialPayment?.variance),
@@ -235,8 +238,8 @@ export function PaymentFormSheet({
     currency,
     title,
     category,
-    amountText,
-    varianceText,
+    amountText: amount.value,
+    varianceText: variance.value,
     isApproximate,
     repeat,
     unit,
@@ -252,12 +255,12 @@ export function PaymentFormSheet({
     remindAt,
   };
   const trimmedTitle = title.trim();
-  const amountValue = parseMoneyInput(amountText);
+  const amountValue = parseMoneyInput(amount.value);
   const varianceValue =
-    amountValue !== null && isApproximate ? parseMoneyInput(varianceText) : null;
+    amountValue !== null && isApproximate ? parseMoneyInput(variance.value) : null;
   const amountFontSize = amountWidth > 0
     ? Math.min(AMOUNT_FONT_MAX, Math.max(typography.label.fontSize,
-      (amountWidth - spacing.xs) / (Math.max(1, amountText.length) * 0.7 * fontScale)))
+      (amountWidth - spacing.xs) / (Math.max(1, amount.value.length) * 0.7 * fontScale)))
     : AMOUNT_FONT_MAX;
 
   const amountPreview =
@@ -599,9 +602,11 @@ export function PaymentFormSheet({
                     >
                       <TextInput
                         ref={amountInputRef}
-                        value={amountText}
+                        value={amount.value}
+                        selection={amount.selection}
+                        onSelectionChange={amount.onSelectionChange}
                         onChangeText={(text) => {
-                          setAmountText(normalizeMoneyInput(text, { maxIntegerDigits: 9 }));
+                          amount.onChangeText(text);
                           if (errors.amount) {
                             setErrors((current) => ({ ...current, amount: undefined }));
                           }
@@ -688,9 +693,11 @@ export function PaymentFormSheet({
                         >
                           <Text style={styles.inputPrefix}>±</Text>
                           <TextInput
-                            value={varianceText}
+                            value={variance.value}
+                            selection={variance.selection}
+                            onSelectionChange={variance.onSelectionChange}
                             onChangeText={(text) => {
-                              setVarianceText(normalizeMoneyInput(text, { maxIntegerDigits: 7 }));
+                              variance.onChangeText(text);
                               if (errors.variance) {
                                 setErrors((current) => ({ ...current, variance: undefined }));
                               }
