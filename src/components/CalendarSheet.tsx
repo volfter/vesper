@@ -675,28 +675,38 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       flexWrap: 'wrap',
-      gap: spacing.sm,
+      columnGap: 14,
+      rowGap: 6,
       paddingTop: spacing.xxs,
     },
     legendItem: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
+      gap: 6,
     },
+    /** Same dots as under the day numbers: one row, one horizontal axis. */
     legendDot: {
       width: 5,
       height: 5,
-      borderRadius: 2.5,
+      borderRadius: 999,
     },
     legendOverdue: {
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoRingArc : theme.colors.danger,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.overdueAccent : theme.colors.danger,
     },
+    /** Charge ahead keeps the open-row ink, never the debt red. */
     legendCharge: {
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoDotAccent : theme.colors.skyBright,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.rowAccent : theme.colors.accent,
     },
-    legendIncome: {
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoRingTrack : theme.colors.emerald,
-    },
+    /** Money in: mono draws the hollow receipt ring, colour themes the paid dot. */
+    legendIncome:
+      theme.variant === 'mono'
+        ? {
+            borderWidth: 1.5,
+            borderColor: theme.colors.textPrimary,
+            backgroundColor: 'transparent',
+          }
+        : { backgroundColor: theme.colors.paid },
     legendText: {
       ...typography.caption,
       fontSize: 11,

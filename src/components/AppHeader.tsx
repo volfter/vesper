@@ -31,6 +31,8 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
   const styles = useThemedStyles(createStyles);
   const { sync } = usePeriodPayments();
   const isMono = theme.variant === 'mono';
+  /** BWR: the plates sink into the void, leaving a quiet contour only. */
+  const isBwr = theme.id === 'bwr';
 
   // The wordmark stays still; a tap only starts one short wink of the stars.
   const [isWinking, setWinking] = useState(false);
@@ -75,7 +77,7 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
         }
         style={({ pressed }) => [styles.avatarHit, pressed && styles.pressed]}
       >
-        <View style={[styles.avatar, isMono && styles.plateMono]}>
+        <View style={[styles.avatar, isMono && styles.plateMono, isBwr && styles.plateBwr]}>
           {accountInitial ? (
             <Text style={styles.avatarText}>{accountInitial}</Text>
           ) : (
@@ -87,7 +89,7 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
             style={[
               styles.statusDot,
               { backgroundColor: syncTone },
-              isMono && styles.statusDotMono,
+              isMono && !isBwr && styles.statusDotMono,
             ]}
           />
         ) : null}
@@ -109,6 +111,7 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
         style={({ pressed }) => [
           styles.side,
           isMono && styles.plateMono,
+          isBwr && styles.plateBwr,
           pressed && styles.pressed,
         ]}
       >
@@ -161,6 +164,14 @@ const createStyles = (theme: Theme) =>
     plateMono: {
       borderColor: theme.colors.monoPlateBorder,
       backgroundColor: theme.colors.monoPlate,
+    },
+    /**
+     * BWR: the header plates read as pure outlined icons on the black
+     * page — only the translucent hairline separates them from the glass.
+     */
+    plateBwr: {
+      borderColor: theme.colors.borderSubtle,
+      backgroundColor: theme.colors.background,
     },
     /** Sync state of the signed-in account: green settled, amber anything else. */
     statusDot: {

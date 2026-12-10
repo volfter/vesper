@@ -36,6 +36,8 @@ export function CategoryManagerSheet({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
+  /** BWR and dark-mono: the inverse plus plate would glare on the void. */
+  const isDarkMono = theme.variant === 'mono' && theme.isDark;
 
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -138,9 +140,17 @@ export function CategoryManagerSheet({
                 onPress={submitAdd}
                 accessibilityRole="button"
                 accessibilityLabel="Добавить категорию"
-                style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.addButton,
+                  isDarkMono ? styles.addButtonMono : null,
+                  pressed && styles.pressed,
+                ]}
               >
-                <Plus size={18} color={theme.colors.textOnAccent} strokeWidth={3} />
+                <Plus
+                  size={18}
+                  color={isDarkMono ? theme.colors.textPrimary : theme.colors.textOnAccent}
+                  strokeWidth={3}
+                />
               </Pressable>
             </View>
             {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -362,6 +372,15 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.skyBright,
+    },
+    /**
+     * Dark mono: the inverse fill would glare like a light spot on the OLED
+     * sheet, so the plus sits on a graphite plate under a visible contour.
+     */
+    addButtonMono: {
+      borderWidth: 1,
+      borderColor: theme.colors.borderStrong,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     error: {
       ...typography.caption,

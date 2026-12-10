@@ -25,6 +25,20 @@ import {
 import { GlassBackdrop } from './GlassSurface';
 import { PeriodSummaryBar } from './PeriodSummaryBar';
 
+/** Paid-share matrix of the BWR theme: three rows of 5 px dots. */
+const DOT_ROWS = 3;
+const DOT_SIZE = 5;
+const DOT_GAP = 6;
+/** Columns before the first layout pass reports the plate width. */
+const DOT_FALLBACK_COLUMNS = 24;
+/** Narrowest grid that still reads as a matrix on a small phone. */
+const DOT_MIN_COLUMNS = 16;
+
+/** Columns of dots that fit the plate: 5 px dot + 6 px fixed step. */
+function dotColumnsFor(width: number): number {
+  return Math.max(DOT_MIN_COLUMNS, Math.floor((width + DOT_GAP) / (DOT_SIZE + DOT_GAP)));
+}
+
 interface PeriodStatsCardProps {
   startDate: string;
   endDate: string;
@@ -77,6 +91,8 @@ export function PeriodStatsCard({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
+  /** BWR swaps the solid paid bar for its dot-matrix scale. */
+  const isBwr = theme.id === 'bwr';
   const labels = describePeriodSummary(summary);
   const isMixed = summary.byCurrency.length > 1;
 
@@ -85,6 +101,12 @@ export function PeriodStatsCard({
   const paidPercent = isMixed ? labels.paidProgress * 100
     : pricedTotal > 0 ? ((summary.paidTotal ?? 0) / pricedTotal) * 100 : 0;
   const paidShare = Math.max(0, Math.min(100, Math.round(paidPercent)));
+  /** Measured column count of the BWR matrix, dense on every screen. */
+  const [dotColumns, setDotColumns] = useState(DOT_FALLBACK_COLUMNS);
+  /** Lit columns: all three dots of a column share the same ink. */
+  const filledColumns = Math.round((paidShare / 100) * dotColumns);
+  /** An empty period keeps its remaining dots graphite instead of white. */
+  const hasPricedTotal = pricedTotal > 0;
 
   // The fill travels by transform alone, so a changing share never re-lays out
   // the card. It starts at rest and only moves when the share itself changes.
@@ -183,15 +205,47 @@ export function PeriodStatsCard({
               {labels.totalLabel}
             </Text>
           </View>
-          <View
-            style={styles.progressTrack}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <Animated.View
-              style={[styles.progressFill, { transform: [{ scaleX: paidBar }] }]}
-            />
-          </View>
+          {isBwr ? (
+            /* BWR: a dense 3 × N matrix reads the paid share instead of a bar. */
+            <View
+              style={styles.dotMatrix}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              onLayout={(event) => {
+                const next = dotColumnsFor(event.nativeEvent.layout.width);
+                setDotColumns((current) => (current === next ? current : next));
+              }}
+            >
+              {Array.from({ length: DOT_ROWS }, (_, row) => (
+                <View key={`dot-row-${row}`} style={styles.dotRow}>
+                  {Array.from({ length: dotColumns }, (_, column) => {
+                    const ink =
+                      column < filledColumns
+                        ? theme.colors.monoRingArc
+                        : hasPricedTotal
+                          ? theme.colors.textPrimary
+                          : theme.colors.monoDotGrid;
+                    return (
+                      <View
+                        key={`dot-${row}-${column}`}
+                        style={[styles.dot, { backgroundColor: ink }]}
+                      />
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View
+              style={styles.progressTrack}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Animated.View
+                style={[styles.progressFill, { transform: [{ scaleX: paidBar }] }]}
+              />
+            </View>
+          )}
           <Text
             style={[styles.paidNote, isMono && styles.paidNoteMono]}
             numberOfLines={1}
@@ -449,6 +503,21 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.pill,
       backgroundColor: theme.colors.monoRingArc,
       transformOrigin: 'left center',
+    },
+    /** BWR: a dense 3 × N grid with a fixed 6 px step on both axes. */
+    dotMatrix: {
+      rowGap: DOT_GAP,
+      paddingVertical: 2,
+      overflow: 'hidden',
+    },
+    dotRow: {
+      flexDirection: 'row',
+      columnGap: DOT_GAP,
+    },
+    dot: {
+      width: DOT_SIZE,
+      height: DOT_SIZE,
+      borderRadius: 999,
     },
     paidNote: {
       fontSize: 11,

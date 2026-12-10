@@ -231,6 +231,7 @@ export function DateField({
               key={pick.label}
               onPress={() => applyOffset(pick.offset)}
               disabled={isDisabled}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel={pick.label}
               accessibilityState={{ selected: isSelected, disabled: isDisabled }}

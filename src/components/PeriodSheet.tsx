@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive } from '@/theme';
@@ -61,6 +62,10 @@ const PRESETS: readonly { value: Preset; label: string }[] = [
 
 const CELL_WIDTH = `${100 / 7}%` as `${number}%`;
 
+/** Spacing of the monochrome dot grid behind the period month. */
+const DOT_STEP = 12;
+const DOT_RADIUS = 1;
+
 /** Peak of the day-circle pop and the duration of each half of it. */
 const PULSE_PEAK = 1.16;
 const PULSE_HALF_MS = 90;
@@ -92,6 +97,7 @@ export function PeriodSheet({
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
   const insets = useSafeAreaInsets();
+  const isMono = theme.variant === 'mono';
 
   const [draftStart, setDraftStart] = useState(startDate);
   const [draftEnd, setDraftEnd] = useState<string | null>(endDate);
@@ -450,17 +456,50 @@ export function PeriodSheet({
               ))}
             </View>
 
-            {weeks.map((week, weekIndex) => (
-              <View key={`week-${weekIndex}`} style={styles.week}>
-                {week.map((cell, indexInWeek) =>
-                  cell ? (
-                    renderDay(cell, indexInWeek)
-                  ) : (
-                    <View key={`empty-${weekIndex}-${indexInWeek}`} style={styles.cell} />
-                  ),
-                )}
-              </View>
-            ))}
+            <View style={[styles.grid, !isMono ? styles.gridPlate : null]}>
+              {isMono ? (
+                // Same quiet dot-matrix backdrop as the month overview. The
+                // hide sits on the wrapper, so <svg> stays prop-clean on web.
+                <View
+                  style={[StyleSheet.absoluteFill, styles.gridTexture]}
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+                    <Defs>
+                      <Pattern
+                        id="vesper-period-dots"
+                        x={0}
+                        y={0}
+                        width={DOT_STEP}
+                        height={DOT_STEP}
+                        patternUnits="userSpaceOnUse"
+                      >
+                        <Circle
+                          cx={DOT_STEP / 2}
+                          cy={DOT_STEP / 2}
+                          r={DOT_RADIUS}
+                          fill={theme.colors.textPrimary}
+                        />
+                      </Pattern>
+                    </Defs>
+                    <Rect x={0} y={0} width="100%" height="100%" fill="url(#vesper-period-dots)" />
+                  </Svg>
+                </View>
+              ) : null}
+              {weeks.map((week, weekIndex) => (
+                <View key={`week-${weekIndex}`} style={styles.week}>
+                  {week.map((cell, indexInWeek) =>
+                    cell ? (
+                      renderDay(cell, indexInWeek)
+                    ) : (
+                      <View key={`empty-${weekIndex}-${indexInWeek}`} style={styles.cell} />
+                    ),
+                  )}
+                </View>
+              ))}
+            </View>
           </ScrollView>
 
           <View style={styles.footer}>
@@ -656,6 +695,25 @@ const createStyles = (theme: Theme) =>
     },
     week: {
       flexDirection: 'row',
+    },
+    /** Colour themes: the grid rests on a matte plate instead of the bare sheet. */
+    grid: {
+      borderRadius: theme.cardRadius,
+      /** Clips the texture to the rounded plate. */
+      overflow: 'hidden',
+    },
+    gridPlate: {
+      paddingVertical: spacing.xxs,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    /**
+     * Mono: light ink at 8 % reads as a visible micro-grid on the black sheet
+     * without competing with the day numbers.
+     */
+    gridTexture: {
+      opacity: 0.08,
     },
     cell: {
       width: CELL_WIDTH,

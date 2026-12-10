@@ -237,8 +237,8 @@ export function PaymentRow({
   const isVellum = theme.variant === 'vellum';
   /** The OLED theme reads the state from the check, the tone and the badge. */
   const isOled = theme.id === 'dark-mono';
-  /** Nothing keeps the red wash and frame of a late charge on its flat row. */
-  const isNothing = theme.id === 'nothing';
+  /** BWR keeps the red wash and frame of a late charge on its flat row. */
+  const isBwr = theme.id === 'bwr';
   /**
    * A settled row steps back a touch so the open charges stay in front. The
    * walk runs on the UI thread and only touches opacity, so the row never
@@ -500,7 +500,7 @@ export function PaymentRow({
             isMono && isPaid ? styles.rowPaidMono : null,
             isVellum ? styles.rowVellum : null,
             isOverdue
-              ? isMono && !isNothing
+              ? isMono && !isBwr
                 ? styles.rowOverdueMono
                 : styles.rowOverdue
               : null,
@@ -528,7 +528,9 @@ export function PaymentRow({
               styles.body,
               isMono ? styles.bodyMono : null,
               isOled ? styles.bodyMonoOled : null,
-              isMono && isOverdue && showAccentBar ? styles.bodyOverdueMono : null,
+              isMono && isOverdue && showAccentBar && !isBwr
+                ? styles.bodyOverdueMono
+                : null,
               pressed && (isMono ? styles.pressedMono : styles.bodyPressed),
             ]}
           >
@@ -573,7 +575,7 @@ export function PaymentRow({
                 </Text>
                 {isOverdue && statusLabel !== null ? (
                   <Text
-                    style={[styles.metaOverdue, isNothing ? styles.metaOverdueNothing : null]}
+                    style={[styles.metaOverdue, isBwr ? styles.metaOverdueBwr : null]}
                     numberOfLines={1}
                   >
                     {statusLabel}
@@ -843,8 +845,8 @@ const createStyles = (theme: Theme) =>
         backgroundColor: theme.colors.dangerBadgeSurface,
       } : {}),
     },
-    /** Nothing: the debt chip turns solid red with white ink. */
-    metaOverdueNothing: {
+    /** BWR: the debt chip turns solid red with white ink. */
+    metaOverdueBwr: {
       overflow: 'hidden',
       color: theme.colors.dangerBadgeText,
       backgroundColor: theme.colors.dangerBadgeSurface,

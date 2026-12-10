@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -132,6 +132,12 @@ export default function HomeScreen() {
   /** The «Ещё N» trigger of the stats card unfolds the dated unpriced list (#52). */
   const [isUnpricedOpen, setUnpricedOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>(ALL_CATEGORY_TAB);
+  /**
+   * The tab the feed is actually filtered by. It trails `activeTab` by one
+   * transition, so the pill and its dot answer a tap on the spot and the heavy
+   * list re-render never blocks the finger on a phone.
+   */
+  const [filteredCategory, setFilteredCategory] = useState<string>(ALL_CATEGORY_TAB);
   const [undo, setUndo] = useState<UndoEntry | null>(null);
   /** Row left swipe: the record waits here for its confirmation (#31). */
   const [deleteTarget, setDeleteTarget] = useState<Payment | null>(null);
@@ -205,27 +211,37 @@ export default function HomeScreen() {
   // key is kept, so stepping back to a period that still has the category
   // restores the familiar tab instead of dropping the filter on the floor.
   const currentTab = tabs.some((tab) => tab.key === activeTab) ? activeTab : ALL_CATEGORY_TAB;
+  /** The same guard for the deferred feed key: a vanished category falls back too. */
+  const filteredTab = tabs.some((tab) => tab.key === filteredCategory)
+    ? filteredCategory
+    : ALL_CATEGORY_TAB;
+
+  /** Light the tab now, re-filter the feed one transition later. */
+  const selectTab = useCallback((key: string) => {
+    setActiveTab(key);
+    startTransition(() => setFilteredCategory(key));
+  }, []);
 
   const feedRows = useMemo(() => {
-    if (currentTab === ALL_CATEGORY_TAB) {
+    if (filteredTab === ALL_CATEGORY_TAB) {
       return visibleRows;
     }
-    return visibleRows.filter((row) => paymentCategory(row.payment) === currentTab);
-  }, [currentTab, visibleRows]);
+    return visibleRows.filter((row) => paymentCategory(row.payment) === filteredTab);
+  }, [filteredTab, visibleRows]);
 
   /** Local totals of the selected tab, so the panel answers "what is left here". */
   const categorySummary = useMemo(() => {
-    if (currentTab === ALL_CATEGORY_TAB) {
+    if (filteredTab === ALL_CATEGORY_TAB) {
       return null;
     }
     const categoryRows = rows.filter(
-      (row) => row.payment.kind !== 'income' && paymentCategory(row.payment) === currentTab,
+      (row) => row.payment.kind !== 'income' && paymentCategory(row.payment) === filteredTab,
     );
     return {
-      category: currentTab,
+      category: filteredTab,
       summary: summarizeOccurrences(categoryRows, today),
     };
-  }, [currentTab, rows, today]);
+  }, [filteredTab, rows, today]);
 
   const dismissUndo = useCallback(() => setUndo(null), []);
 
@@ -285,15 +301,15 @@ export default function HomeScreen() {
     // Moving the last charge of the open tab elsewhere empties it (#47).
     if (
       editing &&
-      currentTab !== ALL_CATEGORY_TAB &&
-      paymentCategory(editing) === currentTab &&
-      (values.category ?? null) !== currentTab &&
+      filteredTab !== ALL_CATEGORY_TAB &&
+      paymentCategory(editing) === filteredTab &&
+      (values.category ?? null) !== filteredTab &&
       rows.filter(
         (row) =>
-          row.payment.id !== editing.id && paymentCategory(row.payment) === currentTab,
+          row.payment.id !== editing.id && paymentCategory(row.payment) === filteredTab,
       ).length === 0
     ) {
-      setActiveTab(ALL_CATEGORY_TAB);
+      selectTab(ALL_CATEGORY_TAB);
     }
     // Saving stays silent (#30): the feed and the stats card already show the
     // result.
@@ -308,14 +324,14 @@ export default function HomeScreen() {
     const snapshot = deletePayment(payment.id);
     setEditor(null);
     if (
-      currentTab !== ALL_CATEGORY_TAB &&
-      paymentCategory(payment) === currentTab &&
+      filteredTab !== ALL_CATEGORY_TAB &&
+      paymentCategory(payment) === filteredTab &&
       rows.filter(
         (row) =>
-          row.payment.id !== payment.id && paymentCategory(row.payment) === currentTab,
+          row.payment.id !== payment.id && paymentCategory(row.payment) === filteredTab,
       ).length === 0
     ) {
-      setActiveTab(ALL_CATEGORY_TAB);
+      selectTab(ALL_CATEGORY_TAB);
     }
     if (snapshot) {
       setUndo({ kind: 'deleted', snapshot });
@@ -342,18 +358,18 @@ export default function HomeScreen() {
     const snapshot = deletePayment(payment.id);
     // Removing the last record of the open tab falls back to «Все» (#47).
     if (
-      currentTab !== ALL_CATEGORY_TAB &&
-      paymentCategory(payment) === currentTab &&
+      filteredTab !== ALL_CATEGORY_TAB &&
+      paymentCategory(payment) === filteredTab &&
       rows.filter(
-        (row) => row.payment.id !== payment.id && paymentCategory(row.payment) === currentTab,
+        (row) => row.payment.id !== payment.id && paymentCategory(row.payment) === filteredTab,
       ).length === 0
     ) {
-      setActiveTab(ALL_CATEGORY_TAB);
+      selectTab(ALL_CATEGORY_TAB);
     }
     if (snapshot) {
       setUndo({ kind: 'deleted', snapshot });
     }
-  }, [currentTab, deletePayment, deleteTarget, rows]);
+  }, [filteredTab, selectTab, deletePayment, deleteTarget, rows]);
 
   /** The peek runs once per store, not once per feed mount (#31). */
   const markRowEditHintShown = useCallback(
@@ -509,7 +525,7 @@ export default function HomeScreen() {
           {/* One tab means nothing to switch: the row hides until a second
               category appears in the period (#47). */}
           {tabs.length > 1 ? (
-            <CategoryTabs tabs={tabs} value={currentTab} onChange={setActiveTab} />
+            <CategoryTabs tabs={tabs} value={currentTab} onChange={selectTab} />
           ) : null}
 
           <PeriodStatsCard

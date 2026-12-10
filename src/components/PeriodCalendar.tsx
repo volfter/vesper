@@ -173,37 +173,38 @@ export function PeriodCalendar({
         ))}
       </View>
 
-      <View style={styles.grid}>
+      <View style={[styles.grid, !isMono ? styles.gridPlate : null]}>
         {isMono ? (
           // Dot-matrix texture of the monochrome month: a quiet grey grid the
-          // payment markers sit on top of.
-          <Svg
-            style={StyleSheet.absoluteFill}
-            width="100%"
-            height="100%"
+          // payment markers sit on top of. The hide lives on the wrapper, so
+          // the decorative layer never leaks props onto the web <svg>.
+          <View
+            style={[StyleSheet.absoluteFill, styles.gridTexture]}
             pointerEvents="none"
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            <Defs>
-              <Pattern
-                id="vesper-month-dots"
-                x={0}
-                y={0}
-                width={DOT_STEP}
-                height={DOT_STEP}
-                patternUnits="userSpaceOnUse"
-              >
-                <Circle
-                  cx={DOT_STEP / 2}
-                  cy={DOT_STEP / 2}
-                  r={DOT_RADIUS}
-                  fill={theme.colors.monoDotGrid}
-                />
-              </Pattern>
-            </Defs>
-            <Rect x={0} y={0} width="100%" height="100%" fill="url(#vesper-month-dots)" />
-          </Svg>
+            <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+              <Defs>
+                <Pattern
+                  id="vesper-month-dots"
+                  x={0}
+                  y={0}
+                  width={DOT_STEP}
+                  height={DOT_STEP}
+                  patternUnits="userSpaceOnUse"
+                >
+                  <Circle
+                    cx={DOT_STEP / 2}
+                    cy={DOT_STEP / 2}
+                    r={DOT_RADIUS}
+                    fill={theme.colors.textPrimary}
+                  />
+                </Pattern>
+              </Defs>
+              <Rect x={0} y={0} width="100%" height="100%" fill="url(#vesper-month-dots)" />
+            </Svg>
+          </View>
         ) : null}
         {weeks.map((week, weekIndex) => (
           <View key={`week-${weekIndex}`} style={styles.week}>
@@ -237,6 +238,23 @@ const createStyles = (theme: Theme) =>
     },
     grid: {
       width: '100%',
+      borderRadius: theme.cardRadius,
+      /** Clips the texture to the rounded plate. */
+      overflow: 'hidden',
+    },
+    /** Colour themes: the grid rests on a matte plate instead of the bare sheet. */
+    gridPlate: {
+      paddingVertical: spacing.xxs,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    /**
+     * Mono: light ink at 8 % reads as a visible micro-grid on the black sheet
+     * without competing with the day numbers.
+     */
+    gridTexture: {
+      opacity: 0.08,
     },
     week: {
       flexDirection: 'row',
@@ -291,20 +309,29 @@ const createStyles = (theme: Theme) =>
       gap: 3,
     },
     dot: {
-      width: 4,
-      height: 4,
-      borderRadius: 2,
+      width: 5,
+      height: 5,
+      borderRadius: 999,
     },
     /** Debt: the overdue cue of the feed. */
     dotOverdue: {
-      backgroundColor: theme.colors.danger,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.overdueAccent : theme.colors.danger,
     },
-    /** Charge still ahead: the cyan accent of open money. */
+    /** Charge still ahead: the open-money cue, never the debt red. */
     dotPending: {
-      backgroundColor: theme.colors.skyBright,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.rowAccent : theme.colors.accent,
     },
-    /** Money in or a fully settled day: the emerald receipt cue. */
-    dotSettled: {
-      backgroundColor: theme.colors.emerald,
-    },
+    /**
+     * Money in or a fully settled day: mono keeps the hollow ring of the
+     * receipt cue, colour themes keep the solid paid dot.
+     */
+    dotSettled:
+      theme.variant === 'mono'
+        ? {
+            borderWidth: 1.5,
+            borderColor: theme.colors.textPrimary,
+            backgroundColor: 'transparent',
+          }
+        : { backgroundColor: theme.colors.paid },
   });

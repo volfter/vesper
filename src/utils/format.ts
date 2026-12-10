@@ -435,7 +435,7 @@ export function formatScheduleLabel(payment: Payment): string {
     case 'once':
       return `разовый · ${formatDayMonth(payment.startDate)}`;
     case 'monthly_date':
-      return `${day}-го числа`;
+      return `${day} числа`;
     case 'interval': {
       const step = Math.max(1, payment.intervalValue);
       if (step === 1) {

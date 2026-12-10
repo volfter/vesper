@@ -27,7 +27,7 @@ import { PaymentRow } from './PaymentRow';
 /** Dot-matrix backdrop of the monochrome empty state. */
 const DOT_STEP = 16;
 const DOT_RADIUS = 1.5;
-/** Nothing empty state: concentric rings over a field of micro dots. */
+/** BWR empty state: concentric rings over a field of micro dots. */
 const ARC_RINGS = 4;
 const ARC_DOT_STEP = 10;
 const ARC_DOT_RADIUS = 1;
@@ -77,7 +77,7 @@ interface PaymentsPanelProps {
 
 /**
  * Decorative field of the monochrome empty state. The dot grid (`mono`
- * themes) carries two bright accent dots; `nothing` swaps it for faint
+ * themes) carries two bright accent dots; `bwr` swaps it for faint
  * concentric rings. The layer stretches over the whole empty block measured
  * by its layout, so tablets get a full-width backdrop instead of a small
  * stamp. Purely decorative: no pointer events, no labels.
@@ -85,6 +85,7 @@ interface PaymentsPanelProps {
 function EmptyField({ arcs = false }: { arcs?: boolean }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const isBwr = theme.id === 'bwr';
   const [size, setSize] = useState({ width: 0, height: 0 });
   const width = size.width > 0 ? size.width : FIELD_FALLBACK_WIDTH;
   const height = size.height > 0 ? size.height : FIELD_FALLBACK_HEIGHT;
@@ -97,7 +98,7 @@ function EmptyField({ arcs = false }: { arcs?: boolean }) {
 
   return (
     <View
-      style={[styles.dotMatrix, arcs ? styles.arcField : null]}
+      style={styles.dotMatrix}
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
@@ -110,7 +111,8 @@ function EmptyField({ arcs = false }: { arcs?: boolean }) {
         );
       }}
     >
-      <Svg width={width} height={height}>
+      {/* The ring field keeps its quiet 14 % opacity; the brand dot sits above it. */}
+      <Svg width={width} height={height} style={arcs ? styles.arcField : undefined}>
         <Defs>
           <Pattern
             id={patternId}
@@ -153,6 +155,7 @@ function EmptyField({ arcs = false }: { arcs?: boolean }) {
           </>
         )}
       </Svg>
+      {arcs && isBwr ? <View style={styles.brandDot} /> : null}
     </View>
   );
 }
@@ -193,8 +196,8 @@ export function PaymentsPanel({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** Nothing swaps the dot field for concentric arcs in its empty state. */
-  const isNothing = theme.id === 'nothing';
+  /** BWR swaps the dot field for concentric arcs in its empty state. */
+  const isBwr = theme.id === 'bwr';
   /** Chevrons share the overdue ink of the folded plate. */
   const overdueToggleInk = theme.colors.overdueText;
   const [isPriorOpen, setPriorOpen] = useState(false);
@@ -288,8 +291,8 @@ export function PaymentsPanel({
             <Text style={styles.overline} numberOfLines={1}>
               {selectedDate ? 'ДЕНЬ' : 'ПЛАТЕЖИ ПЕРИОДА'}
             </Text>
-            <View style={styles.countPill}>
-              <Text style={styles.countText}>
+            <View style={[styles.countPill, isBwr && styles.countPillBwr]}>
+              <Text style={[styles.countText, isBwr && styles.countTextBwr]}>
                 {periodRows.length}
               </Text>
             </View>
@@ -338,7 +341,7 @@ export function PaymentsPanel({
       {/* Carried-over debts of the previous dates: one compact fold above the
           period feed, so they never sit mixed into the current window. */}
       {priorRows.length > 0 ? (
-        <View style={styles.priorBlock}>
+        <View style={[styles.priorBlock, isBwr && styles.priorBlockBwr]}>
           <Pressable
             onPress={togglePrior}
             accessibilityRole="button"
@@ -379,7 +382,7 @@ export function PaymentsPanel({
       {periodRows.length === 0 ? (
         <>
           <Animated.View style={[styles.empty, feedMotion]}>
-            {isMono ? <EmptyField arcs={isNothing} /> : null}
+            {isMono ? <EmptyField arcs={isBwr} /> : null}
             <View style={styles.emptyBody}>
               <Text style={styles.emptyTitle}>
                 {selectedDate ? 'На эту дату платежей нет' : 'Платежей в этом периоде нет'}
@@ -567,6 +570,15 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
       color: theme.colors.accent,
     },
+    /** BWR: strict mono counter — red belongs to progress and debt only. */
+    countPillBwr: {
+      borderWidth: 1,
+      borderColor: theme.colors.monoPlateBorder,
+      backgroundColor: theme.colors.monoPlate,
+    },
+    countTextBwr: {
+      color: theme.colors.textPrimary,
+    },
     /** Carried-over debts: one quiet plate folded above the period feed. */
     priorBlock: {
       gap: spacing.xs,
@@ -584,6 +596,11 @@ const createStyles = (theme: Theme) =>
       gap: 5,
       minHeight: 28,
       paddingHorizontal: spacing.xxs,
+    },
+    /** BWR: a calm graphite fold — only its label keeps the muted red ink. */
+    priorBlockBwr: {
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
     },
     priorLabel: {
       fontSize: 11.5,
@@ -630,9 +647,21 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** Nothing: the arcs stay a barely-there 12 % layer over the black page. */
+    /** BWR: the arcs stay a barely-there 14 % layer over the black page. */
     arcField: {
-      opacity: 0.12,
+      opacity: 0.14,
+    },
+    /** BWR: one solid brand dot marks the centre of the ring field. */
+    brandDot: {
+      position: 'absolute',
+      top: '50%',
+      left: '50%',
+      width: 6,
+      height: 6,
+      marginTop: -3,
+      marginLeft: -3,
+      borderRadius: 3,
+      backgroundColor: theme.colors.accent,
     },
     emptyBody: {
       alignItems: 'center',

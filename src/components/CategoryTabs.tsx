@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
 import {
@@ -30,7 +30,8 @@ interface CategoryTabsProps {
  * label. The row never wraps, so a long category list stays one swipe away.
  * The monochrome themes drop the indicator for inverse pills instead — white
  * on graphite for the OLED theme, ink on paper for the Swiss one — and vellum
- * floats card-coloured pills instead of the hairline indicator.
+ * floats card-coloured pills instead of the hairline indicator. BWR swaps
+ * the filled pill for a quiet outline switch with a carmine dot beside it.
  */
 export function CategoryTabs({ tabs, value, onChange }: CategoryTabsProps) {
   const styles = useThemedStyles(createStyles);
@@ -78,9 +79,16 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
   const isVellum = theme.variant === 'vellum';
+  /** BWR: an outline switch instead of the inverse filled pill. */
+  const isBwr = theme.id === 'bwr';
   const isPill = isMono || isVellum;
   /** `1` for the active tab: the plate and the active ink fade by it. */
   const [active] = useState(() => new Animated.Value(isActive ? 1 : 0));
+  /**
+   * BWR: the dot grows the chip, so this value drives `width` and a margin
+   * on the JS driver — native animations cannot touch layout.
+   */
+  const [dotReveal] = useState(() => new Animated.Value(isActive ? 1 : 0));
   /** `1` at rest, `0.97` under the finger. */
   const [press] = useState(() => new Animated.Value(1));
 
@@ -95,6 +103,20 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
     return () => animation.stop();
   }, [active, isActive]);
 
+  useEffect(() => {
+    if (!isBwr) {
+      return;
+    }
+    const animation = Animated.timing(dotReveal, {
+      toValue: isActive ? 1 : 0,
+      duration: MOTION_DURATION.reveal,
+      easing: MOTION_EASING,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [dotReveal, isActive, isBwr]);
+
   const pressTo = (value: number) => {
     Animated.timing(press, {
       toValue: value,
@@ -105,13 +127,18 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
   };
 
   const idleInk = isMono ? styles.labelMono : isVellum ? styles.labelPill : null;
-  const activeInk = isMono
-    ? styles.labelMonoActive
-    : isVellum
-      ? styles.labelPillActive
-      : styles.labelActive;
+  const activeInk = isBwr
+    ? styles.labelBwrActive
+    : isMono
+      ? styles.labelMonoActive
+      : isVellum
+        ? styles.labelPillActive
+        : styles.labelActive;
   /** The idle ink steps aside exactly as fast as the active one steps in. */
   const idleFade = active.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  /** BWR: the dot opens the chip, so the label slides instead of jumping. */
+  const dotWidth = dotReveal.interpolate({ inputRange: [0, 1], outputRange: [0, 5] });
+  const dotGap = dotReveal.interpolate({ inputRange: [0, 1], outputRange: [0, 6] });
 
   return (
     <Pressable
@@ -130,6 +157,7 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
       style={({ pressed }) => [
         styles.tab,
         isMono ? styles.tabMono : isVellum ? styles.tabPill : null,
+        isBwr ? styles.tabBwr : null,
         pressed && styles.pressed,
       ]}
     >
@@ -140,14 +168,47 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
           pointerEvents="none"
           style={[
             styles.plate,
-            isMono ? styles.plateMono : styles.platePill,
+            isBwr ? styles.plateBwr : isMono ? styles.plateMono : styles.platePill,
             { opacity: active, transform: [{ scale: press }] },
           ]}
         />
       ) : null}
 
       <Animated.View style={{ transform: [{ scale: press }] }}>
-        {isPill ? (
+        {isBwr ? (
+          /* Outline switch: the idle chip reserves no dot, so both horizontal
+             insets stay 14 px and the label sits dead centre. */
+          <View style={styles.tabSwitch}>
+            <Animated.View
+              style={[
+                styles.tabDot,
+                { width: dotWidth, marginRight: dotGap, opacity: dotReveal },
+              ]}
+            />
+            <View>
+              <Animated.Text
+                style={[styles.label, idleInk, { opacity: idleFade }]}
+                numberOfLines={1}
+              >
+                {tab.label}
+              </Animated.Text>
+              <Animated.Text
+                style={[
+                  styles.label,
+                  idleInk,
+                  activeInk,
+                  styles.labelOverlay,
+                  { opacity: active },
+                ]}
+                numberOfLines={1}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                {tab.label}
+              </Animated.Text>
+            </View>
+          </View>
+        ) : isPill ? (
           <>
             {/* The idle copy sizes the box; the active one lies over it and
                 takes turns with it, so no double contour is left behind. */}
@@ -243,6 +304,11 @@ const createStyles = (theme: Theme) =>
       borderColor: 'transparent',
       backgroundColor: theme.colors.monoTabIdle,
     },
+    tabBwr: {
+      /** BWR: quiet ink outline on the void, no filled plate at rest. */
+      backgroundColor: 'transparent',
+      borderColor: theme.colors.border,
+    },
     /**
      * Vellum pills: card-coloured idle, accent-filled active. Idle pills
      * carry the same soft shadow as the period card.
@@ -281,6 +347,11 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.accent,
       backgroundColor: theme.colors.accent,
     },
+    /** BWR: deep graphite plate under a matte silver hairline. */
+    plateBwr: {
+      borderColor: theme.colors.textPrimary,
+      backgroundColor: theme.colors.surface,
+    },
     pressed: {
       opacity: 0.6,
     },
@@ -299,6 +370,21 @@ const createStyles = (theme: Theme) =>
     labelMonoActive: {
       color: theme.colors.monoTabActiveInk,
       fontWeight: '600',
+    },
+    /** BWR: the active outline keeps the same weight, only its ink lifts. */
+    labelBwrActive: {
+      color: theme.colors.textPrimary,
+      fontWeight: '600',
+    },
+    /** BWR: no reserved slot at idle — the dot's own margin is the gap. */
+    tabSwitch: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    tabDot: {
+      height: 5,
+      borderRadius: 999,
+      backgroundColor: theme.colors.accent,
     },
     labelPill: {
       fontSize: 13,

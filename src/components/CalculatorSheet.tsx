@@ -134,6 +134,8 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
+  /** BWR: operator keys keep a calm graphite plate under the carmine ink. */
+  const isBwr = theme.id === 'bwr';
   const insets = useSafeAreaInsets();
   /** A landscape phone cannot hold the pinned keypad: let it scroll with the sheet. */
   const isShort = useWindowDimensions().height < SHORT_WINDOW_HEIGHT;
@@ -445,6 +447,8 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
           <View key={row.join('')} style={styles.keypadRow}>
             {row.map((key) => {
               const isAccent = key === '=' || key === '÷' || key === '×' || key === '−' || key === '+';
+              /** The four operator keys wear the theme accent ink, never a fill. */
+              const isOperator = key === '÷' || key === '×' || key === '−' || key === '+';
               return (
                 <Pressable
                   key={key}
@@ -464,6 +468,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                     isMono ? styles.keyMono : null,
                     isAccent && styles.keyAccent,
                     isAccent && isMono ? styles.keyAccentMono : null,
+                    isOperator && isBwr ? styles.keyOperatorBwr : null,
                     key === '=' && styles.keyEquals,
                     key === '=' && isMono ? styles.keyEqualsMono : null,
                     pressed && styles.keyPressed,
@@ -473,6 +478,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                     style={[
                       styles.keyLabel,
                       isAccent && styles.keyLabelAccent,
+                      isOperator && styles.keyLabelOperator,
                       key === '=' && isMono ? styles.keyLabelEqualsMono : null,
                     ]}
                   >
@@ -1047,6 +1053,10 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.monoPlateBorder,
       backgroundColor: theme.colors.monoPlate,
     },
+    /** BWR: the operator plate stays calm graphite under the carmine ink. */
+    keyOperatorBwr: {
+      backgroundColor: theme.colors.surfaceAlt,
+    },
     keyEquals: {
       borderColor: theme.colors.chipActiveBorder,
       backgroundColor: theme.colors.chipActiveSurface,
@@ -1066,6 +1076,11 @@ const createStyles = (theme: Theme) =>
     },
     keyLabelAccent: {
       color: theme.colors.chipActiveText,
+      fontWeight: '700',
+    },
+    /** Operators read as the accent: carmine on BWR, the theme hue elsewhere. */
+    keyLabelOperator: {
+      color: theme.colors.accent,
       fontWeight: '700',
     },
     keyLabelEqualsMono: {

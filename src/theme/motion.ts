@@ -5,7 +5,7 @@
  *
  * Only GPU-friendly properties are animated — `opacity` and `transform`
  * (`translateY`, `scale`, `scaleX`, `rotate`) with `useNativeDriver: true`.
- * Nothing here animates geometry, and nothing loops on its own: a screen at
+ * No timing here animates geometry, and none loops on its own: a screen at
  * rest costs no frames.
  */
 export const MOTION_DURATION = {

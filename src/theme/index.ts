@@ -15,7 +15,7 @@ import type { ResponsiveLayout } from './layout';
 /**
  * Visual character of a palette (#36). Components read it to change geometry,
  * blur and chrome — not just colours: minimal is matte, glass is translucent,
- * mono is editorial and flat, vellum is warm paper. Nothing rides the flat
+ * mono is editorial and flat, vellum is warm paper. BWR rides the flat
  * `mono` chrome and only swaps its hues for the black/graphite/red set.
  */
 export type ThemeVariant = 'minimal' | 'glass' | 'mono' | 'vellum';
@@ -40,7 +40,7 @@ interface Structure {
   borderWidth: number;
   /** Diameter of the paid checkbox control. */
   checkSize: number;
-  /** Corners of that control: a circle, or a rounded tile on Nothing. */
+  /** Corners of that control: a circle, or a rounded tile on BWR. */
   checkRadius: number;
   /** Hairline of an overdue row on monochrome themes. */
   overdueBorderWidth: number;
@@ -105,9 +105,9 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     backdropGradient: null,
     backdropScene: null,
   },
-  'nothing': {
+  'bwr': {
     variant: 'mono',
-    /** Nothing OS plates: 20 px cards, 14 px controls, fully round pills. */
+    /** BWR plates: 20 px cards, 14 px controls, fully round pills. */
     cardRadius: 20,
     controlRadius: 14,
     sheetRadius: 20,

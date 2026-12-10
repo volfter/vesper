@@ -38,8 +38,8 @@ export function PeriodSummaryBar({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** Nothing keeps every round control of the plate actually round. */
-  const isNothing = theme.id === 'nothing';
+  /** BWR keeps every round control of the plate actually round. */
+  const isBwr = theme.id === 'bwr';
   const plateIcon = theme.colors.headerIcon;
   const activeIcon = isMono ? theme.colors.monoPlateIcon : theme.colors.accent;
 
@@ -101,7 +101,8 @@ export function PeriodSummaryBar({
           style={({ pressed }) => [
             styles.iconButton,
             isMono && styles.iconButtonMono,
-            isNothing && styles.iconButtonRound,
+            isBwr && styles.iconButtonRound,
+            isBwr && styles.iconButtonBwr,
             pressed && styles.iconButtonPressed,
           ]}
         >
@@ -122,8 +123,14 @@ export function PeriodSummaryBar({
           style={({ pressed }) => [
             styles.iconButton,
             isMono && styles.iconButtonMono,
-            isNothing && styles.iconButtonRound,
-            isDayFiltered && (isMono ? styles.iconButtonMonoActive : styles.iconButtonActive),
+            isBwr && styles.iconButtonRound,
+            isBwr && styles.iconButtonBwr,
+            isDayFiltered &&
+              (isBwr
+                ? styles.iconButtonBwrActive
+                : isMono
+                  ? styles.iconButtonMonoActive
+                  : styles.iconButtonActive),
             pressed && styles.iconButtonPressed,
           ]}
         >
@@ -213,9 +220,18 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.monoPlateBorder,
       backgroundColor: theme.colors.monoPlate,
     },
-    /** Nothing: the same round plate as the header icons. */
+    /** BWR: the same round plate as the header icons. */
     iconButtonRound: {
       borderRadius: radius.pill,
+    },
+    /** BWR: the plate melts into the card, only the contour remains. */
+    iconButtonBwr: {
+      borderColor: theme.colors.borderSubtle,
+      backgroundColor: theme.colors.surface,
+    },
+    /** A day filter lights the plate with a crisp matte-silver edge. */
+    iconButtonBwrActive: {
+      borderColor: theme.colors.textPrimary,
     },
     /** A day filter lights the plate with a crisp white edge. */
     iconButtonMonoActive: {

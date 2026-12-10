@@ -11,7 +11,7 @@ import {
 
 /**
  * Entry of a modal pane: one fade plus one GPU transform, started on mount and
- * carried by the native driver. Nothing here touches geometry, so the pane
+ * carried by the native driver. No geometry is touched here, so the pane
  * never triggers a layout pass while it moves.
  */
 function useEnterProgress(duration: number) {

@@ -6,7 +6,7 @@ import {
   Trash2,
   Wallet,
 } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -53,6 +53,25 @@ import { toFormValues } from '@/utils/paymentValues';
 /** Every supported currency, offered by the filter dropdown. */
 const CURRENCY_OPTIONS: readonly Currency[] = CURRENCY_PRESETS.map((preset) => preset.value);
 
+/**
+ * A record billed once a month already shows that sum on the right, so the
+ * «≈ …/мес» tail would only repeat it. Weekly, yearly and multi-month
+ * intervals still need the estimate.
+ */
+function isMonthlyRecord(payment: Payment): boolean {
+  if (payment.scheduleType === 'monthly_date') {
+    return true;
+  }
+  return (
+    payment.scheduleType === 'interval' &&
+    payment.intervalUnit === 'month' &&
+    payment.intervalValue <= 1
+  );
+}
+
+/** The kind switch: one record direction, or both at once. */
+type KindFilter = PaymentKind | 'all';
+
 interface DefinitionEntry {
   payment: Payment;
   /** First upcoming due date, `null` when the schedule is over. */
@@ -83,12 +102,36 @@ export default function AllPaymentsScreen() {
   } = useCategories();
 
   const { kind } = useLocalSearchParams<{ kind?: string }>();
-  const kindFilter = kind === 'income' || kind === 'expense' ? kind : 'all';
+  const urlKind: KindFilter = kind === 'income' || kind === 'expense' ? kind : 'all';
+  /** The capsule flips in the first frame; the list filters a beat later. */
+  const [selectedSegment, setSelectedSegment] = useState<KindFilter>(urlKind);
+  const [filteredSegment, setFilteredSegment] = useState<KindFilter>(urlKind);
+  /** The value the screen itself wrote to the URL; it must not bounce back. */
+  const appliedUrlKind = useRef<KindFilter>(urlKind);
+
+  // A deep link (the income shortcut, for one) lands on both at once.
+  useEffect(() => {
+    if (urlKind === appliedUrlKind.current) {
+      return;
+    }
+    appliedUrlKind.current = urlKind;
+    setSelectedSegment(urlKind);
+    setFilteredSegment(urlKind);
+  }, [urlKind]);
+
   const [query, setQuery] = useState('');
   /** `null` keeps every record, whatever its currency. */
   const [currencyFilter, setCurrencyFilter] = useState<Currency | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [deleted, setDeleted] = useState<PaymentDeletionSnapshot | null>(null);
+
+  /** Immediate highlight, deferred list: a tap never waits for the cards. */
+  const selectSegment = useCallback((value: KindFilter) => {
+    appliedUrlKind.current = value;
+    setSelectedSegment(value);
+    startTransition(() => setFilteredSegment(value));
+    router.setParams({ kind: value });
+  }, []);
 
   const entries = useMemo<DefinitionEntry[]>(
     () =>
@@ -103,7 +146,7 @@ export default function AllPaymentsScreen() {
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return entries
-      .filter((entry) => kindFilter === 'all' || entry.payment.kind === kindFilter)
+      .filter((entry) => filteredSegment === 'all' || entry.payment.kind === filteredSegment)
       .filter(
         (entry) =>
           currencyFilter === null ||
@@ -113,7 +156,7 @@ export default function AllPaymentsScreen() {
       .sort((left, right) =>
         (left.next ?? '9999-12-31').localeCompare(right.next ?? '9999-12-31'),
       );
-  }, [entries, query, kindFilter, currencyFilter]);
+  }, [entries, query, filteredSegment, currencyFilter]);
 
   const totals = useMemo(() => {
     const expenseMonthly: Partial<Record<Currency, number>> = {};
@@ -237,14 +280,14 @@ export default function AllPaymentsScreen() {
               { value: 'expense', label: 'Платежи' },
               { value: 'income', label: 'Поступления' },
             ]}
-            value={kindFilter}
-            onChange={(value) => router.setParams({ kind: value })}
+            value={selectedSegment}
+            onChange={selectSegment}
           />
 
           {visible.length === 0 ? (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>
-                {kindFilter === 'income' && currencyFilter === null && query.trim() === ''
+                {filteredSegment === 'income' && currencyFilter === null && query.trim() === ''
                   ? 'Пока нет поступлений'
                   : entries.length === 0 ? 'Пока нет записей' : 'Ничего не нашлось'}
               </Text>
@@ -327,7 +370,7 @@ export default function AllPaymentsScreen() {
                         >
                           {formatPaymentAmount(payment)}
                         </Text>
-                        {monthly !== null ? (
+                        {monthly !== null && !isMonthlyRecord(payment) ? (
                           <Text style={styles.monthly}>
                             ≈ {formatMoney(Math.round(monthly), payment.currency)}/мес
                           </Text>
@@ -421,10 +464,10 @@ const createStyles = (theme: Theme) =>
     safeArea: {
       flex: 1,
     },
-    /** Quiet 36 px circle; `hitSlop` keeps the finger target at 48. */
+    /** Quiet 34 px circle; `hitSlop` keeps the finger target at 46. */
     iconButton: {
-      width: 36,
-      height: 36,
+      width: 34,
+      height: 34,
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
@@ -528,16 +571,18 @@ const createStyles = (theme: Theme) =>
       minHeight: 60,
       paddingVertical: spacing.sm,
       paddingLeft: spacing.md,
-      paddingRight: spacing.xs,
+      /** The air before the action circles lives on their own side instead. */
+      paddingRight: 0,
     },
     rowPressed: {
       backgroundColor: theme.colors.surfaceAlt,
     },
-    /** Pause and delete sit apart: two 36 px circles with an 8 px breather. */
+    /** Two 34 px circles with an 8 px breather, 10 px off the amount block. */
     actions: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
+      marginLeft: 10,
       paddingRight: spacing.sm,
     },
     rowText: {

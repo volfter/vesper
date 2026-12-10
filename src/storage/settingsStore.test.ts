@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+
+import { DEFAULT_THEME_ID } from '@/theme/colors';
+
+import { DEFAULT_SETTINGS, loadSettings } from '@/storage/settingsStore';
+
+/** The key `loadSettings` reads; mirrored here so the blob can be seeded. */
+const KEY = 'vesper/settings/v1';
+
+/** In-memory AsyncStorage: the stored blob is the whole subject of the tests. */
+jest.mock('@react-native-async-storage/async-storage', () => {
+  const storage = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItem: (key: string): Promise<string | null> => Promise.resolve(storage.get(key) ?? null),
+      setItem: (key: string, value: string): Promise<void> => {
+        storage.set(key, value);
+        return Promise.resolve();
+      },
+      removeItem: (key: string): Promise<void> => {
+        storage.delete(key);
+        return Promise.resolve();
+      },
+      /** Test hooks: seed a blob, read it back and wipe the store. */
+      __seed: (value: string) => storage.set(KEY, value),
+      __raw: () => storage.get(KEY) ?? null,
+      __clear: () => storage.clear(),
+    },
+  };
+});
+
+/** Hooks the in-memory mock exposes next to the AsyncStorage surface. */
+interface StorageHooks {
+  __seed: (value: string) => void;
+  __raw: () => string | null;
+  __clear: () => void;
+}
+
+const storage = (
+  jest.requireMock('@react-native-async-storage/async-storage') as unknown as {
+    default: StorageHooks;
+  }
+).default;
+
+const stored = (): Record<string, unknown> =>
+  JSON.parse(storage.__raw() ?? '{}') as Record<string, unknown>;
+
+beforeEach(() => {
+  storage.__seed('{}');
+});
+
+describe('settings load', () => {
+  it('falls back to the defaults when no blob was saved', async () => {
+    storage.__clear();
+    expect(await loadSettings()).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('keeps a palette that is still registered', async () => {
+    storage.__seed(JSON.stringify({ themeId: 'vellum', quotesEnabled: false }));
+    const settings = await loadSettings();
+    expect(settings.themeId).toBe('vellum');
+    expect(settings.quotesEnabled).toBe(false);
+    expect(stored().themeId).toBe('vellum');
+  });
+
+  it('renames the retired black / white / red palette and rewrites the blob', async () => {
+    storage.__seed(JSON.stringify({ themeId: 'nothing', quotesEnabled: false }));
+    const settings = await loadSettings();
+    expect(settings.themeId).toBe('bwr');
+    // The rest of the blob survives the migration untouched.
+    expect(settings.quotesEnabled).toBe(false);
+    expect(stored().themeId).toBe('bwr');
+  });
+
+  it('drops an unknown palette to the default one', async () => {
+    storage.__seed(JSON.stringify({ themeId: 'gone-forever' }));
+    const settings = await loadSettings();
+    expect(settings.themeId).toBe(DEFAULT_THEME_ID);
+    expect(stored().themeId).toBe(DEFAULT_THEME_ID);
+  });
+});

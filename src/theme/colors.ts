@@ -8,7 +8,7 @@ export type ThemeId =
   | 'dark-minimal'
   | 'dark-glass'
   | 'dark-mono'
-  | 'nothing'
+  | 'bwr'
   | 'light-minimal'
   | 'light-glass'
   | 'light-mono'
@@ -28,7 +28,7 @@ export interface ThemeMeta {
 /**
  * Chrome of the flat themes. The two monochrome variants keep every value a
  * grey; the OLED bento goes white-on-graphite, the Swiss one ink-on-paper.
- * Nothing reuses the same flat chrome with its own hues, so the red accent
+ * BWR reuses the same flat chrome with its own hues, so the red accent
  * replaces "graphite" plate #1C1C1C and white inverse #FFFFFF unify the theme.
  */
 interface MonoSpec {
@@ -93,11 +93,13 @@ interface PaletteSpec {
   headerIcon?: string;
   warning?: string;
   sparkle?: string;
+  /** Ink of the small logo star; falls back to the secondary text grey. */
+  sparkleSoft?: string;
   previewAccent?: string;
   /** Preview swatch overrides: the plate and the settled dot of the card. */
   previewSurface?: string;
   previewPaid?: string;
-  /** Left bar of an open payment row; Nothing reads it as pure white. */
+  /** Left bar of an open payment row; BWR reads it as pure white. */
   rowAccent?: string;
   /** Left bar of a settled row, where white would outshout the muted plate. */
   rowSettledAccent?: string;
@@ -255,13 +257,13 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     /**
-     * Nothing: an OLED page of pure black, matte graphite plates and one brand
-     * red. The flat chrome of the mono variants is reused verbatim — only its
-     * hues change: red marks progress, switches and debts, pure white stays
-     * the ink of settled rows and of the inverse action buttons.
+     * BWR — black / white / red: an OLED page of pure black, matte graphite
+     * plates and one brand red. The flat chrome of the mono variants is reused
+     * verbatim — only its hues change: red marks progress, switches and debts,
+     * matte silver stays the ink of settled rows and of the inverse buttons.
      */
-    id: 'nothing',
-    name: 'Nothing',
+    id: 'bwr',
+    name: 'BWR',
     group: 'Тёмные',
     mono: {
       rowLeft: '#161616',
@@ -270,51 +272,56 @@ const SPECS: readonly PaletteSpec[] = [
       rowDivider: 'rgba(255, 255, 255, 0.10)',
       rowPaid: '#111111',
       rowDone: '#6E6E6E',
-      /** Upcoming check: graphite outline; settled one is a white tile. */
+      /** Upcoming check: graphite outline; settled one is a matte silver tile. */
       checkBorder: '#525252',
-      checkFill: '#FFFFFF',
+      checkFill: '#E4E4E8',
       checkInk: '#000000',
       /** Progress dot matrix and the paid-share bar. */
       ringTrack: '#2A2A2A',
-      ringArc: '#D71921',
-      ringInk: '#FFFFFF',
+      ringArc: '#C42B33',
+      ringInk: '#E4E4E8',
       dotGrid: '#2A2A2A',
-      dotAccent: '#D71921',
+      dotAccent: '#C42B33',
       plate: '#1C1C1C',
       plateBorder: '#2C2C2C',
-      plateIcon: '#FFFFFF',
+      plateIcon: '#E4E4E8',
       sheet: '#111111',
       input: '#1C1C1C',
       inputBorder: '#2A2A2A',
-      primary: '#FFFFFF',
+      primary: '#E4E4E8',
       primaryInk: '#000000',
-      tabActive: '#FFFFFF',
+      tabActive: '#E4E4E8',
       tabActiveInk: '#000000',
       tabIdle: '#222222',
-      tabIdleInk: '#9E9E9E',
-      switchOn: '#D71921',
+      /** Idle tab ink of the outline switches: a calm mid grey. */
+      tabIdleInk: '#8E8E8E',
+      switchOn: '#C42B33',
       switchOff: '#262626',
-      switchThumbOn: '#FFFFFF',
+      switchThumbOn: '#E4E4E8',
       switchThumbOff: '#9E9E9E',
     },
-    /** Open rows keep a pure white indicator; red is reserved for the debt. */
-    rowAccent: '#FFFFFF',
+    /** Open rows keep a matte silver indicator; red is reserved for the debt. */
+    rowAccent: '#E4E4E8',
     /** Settled rows step back: the white bar would outshout their grey ink. */
     rowSettledAccent: '#6E6E6E',
-    overdueSurface: 'rgba(215, 25, 33, 0.14)',
-    overdueBorder: 'rgba(215, 25, 33, 0.42)',
-    overdueAccent: '#D71921',
-    overdueText: '#D71921',
+    /** Late charge: a quiet carmine wash instead of a sharp signal red. */
+    overdueSurface: 'rgba(196, 43, 51, 0.10)',
+    overdueBorder: 'rgba(196, 43, 51, 0.28)',
+    overdueAccent: '#C42B33',
+    overdueText: '#C42B33',
     /** Overdue counter: solid brand red with white ink. */
-    badgeSurface: '#D71921',
+    badgeSurface: '#C42B33',
     badgeText: '#FFFFFF',
     checkboxBorder: '#525252',
-    headerIcon: '#FFFFFF',
-    warning: '#D71921',
-    sparkle: '#D71921',
-    previewAccent: '#D71921',
+    headerIcon: '#E4E4E8',
+    warning: '#C42B33',
+    sparkle: '#C42B33',
+    /** Both logo stars burn the brand red, never a grey fallback. */
+    sparkleSoft: '#C42B33',
+    previewAccent: '#C42B33',
     previewSurface: '#191919',
-    previewPaid: '#191919',
+    /** Preview pair: brand red progress dot and the matte settled dot. */
+    previewPaid: '#E4E4E8',
     borderSubtle: 'rgba(255, 255, 255, 0.10)',
     background: '#000000',
     backgroundElevated: '#0A0A0A',
@@ -323,13 +330,13 @@ const SPECS: readonly PaletteSpec[] = [
     surfaceAlt: '#222222',
     border: '#2A2A2A',
     borderStrong: '#2C2C2C',
-    textPrimary: '#FFFFFF',
+    textPrimary: '#E4E4E8',
     textSecondary: '#9E9E9E',
     textMuted: '#5E5E5E',
     textOnAccent: '#FFFFFF',
-    accent: '#D71921',
-    paid: '#FFFFFF',
-    danger: '#D71921',
+    accent: '#C42B33',
+    paid: '#E4E4E8',
+    danger: '#C42B33',
     sheetSurface: '#111111',
     inputFill: '#1C1C1C',
     divider: 'rgba(255, 255, 255, 0.10)',
@@ -629,7 +636,7 @@ function buildPalette(spec: PaletteSpec) {
     headerIcon: spec.headerIcon ?? mono?.plateIcon ?? textSecondary,
 
     accent,
-    /** Indicator bar of an open payment row (Nothing keeps it white). */
+    /** Indicator bar of an open payment row (BWR keeps it white). */
     rowAccent: spec.rowAccent ?? accent,
     /** Indicator bar of a settled row; falls back to the paid cue. */
     rowSettledAccent: spec.rowSettledAccent ?? paid,
@@ -645,7 +652,7 @@ function buildPalette(spec: PaletteSpec) {
     sky: accent,
     /** Superscript sparkle of the wordmark. */
     sparkle: spec.sparkle ?? (isDark ? lighten(textPrimary, 0) : accent),
-    sparkleSoft: textSecondary,
+    sparkleSoft: spec.sparkleSoft ?? textSecondary,
 
     positive: paid,
     /** Reserved "paid" cue (#1): calendar days, checks, closed periods. */

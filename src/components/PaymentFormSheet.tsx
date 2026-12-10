@@ -1253,13 +1253,14 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
       flexShrink: 1,
     },
+    /** Category selector: one 36 px line with the gear beside it. */
     categorySelect: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
       flexShrink: 1,
       maxWidth: 200,
-      minHeight: MIN_TOUCH,
+      height: 36,
       paddingHorizontal: 14,
       borderRadius: radius.pill,
       borderWidth: 1,
@@ -1276,7 +1277,7 @@ const createStyles = (theme: Theme) =>
     gearButton: {
       width: 36,
       height: 36,
-      borderRadius: theme.controlRadius,
+      borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,

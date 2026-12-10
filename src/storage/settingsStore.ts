@@ -64,6 +64,8 @@ const LEGACY_THEME_IDS: Record<string, ThemeId> = {
   'warm-journal': 'vellum',
   'horizon-night': 'dark-minimal',
   'horizon-day': 'light-minimal',
+  /** The black / white / red palette shipped under a retired id. */
+  'nothing': 'bwr',
 };
 
 /** Old builds stored `dark | light | system`; map them onto the six themes. */
@@ -93,7 +95,7 @@ export async function loadSettings(): Promise<AppSettings> {
     if (!isRecord(parsed)) {
       return DEFAULT_SETTINGS;
     }
-    return {
+    const settings: AppSettings = {
       themeId: migrateTheme(parsed),
       quotesEnabled:
         typeof parsed.quotesEnabled === 'boolean'
@@ -116,6 +118,16 @@ export async function loadSettings(): Promise<AppSettings> {
           ? parsed.syncEnabled
           : DEFAULT_SETTINGS.syncEnabled,
     };
+    // A renamed palette rewrites the blob once, so the old key never comes back
+    // and the chosen theme survives an upgrade.
+    if (parsed.themeId !== settings.themeId) {
+      try {
+        await AsyncStorage.setItem(KEY, JSON.stringify(settings));
+      } catch {
+        // A failed rewrite must never cost the user their settings.
+      }
+    }
+    return settings;
   } catch {
     return DEFAULT_SETTINGS;
   }

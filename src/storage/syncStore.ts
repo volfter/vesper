@@ -404,7 +404,7 @@ export function clearCloudLink(userId?: string): Promise<void> {
       if (userId) await AsyncStorage.removeItem(`${CLOUD_KEY}/${userId}`);
       await AsyncStorage.removeItem(CLOUD_KEY);
     } catch {
-      // Nothing to do: the cache is validated against the signed-in user.
+      // No work to do: the cache is validated against the signed-in user.
     }
   });
 }

@@ -6,7 +6,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 /**
  * Brand artwork — the exact Illustrator export, kept in the asset's own units.
- * Nothing here is re-derived: the theme only supplies the ink.
+ * No value here is re-derived: the theme only supplies the ink.
  */
 interface ArtBox {
   width: number;

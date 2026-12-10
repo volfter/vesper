@@ -1,8 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing } from '@/theme';
+import {
+  MIN_TOUCH,
+  radius,
+  spacing,
+  useResponsive,
+} from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
@@ -22,7 +36,20 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-/** Equal-width pill switch used for amount type and schedule type. */
+/** Measured content box of one segment inside the track. */
+interface SegmentBox {
+  x: number;
+  width: number;
+}
+
+/**
+ * Pill switch used for amount type, schedule type and the record kind.
+ *
+ * A phone sizes every tab to its own label and spreads the row, so
+ * «Поступления» is never truncated; a wide bar keeps equal thirds. The active
+ * pill is a flat plate pinned to the measured box of the selected tab: a tap
+ * repaints the row in one frame, with no sliding and no cross-fade.
+ */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -31,6 +58,23 @@ export function SegmentedControl<T extends string>({
   accessibilityLabel,
 }: SegmentedControlProps<T>) {
   const styles = useThemedStyles(createStyles);
+  /** Compact chips float on their own fill; the bar pins one plate. */
+  const isSliding = !compact;
+  /** Phones size every tab to its label; wide bars keep equal thirds. */
+  const isWide = useResponsive().isWide;
+
+  const [boxes, setBoxes] = useState<Record<string, SegmentBox>>({});
+  /** The plate has no state of its own: it copies the selected tab's box. */
+  const activeBox = boxes[value];
+
+  /** Every tab reports the box the plate has to cover. */
+  const measureTab = (key: string) => (event: LayoutChangeEvent) => {
+    const { x, width } = event.nativeEvent.layout;
+    setBoxes((current) => {
+      const box = current[key];
+      return box && box.x === x && box.width === width ? current : { ...current, [key]: { x, width } };
+    });
+  };
 
   return (
     <View
@@ -38,35 +82,50 @@ export function SegmentedControl<T extends string>({
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
     >
-      {options.map((option) => {
-        const isActive = option.value === value;
-        return (
-          <Pressable
-            key={option.value}
-            onPress={() => {
-              hapticSelection();
-              onChange(option.value);
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isActive }}
-            style={({ pressed }) => [
-              styles.segment,
-              compact && styles.segmentCompact,
-              isActive && styles.segmentActive,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text
-              style={[styles.segmentLabel, isActive && styles.segmentLabelActive]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
+      <View
+        style={[
+          styles.trackRow,
+          isSliding && !isWide && styles.trackRowSpread,
+          compact && styles.trackRowCompact,
+        ]}
+      >
+        {isSliding && activeBox ? (
+          <View
+            pointerEvents="none"
+            style={[styles.plate, { left: activeBox.x, width: activeBox.width }]}
+          />
+        ) : null}
+
+        {options.map((option) => {
+          const isActive = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              onPress={() => {
+                hapticSelection();
+                onChange(option.value);
+              }}
+              onLayout={isSliding ? measureTab(option.value) : undefined}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
+              aria-selected={isActive}
+              style={[
+                styles.segment,
+                isWide ? styles.segmentEqual : styles.segmentContent,
+                compact && styles.segmentCompact,
+                compact && isActive && styles.segmentActive,
+              ]}
             >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+              <Text
+                style={[styles.segmentLabel, isActive && styles.segmentLabelActive]}
+                numberOfLines={1}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -238,33 +297,71 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.chipActiveText,
     },
     track: {
-      /** Full-width bar: the segments split the row equally on every screen. */
-      alignSelf: 'stretch',
+      /** Full-width bar: the three segments share one row on every screen. */
       width: '100%',
+      height: 44,
       flexDirection: 'row',
-      gap: spacing.xxs,
-      padding: 3,
+      alignItems: 'center',
+      /** A 4 px breather on every side, so the capsule never touches the walls. */
+      padding: spacing.xxs,
       borderRadius: radius.pill,
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.inputFill,
     },
-    segment: {
+    /** Hosts the plate next to the segments, with no padding of its own. */
+    trackRow: {
       flex: 1,
-      /** Lets a long label shrink instead of pushing the row out of its box. */
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    /** Phone bar: content-width tabs share the row with even gaps. */
+    trackRowSpread: {
+      justifyContent: 'space-between',
+    },
+    trackRowCompact: {
+      /** Chips stay content-sized: `flex: 0` drops the zero basis of a grow. */
+      flex: 0,
+      flexWrap: 'wrap',
+      justifyContent: 'flex-start',
+      gap: spacing.xxs,
+    },
+    /** The one active pill, pinned to the box reported by the selected tab. */
+    plate: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      borderRadius: radius.pill,
+      backgroundColor: theme.colors.accent,
+    },
+    segment: {
+      /** The layout mode below decides whether a cell grows or sizes to its label. */
       minWidth: 0,
-      minHeight: 38,
-      paddingHorizontal: spacing.xxs,
+      height: 36,
+      minHeight: 36,
+      paddingHorizontal: spacing.xs,
       paddingVertical: spacing.xxs,
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
       overflow: 'hidden',
     },
+    /** Wide bar: three equal thirds, whatever the labels. */
+    segmentEqual: {
+      flex: 1,
+    },
+    /** Phone bar: a tab is exactly its label plus 14 px of air on both sides. */
+    segmentContent: {
+      flexGrow: 0,
+      flexShrink: 0,
+      flexBasis: 'auto',
+      paddingHorizontal: 14,
+    },
     trackCompact: {
       /** Chips stay content-sized, never a zero-width strip. */
       alignSelf: 'flex-start',
       width: 'auto',
+      height: 'auto',
       flexWrap: 'wrap',
       padding: 0,
       borderWidth: 0,
@@ -280,8 +377,9 @@ const createStyles = (theme: Theme) =>
     segmentActive: {
       backgroundColor: theme.colors.accent,
     },
+    /** One size for every segment: the labels never shrink one another. */
     segmentLabel: {
-      fontSize: 12.5,
+      fontSize: 13,
       fontWeight: '600',
       letterSpacing: 0.1,
       color: theme.colors.textSecondary,
@@ -289,7 +387,6 @@ const createStyles = (theme: Theme) =>
     },
     segmentLabelActive: {
       color: theme.colors.textOnAccent,
-      fontWeight: '700',
     },
     pressed: {
       opacity: 0.7,

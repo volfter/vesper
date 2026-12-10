@@ -25,6 +25,8 @@ export function AmbientBackdrop() {
   return (
     <View
       pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
       style={[styles.root, { backgroundColor: colors.background }]}
     >
       {backdropGradient ? (
