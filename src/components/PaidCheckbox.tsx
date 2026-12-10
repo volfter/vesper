@@ -4,57 +4,69 @@ import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
 import type { Theme } from '@/theme';
+import { MOTION_DURATION, MOTION_EASING, MOTION_SCALE } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
-/** Filled-on-check control. The parent row owns the press handling. */
-export function PaidCheckbox({ checked }: { checked: boolean }) {
+interface PaidCheckboxProps {
+  checked: boolean;
+  /** The row owns the press, so it hands the finger down as a flag. */
+  pressed?: boolean;
+}
+
+/**
+ * Filled-on-check control. The state itself is read straight from `checked`,
+ * so the tick is painted on the very frame the data flips: no value starts at
+ * zero, nothing fades in, nothing is replayed when the feed moves the strip.
+ * The only motion left is the outline itself sinking a hair under the finger.
+ */
+export function PaidCheckbox({ checked, pressed = false }: PaidCheckboxProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  const [progress] = useState(() => new Animated.Value(checked ? 1 : 0));
+  const [dip] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
-    const animation = Animated.spring(progress, {
-      toValue: checked ? 1 : 0,
+    const animation = Animated.timing(dip, {
+      toValue: pressed ? MOTION_SCALE.check : 1,
+      duration: MOTION_DURATION.touch,
+      easing: MOTION_EASING,
       useNativeDriver: true,
-      friction: 7,
-      tension: 140,
     });
     animation.start();
     return () => animation.stop();
-  }, [checked, progress]);
+  }, [dip, pressed]);
 
   return (
-    <View style={[styles.ring, isMono && styles.ringMono, checked && styles.ringChecked]}>
-      <Animated.View
-        style={[
-          styles.fillClip,
-          isMono && styles.fillClipMono,
-          {
-            opacity: progress,
-            transform: [{ scale: progress }],
-          },
-        ]}
-      >
-        {isMono ? (
-          // Flat chrome: a solid white (or ink) tile with an inverted check.
-          <View style={[styles.fill, styles.fillMono]}>
-            <Check size={12} color={theme.colors.monoCheckInk} strokeWidth={3.6} />
-          </View>
-        ) : (
-          <LinearGradient
-            // "Оплачено" follows the paid cue of the theme (#1, #36): emerald on
-            // hued palettes, pure grey on the two monochrome ones.
-            colors={theme.gradients.paid}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.fill}
-          >
-            <Check size={14} color={theme.colors.checkboxCheck} strokeWidth={3.2} />
-          </LinearGradient>
-        )}
-      </Animated.View>
-    </View>
+    <Animated.View
+      style={[
+        styles.ring,
+        isMono && styles.ringMono,
+        checked && styles.ringChecked,
+        { transform: [{ scale: dip }] },
+      ]}
+    >
+      {checked ? (
+        <View style={[styles.fillClip, isMono && styles.fillClipMono]}>
+          {isMono ? (
+            // Flat chrome: a solid white (or ink) tile with an inverted check.
+            <View style={[styles.fill, styles.fillMono]}>
+              <Check size={12} color={theme.colors.monoCheckInk} strokeWidth={3.6} />
+            </View>
+          ) : (
+            <LinearGradient
+              // "Оплачено" follows the paid cue of the theme (#1, #36): emerald on
+              // hued palettes, pure grey on the two monochrome ones.
+              colors={theme.gradients.paid}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.fill}
+            >
+              <Check size={14} color={theme.colors.checkboxCheck} strokeWidth={3.2} />
+            </LinearGradient>
+          )}
+        </View>
+      ) : null}
+    </Animated.View>
   );
 }
 

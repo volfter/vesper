@@ -349,5 +349,13 @@ export {
   useResponsive,
   type ResponsiveLayout,
 } from './layout';
+export {
+  MOTION_DURATION,
+  MOTION_EASING,
+  MOTION_EASING_PROGRESS,
+  MOTION_OPACITY,
+  MOTION_SCALE,
+  MOTION_SHIFT,
+} from './motion';
 export { typography } from './typography';
 export type { TypographyToken } from './typography';

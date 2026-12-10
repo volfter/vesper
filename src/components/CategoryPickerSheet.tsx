@@ -6,6 +6,7 @@ import { glassBackdropFilter, radius, sheetFrame, spacing, typography, useRespon
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AnimatedDialog } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
 
 interface CategoryPickerSheetProps {
@@ -52,7 +53,7 @@ export function CategoryPickerSheet({
           accessibilityRole="button"
           accessibilityLabel="Закрыть выбор категории"
         />
-        <View
+        <AnimatedDialog
           style={[sheetFrame(responsive, 400), styles.card, { maxHeight: responsive.sheetMaxHeight }]}
           accessibilityViewIsModal
         >
@@ -114,7 +115,7 @@ export function CategoryPickerSheet({
               );
             })}
           </ScrollView>
-        </View>
+        </AnimatedDialog>
       </View>
     </Modal>
   );

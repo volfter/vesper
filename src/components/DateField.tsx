@@ -21,6 +21,7 @@ import type { DateInputError } from '@/utils/format';
 import { formatDateInput, maskDateInput, validateDateInput } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AnimatedDialog } from './AnimatedSheet';
 import { DayGridPicker } from './DayGridPicker';
 
 interface DateFieldProps {
@@ -281,7 +282,7 @@ export function DateField({
               accessibilityRole="button"
               accessibilityLabel="Закрыть календарь"
             />
-            <View style={styles.pickerCard}>
+            <AnimatedDialog style={styles.pickerCard}>
               <View style={styles.pickerHeader}>
                 <Text style={styles.pickerTitle}>{label}</Text>
                 <Pressable
@@ -321,7 +322,7 @@ export function DateField({
               >
                 <Text style={styles.pickerDoneText}>Готово</Text>
               </Pressable>
-            </View>
+            </AnimatedDialog>
           </View>
         </Modal>
       ) : null}

@@ -8,6 +8,8 @@ import { radius, sheetFrame, spacing, typography, useResponsive } from '@/theme'
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AnimatedDialog } from './AnimatedSheet';
+
 interface ReminderMomentPickerProps {
   visible: boolean;
   /** Current clock, "HH:mm"; the wheel opens on that hour and minute. */
@@ -196,7 +198,7 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
           accessibilityRole="button"
           accessibilityLabel="Закрыть выбор"
         />
-        <View style={[sheetFrame(responsive, 340), styles.card]}>
+        <AnimatedDialog style={[sheetFrame(responsive, 340), styles.card]}>
           <View style={styles.header}>
             <Text style={styles.title}>Время напоминания</Text>
             <Pressable
@@ -261,7 +263,7 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
               <Text style={styles.applyButtonText}>Готово</Text>
             </Pressable>
           </View>
-        </View>
+        </AnimatedDialog>
       </View>
     </Modal>
   );

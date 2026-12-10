@@ -7,6 +7,7 @@ import { glassBackdropFilter, radius, sheetFrame, spacing, typography, useRespon
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection, hapticWarning } from '@/utils/haptics';
 
+import { AnimatedDialog } from './AnimatedSheet';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GlassBackdrop } from './GlassSurface';
 import { KeyboardAwareView } from './KeyboardAwareView';
@@ -93,7 +94,7 @@ export function CategoryManagerSheet({
         />
 
         <KeyboardAwareView style={[sheetFrame(responsive, 420), styles.keyboard]}>
-          <View style={styles.card} accessibilityViewIsModal>
+          <AnimatedDialog style={styles.card} accessibilityViewIsModal>
             <GlassBackdrop tone="sheet" radius={theme.cardRadius} corners="all" />
             <View style={styles.header}>
               <View style={styles.headerText}>
@@ -245,7 +246,7 @@ export function CategoryManagerSheet({
                 </Text>
               ) : null}
             </ScrollView>
-          </View>
+          </AnimatedDialog>
         </KeyboardAwareView>
       </View>
 

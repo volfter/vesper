@@ -26,6 +26,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AnimatedDialog } from '@/components/AnimatedSheet';
 import { AppSwitch } from '@/components/AppSwitch';
 import { CategoryManagerSheet } from '@/components/CategoryManagerSheet';
 import { ReminderMomentPicker } from '@/components/ReminderMomentPicker';
@@ -506,14 +507,14 @@ export default function SettingsScreen() {
       <Modal
         visible={isImportOpen}
         transparent
-        animationType="slide"
+        animationType="fade"
         onRequestClose={() => setImportOpen(false)}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.importOverlay}
         >
-          <View style={styles.importCard}>
+          <AnimatedDialog style={styles.importCard}>
             <Text style={styles.importTitle}>Импорт JSON</Text>
             <Text style={styles.hint}>Вставьте текст экспорта. Текущие платежи будут заменены.</Text>
             <TextInput
@@ -545,7 +546,7 @@ export default function SettingsScreen() {
                 <Text style={styles.applyButtonText}>Импортировать</Text>
               </Pressable>
             </View>
-          </View>
+          </AnimatedDialog>
         </KeyboardAvoidingView>
       </Modal>
 
@@ -562,7 +563,7 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Закрыть"
           />
-          <View style={styles.promptCard}>
+          <AnimatedDialog style={styles.promptCard}>
             <Text style={styles.promptTitle}>Своё количество дней</Text>
             <TextInput
               value={daysPrompt ?? ''}
@@ -596,7 +597,7 @@ export default function SettingsScreen() {
                 <Text style={styles.applyButtonText}>Сохранить</Text>
               </Pressable>
             </View>
-          </View>
+          </AnimatedDialog>
         </View>
       </Modal>
 

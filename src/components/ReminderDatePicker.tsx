@@ -5,6 +5,7 @@ import type { Theme } from '@/theme';
 import { radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
+import { AnimatedDialog } from './AnimatedSheet';
 import { DayGridPicker, type DayQuickPick } from './DayGridPicker';
 
 interface ReminderDatePickerProps {
@@ -45,7 +46,7 @@ function DateSheet({
           accessibilityRole="button"
           accessibilityLabel="Закрыть выбор даты"
         />
-        <View style={styles.card}>
+        <AnimatedDialog style={styles.card}>
           <View style={styles.header}>
             <Text style={styles.title}>Дата напоминания</Text>
             <Pressable
@@ -66,7 +67,7 @@ function DateSheet({
             onQuickPick={onQuickPick}
             onSelect={onConfirm}
           />
-        </View>
+        </AnimatedDialog>
       </View>
     </Modal>
   );

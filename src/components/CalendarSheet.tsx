@@ -27,6 +27,7 @@ import {
 } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
 import { PeriodCalendar } from './PeriodCalendar';
 
@@ -250,7 +251,13 @@ export function CalendarSheet({
       : `${dayRows.length} ${pluralRu(dayRows.length, ['запись', 'записи', 'записей'])}`;
 
   return (
-    <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType={responsive.isWide ? 'fade' : 'slide'}
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -259,7 +266,8 @@ export function CalendarSheet({
           accessibilityLabel="Закрыть календарь"
         />
 
-        <View
+        <AnimatedSheet
+          layout={responsive}
           style={[
             sheetShell(theme, responsive),
             styles.sheet,
@@ -495,7 +503,7 @@ export function CalendarSheet({
             )}
           </View>
           </ScrollView>
-        </View>
+        </AnimatedSheet>
       </View>
     </Modal>
   );

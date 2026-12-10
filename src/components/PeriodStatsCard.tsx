@@ -1,9 +1,17 @@
 import { ChevronRight } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { NextIncome, PeriodIncome } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { radius, spacing, surfaceChrome, typography } from '@/theme';
+import {
+  MOTION_DURATION,
+  MOTION_EASING_PROGRESS,
+  radius,
+  spacing,
+  surfaceChrome,
+  typography,
+} from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { OccurrenceSummary } from '@/utils/dateEngine';
 import { formatDayMonth, formatIncomeTotals, formatMoney } from '@/utils/format';
@@ -77,7 +85,21 @@ export function PeriodStatsCard({
   const paidPercent = isMixed ? labels.paidProgress * 100
     : pricedTotal > 0 ? ((summary.paidTotal ?? 0) / pricedTotal) * 100 : 0;
   const paidShare = Math.max(0, Math.min(100, Math.round(paidPercent)));
-  const paidShareWidth = `${paidShare}%` as `${number}%`;
+
+  // The fill travels by transform alone, so a changing share never re-lays out
+  // the card. It starts at rest and only moves when the share itself changes.
+  const [paidBar] = useState(() => new Animated.Value(paidShare / 100));
+
+  useEffect(() => {
+    const animation = Animated.timing(paidBar, {
+      toValue: paidShare / 100,
+      duration: MOTION_DURATION.progress,
+      easing: MOTION_EASING_PROGRESS,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [paidBar, paidShare]);
 
   // Bottom anchor of "Осталось": one fact line, one figure line. Overdue money
   // only exists for priced charges: unpriced overdue rows live in the list.
@@ -166,7 +188,9 @@ export function PeriodStatsCard({
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
-            <View style={[styles.progressFill, { width: paidShareWidth }]} />
+            <Animated.View
+              style={[styles.progressFill, { transform: [{ scaleX: paidBar }] }]}
+            />
           </View>
           <Text
             style={[styles.paidNote, isMono && styles.paidNoteMono]}
@@ -419,9 +443,12 @@ const createStyles = (theme: Theme) => {
       backgroundColor: theme.colors.monoRingTrack,
     },
     progressFill: {
+      /** Full width at rest: the paid share only scales it from the left edge. */
+      width: '100%',
       height: '100%',
       borderRadius: radius.pill,
       backgroundColor: theme.colors.monoRingArc,
+      transformOrigin: 'left center',
     },
     paidNote: {
       fontSize: 11,

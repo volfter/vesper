@@ -1,5 +1,5 @@
 import { Pause, Pencil, Play, Trash2 } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Platform,
   Pressable,
@@ -31,7 +31,15 @@ import {
   swipeRowHostId,
 } from '@/lib/swipeRows';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, glassBackdropFilter, radius, spacing } from '@/theme';
+import {
+  MIN_TOUCH,
+  MOTION_DURATION,
+  MOTION_EASING,
+  MOTION_OPACITY,
+  glassBackdropFilter,
+  radius,
+  spacing,
+} from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentOccurrence } from '@/types';
 import { overdueDays } from '@/utils/dateEngine';
@@ -231,6 +239,23 @@ export function PaymentRow({
   const isOled = theme.id === 'dark-mono';
   /** Nothing keeps the red wash and frame of a late charge on its flat row. */
   const isNothing = theme.id === 'nothing';
+  /**
+   * A settled row steps back a touch so the open charges stay in front. The
+   * walk runs on the UI thread and only touches opacity, so the row never
+   * re-lays out and never blinks when the feed moves it to another group.
+   */
+  const rowInk = useSharedValue(isPaid ? MOTION_OPACITY.rowPaid : 1);
+  const rowFade = useAnimatedStyle(() => ({ opacity: rowInk.value }));
+
+  useEffect(() => {
+    rowInk.set(
+      withTiming(isPaid ? MOTION_OPACITY.rowPaid : 1, {
+        duration: MOTION_DURATION.normal,
+        easing: MOTION_EASING,
+      }),
+    );
+  }, [isPaid, rowInk]);
+
   const showAccentBar = !isOled;
   /** Feed grouping (#29); "Без категории" is never stored, so empty means none. */
   const rawCategory = payment.category?.trim();
@@ -271,6 +296,8 @@ export function PaymentRow({
   const dragMoved = useRef(false);
   /** A panel is pinned open, so a tap on the strip only folds it back (#31). */
   const swipeOpen = useRef(false);
+  /** The check dips under the finger; the row owns the press of its circle. */
+  const [checkPressed, setCheckPressed] = useState(false);
 
   /** Remembers where the press began; runs for every tap zone of the strip. */
   const takePress = useCallback((event: GestureResponderEvent) => {
@@ -460,7 +487,7 @@ export function PaymentRow({
     >
       {/* The hint moves the strip only, so the plate behind it shows through. */}
       <Animated.View style={hintPeek}>
-        <View
+        <Animated.View
           style={[
             styles.row,
             isMono
@@ -478,6 +505,7 @@ export function PaymentRow({
                 : styles.rowOverdue
               : null,
             isOverdue ? { borderWidth: theme.overdueBorderWidth } : null,
+            rowFade,
           ]}
         >
           <Pressable
@@ -608,7 +636,11 @@ export function PaymentRow({
             </Pressable>
 
             <Pressable
-              onPressIn={takePress}
+              onPressIn={(event) => {
+                takePress(event);
+                setCheckPressed(true);
+              }}
+              onPressOut={() => setCheckPressed(false)}
               onPress={tap(() => onToggle(occurrence.id))}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: isPaid }}
@@ -622,15 +654,14 @@ export function PaymentRow({
                     ? 'Снять отметку об оплате'
                     : 'Отметить как оплаченный'
               }
-              style={({ pressed }) => [
-                styles.checkHit,
-                pressed && (isMono ? styles.pressedMono : styles.pressed),
-              ]}
+              /* The circle itself answers the finger, so the hit area stays calm
+                 instead of washing out under it. */
+              style={styles.checkHit}
             >
-              <PaidCheckbox checked={isPaid} />
+              <PaidCheckbox checked={isPaid} pressed={checkPressed} />
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       </Animated.View>
     </ReanimatedSwipeable>
   );

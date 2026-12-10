@@ -1,10 +1,19 @@
 import { ChevronDown, ChevronRight, ChevronUp, Info, Plus, X } from 'lucide-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import {
+  MIN_TOUCH,
+  MOTION_DURATION,
+  MOTION_EASING,
+  MOTION_OPACITY,
+  MOTION_SHIFT,
+  radius,
+  spacing,
+  typography,
+} from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentOccurrence } from '@/types';
 import type { OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
@@ -190,6 +199,44 @@ export function PaymentsPanel({
   const overdueToggleInk = theme.colors.overdueText;
   const [isPriorOpen, setPriorOpen] = useState(false);
 
+  /**
+   * A tab or day swap replaces the whole feed. It dims and lifts back in once
+   * — opacity and one transform — so the header never moves and nothing else
+   * on the screen re-measures.
+   */
+  const feedKey = `${selectedDate ?? ''}|${categorySummary?.category ?? ''}`;
+  const [feedFade] = useState(() => new Animated.Value(1));
+  const feedMotion = {
+    opacity: feedFade,
+    transform: [
+      {
+        translateY: feedFade.interpolate({
+          inputRange: [MOTION_OPACITY.listRestart, 1],
+          outputRange: [MOTION_SHIFT.list, 0],
+        }),
+      },
+    ],
+  };
+
+  /** The first paint already carries the right list, so it skips the reveal. */
+  const feedSettled = useRef(false);
+
+  useEffect(() => {
+    if (!feedSettled.current) {
+      feedSettled.current = true;
+      return;
+    }
+    feedFade.setValue(MOTION_OPACITY.listRestart);
+    const animation = Animated.timing(feedFade, {
+      toValue: 1,
+      duration: MOTION_DURATION.swap,
+      easing: MOTION_EASING,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [feedFade, feedKey]);
+
   const sorted = useMemo(() => sortFeedRows(rows), [rows]);
   /** Charges inside the window: the only rows the period counter speaks about. */
   const periodRows = useMemo(
@@ -331,7 +378,7 @@ export function PaymentsPanel({
 
       {periodRows.length === 0 ? (
         <>
-          <View style={styles.empty}>
+          <Animated.View style={[styles.empty, feedMotion]}>
             {isMono ? <EmptyField arcs={isNothing} /> : null}
             <View style={styles.emptyBody}>
               <Text style={styles.emptyTitle}>
@@ -374,11 +421,11 @@ export function PaymentsPanel({
                 </Pressable>
               </View>
             </View>
-          </View>
+          </Animated.View>
           {footer}
         </>
       ) : (
-        <View style={styles.list}>
+        <Animated.View style={[styles.list, feedMotion]}>
           {periodRows.map((row, index) => (
             <PaymentRow
               key={row.occurrence.id}
@@ -396,7 +443,7 @@ export function PaymentsPanel({
             />
           ))}
           {footer}
-        </View>
+        </Animated.View>
       )}
     </View>
   );

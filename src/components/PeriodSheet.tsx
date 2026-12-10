@@ -26,6 +26,7 @@ import {
 } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
 import { ChoiceChips } from './SegmentedControl';
 
@@ -234,7 +235,13 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
   };
 
   return (
-    <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType={responsive.isWide ? 'fade' : 'slide'}
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -242,7 +249,8 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
           accessibilityRole="button"
           accessibilityLabel="Закрыть редактирование периода"
         />
-        <View
+        <AnimatedSheet
+          layout={responsive}
           style={[
             sheetShell(theme, responsive),
             styles.sheet,
@@ -408,7 +416,7 @@ export function PeriodSheet({ startDate, endDate, today, onApply, onClose }: Per
               </Pressable>
             </View>
           </View>
-        </View>
+        </AnimatedSheet>
       </View>
     </Modal>
   );

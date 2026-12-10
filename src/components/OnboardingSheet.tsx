@@ -7,6 +7,8 @@ import { MIN_TOUCH, radius, sheetFrame, spacing, typography, useResponsive } fro
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
+import { AnimatedDialog } from './AnimatedSheet';
+
 interface OnboardingSheetProps {
   onChooseDemo: () => void;
   onChooseEmpty: () => void;
@@ -25,7 +27,9 @@ export function OnboardingSheet({ onChooseDemo, onChooseEmpty }: OnboardingSheet
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent>
       <View style={[styles.overlay, { paddingHorizontal: responsive.gutter }]}>
-        <View style={[sheetFrame(responsive), styles.card, isMono ? styles.cardMono : null]}>
+        <AnimatedDialog
+          style={[sheetFrame(responsive), styles.card, isMono ? styles.cardMono : null]}
+        >
           <View style={[styles.icon, isMono ? styles.iconMono : null]}>
             <Sparkles
               size={20}
@@ -77,7 +81,7 @@ export function OnboardingSheet({ onChooseDemo, onChooseEmpty }: OnboardingSheet
           >
             <Text style={styles.secondaryText}>Начать с чистого листа</Text>
           </Pressable>
-        </View>
+        </AnimatedDialog>
       </View>
     </Modal>
   );

@@ -38,6 +38,7 @@ import {
   sameDayReminderClock,
 } from '@/utils/reminders';
 
+import { AnimatedSheet } from './AnimatedSheet';
 import { AppSwitch } from './AppSwitch';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DateField } from './DateField';
@@ -385,7 +386,13 @@ export function IncomeFormSheet({
   };
 
   return (
-    <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={requestClose}>
+    <Modal
+      visible
+      transparent
+      animationType={responsive.isWide ? 'fade' : 'slide'}
+      statusBarTranslucent
+      onRequestClose={requestClose}
+    >
       <View style={styles.overlay} onLayout={onHostLayout}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -398,7 +405,8 @@ export function IncomeFormSheet({
           style={[styles.keyboard, { paddingBottom: keyboardInset }]}
           pointerEvents="box-none"
         >
-          <View
+          <AnimatedSheet
+            layout={responsive}
             style={[
               sheetShell(theme, responsive),
               styles.sheet,
@@ -742,7 +750,7 @@ export function IncomeFormSheet({
                 </Pressable>
               ) : null}
             </View>
-          </View>
+          </AnimatedSheet>
         </View>
 
         <ConfirmDialog

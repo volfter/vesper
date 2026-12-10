@@ -4,7 +4,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, useResponsive } from '@/theme';
+import { MIN_TOUCH, MOTION_DURATION, MOTION_EASING, radius, spacing, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { PaymentKind, RepeatMode } from '@/types';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
@@ -50,11 +50,14 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
   const [progress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    Animated.timing(progress, {
+    const animation = Animated.timing(progress, {
       toValue: isOpen ? 1 : 0,
-      duration: 190,
+      duration: MOTION_DURATION.reveal,
+      easing: MOTION_EASING,
       useNativeDriver: true,
-    }).start();
+    });
+    animation.start();
+    return () => animation.stop();
   }, [isOpen, progress]);
 
   const rotation = progress.interpolate({

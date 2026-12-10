@@ -21,6 +21,8 @@ import type { Payment, PaymentOccurrence } from '@/types';
 import { currencySymbol, formatMoney, formatMoneyInput, parseMoneyInput } from '@/utils/format';
 import { hapticImpactLight } from '@/utils/haptics';
 
+import { AnimatedDialog } from './AnimatedSheet';
+
 interface OccurrenceAmountModalProps {
   payment: Payment;
   occurrence: PaymentOccurrence;
@@ -84,7 +86,7 @@ export function OccurrenceAmountModal({
           style={[styles.center, { paddingHorizontal: responsive.gutter }]}
           pointerEvents="box-none"
         >
-          <View
+          <AnimatedDialog
             style={[
               sheetFrame(responsive, 400),
               styles.card,
@@ -169,7 +171,7 @@ export function OccurrenceAmountModal({
                 )}
               </Pressable>
             </View>
-          </View>
+          </AnimatedDialog>
         </KeyboardAvoidingView>
       </View>
     </Modal>

@@ -16,6 +16,8 @@ import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
+import { AnimatedDialog } from './AnimatedSheet';
+
 interface ConfirmDialogProps {
   visible: boolean;
   title: string;
@@ -74,7 +76,7 @@ export function ConfirmDialog({
           accessibilityRole="button"
           accessibilityLabel="Продолжить редактирование"
         />
-        <View style={styles.card} accessibilityViewIsModal>
+        <AnimatedDialog style={styles.card} accessibilityViewIsModal>
           <Text style={styles.title}>{title}</Text>
           {message ? (
             <Text style={styles.message} accessibilityLiveRegion="polite">
@@ -106,7 +108,7 @@ export function ConfirmDialog({
           >
             <Text style={styles.dangerText}>{confirmLabel}</Text>
           </Pressable>
-        </View>
+        </AnimatedDialog>
       </View>
     </Modal>
   );

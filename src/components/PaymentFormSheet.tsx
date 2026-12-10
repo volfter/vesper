@@ -56,6 +56,7 @@ import {
   type ReminderPreviewInput,
 } from '@/utils/reminders';
 
+import { AnimatedSheet } from './AnimatedSheet';
 import { AppSwitch } from './AppSwitch';
 import { CategoryManagerSheet } from './CategoryManagerSheet';
 import { CategoryPickerSheet } from './CategoryPickerSheet';
@@ -510,7 +511,7 @@ export function PaymentFormSheet({
     <Modal
       visible
       transparent
-      animationType="slide"
+      animationType={responsive.isWide ? 'fade' : 'slide'}
       statusBarTranslucent
       onRequestClose={requestClose}
     >
@@ -526,7 +527,8 @@ export function PaymentFormSheet({
           style={[styles.keyboard, { paddingBottom: keyboardInset }]}
           pointerEvents="box-none"
         >
-          <View
+          <AnimatedSheet
+            layout={responsive}
             style={[
               sheetShell(theme, responsive),
               styles.sheet,
@@ -1013,7 +1015,7 @@ export function PaymentFormSheet({
                 </Pressable>
               ) : null}
             </View>
-          </View>
+          </AnimatedSheet>
         </View>
 
         <ConfirmDialog

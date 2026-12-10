@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
-import { Check, ChevronDown, ChevronUp, Copy, X } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Copy, X } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Modal,
   Pressable,
   ScrollView,
@@ -17,6 +18,9 @@ import type { NextIncome } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
 import {
   MIN_TOUCH,
+  MOTION_DURATION,
+  MOTION_EASING,
+  MOTION_SHIFT,
   SHORT_WINDOW_HEIGHT,
   glassBackdropFilter,
   radius,
@@ -31,6 +35,7 @@ import { evaluateExpression, evaluateLiveExpression } from '@/utils/expression';
 import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDayMonth, formatMoney, roundMoney } from '@/utils/format';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 
+import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
 
 interface CalculatorSheetProps {
@@ -142,6 +147,19 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
   const [expression, setExpression] = useState('');
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
   const [isListOpen, setIsListOpen] = useState(false);
+  /** The arrow and the block it opens share one reversible timeline. */
+  const [listProgress] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    const animation = Animated.timing(listProgress, {
+      toValue: isListOpen ? 1 : 0,
+      duration: MOTION_DURATION.reveal,
+      easing: MOTION_EASING,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [isListOpen, listProgress]);
   const [isCopied, setIsCopied] = useState(false);
   /**
    * Set by "=" and the quick pills: the next digit starts a fresh number
@@ -348,6 +366,19 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
 
   const checkedCount = checkedItems.length;
 
+  /** The revealed checklist comes in on the same timeline as its arrow. */
+  const listReveal = {
+    opacity: listProgress,
+    transform: [
+      {
+        translateY: listProgress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [MOTION_SHIFT.reveal, 0],
+        }),
+      },
+    ],
+  };
+
   /** Display and keypad: pinned under the scroll, or inside it on a short window. */
   const consoleBlock = (
     <View style={styles.console}>
@@ -460,7 +491,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
     <Modal
       visible
       transparent
-      animationType="slide"
+      animationType={responsive.isWide ? 'fade' : 'slide'}
       onRequestClose={onClose}
       statusBarTranslucent
     >
@@ -472,7 +503,8 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
           accessibilityLabel="Закрыть калькулятор"
         />
 
-        <View
+        <AnimatedSheet
+          layout={responsive}
           style={[
             sheetShell(theme, responsive),
             styles.sheet,
@@ -631,17 +663,26 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                 </View>
               ) : null}
               {hasItems ? (
-                isListOpen ? (
-                  <ChevronUp size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-                ) : (
+                <Animated.View
+                  style={{
+                    transform: [
+                      {
+                        rotate: listProgress.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: ['0deg', '180deg'],
+                        }),
+                      },
+                    ],
+                  }}
+                >
                   <ChevronDown size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-                )
+                </Animated.View>
               ) : null}
             </Pressable>
 
             {isListOpen && hasItems ? (
               items.length > 0 ? (
-                <View style={styles.checklist}>
+                <Animated.View style={[styles.checklist, listReveal]}>
                   {items.map((item) => {
                     const isOn = checked.has(item.id);
                     return (
@@ -680,7 +721,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                       </Pressable>
                     );
                   })}
-                </View>
+                </Animated.View>
               ) : (
                 <Text style={styles.emptyHint}>Нет неоплаченных платежей с суммой</Text>
               )
@@ -689,7 +730,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
           </ScrollView>
 
           {isShort ? null : consoleBlock}
-        </View>
+        </AnimatedSheet>
       </View>
     </Modal>
   );

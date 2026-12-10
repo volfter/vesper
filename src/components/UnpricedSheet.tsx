@@ -22,6 +22,7 @@ import {
   unpricedCountLabel,
 } from '@/utils/periodSummary';
 
+import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
 
 interface UnpricedSheetProps {
@@ -44,7 +45,13 @@ export function UnpricedSheet({ items, onClose }: UnpricedSheetProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType={responsive.isWide ? 'fade' : 'slide'}
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
       <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -53,7 +60,8 @@ export function UnpricedSheet({ items, onClose }: UnpricedSheetProps) {
           accessibilityLabel="Закрыть список платежей без суммы"
         />
 
-        <View
+        <AnimatedSheet
+          layout={responsive}
           style={[
             sheetShell(theme, responsive),
             styles.sheet,
@@ -124,7 +132,7 @@ export function UnpricedSheet({ items, onClose }: UnpricedSheetProps) {
               })
             )}
           </ScrollView>
-        </View>
+        </AnimatedSheet>
       </View>
     </Modal>
   );

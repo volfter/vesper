@@ -52,7 +52,17 @@ jest.mock('react-native-reanimated', () => {
   return {
     __esModule: true,
     default: { View, createAnimatedComponent: <T,>(component: T): T => component },
-    useSharedValue: <T,>(init: T) => ({ value: init }),
+    useSharedValue: <T,>(init: T) => {
+      // Mirrors the real handle: `value` plus the `get`/`set` pair the rows use.
+      const shared = {
+        value: init,
+        get: () => shared.value,
+        set: (next: T) => {
+          shared.value = next;
+        },
+      };
+      return shared;
+    },
     useAnimatedStyle: <T,>(factory: () => T): T => factory(),
     withTiming: <T,>(value: T): T => value,
     withDelay: <T,>(_delay: number, animation: T): T => animation,
