@@ -49,7 +49,9 @@ export function AppSwitch({
     ? value
       ? theme.colors.monoSwitchThumbOn
       : theme.colors.monoSwitchThumbOff
-    : theme.colors.switchThumb;
+    : value
+      ? theme.colors.switchThumbOn
+      : theme.colors.switchThumbOff;
 
   return (
     <Pressable

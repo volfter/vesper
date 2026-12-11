@@ -41,6 +41,7 @@ import {
   spacing,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import { withAlpha } from '@/theme/colors';
 import type { Payment, PaymentOccurrence } from '@/types';
 import { overdueDays } from '@/utils/dateEngine';
 import { formatDayMonth, formatDaysShort, formatMoney } from '@/utils/format';
@@ -239,6 +240,18 @@ export function PaymentRow({
   const isOled = theme.id === 'dark-mono';
   /** BWR keeps the red wash and frame of a late charge on its flat row. */
   const isBwr = theme.id === 'bwr';
+  /** Vesper: one calm sapphire plate, an indigo marker and muted settled ink. */
+  const isVesper = theme.id === 'vesper';
+  /**
+   * BWR drops the slim bar for three round dots: a late charge burns all three
+   * red, an open one keeps a red head over two matte-silver dots, and a settled
+   * row fades all three into graphite.
+   */
+  const bwrDotInks: readonly (string | undefined)[] = isOverdue
+    ? [theme.colors.accent, theme.colors.accent, theme.colors.accent]
+    : isPaid
+      ? [theme.colors.textMuted, theme.colors.textMuted, theme.colors.textMuted]
+      : [theme.colors.accent, theme.colors.rowAccent, theme.colors.rowAccent];
   /**
    * A settled row steps back a touch so the open charges stay in front. The
    * walk runs on the UI thread and only touches opacity, so the row never
@@ -494,9 +507,11 @@ export function PaymentRow({
               ? styles.rowMono
               : isGlass
                 ? styles.rowGlass
-                : isPaid
-                  ? styles.rowPaid
-                  : styles.rowUnpaid,
+                : isVesper
+                  ? styles.rowVesper
+                  : isPaid
+                    ? styles.rowPaid
+                    : styles.rowUnpaid,
             isMono && isPaid ? styles.rowPaidMono : null,
             isVellum ? styles.rowVellum : null,
             isOverdue
@@ -535,14 +550,28 @@ export function PaymentRow({
             ]}
           >
             {showAccentBar ? (
-              <View
-                style={[
-                  styles.accent,
-                  isIncome ? styles.accentIncome : isPaid ? styles.accentPaid : styles.accentUnpaid,
-                  isOverdue ? styles.accentOverdue : null,
-                  isMono && isOverdue ? styles.accentOverdueMono : null,
-                ]}
-              />
+              isBwr ? (
+                <View style={[styles.glyphDots, isPaid ? styles.glyphDotsPaid : null]}>
+                  <View style={[styles.glyphDot, { backgroundColor: bwrDotInks[0] }]} />
+                  <View style={[styles.glyphDot, { backgroundColor: bwrDotInks[1] }]} />
+                  <View style={[styles.glyphDot, { backgroundColor: bwrDotInks[2] }]} />
+                </View>
+              ) : (
+                <View
+                  style={[
+                    styles.accent,
+                    isIncome ? styles.accentIncome : isPaid ? styles.accentPaid : styles.accentUnpaid,
+                    isOverdue ? styles.accentOverdue : null,
+                    isMono && isOverdue ? styles.accentOverdueMono : null,
+                    /* The brand rail of an open charge carries its own light. */
+                    isVesper && !isPaid && !isIncome
+                      ? isOverdue
+                        ? styles.accentGlowOverdue
+                        : styles.accentGlowUpcoming
+                      : null,
+                  ]}
+                />
+              )
             ) : null}
             <View style={[
               styles.text,
@@ -553,6 +582,7 @@ export function PaymentRow({
                   styles.title,
                   isPaid ? styles.titlePaid : null,
                   isMono && isPaid ? styles.titlePaidMono : null,
+                  isVesper && isPaid ? styles.titlePaidVesper : null,
                 ]}
                 numberOfLines={1}
                 ellipsizeMode="tail"
@@ -620,6 +650,7 @@ export function PaymentRow({
                     isMono ? styles.amountMono : null,
                     isMono && isPaid ? styles.amountMonoPaid : null,
                     isVellum && isPaid ? styles.amountVellumPaid : null,
+                    isVesper && isPaid ? styles.amountVesperPaid : null,
                   ]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
@@ -693,6 +724,13 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.border,
       borderBottomColor: theme.colors.divider,
       backgroundColor: theme.colors.surface,
+    },
+    /** Vesper: one evening glass plate for every state, with a moon sheen. */
+    rowVesper: {
+      borderColor: theme.colors.border,
+      borderTopColor: theme.cardHighlight ?? theme.colors.border,
+      backgroundColor: theme.colors.surface,
+      ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
     /** Glass themes float the row on a frosted pane instead of a tinted plate. */
     rowGlass: {
@@ -774,13 +812,30 @@ const createStyles = (theme: Theme) =>
       height: 18,
       borderRadius: 2,
     },
+    /** BWR feed glyph: three round dots stacked where the slim bar sits. */
+    glyphDots: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3,
+    },
+    /** A settled row steps back, so its glyph fades with it. */
+    glyphDotsPaid: {
+      opacity: 0.45,
+    },
+    glyphDot: {
+      width: 3,
+      height: 3,
+      borderRadius: 999,
+    },
     accentUnpaid: {
       backgroundColor:
         theme.variant === 'vellum'
           ? theme.colors.warning
           : theme.variant === 'mono'
             ? theme.colors.rowAccent
-            : theme.colors.accent,
+            : theme.id === 'vesper'
+              ? theme.colors.rowAccentBright
+              : theme.colors.accent,
     },
     /** Money in keeps the emerald bar in both states. */
     accentIncome: {
@@ -791,7 +846,41 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.rowSettledAccent : theme.colors.paid,
     },
     accentOverdue: {
-      backgroundColor: theme.colors.overdueAccent,
+      backgroundColor:
+        theme.id === 'vesper' ? theme.colors.overdueAccentBright : theme.colors.overdueAccent,
+    },
+    /**
+     * Brand rail: the marker itself glows, so a 3 px line still reads on the
+     * night plate. Native paints one shadow, web two halos — a tight core and
+     * a wide bloom; no other theme carries a halo here.
+     */
+    accentGlowUpcoming: {
+      ...(Platform.OS === 'web'
+        ? {
+            boxShadow:
+              `0 0 5px ${withAlpha(theme.colors.rowAccentBright, 0.9)}, ` +
+              `0 0 14px ${withAlpha(theme.colors.rowAccentDeep, 0.75)}`,
+          }
+        : {
+            shadowColor: theme.colors.rowAccentDeep,
+            shadowOffset: { width: 0, height: 0 },
+            shadowOpacity: 0.95,
+            shadowRadius: 8,
+          }),
+    },
+    accentGlowOverdue: {
+      ...(Platform.OS === 'web'
+        ? {
+            boxShadow:
+              `0 0 5px ${withAlpha(theme.colors.overdueAccentBright, 0.9)}, ` +
+              `0 0 14px ${withAlpha(theme.colors.overdueAccent, 0.75)}`,
+          }
+        : {
+            shadowColor: theme.colors.overdueAccent,
+            shadowOffset: { width: 0, height: 0 },
+            shadowOpacity: 0.95,
+            shadowRadius: 8,
+          }),
     },
     /** Monochrome themes thicken the bar: contrast replaces the red hue. */
     accentOverdueMono: {
@@ -863,6 +952,10 @@ const createStyles = (theme: Theme) =>
     titlePaidMono: {
       color: theme.colors.monoRowDone,
     },
+    /** Vesper: a settled title sinks to the quiet twilight grey. */
+    titlePaidVesper: {
+      color: theme.colors.textMuted,
+    },
     /**
      * Amount tap zone: a big invisible target over the digits, 10 px clear of
      * the round check. No fill — a dark well behind the sum read as a hole.
@@ -897,6 +990,11 @@ const createStyles = (theme: Theme) =>
     },
     amountVellumPaid: {
       color: theme.colors.textSecondary,
+      fontWeight: '600',
+    },
+    /** Vesper: the settled sum steps back with the title, no green cue. */
+    amountVesperPaid: {
+      color: theme.colors.textMuted,
       fontWeight: '600',
     },
     amountIncome: {

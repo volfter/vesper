@@ -225,6 +225,134 @@ async function income(initialIncome: Payment | null = payment) {
   return { onClose, onSubmit };
 }
 
+describe('Vesper theme', () => {
+  it('registers the brand palette first among the dark themes and as the default', () => {
+    expect(THEME_META[0]?.id).toBe('vesper');
+    expect(THEME_META.filter((meta) => meta.group === 'Тёмные').map((meta) => meta.name)).toEqual([
+      'Vesper', 'Обсидиан', 'Ночное стекло', 'OLED Монохром', 'BWR',
+    ]);
+    expect(THEME_META.find((meta) => meta.id === 'vesper')).toMatchObject({
+      name: 'Vesper', group: 'Тёмные', isDark: true,
+      /** Page, card, gold accent and the twilight-indigo marker. */
+      preview: {
+        background: '#0C101D', surface: '#182034', accent: '#E5A95C', paid: '#8B98D8',
+      },
+    });
+    expect(THEME_IDS.filter((id) => id === 'vesper')).toHaveLength(1);
+    expect(DEFAULT_SETTINGS.themeId).toBe('vesper');
+    expect(buildTheme().id).toBe('vesper');
+  });
+
+  it('builds the sapphire night palette on evening glass with amber accents', () => {
+    const theme = buildTheme('vesper');
+    expect(theme).toMatchObject({
+      variant: 'minimal', isDark: true, borderWidth: 1,
+      cardRadius: 20, controlRadius: 14, checkSize: 22, checkRadius: 999,
+      /** Web glass: the vector ribbons are blurred under every translucent plate. */
+      cardBackdropBlur: 22, backdropSaturate: 165,
+      cardHighlight: 'rgba(255, 255, 255, 0.22)',
+      backdropGradient: null,
+      /** The halo of the amber star and the coral-to-gold paid bar. */
+      progressRamp: ['#F28B66', '#E5A95C'],
+      accentGlow: 'rgba(229, 169, 92, 0.45)',
+      gradients: {
+        /** The paid check stays one solid gold disc, never a ramp. */
+        paid: ['#E5A95C', '#E5A95C'],
+      },
+      colors: {
+        background: '#0C101D', surface: 'rgba(14, 19, 34, 0.38)',
+        surfaceAlt: 'rgba(24, 33, 58, 0.48)',
+        border: 'rgba(148, 175, 230, 0.14)', borderSubtle: 'rgba(148, 175, 230, 0.08)',
+        textPrimary: '#F3F1ED', textSecondary: '#C2CADB', textMuted: '#98A4BE',
+        textOnAccent: '#111625', accent: '#E5A95C', sparkle: '#E5A95C',
+        sparkleSoft: '#8B98D8', paid: '#5BB5A2', rowAccent: '#8B98D8',
+        rowSettledAccent: '#5BB5A2',
+        checkboxBorder: '#647294', checkboxChecked: '#E5A95C', checkboxCheck: '#111625',
+        progressFill: '#E5A95C', progressTrack: 'rgba(243, 241, 237, 0.10)',
+        switchTrackOn: '#E5A95C', switchTrackOff: '#202B45',
+        switchThumbOn: '#111625', switchThumbOff: '#9AA6C4',
+        headerPlate: 'rgba(14, 19, 34, 0.38)',
+        headerPlateBorder: 'rgba(148, 175, 230, 0.14)',
+        sheetSurface: '#13192B', inputFill: '#182034',
+        overdueSurface: 'rgba(244, 63, 94, 0.14)',
+        overdueBadgeSurface: 'rgba(244, 63, 94, 0.16)',
+        overdueBorder: 'rgba(244, 63, 94, 0.36)',
+        overdueAccent: '#F43F5E', overdueText: '#FDA4AF',
+      },
+    });
+  });
+
+  it('paints the evening scene behind the cards and only for this theme', () => {
+    expect(buildTheme('dark-minimal').backdropScene).toBeNull();
+    expect(buildTheme('dark-minimal').accentGlow).toBeNull();
+    const scene = buildTheme('vesper').backdropScene;
+    expect(scene).toMatchObject({
+      base: '#0C101D',
+      /** The list keeps one whisper of indigo, the ribbons live above it. */
+      orbs: [{ color: '#312E81', opacity: 0.14 }],
+    });
+    const ribbons = scene!.ribbons ?? [];
+    /** One tapered band and its lighter trail, nothing else. */
+    expect(ribbons).toHaveLength(2);
+    const main = ribbons[0]!;
+    expect(main).toMatchObject({ opacity: 0.72 });
+    expect(main.stops.slice(0, 4).map((stop) => stop.color)).toEqual([
+      '#F59E0B', '#F43F5E', '#4C1D95', '#312E81',
+    ]);
+    /** The tail fades to nothing: no band ever ends on a visible edge. */
+    expect(main.stops[main.stops.length - 1]).toMatchObject({ opacity: 0 });
+    expect(main.contours).toHaveLength(2);
+    expect(ribbons[1]).toMatchObject({ opacity: 0.45 });
+    /** Three orbits, all anchored off-canvas, so each one sweeps as an open arc. */
+    expect(scene!.arcs).toHaveLength(3);
+    /** Every arc takes the paid-bar ramp: bloom, glow and one bright core. */
+    expect(scene!.neon).toEqual({
+      halo: ['#F59E0B', '#F43F5E', '#818CF8'],
+      glow: ['#F59E0B', '#F43F5E', '#818CF8'],
+      core: ['#FBBF24', '#FB7185', '#A5B4FC'],
+      shadow: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.45))',
+    });
+    expect(buildTheme('dark-glass').backdropScene?.ribbons).toBeUndefined();
+    /** Only the brand theme glows: the frosted scene stays orb-only. */
+    expect(buildTheme('dark-glass').backdropScene?.neon).toBeUndefined();
+  });
+
+  it('paints the paid bar as a coral-to-gold ramp under a halo', async () => {
+    mockThemeId = 'vesper';
+    root = createRoot();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences([], '2026-12-09'),
+      periodIncome: { totals: {} },
+      nextIncome: null, lastIncome: null,
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced: jest.fn(),
+    })));
+    const bars = root.container.queryAll((node) => node.type === 'LinearGradient');
+    expect(bars).toHaveLength(1);
+    expect(bars[0]!.props).toMatchObject({
+      colors: ['#F28B66', '#E5A95C'],
+      start: { x: 0, y: 0.5 },
+      end: { x: 1, y: 0.5 },
+    });
+    /** No gradient is drawn inside the card: the colour comes from the scene. */
+    expect(root.container.queryAll((node) =>
+      StyleSheet.flatten(node.props.style)?.boxShadow === '0 0 12px rgba(229, 169, 92, 0.45)'))
+      .toHaveLength(1);
+  });
+
+  it('keeps other palettes on a flat bar and a solid page plate', async () => {
+    root = createRoot();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences([], '2026-12-09'),
+      periodIncome: { totals: {} },
+      nextIncome: null, lastIncome: null,
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced: jest.fn(),
+    })));
+    expect(root.container.queryAll((node) => node.type === 'LinearGradient')).toHaveLength(0);
+  });
+});
+
 describe('Vellum theme', () => {
   it('registers one light preview and builds every palette with complete tokens', () => {
     const meta = THEME_META.find((candidate) => candidate.id === 'vellum');
@@ -1383,7 +1511,8 @@ describe('income discovery', () => {
   });
 
   it.each([null, 44])('falls back to the last receipt with amount %s', async (amount) => {
-    const theme = buildTheme();
+    /** Expectations follow the rendered palette, not the first-launch default. */
+    const theme = buildTheme(mockThemeId);
     const onViewIncomes = jest.fn();
     const onAddIncome = jest.fn();
     root = createRoot();
@@ -1749,9 +1878,10 @@ describe('unpriced occurrences of the period card (#52)', () => {
       nextIncome: null, lastIncome: null,
       onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced,
     })));
-    // One label line, one figure line: the overdue sum and the tail share it.
+    // One label line, one figure: the overdue sum and the tail sit side by side
+    // and wrap between each other instead of being truncated.
     expect(root.container.queryAll((node) => node.props.children === 'Просрочено')).toHaveLength(1);
-    expect(root.container.queryAll((node) => node.props.children === '  + 5 без суммы'))
+    expect(root.container.queryAll((node) => node.props.children === '+ 5 без суммы'))
       .toHaveLength(1);
     const amountColors = root.container
       .queryAll((node) => node.props.children === formatMoney(534))

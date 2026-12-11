@@ -1,10 +1,12 @@
 /**
- * Vesper palettes (#36). Eight complete themes — four dark, four light —
+ * Vesper palettes (#36). Nine complete themes — five dark, four light —
  * built from one core spec so every component keeps reading the same token
  * names. `paid` stays the reserved "оплачено" cue (#1) in every palette.
+ * `vesper` is the brand palette and the first-launch default.
  */
 
 export type ThemeId =
+  | 'vesper'
   | 'dark-minimal'
   | 'dark-glass'
   | 'dark-mono'
@@ -14,7 +16,7 @@ export type ThemeId =
   | 'light-mono'
   | 'vellum';
 
-export const DEFAULT_THEME_ID: ThemeId = 'dark-minimal';
+export const DEFAULT_THEME_ID: ThemeId = 'vesper';
 
 export interface ThemeMeta {
   id: ThemeId;
@@ -101,6 +103,14 @@ interface PaletteSpec {
   previewPaid?: string;
   /** Left bar of an open payment row; BWR reads it as pure white. */
   rowAccent?: string;
+  /** Bright core of that bar on the brand palette; the same ink elsewhere. */
+  rowAccentBright?: string;
+  /** Deep ink under the two-layer halo of the brand bar. */
+  rowAccentDeep?: string;
+  /** Bright core of the incoming-money marker; the accent by default. */
+  incomeAccentBright?: string;
+  /** Deep ink under the halo of that marker. */
+  incomeAccentDeep?: string;
   /** Left bar of a settled row, where white would outshout the muted plate. */
   rowSettledAccent?: string;
   /** Overrides of the overdue plate: monochrome needs contrast, not red. */
@@ -108,7 +118,11 @@ interface PaletteSpec {
   overdueBorder?: string;
   /** Ink of the overdue bar when the plate itself stays quiet. */
   overdueAccent?: string;
+  /** Bright core of the brand overdue bar; falls back to `overdueAccent`. */
+  overdueAccentBright?: string;
   overdueText?: string;
+  /** Compact "Просрочено: N" badge; the fold plate keeps `overdueSurface`. */
+  overdueBadgeSurface?: string;
   /** Overrides of the inverted overdue counter badge. */
   badgeSurface?: string;
   badgeText?: string;
@@ -116,6 +130,18 @@ interface PaletteSpec {
   checkboxBorder?: string;
   /** Fill of the paid checkbox when it is not the paid cue itself. */
   checkFill?: string;
+  /** Ink of the tick; the hued themes fall back to pure white. */
+  checkInk?: string;
+  /** 40×40 header and summary plates when they differ from the card fill. */
+  headerPlate?: string;
+  headerPlateBorder?: string;
+  /** Paid-share bar of the period card: rail and its fill. */
+  progressTrack?: string;
+  progressFill?: string;
+  /** Custom switch: resting track and the knob colour of each state. */
+  switchTrackOff?: string;
+  switchThumbOn?: string;
+  switchThumbOff?: string;
   background: string;
   backgroundElevated: string;
   /** Card fill; glass themes pass a translucent rgba here. */
@@ -134,11 +160,112 @@ interface PaletteSpec {
   danger: string;
   sheetSurface: string;
   inputFill: string;
+  /**
+   * Evening glass of the brand theme. Every one of them falls back to the token
+   * it replaces, so the eight other palettes keep their exact plates: only
+   * `vesper` overrides the fill and the hairline.
+   */
+  sheetGlass?: string;
+  sheetGlassBorder?: string;
+  /** Wells inside a sheet: inputs, chips, calculator keys. */
+  wellFill?: string;
+  wellEdge?: string;
+  /** Wells on the Settings / Account screens and the auth segment track. */
+  fieldFill?: string;
+  fieldEdge?: string;
+  /** Card fill of the Settings / Account screens. */
+  cardGlass?: string;
   divider: string;
   grabber: string;
 }
 
 const SPECS: readonly PaletteSpec[] = [
+  {
+    /**
+     * Vesper — the brand palette: a deep sapphire night painted by the vector
+     * backdrop scene, translucent evening glass for every card, one amber-gold
+     * star accent with a soft halo and moon-milk ink. The upcoming charges
+     * point with a twilight indigo marker instead of the gold accent.
+     */
+    id: 'vesper',
+    name: 'Vesper',
+    group: 'Тёмные',
+    background: '#0C101D',
+    backgroundElevated: '#0E1322',
+    /**
+     * Evening glass: thin enough for the vector ribbons behind the hero block
+     * to read through it in full colour, dense enough to keep the ink crisp.
+     */
+    surface: 'rgba(14, 19, 34, 0.38)',
+    surfaceStrong: '#202B45',
+    surfaceAlt: 'rgba(24, 33, 58, 0.48)',
+    border: 'rgba(148, 175, 230, 0.14)',
+    borderStrong: 'rgba(148, 175, 230, 0.16)',
+    borderSubtle: 'rgba(148, 175, 230, 0.08)',
+    headerIcon: '#F3F1ED',
+    headerPlate: 'rgba(14, 19, 34, 0.38)',
+    headerPlateBorder: 'rgba(148, 175, 230, 0.14)',
+    textPrimary: '#F3F1ED',
+    /**
+     * Silver labels and meta lines: bright enough to hold their own over the
+     * translucent cards and the sunset band behind them.
+     */
+    textSecondary: '#C2CADB',
+    textMuted: '#98A4BE',
+    textOnAccent: '#111625',
+    accent: '#E5A95C',
+    /** Settled cue of the evening palette: a calm turquoise-moon teal. */
+    paid: '#5BB5A2',
+    warning: '#E5A95C',
+    sparkle: '#E5A95C',
+    /** The small logo star burns the twilight indigo of the evening sky. */
+    sparkleSoft: '#8B98D8',
+    previewAccent: '#E5A95C',
+    /** The swatch keeps the opaque card tone, not the on-screen glass fill. */
+    previewSurface: '#182034',
+    /** Preview pair: the gold accent and the twilight-indigo marker. */
+    previewPaid: '#8B98D8',
+    /** Upcoming charges point with indigo, settled ones with the moon teal. */
+    rowAccent: '#8B98D8',
+    /** The rail itself burns brighter than the marker, lit from inside. */
+    rowAccentBright: '#A5B4FC',
+    rowAccentDeep: '#818CF8',
+    /** Gold core of an incoming charge over its amber halo. */
+    incomeAccentBright: '#FCD34D',
+    incomeAccentDeep: '#F59E0B',
+    rowSettledAccent: '#5BB5A2',
+    danger: '#F43F5E',
+    /** Ruby-magenta is the evening debt cue: deep, clean, never salmon. */
+    overdueSurface: 'rgba(244, 63, 94, 0.14)',
+    overdueBorder: 'rgba(244, 63, 94, 0.36)',
+    overdueBadgeSurface: 'rgba(244, 63, 94, 0.16)',
+    overdueAccent: '#F43F5E',
+    /** The late rail glows in the coral of the sunset ribbon, not in ruby. */
+    overdueAccentBright: '#FB7185',
+    overdueText: '#FDA4AF',
+    checkboxBorder: '#647294',
+    checkFill: '#E5A95C',
+    checkInk: '#111625',
+    progressTrack: 'rgba(243, 241, 237, 0.10)',
+    progressFill: '#E5A95C',
+    switchTrackOff: '#202B45',
+    switchThumbOn: '#111625',
+    switchThumbOff: '#9AA6C4',
+    sheetSurface: '#13192B',
+    inputFill: '#182034',
+    /** Evening glass of the sheets: a dusk pane instead of a solid plate. */
+    sheetGlass: 'rgba(14, 20, 36, 0.64)',
+    sheetGlassBorder: 'rgba(148, 175, 230, 0.18)',
+    /** Wells inside the sheets and the Settings plate. */
+    wellFill: 'rgba(24, 33, 58, 0.52)',
+    wellEdge: 'rgba(148, 175, 230, 0.16)',
+    fieldFill: 'rgba(24, 33, 58, 0.52)',
+    fieldEdge: 'rgba(148, 175, 230, 0.16)',
+    /** Settings / Account cards: the same glass as the main feed cards. */
+    cardGlass: 'rgba(14, 19, 34, 0.42)',
+    divider: 'rgba(148, 175, 230, 0.08)',
+    grabber: 'rgba(148, 175, 230, 0.24)',
+  },
   {
     id: 'dark-minimal',
     name: 'Обсидиан',
@@ -558,15 +685,160 @@ export interface BackdropOrb {
   ry: number;
 }
 
-/** Composition painted under the translucent glass cards (#44). */
+/** One colour stop of a ribbon's linear ramp (offset `0…1`). */
+export interface BackdropRibbonStop {
+  offset: number;
+  color: string;
+  opacity: number;
+}
+
+/** A hairline of light traced along one edge of a ribbon. */
+export interface BackdropRibbonContour {
+  d: string;
+  color: string;
+  width: number;
+  opacity: number;
+}
+
+/**
+ * Broad vector ribbon painted behind the top of the feed. Ribbons keep their
+ * own 390 × 844 canvas, so an S-curve holds its proportions on any screen
+ * instead of being squeezed with the orbs into a 0…100 square.
+ */
+export interface BackdropRibbon {
+  /** Filled outline in the ribbon canvas (390 × 844). */
+  d: string;
+  /** Sunset-to-sapphire ramp running along the ribbon. */
+  stops: readonly BackdropRibbonStop[];
+  /** Peak opacity of the fill. */
+  opacity: number;
+  /** Light hairlines over the edges; drawn outside the fill opacity. */
+  contours?: readonly BackdropRibbonContour[];
+}
+
+/** One decorative orbital arc of the brand scene, in the ribbon canvas. */
+export interface BackdropArc {
+  cx: number;
+  cy: number;
+  r: number;
+}
+
+/**
+ * Neon treatment of the decorative arcs: every line is painted as three stacked
+ * strokes on the same sunset ramp as the paid bar — a wide bloom, a mid glow
+ * and one bright core — so the arcs read as light instead of grey threads.
+ */
+export interface BackdropNeon {
+  /** Wide, barely there bloom (`strokeWidth: 14`). */
+  halo: readonly [string, string, string];
+  /** Mid glow (`strokeWidth: 5`). */
+  glow: readonly [string, string, string];
+  /** Bright core of the line (`strokeWidth: 1.6`). */
+  core: readonly [string, string, string];
+  /** Web-only CSS shadow painted around the whole arc group. */
+  shadow: string;
+}
+
+/** Composition painted under the translucent plates of the glass and brand themes. */
 export interface BackdropScene {
   base: string;
   orbs: readonly BackdropOrb[];
   /** Stroke of the thin orbital arcs, drawn at `opacity: 0.08`. */
   arc: string;
+  /** Vector ribbons behind the hero block; glass scenes stay orb-only. */
+  ribbons?: readonly BackdropRibbon[] | null;
+  /** Arc geometry of the neon scene, in the ribbon canvas (390 × 844). */
+  arcs?: readonly BackdropArc[] | null;
+  /** Neon styling of the arcs; `null` keeps the faint hairline circles. */
+  neon?: BackdropNeon | null;
 }
 
 const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
+  /**
+   * Vesper: a sunset-to-sapphire vector ribbon sweeps behind the hero block,
+   * with a second, softer light trail under it. The payment list below keeps
+   * nothing but one whisper of indigo, so its rows stay the quietest part of
+   * the screen.
+   */
+  'vesper': {
+    base: '#0C101D',
+    arc: 'rgba(243, 241, 237, 0.4)',
+    /** Orbits anchored off-canvas, so each line sweeps as an open arc. */
+    arcs: [
+      { cx: 400, cy: -60, r: 230 },
+      { cx: 400, cy: -60, r: 320 },
+      { cx: -60, cy: 880, r: 240 },
+    ],
+    /**
+     * The arcs take the same ramp as the paid bar and the ribbons: amber gold
+     * into sunset coral into bright indigo, glowing over the night plate.
+     */
+    neon: {
+      halo: ['#F59E0B', '#F43F5E', '#818CF8'],
+      glow: ['#F59E0B', '#F43F5E', '#818CF8'],
+      core: ['#FBBF24', '#FB7185', '#A5B4FC'],
+      shadow: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.45))',
+    },
+    orbs: [
+      // One whisper of indigo rising from the bottom edge: a reflection of the
+      // sky, not a second light source over the rows. Deep violet-sapphire, so
+      // no electric blue ever lands under the period card.
+      { color: '#312E81', glow: '#1E1B4B', opacity: 0.14, cx: 0.5, cy: 1.02, rx: 0.95, ry: 0.34 },
+    ],
+    ribbons: [
+      {
+        /**
+         * Main S-band: enters off-screen at the top-left, dips across the hero
+         * and tapers to a tail before the right edge — a comet, never a slab
+         * cut by the screen. The tail leaves the ruby for a dusk violet that
+         * sinks into night indigo: warm ribbon, no electric blue. The two
+         * contours below trace its hems.
+         */
+        d:
+          'M-30 120 C70 60 160 90 215 180 C260 255 300 285 400 300 ' +
+          'C310 330 250 330 195 250 C140 170 70 165 -30 230 Z',
+        stops: [
+          { offset: 0, color: '#F59E0B', opacity: 0.85 },
+          { offset: 0.3, color: '#F43F5E', opacity: 1 },
+          { offset: 0.64, color: '#4C1D95', opacity: 0.75 },
+          { offset: 0.86, color: '#312E81', opacity: 0.6 },
+          /** The tail dies out instead of ending on the screen edge. */
+          { offset: 1, color: '#1E1B4B', opacity: 0 },
+        ],
+        opacity: 0.72,
+        contours: [
+          /** Crest: the amber hairline that catches the light. */
+          {
+            d: 'M-30 120 C70 60 160 90 215 180 C260 255 300 285 400 300',
+            color: '#FDE68A',
+            width: 1.6,
+            opacity: 0.34,
+          },
+          /** Trough: the cool hairline that closes the band. */
+          {
+            d: 'M-30 230 C70 165 140 170 195 250 C250 330 310 330 400 300',
+            color: '#C7D2FE',
+            width: 1.4,
+            opacity: 0.28,
+          },
+        ],
+      },
+      {
+        /** Second trail: the same sweep, lower, thinner and just as tapering. */
+        d:
+          'M-10 200 C90 145 180 175 235 265 C275 330 320 355 420 378 ' +
+          'C330 402 280 402 220 330 C170 260 95 255 -10 260 Z',
+        stops: [
+          { offset: 0, color: '#F59E0B', opacity: 0.7 },
+          { offset: 0.34, color: '#F43F5E', opacity: 0.8 },
+          { offset: 0.68, color: '#4C1D95', opacity: 0.62 },
+          { offset: 0.88, color: '#312E81', opacity: 0.5 },
+          { offset: 1, color: '#1E1B4B', opacity: 0 },
+        ],
+        opacity: 0.45,
+      },
+    ],
+  },
   'dark-glass': {
     base: '#060913',
     arc: 'rgba(255, 255, 255, 0.55)',
@@ -605,6 +877,14 @@ function buildPalette(spec: PaletteSpec) {
   const dangerBadgeText =
     spec.badgeText ??
     (spec.achromatic ? spec.background : isDark ? lighten(danger, 0.3) : danger);
+  /** Soft red plate of a late row; the compact counter badge may sit on its own. */
+  const overduePlate =
+    spec.overdueSurface ??
+    (spec.achromatic
+      ? withAlpha(textPrimary, isDark ? 0.16 : 0.07)
+      : withAlpha(danger, isDark ? 0.1 : 0.08));
+  /** Ink of the late-row marker; the brand rail brightens it a step further. */
+  const overdueMark = spec.overdueAccent ?? (spec.achromatic ? textPrimary : danger);
 
   return {
     /** App background, darkest layer. */
@@ -638,6 +918,12 @@ function buildPalette(spec: PaletteSpec) {
     accent,
     /** Indicator bar of an open payment row (BWR keeps it white). */
     rowAccent: spec.rowAccent ?? accent,
+    /** Brand rail: a brighter core over the deep ink of its halo. */
+    rowAccentBright: spec.rowAccentBright ?? spec.rowAccent ?? accent,
+    rowAccentDeep: spec.rowAccentDeep ?? spec.rowAccent ?? accent,
+    /** Incoming-money marker: the brand pairs a gold core with an amber halo. */
+    incomeAccentBright: spec.incomeAccentBright ?? accent,
+    incomeAccentDeep: spec.incomeAccentDeep ?? spec.incomeAccentBright ?? accent,
     /** Indicator bar of a settled row; falls back to the paid cue. */
     rowSettledAccent: spec.rowSettledAccent ?? paid,
     accentStrong: isDark ? textSecondary : accent,
@@ -684,20 +970,18 @@ function buildPalette(spec: PaletteSpec) {
      * Overdue plate (#14). Hued themes float a soft red wash; the two
      * monochrome themes go achromatic and rely on contrast instead of red.
      */
-    overdueSurface: spec.overdueSurface ??
-      (spec.achromatic
-        ? withAlpha(textPrimary, isDark ? 0.16 : 0.07)
-        : withAlpha(danger, isDark ? 0.1 : 0.08)),
+    overdueSurface: overduePlate,
     /** Same plate under its canonical name (#43). */
-    overdueBg: spec.overdueSurface ??
-      (spec.achromatic
-        ? withAlpha(textPrimary, isDark ? 0.16 : 0.07)
-        : withAlpha(danger, isDark ? 0.1 : 0.08)),
+    overdueBg: overduePlate,
+    /** Compact "Просрочено: N" badge, content-sized instead of a full-width fold. */
+    overdueBadgeSurface: spec.overdueBadgeSurface ?? overduePlate,
     overdueBorder: spec.overdueBorder ??
       (spec.achromatic
         ? withAlpha(textPrimary, isDark ? 0.55 : 0.32)
         : withAlpha(danger, 0.28)),
-    overdueAccent: spec.overdueAccent ?? (spec.achromatic ? textPrimary : danger),
+    overdueAccent: overdueMark,
+    /** Brand rail of a late row: the bright core over the deep ruby ink. */
+    overdueAccentBright: spec.overdueAccentBright ?? overdueMark,
     overdueText:
       spec.overdueText ??
       (spec.achromatic ? textPrimary : isDark ? lighten(danger, 0.3) : danger),
@@ -707,11 +991,23 @@ function buildPalette(spec: PaletteSpec) {
 
     /** Form controls: switches, checkboxes and primary buttons. */
     switchTrackOn: accent,
-    switchTrackOff: withAlpha(textPrimary, isDark ? 0.1 : 0.08),
+    switchTrackOff:
+      spec.switchTrackOff ?? withAlpha(textPrimary, isDark ? 0.1 : 0.08),
     switchThumb: spec.achromatic ? readableOn(accent) : '#FFFFFF',
+    /** Per-state knobs; the hued themes keep one shared white knob. */
+    switchThumbOn:
+      spec.switchThumbOn ?? (spec.achromatic ? readableOn(accent) : '#FFFFFF'),
+    switchThumbOff:
+      spec.switchThumbOff ?? (spec.achromatic ? readableOn(accent) : '#FFFFFF'),
     checkboxBorder: spec.checkboxBorder ?? spec.borderStrong,
     checkboxChecked: spec.checkFill ?? paid,
-    checkboxCheck: spec.achromatic ? readableOn(paid) : '#FFFFFF',
+    checkboxCheck: spec.checkInk ?? (spec.achromatic ? readableOn(paid) : '#FFFFFF'),
+    /** Paid-share rail of the period card (vesper: gold on a moon-white track). */
+    progressTrack: spec.progressTrack ?? spec.divider,
+    progressFill: spec.progressFill ?? accent,
+    /** 40×40 header discs; the matte themes read the card fill by default. */
+    headerPlate: spec.headerPlate ?? spec.surface,
+    headerPlateBorder: spec.headerPlateBorder ?? spec.border,
     buttonPrimary: accent,
     buttonPrimaryText: spec.textOnAccent,
     buttonSecondarySurface: spec.surfaceAlt,
@@ -788,6 +1084,20 @@ function buildPalette(spec: PaletteSpec) {
     overlay: isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(15, 23, 42, 0.56)',
     /** Opaque sheet surface (forms, period editor). */
     sheetSurface: spec.sheetSurface,
+    /**
+     * Glass pane of the sheets. Falls back to the sheet plate and its hairline,
+     * so the eight other palettes keep their exact chrome.
+     */
+    sheetGlass: spec.sheetGlass ?? spec.sheetSurface,
+    sheetGlassBorder: spec.sheetGlassBorder ?? spec.borderStrong,
+    /** Wells inside a sheet: inputs, chips, calculator keys. */
+    wellFill: spec.wellFill ?? spec.controlFill ?? spec.inputFill,
+    wellEdge: spec.wellEdge ?? spec.controlEdge ?? spec.border,
+    /** Wells of the Settings / Account screens and the auth segment track. */
+    fieldFill: spec.fieldFill ?? spec.inputFill,
+    fieldEdge: spec.fieldEdge ?? spec.border,
+    /** Card fill of the Settings / Account screens. */
+    cardGlass: spec.cardGlass ?? spec.surface,
     /** Fill for text inputs and quiet buttons. */
     inputFill: spec.inputFill,
     grabber: spec.grabber,

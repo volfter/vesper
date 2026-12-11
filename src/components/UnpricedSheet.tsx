@@ -150,13 +150,15 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.lg,
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorderStrong,
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.sheetGlassBorder,
       backgroundColor:
         theme.variant === 'mono'
           ? theme.colors.monoSheet
           : theme.variant === 'glass'
             ? 'transparent'
-            : theme.colors.sheetSurface,
+            : theme.colors.sheetGlass,
+      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
@@ -188,8 +190,8 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     /** Hairline that keeps the heading away from the scrolling rows. */
     divider: {

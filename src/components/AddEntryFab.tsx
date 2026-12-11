@@ -45,6 +45,8 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
   const insets = useSafeAreaInsets();
   const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
+  /** Vesper: the amber-gold disc with the deep night cross on top. */
+  const isVesper = theme.id === 'vesper';
 
   const [isOpen, setOpen] = useState(false);
   const [progress] = useState(() => new Animated.Value(0));
@@ -183,12 +185,19 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
             style={({ pressed }) => [
               styles.fab,
               isMono ? styles.fabMono : null,
-              pressed && (isMono ? styles.fabPressedMono : styles.fabPressed),
+              isVesper ? styles.fabVesper : null,
+              pressed && (isMono || isVesper ? styles.fabPressedMono : styles.fabPressed),
             ]}
           >
             <Plus
               size={24}
-              color={isMono ? theme.colors.monoPrimaryInk : theme.colors.textPrimary}
+              color={
+                isMono
+                  ? theme.colors.monoPrimaryInk
+                  : isVesper
+                    ? theme.colors.textOnAccent
+                    : theme.colors.textPrimary
+              }
               strokeWidth={isMono ? 2.4 : 2.6}
             />
           </Pressable>
@@ -294,5 +303,15 @@ const createStyles = (theme: Theme) =>
     },
     fabPressedMono: {
       opacity: 0.78,
+    },
+    /** Vesper: the one amber-gold control of the screen, wrapped in its halo. */
+    fabVesper: {
+      borderColor: theme.colors.accent,
+      backgroundColor: theme.colors.accent,
+      shadowColor: theme.colors.accent,
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: 0.5,
+      shadowRadius: 16,
+      ...(theme.accentGlow !== null ? { boxShadow: `0 6px 22px ${theme.accentGlow}` } : {}),
     },
   });

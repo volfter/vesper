@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Path, Polygon } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  Path,
+  Polygon,
+  RadialGradient,
+  Stop,
+} from 'react-native-svg';
 
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -55,6 +62,12 @@ const SMALL_PHASE_MS = 220;
 /** Return to the idle brightness once the blink is switched off. */
 const SETTLE_MS = 240;
 const SMALL_IDLE_OPACITY = 0.9;
+
+/** Centre of the big star in each artwork, for the brand halo behind it. */
+const WORDMARK_STAR_CENTRE = { x: 298, y: 31 };
+const MARK_STAR_CENTRE = { x: 72, y: 33 };
+/** Halo radius in artwork units: wider than the star, still inside the box. */
+const STAR_GLOW_RADIUS = 34;
 
 export type VesperLogoVariant = 'wordmark' | 'mark';
 
@@ -147,6 +160,9 @@ export function VesperLogo({ variant = 'wordmark', size, twinkle = false }: Vesp
   const ink = theme.colors.textPrimary;
   const accent = theme.colors.sparkle;
   const soft = theme.colors.sparkleSoft;
+  /** Brand palette only: the big star carries a soft amber halo. */
+  const glow = theme.accentGlow;
+  const glowCentre = variant === 'mark' ? MARK_STAR_CENTRE : WORDMARK_STAR_CENTRE;
 
   const isMark = variant === 'mark';
   const box = isMark ? MARK_BOX : WORDMARK_BOX;
@@ -165,6 +181,23 @@ export function VesperLogo({ variant = 'wordmark', size, twinkle = false }: Vesp
       style={[styles.wrap, { width, height }, trailing > 0 && { marginRight: -trailing }]}
     >
       <Svg width={width} height={height} viewBox={`0 0 ${box.width} ${box.height}`}>
+        {glow !== null ? (
+          <Defs>
+            <RadialGradient id="logo-star-glow" cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={accent} stopOpacity={0.45} />
+              <Stop offset="1" stopColor={accent} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+        ) : null}
+        {/* The halo sits under the artwork: it never washes the letters. */}
+        {glow !== null ? (
+          <Circle
+            cx={glowCentre.x}
+            cy={glowCentre.y}
+            r={STAR_GLOW_RADIUS}
+            fill="url(#logo-star-glow)"
+          />
+        ) : null}
         <Polygon points={V_BASE_POINTS} fill={ink} />
         <Path d={V_CUT_PATH} fill={accent} />
         {isMark

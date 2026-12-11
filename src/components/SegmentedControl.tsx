@@ -17,7 +17,7 @@ import {
   spacing,
   useResponsive,
 } from '@/theme';
-import { useThemedStyles } from '@/theme/ThemeProvider';
+import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
 export interface SegmentOption<T extends string> {
@@ -62,6 +62,15 @@ export function SegmentedControl<T extends string>({
   const isSliding = !compact;
   /** Phones size every tab to its label; wide bars keep equal thirds. */
   const isWide = useResponsive().isWide;
+  /**
+   * Vesper: a two-way switch («Вход / Регистрация») reads as one control only
+   * when both halves are equal — content-width tabs pin the labels to the edges
+   * and the active plate jumps between two islands. Longer bars keep the
+   * measured, content-width tabs so «Поступления» is never truncated, and the
+   * other themes keep their original geometry.
+   */
+  const isVesper = useTheme().id === 'vesper';
+  const isEqualWidth = isWide || (isVesper && options.length <= 2);
 
   const [boxes, setBoxes] = useState<Record<string, SegmentBox>>({});
   /** The plate has no state of its own: it copies the selected tab's box. */
@@ -85,7 +94,7 @@ export function SegmentedControl<T extends string>({
       <View
         style={[
           styles.trackRow,
-          isSliding && !isWide && styles.trackRowSpread,
+          isSliding && !isEqualWidth && styles.trackRowSpread,
           compact && styles.trackRowCompact,
         ]}
       >
@@ -111,7 +120,7 @@ export function SegmentedControl<T extends string>({
               aria-selected={isActive}
               style={[
                 styles.segment,
-                isWide ? styles.segmentEqual : styles.segmentContent,
+                isEqualWidth ? styles.segmentEqual : styles.segmentContent,
                 compact && styles.segmentCompact,
                 compact && isActive && styles.segmentActive,
               ]}
@@ -306,8 +315,8 @@ const createStyles = (theme: Theme) =>
       padding: spacing.xxs,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.fieldEdge,
+      backgroundColor: theme.colors.fieldFill,
     },
     /** Hosts the plate next to the segments, with no padding of its own. */
     trackRow: {
@@ -333,6 +342,8 @@ const createStyles = (theme: Theme) =>
       bottom: 0,
       borderRadius: radius.pill,
       backgroundColor: theme.colors.accent,
+      /* Amber halo of the selected half. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     segment: {
       /** The layout mode below decides whether a cell grows or sizes to its label. */
@@ -376,6 +387,8 @@ const createStyles = (theme: Theme) =>
     },
     segmentActive: {
       backgroundColor: theme.colors.accent,
+      /* Amber halo of the compact chip. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     /** One size for every segment: the labels never shrink one another. */
     segmentLabel: {
@@ -403,12 +416,14 @@ const createStyles = (theme: Theme) =>
       paddingVertical: spacing.xs,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.fieldEdge,
+      backgroundColor: theme.colors.fieldFill,
     },
     chipActive: {
       borderColor: theme.colors.chipActiveBorder,
       backgroundColor: theme.colors.chipActiveSurface,
+      /* Amber halo of the selected chip. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     /** Receipt-driven preset: the dot marks the money-in shortcut. */
     chipWithDot: {

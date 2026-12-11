@@ -72,6 +72,20 @@ function isMonthlyRecord(payment: Payment): boolean {
 /** The kind switch: one record direction, or both at once. */
 type KindFilter = PaymentKind | 'all';
 
+/** One direction's monthly flow and its share of the period total. */
+interface KindTotals {
+  monthly: Partial<Record<Currency, number>>;
+  count: number;
+  paused: number;
+}
+
+/** The noun the summary line borrows for the tab it speaks for. */
+const COUNT_FORMS: Record<KindFilter, readonly [string, string, string]> = {
+  all: ['запись', 'записи', 'записей'],
+  expense: ['платёж', 'платежа', 'платежей'],
+  income: ['поступление', 'поступления', 'поступлений'],
+};
+
 interface DefinitionEntry {
   payment: Payment;
   /** First upcoming due date, `null` when the schedule is over. */
@@ -158,23 +172,40 @@ export default function AllPaymentsScreen() {
       );
   }, [entries, query, filteredSegment, currencyFilter]);
 
+  /** Both directions are summed once, so the switch never triggers a second pass. */
   const totals = useMemo(() => {
-    const expenseMonthly: Partial<Record<Currency, number>> = {};
-    const incomeMonthly: Partial<Record<Currency, number>> = {};
-    let paused = 0;
+    const blank = (): KindTotals => ({ monthly: {}, count: 0, paused: 0 });
+    const byKind: Record<PaymentKind, KindTotals> = { expense: blank(), income: blank() };
     for (const entry of entries) {
+      const bucket = byKind[entry.payment.kind];
+      bucket.count += 1;
       if (!entry.payment.isActive) {
-        paused += 1;
+        bucket.paused += 1;
         continue;
       }
-      if (entry.monthly !== null) {
-        const currency = normalizeCurrency(entry.payment.currency);
-        const amounts = entry.payment.kind === 'income' ? incomeMonthly : expenseMonthly;
-        amounts[currency] = roundMoney((amounts[currency] ?? 0) + entry.monthly);
+      if (entry.monthly === null) {
+        continue;
       }
+      const currency = normalizeCurrency(entry.payment.currency);
+      bucket.monthly[currency] = roundMoney((bucket.monthly[currency] ?? 0) + entry.monthly);
     }
-    return { expenseMonthly, incomeMonthly, paused };
+    return byKind;
   }, [entries]);
+
+  /**
+   * The card speaks for the tab under it: «Все» keeps both directions, while
+   * one direction shows its own flow, so the numbers never fight the list.
+   */
+  const summary = useMemo(() => {
+    const both = filteredSegment === 'all';
+    const shown = filteredSegment === 'income' ? totals.income : totals.expense;
+    return {
+      monthly: shown.monthly,
+      count: both ? totals.expense.count + totals.income.count : shown.count,
+      paused: both ? totals.expense.paused + totals.income.paused : shown.paused,
+      incomeMonthly: both ? totals.income.monthly : null,
+    };
+  }, [filteredSegment, totals]);
 
   const dismissUndo = useCallback(() => setDeleted(null), []);
 
@@ -240,15 +271,16 @@ export default function AllPaymentsScreen() {
             </View>
             <View style={styles.summaryText}>
               <Text style={styles.summaryValue}>
-                {formatCurrencyTotals(totals.expenseMonthly)} в месяц
+                {formatCurrencyTotals(summary.monthly)}
+                {filteredSegment === 'income' ? ' в месяц поступлений' : ' в месяц'}
               </Text>
               <Text style={styles.summaryHint}>
-                {entries.length} {pluralRu(entries.length, ['запись', 'записи', 'записей'])}
-                {totals.paused > 0 ? ` · ${totals.paused} на паузе` : ''}
+                {summary.count} {pluralRu(summary.count, COUNT_FORMS[filteredSegment])}
+                {summary.paused > 0 ? ` · ${summary.paused} на паузе` : ''}
               </Text>
-              {Object.keys(totals.incomeMonthly).length > 0 ? (
+              {summary.incomeMonthly !== null && Object.keys(summary.incomeMonthly).length > 0 ? (
                 <Text style={styles.summaryIncome}>
-                  + {formatCurrencyTotals(totals.incomeMonthly)} в месяц поступлений
+                  + {formatCurrencyTotals(summary.incomeMonthly)} в месяц поступлений
                 </Text>
               ) : null}
             </View>

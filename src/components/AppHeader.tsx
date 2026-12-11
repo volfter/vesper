@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { VesperLogo } from '@/components/VesperLogo';
 import { usePeriodPayments } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { radius, spacing } from '@/theme';
+import { radius, glassBackdropFilter, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 /** Length of the one-off wink a tap on the wordmark triggers. */
@@ -33,6 +33,8 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
   const isMono = theme.variant === 'mono';
   /** BWR: the plates sink into the void, leaving a quiet contour only. */
   const isBwr = theme.id === 'bwr';
+  /** Vesper: matte sapphire discs under a thin twilight hairline. */
+  const isVesper = theme.id === 'vesper';
 
   // The wordmark stays still; a tap only starts one short wink of the stars.
   const [isWinking, setWinking] = useState(false);
@@ -77,7 +79,14 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
         }
         style={({ pressed }) => [styles.avatarHit, pressed && styles.pressed]}
       >
-        <View style={[styles.avatar, isMono && styles.plateMono, isBwr && styles.plateBwr]}>
+        <View
+          style={[
+            styles.avatar,
+            isMono && styles.plateMono,
+            isBwr && styles.plateBwr,
+            isVesper && styles.plateVesper,
+          ]}
+        >
           {accountInitial ? (
             <Text style={styles.avatarText}>{accountInitial}</Text>
           ) : (
@@ -112,6 +121,7 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
           styles.side,
           isMono && styles.plateMono,
           isBwr && styles.plateBwr,
+          isVesper && styles.plateVesper,
           pressed && styles.pressed,
         ]}
       >
@@ -172,6 +182,13 @@ const createStyles = (theme: Theme) =>
     plateBwr: {
       borderColor: theme.colors.borderSubtle,
       backgroundColor: theme.colors.background,
+    },
+    /** Vesper: evening glass with the moon-milk sheen along the top edge. */
+    plateVesper: {
+      borderColor: theme.colors.headerPlateBorder,
+      borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
+      backgroundColor: theme.colors.headerPlate,
+      ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
     /** Sync state of the signed-in account: green settled, amber anything else. */
     statusDot: {

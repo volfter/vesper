@@ -7,7 +7,7 @@ export const MIN_REMIND_DAYS = 0;
 export const MAX_REMIND_DAYS = 30;
 
 export interface AppSettings {
-  /** One of the eight palettes (#36). */
+  /** One of the nine palettes (#36); `vesper` until the user picks another. */
   themeId: ThemeId;
   /** Mood-boosting quote of the day above the feed (#42). */
   quotesEnabled: boolean;

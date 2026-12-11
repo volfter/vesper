@@ -50,13 +50,63 @@ interface Structure {
   sheetBackdropBlur: number;
   /** Lighter top edge of glass cards; `null` on matte and mono themes. */
   cardHighlight: string | null;
+  /**
+   * Lighter top edge of the modal sheets. Only the brand palette lifts it, so
+   * the attribute stays absent on every other theme.
+   */
+  sheetHighlight?: string;
+  /** Web halo (`boxShadow`) around the active chip and the primary button. */
+  controlGlow?: string;
   /** Screen wash; `null` keeps the backdrop a single solid plate. */
   backdropGradient: readonly string[] | null;
   /** Light-spot composition painted under the glass cards (#44). */
   backdropScene: BackdropScene | null;
+  /**
+   * Saturation of the web `backdrop-filter`; glass themes keep 160 %.
+   * Only read when a blur is actually painted.
+   */
+  backdropSaturate?: number;
+  /**
+   * Ramp of the paid-share bar. Only the brand palette lights it — from the
+   * sunset coral into the amber-gold star; `null` keeps the flat fill.
+   */
+  progressRamp: readonly [string, string] | null;
+  /**
+   * Halo around accent controls on web (`boxShadow`) and a shadow colour cue
+   * for native. `null` keeps every control flat.
+   */
+  accentGlow: string | null;
 }
 
 const STRUCTURES: Record<ThemeId, Structure> = {
+  'vesper': {
+    variant: 'minimal',
+    /** Evening glass: 20 px plates, 14 px controls, fully round checks. */
+    cardRadius: 20,
+    controlRadius: 14,
+    sheetRadius: 22,
+    borderWidth: 1,
+    /** One 22 px moon ring holds the gold check. */
+    checkSize: 22,
+    checkRadius: 999,
+    overdueBorderWidth: 1,
+    /** Web: the vector ribbons are blurred right behind every glass plate. */
+    cardBackdropBlur: 22,
+    /** Sheets hold a denser pane, so the ribbons never glare through a form. */
+    sheetBackdropBlur: 28,
+    /** Moon-white sheen along the top edge of every glass plate. */
+    cardHighlight: 'rgba(255, 255, 255, 0.22)',
+    /** Same sheen over the dusk glass of the modal sheets. */
+    sheetHighlight: 'rgba(243, 241, 237, 0.22)',
+    /** Amber halo of the active chip and the primary action. */
+    controlGlow: 'rgba(229, 169, 92, 0.30)',
+    backdropGradient: null,
+    backdropScene: backdropSceneFor('vesper'),
+    backdropSaturate: 165,
+    /** Coral sunset into amber gold, with the star's halo around the bar. */
+    progressRamp: ['#F28B66', '#E5A95C'],
+    accentGlow: 'rgba(229, 169, 92, 0.45)',
+  },
   'dark-minimal': {
     variant: 'minimal',
     cardRadius: 16,
@@ -71,6 +121,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardHighlight: null,
     backdropGradient: null,
     backdropScene: null,
+    progressRamp: null,
+    accentGlow: null,
   },
   'dark-glass': {
     variant: 'glass',
@@ -86,6 +138,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardHighlight: 'rgba(255, 255, 255, 0.32)',
     backdropGradient: ['#060913', '#141033', '#1E1B4B'],
     backdropScene: backdropSceneFor('dark-glass'),
+    progressRamp: null,
+    accentGlow: null,
   },
   'dark-mono': {
     variant: 'mono',
@@ -104,6 +158,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardHighlight: null,
     backdropGradient: null,
     backdropScene: null,
+    progressRamp: null,
+    accentGlow: null,
   },
   'bwr': {
     variant: 'mono',
@@ -122,6 +178,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardHighlight: null,
     backdropGradient: null,
     backdropScene: null,
+    progressRamp: null,
+    accentGlow: null,
   },
   'light-minimal': {
     variant: 'minimal',
@@ -137,6 +195,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardHighlight: null,
     backdropGradient: null,
     backdropScene: null,
+    progressRamp: null,
+    accentGlow: null,
   },
   'light-glass': {
     variant: 'glass',
@@ -152,6 +212,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardHighlight: 'rgba(255, 255, 255, 0.95)',
     backdropGradient: ['#E8EEF5', '#E7E6FB', '#EDE9FE'],
     backdropScene: backdropSceneFor('light-glass'),
+    progressRamp: null,
+    accentGlow: null,
   },
   'light-mono': {
     variant: 'mono',
@@ -168,6 +230,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardHighlight: null,
     backdropGradient: null,
     backdropScene: null,
+    progressRamp: null,
+    accentGlow: null,
   },
   'vellum': {
     variant: 'vellum',
@@ -183,6 +247,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardHighlight: null,
     backdropGradient: null,
     backdropScene: null,
+    progressRamp: null,
+    accentGlow: null,
   },
 };
 
@@ -203,6 +269,11 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME_ID): Theme {
   const isDark = meta?.isDark ?? true;
   const structure = STRUCTURES[id] ?? FALLBACK_STRUCTURE;
   const isFlat = structure.variant === 'mono' || structure.variant === 'vellum';
+  /**
+   * The brand palette keeps its soft elevation but paints the paid check as
+   * one solid amber disc — no ramp across the 22 px tile.
+   */
+  const isSolidCheck = isFlat || id === 'vesper';
 
   return {
     ...structure,
@@ -219,7 +290,7 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME_ID): Theme {
       /* The paid check follows the checkbox cue: `paid` unless a theme
          separates the small indicator from the reserved paid colour. */
       paid:
-        isFlat
+        isSolidCheck
           ? [colors.checkboxChecked, colors.checkboxChecked]
           : [colors.checkboxChecked, lighten(colors.checkboxChecked, 0.18)],
     },
@@ -243,14 +314,19 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME_ID): Theme {
 }
 
 /**
- * Web-only `backdrop-filter` for the translucent glass panes (#44). Native
- * builds get the real thing from `expo-blur` in `GlassSurface`.
+ * Web-only `backdrop-filter` for the translucent panes (#44). Native builds get
+ * the real thing from `expo-blur` in `GlassSurface`; the brand glass relies on
+ * the translucent fills alone. A zero blur paints nothing, so the matte themes
+ * keep their flat plates.
  */
 export function glassBackdropFilter(theme: Theme, blur: number): ViewStyle {
-  if (theme.variant !== 'glass' || Platform.OS !== 'web') {
+  if (Platform.OS !== 'web' || blur <= 0) {
     return {};
   }
-  return { backdropFilter: `blur(${blur}px) saturate(160%)` } as unknown as ViewStyle;
+  const saturate = theme.backdropSaturate ?? 160;
+  return {
+    backdropFilter: `blur(${blur}px) saturate(${saturate}%)`,
+  } as unknown as ViewStyle;
 }
 
 /**

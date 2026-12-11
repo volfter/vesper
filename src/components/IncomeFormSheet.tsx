@@ -807,14 +807,16 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'space-between',
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorderStrong,
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.sheetGlassBorder,
       /* Monochrome panes are matte graphite; glass stays transparent. */
       backgroundColor:
         theme.variant === 'mono'
           ? theme.colors.monoSheet
           : theme.variant === 'glass'
             ? 'transparent'
-            : theme.colors.sheetSurface,
+            : theme.colors.sheetGlass,
+      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
@@ -909,8 +911,8 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.xs,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     currencyText: {
       minWidth: spacing.md,
@@ -926,6 +928,8 @@ const createStyles = (theme: Theme) =>
     approxPillActive: {
       borderColor: theme.colors.accentBorder,
       backgroundColor: theme.colors.accentSoft,
+      /* Amber halo of the chosen variant. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     approxText: {
       fontSize: 18,
@@ -944,8 +948,8 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.sm,
       borderRadius: theme.controlRadius,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     varianceInput: {
       flex: 1,
@@ -1098,6 +1102,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       borderRadius: 14,
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+      /* Amber halo of the primary action. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     saveText: {
       fontSize: 15,

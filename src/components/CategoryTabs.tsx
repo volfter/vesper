@@ -1,12 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { TextStyle } from 'react-native';
 
 import type { Theme } from '@/theme';
 import {
   MOTION_DURATION,
   MOTION_EASING,
   MOTION_SCALE,
+  glassBackdropFilter,
   radius,
   spacing,
 } from '@/theme';
@@ -32,21 +34,31 @@ interface CategoryTabsProps {
  * on graphite for the OLED theme, ink on paper for the Swiss one — and vellum
  * floats card-coloured pills instead of the hairline indicator. BWR swaps
  * the filled pill for a quiet outline switch with a carmine dot beside it.
+ * Vesper keeps the pills but seats the whole row in one glass capsule.
  */
 export function CategoryTabs({ tabs, value, onChange }: CategoryTabsProps) {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const isMono = theme.variant === 'mono';
   const isVellum = theme.variant === 'vellum';
+  /** Vesper wears the same pill row as vellum, filled with the amber accent. */
+  const isVesper = theme.id === 'vesper';
+  const isPillRow = isVellum || isVesper;
 
-  return (
+  const row = (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       style={styles.scroll}
       contentContainerStyle={[
         styles.content,
-        isMono ? styles.contentMono : isVellum ? styles.contentPill : null,
+        isMono
+          ? styles.contentMono
+          : isVesper
+            ? styles.contentVesper
+            : isPillRow
+              ? styles.contentPill
+              : null,
       ]}
       accessibilityRole="tablist"
     >
@@ -60,6 +72,11 @@ export function CategoryTabs({ tabs, value, onChange }: CategoryTabsProps) {
       ))}
     </ScrollView>
   );
+
+  if (!isVesper) {
+    return row;
+  }
+  return <View style={styles.capsule}>{row}</View>;
 }
 
 interface TabChipProps {
@@ -79,9 +96,11 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
   const isVellum = theme.variant === 'vellum';
+  /** Vesper: gold-filled active pill with the deep night ink on top. */
+  const isVesper = theme.id === 'vesper';
   /** BWR: an outline switch instead of the inverse filled pill. */
   const isBwr = theme.id === 'bwr';
-  const isPill = isMono || isVellum;
+  const isPill = isMono || isVellum || isVesper;
   /** `1` for the active tab: the plate and the active ink fade by it. */
   const [active] = useState(() => new Animated.Value(isActive ? 1 : 0));
   /**
@@ -126,12 +145,14 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
     }).start();
   };
 
-  const idleInk = isMono ? styles.labelMono : isVellum ? styles.labelPill : null;
+  const idleInk = isMono ? styles.labelMono : isVesper || isVellum ? styles.labelPill : null;
+  /** Vesper: both copies of the ink share one centred, fixed line box. */
+  const alignInk = isVesper ? styles.labelVesper : null;
   const activeInk = isBwr
     ? styles.labelBwrActive
     : isMono
       ? styles.labelMonoActive
-      : isVellum
+      : isVesper || isVellum
         ? styles.labelPillActive
         : styles.labelActive;
   /** The idle ink steps aside exactly as fast as the active one steps in. */
@@ -156,7 +177,8 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
       accessibilityLabel={tab.label}
       style={({ pressed }) => [
         styles.tab,
-        isMono ? styles.tabMono : isVellum ? styles.tabPill : null,
+        isMono ? styles.tabMono : isVesper || isVellum ? styles.tabPill : null,
+        isVesper ? styles.tabPillVesper : null,
         isBwr ? styles.tabBwr : null,
         pressed && styles.pressed,
       ]}
@@ -213,7 +235,7 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
             {/* The idle copy sizes the box; the active one lies over it and
                 takes turns with it, so no double contour is left behind. */}
             <Animated.Text
-              style={[styles.label, idleInk, { opacity: idleFade }]}
+              style={[styles.label, idleInk, alignInk, { opacity: idleFade }]}
               numberOfLines={1}
             >
               {tab.label}
@@ -222,6 +244,7 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
               style={[
                 styles.label,
                 idleInk,
+                alignInk,
                 activeInk,
                 styles.labelOverlay,
                 { opacity: active },
@@ -258,6 +281,19 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
   );
 }
 
+/**
+ * Web: `numberOfLines={1}` clamps the label to the very same fractional glyph
+ * measure Yoga used, while Chrome rounds `clientWidth` down and `scrollWidth`
+ * up — half a pixel was enough to turn «Все» into «В…». A tab carries 14 px of
+ * inset on each side to absorb the spill, so the clamp is switched off instead
+ * of shaving the last glyph. Native keeps its ellipsis: there the measure and
+ * the drawing agree.
+ */
+const NO_ELLIPSIS: TextStyle =
+  Platform.OS === 'web'
+    ? ({ overflow: 'visible', textOverflow: 'clip' } as unknown as TextStyle)
+    : {};
+
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     /**
@@ -285,11 +321,34 @@ const createStyles = (theme: Theme) =>
       paddingRight: spacing.lg,
       paddingVertical: 2,
     },
+    /** Vesper: the capsule supplies the padding, so the row only keeps the gap. */
+    contentVesper: {
+      gap: 6,
+      paddingRight: 5,
+      paddingVertical: 0,
+    },
+    /**
+     * Vesper: one glass capsule holds the whole tab row, so the chips read as
+     * one control instead of loose plates on the feed.
+     */
+    capsule: {
+      alignSelf: 'stretch',
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      borderTopColor: theme.cardHighlight ?? theme.colors.border,
+      backgroundColor: theme.colors.surface,
+      paddingHorizontal: 5,
+      paddingVertical: 3,
+      ...glassBackdropFilter(theme, theme.cardBackdropBlur),
+    },
     tab: {
       minHeight: 40,
       justifyContent: 'center',
       gap: 6,
       paddingTop: spacing.xxs,
+      /** Never squeezed by the scroll content: «Все» keeps its full label. */
+      flexShrink: 0,
     },
     /** Monochrome pill geometry; the indicator line is gone in this variant.
         Active and idle share one box, so the row never reflows on a tap. */
@@ -324,6 +383,12 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surface,
       ...(theme.isDark ? {} : theme.shadows.pill),
+    },
+    /** Vesper: idle chips sit one step lighter than the capsule they live in. */
+    tabPillVesper: {
+      alignItems: 'center',
+      borderColor: theme.colors.borderSubtle,
+      backgroundColor: theme.colors.surfaceAlt,
     },
     /**
      * Active pill of the mono and vellum variants. Laid over the idle box and
@@ -360,6 +425,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       letterSpacing: -0.1,
       color: theme.colors.textMuted,
+      ...NO_ELLIPSIS,
     },
     labelMono: {
       fontSize: 13,
@@ -395,6 +461,15 @@ const createStyles = (theme: Theme) =>
     labelPillActive: {
       color: theme.colors.textOnAccent,
       fontWeight: '700',
+    },
+    /**
+     * Vesper: one intrinsic line box for both inks — the idle and the active
+     * copy then share one optical centre and the label never sits low in the
+     * pill, whatever the platform's default line height is.
+     */
+    labelVesper: {
+      textAlign: 'center',
+      lineHeight: 18,
     },
     labelActive: {
       color: theme.colors.textPrimary,

@@ -414,7 +414,7 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
       padding: spacing.md,
       ...surfaceChrome(theme),
-      backgroundColor: theme.colors.glass,
+      backgroundColor: theme.colors.cardGlass,
     },
     cardTitleRow: {
       flexDirection: 'row',
@@ -442,9 +442,9 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoPlateBorder : theme.colors.glassBorder,
+        theme.variant === 'mono' ? theme.colors.monoPlateBorder : theme.colors.fieldEdge,
       backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoPlate : theme.colors.inputFill,
+        theme.variant === 'mono' ? theme.colors.monoPlate : theme.colors.fieldFill,
     },
     avatarText: {
       fontSize: 18,
@@ -534,6 +534,8 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.controlRadius,
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentSoft,
+      /* Amber halo of the card's main action. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     accentButtonText: {
       fontSize: 13,
@@ -547,7 +549,7 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.md,
       borderRadius: theme.controlRadius,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
+      borderColor: theme.colors.fieldEdge,
       backgroundColor: 'transparent',
     },
     ghostText: {
@@ -572,7 +574,7 @@ const createStyles = (theme: Theme) =>
       paddingLeft: spacing.sm,
       paddingRight: spacing.xxs,
       borderRadius: theme.controlRadius,
-      backgroundColor: theme.colors.inputFill,
+      backgroundColor: theme.colors.fieldFill,
     },
     codeText: {
       flex: 1,
@@ -605,9 +607,9 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.controlRadius,
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
       backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
+        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.fieldFill,
       color: theme.colors.textPrimary,
       fontSize: 14,
       fontWeight: '700',
@@ -621,6 +623,8 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.sm,
       borderRadius: theme.controlRadius,
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+      /* Amber halo of the join action. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     joinButtonText: {
       fontSize: 13,

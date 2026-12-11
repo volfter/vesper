@@ -198,6 +198,8 @@ export function PaymentsPanel({
   const isMono = theme.variant === 'mono';
   /** BWR swaps the dot field for concentric arcs in its empty state. */
   const isBwr = theme.id === 'bwr';
+  /** Vesper folds the late charges into one compact terracotta badge. */
+  const isVesper = theme.id === 'vesper';
   /** Chevrons share the overdue ink of the folded plate. */
   const overdueToggleInk = theme.colors.overdueText;
   const [isPriorOpen, setPriorOpen] = useState(false);
@@ -287,7 +289,7 @@ export function PaymentsPanel({
 
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <View style={styles.headerTitleRow}>
+          <View style={[styles.headerTitleRow, isVesper && styles.headerTitleRowVesper]}>
             <Text style={styles.overline} numberOfLines={1}>
               {selectedDate ? 'ДЕНЬ' : 'ПЛАТЕЖИ ПЕРИОДА'}
             </Text>
@@ -341,7 +343,13 @@ export function PaymentsPanel({
       {/* Carried-over debts of the previous dates: one compact fold above the
           period feed, so they never sit mixed into the current window. */}
       {priorRows.length > 0 ? (
-        <View style={[styles.priorBlock, isBwr && styles.priorBlockBwr]}>
+        <View
+          style={[
+            styles.priorBlock,
+            isBwr && styles.priorBlockBwr,
+            isVesper && styles.priorBlockVesper,
+          ]}
+        >
           <Pressable
             onPress={togglePrior}
             accessibilityRole="button"
@@ -350,7 +358,11 @@ export function PaymentsPanel({
             }`}
             accessibilityState={{ expanded: isPriorOpen }}
             hitSlop={8}
-            style={({ pressed }) => [styles.priorToggle, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.priorToggle,
+              isVesper && styles.priorToggleVesper,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={styles.priorLabel}>Просрочено: {priorRows.length}</Text>
             {isPriorOpen ? (
@@ -505,6 +517,10 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: 6,
     },
+    /** Vesper: a hair more air between the overline and its round counter. */
+    headerTitleRowVesper: {
+      gap: 8,
+    },
     overline: {
       ...typography.overline,
       flexShrink: 1,
@@ -601,6 +617,28 @@ const createStyles = (theme: Theme) =>
     priorBlockBwr: {
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surface,
+    },
+    /** Vesper: the strip carries its own fill, so the wrapper stays bare. */
+    priorBlockVesper: {
+      paddingHorizontal: 0,
+      paddingVertical: 0,
+      borderWidth: 0,
+      backgroundColor: 'transparent',
+    },
+    /**
+     * Vesper: the fold label becomes a full-width strip. A lone chip on the
+     * left left the right half of the row empty, while a badge inside the
+     * header could not share the line with the title, the counter and the feed
+     * link on a 320–390 screen — the strip keeps all of them intact.
+     */
+    priorToggleVesper: {
+      alignSelf: 'stretch',
+      justifyContent: 'space-between',
+      paddingHorizontal: 12,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.overdueBorder,
+      backgroundColor: theme.colors.overdueBadgeSurface,
     },
     priorLabel: {
       fontSize: 11.5,

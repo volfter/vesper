@@ -1093,8 +1093,10 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       justifyContent: 'space-between',
       borderWidth: 1,
-      borderColor: theme.colors.glassBorderStrong,
-      backgroundColor: theme.variant === 'glass' ? 'transparent' : theme.colors.sheetSurface,
+      borderColor: theme.colors.sheetGlassBorder,
+      backgroundColor: theme.variant === 'glass' ? 'transparent' : theme.colors.sheetGlass,
+      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
@@ -1215,12 +1217,14 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 10,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     approxPillActive: {
       borderColor: theme.colors.accentBorder,
       backgroundColor: theme.colors.accentSoft,
+      /* Amber halo of the chosen variant. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     approxText: {
       fontSize: 18,
@@ -1264,8 +1268,8 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 14,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     categorySelectLabel: {
       flexShrink: 1,
@@ -1281,8 +1285,8 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     input: {
       minHeight: 44,
@@ -1290,8 +1294,8 @@ const createStyles = (theme: Theme) =>
       paddingVertical: spacing.xs,
       borderRadius: theme.controlRadius,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.fieldEdge,
+      backgroundColor: theme.colors.fieldFill,
       color: theme.colors.textPrimary,
       fontSize: 15,
       fontWeight: '600',
@@ -1312,8 +1316,8 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.sm,
       borderRadius: theme.controlRadius,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     inputBare: {
       flex: 1,
@@ -1388,6 +1392,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       borderRadius: 14,
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+      /* Amber halo of the primary action. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     saveText: {
       fontSize: 15,

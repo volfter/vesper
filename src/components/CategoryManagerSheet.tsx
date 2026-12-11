@@ -301,13 +301,15 @@ const createStyles = (theme: Theme) =>
           ? theme.colors.monoInputBorder
           : theme.variant === 'glass'
             ? theme.colors.glassBorderStrong
-            : theme.colors.glassBorder,
+            : theme.colors.sheetGlassBorder,
       backgroundColor:
         theme.variant === 'mono'
           ? theme.colors.monoSheet
           : theme.variant === 'glass'
             ? 'transparent'
-            : theme.colors.sheetSurface,
+            : theme.colors.sheetGlass,
+      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       padding: spacing.md,
       gap: spacing.sm,
       overflow: 'hidden',
@@ -351,8 +353,8 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.sm,
       borderRadius: radius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     inputError: {
       borderColor: theme.colors.danger,
@@ -372,6 +374,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.skyBright,
+      /* Amber halo of the primary action. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     /**
      * Dark mono: the inverse fill would glare like a light spot on the OLED
@@ -404,8 +408,8 @@ const createStyles = (theme: Theme) =>
       overflow: 'hidden',
       borderRadius: 14,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     separator: {
       height: StyleSheet.hairlineWidth,

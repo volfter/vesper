@@ -753,9 +753,11 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.md,
       paddingTop: 4,
       borderWidth: 1,
-      borderColor: theme.variant === 'glass' ? theme.colors.glassBorderStrong : theme.colors.border,
+      borderColor: theme.colors.sheetGlassBorder,
       backgroundColor:
-        theme.variant === 'glass' ? 'transparent' : theme.colors.sheetSurface,
+        theme.variant === 'glass' ? 'transparent' : theme.colors.sheetGlass,
+      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
     },
@@ -789,7 +791,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: 16,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.controlFill,
+      backgroundColor: theme.colors.wellFill,
     },
     scroll: {
       flexShrink: 1,
@@ -892,6 +894,8 @@ const createStyles = (theme: Theme) =>
     },
     currencyPillActive: {
       backgroundColor: theme.colors.accent,
+      /* Amber halo of the chosen currency. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     currencyText: {
       fontSize: 13,
@@ -907,8 +911,8 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 12,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     pillMono: {
       borderColor: theme.colors.monoInputBorder,
@@ -929,8 +933,8 @@ const createStyles = (theme: Theme) =>
       paddingVertical: 10,
       borderRadius: theme.controlRadius,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     accordionTitle: {
       flex: 1,
@@ -971,11 +975,13 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.controlRadius,
       borderWidth: 1,
       borderColor: theme.colors.chipBorder,
-      backgroundColor: theme.colors.controlFill,
+      backgroundColor: theme.colors.wellFill,
     },
     checkRowActive: {
       borderColor: theme.colors.chipActiveBorder,
       backgroundColor: theme.colors.chipActiveSurface,
+      /* Amber halo of the ticked line. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     checkRowMono: {
       borderColor: theme.colors.monoInputBorder,
@@ -1038,8 +1044,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       borderRadius: theme.controlRadius,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     /** Operators get one step more weight than plain digits. */
     keyAccent: {
@@ -1060,6 +1066,8 @@ const createStyles = (theme: Theme) =>
     keyEquals: {
       borderColor: theme.colors.chipActiveBorder,
       backgroundColor: theme.colors.chipActiveSurface,
+      /* Amber halo of the confirm key. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     /** The one white action of the monochrome keypad. */
     keyEqualsMono: {

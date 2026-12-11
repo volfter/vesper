@@ -2,7 +2,7 @@ import { CalendarDays, Calculator, Pencil } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { radius, spacing } from '@/theme';
+import { radius, glassBackdropFilter, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { formatDayMonth, formatDaysShort } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
@@ -40,6 +40,8 @@ export function PeriodSummaryBar({
   const isMono = theme.variant === 'mono';
   /** BWR keeps every round control of the plate actually round. */
   const isBwr = theme.id === 'bwr';
+  /** Vesper: the icon plates read as the same sapphire discs as the header. */
+  const isVesper = theme.id === 'vesper';
   const plateIcon = theme.colors.headerIcon;
   const activeIcon = isMono ? theme.colors.monoPlateIcon : theme.colors.accent;
 
@@ -79,9 +81,12 @@ export function PeriodSummaryBar({
 
           {/* Two lines instead of one ellipsized line: the label never eats
               the day count on a narrow phone. */}
-          <Text style={styles.periodMetaLabel} numberOfLines={1}>
-            АКТИВНЫЙ ПЕРИОД
-          </Text>
+          <View style={styles.metaLabelRow}>
+            {isBwr ? <View style={styles.metaDot} /> : null}
+            <Text style={styles.periodMetaLabel} numberOfLines={1}>
+              АКТИВНЫЙ ПЕРИОД
+            </Text>
+          </View>
           <Text style={styles.periodMetaDays} numberOfLines={1}>
             {formatDaysShort(days).toUpperCase()}
           </Text>
@@ -103,6 +108,7 @@ export function PeriodSummaryBar({
             isMono && styles.iconButtonMono,
             isBwr && styles.iconButtonRound,
             isBwr && styles.iconButtonBwr,
+            isVesper && styles.iconButtonVesper,
             pressed && styles.iconButtonPressed,
           ]}
         >
@@ -125,6 +131,7 @@ export function PeriodSummaryBar({
             isMono && styles.iconButtonMono,
             isBwr && styles.iconButtonRound,
             isBwr && styles.iconButtonBwr,
+            isVesper && styles.iconButtonVesper,
             isDayFiltered &&
               (isBwr
                 ? styles.iconButtonBwrActive
@@ -182,8 +189,22 @@ const createStyles = (theme: Theme) =>
       letterSpacing: -0.3,
       color: theme.colors.textPrimary,
     },
-    periodMetaLabel: {
+    /** The marker sits on the label's line; other themes keep a lone label. */
+    metaLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
       marginTop: 2,
+    },
+    /** BWR: a 5 px carmine marker opens the period label. */
+    metaDot: {
+      width: 5,
+      height: 5,
+      borderRadius: 999,
+      marginRight: 6,
+      backgroundColor: theme.colors.accent,
+    },
+    periodMetaLabel: {
+      flexShrink: 1,
       fontSize: 11,
       fontWeight: '500',
       letterSpacing: 0.6,
@@ -228,6 +249,13 @@ const createStyles = (theme: Theme) =>
     iconButtonBwr: {
       borderColor: theme.colors.borderSubtle,
       backgroundColor: theme.colors.surface,
+    },
+    /** Vesper: the same sapphire disc as the header, on a twilight hairline. */
+    iconButtonVesper: {
+      borderColor: theme.colors.headerPlateBorder,
+      borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
+      backgroundColor: theme.colors.headerPlate,
+      ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
     /** A day filter lights the plate with a crisp matte-silver edge. */
     iconButtonBwrActive: {

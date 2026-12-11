@@ -7,7 +7,7 @@ import type { Colors } from './colors';
 
 const ThemeContext = createContext<Theme | null>(null);
 
-/** Eight themes (#36): the stored `themeId` picks the palette; no system mode. */
+/** Nine themes (#36): the stored `themeId` picks the palette; no system mode. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
   const theme = useMemo(() => buildTheme(settings.themeId), [settings.themeId]);

@@ -1,11 +1,12 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import { ChevronDown, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive } from '@/theme';
+import { withAlpha } from '@/theme/colors';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment } from '@/types';
 import { buildDateMarks, monthRange } from '@/utils/calendar';
@@ -61,6 +62,7 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
+  const isVesper = theme.id === 'vesper';
 
   const { payment, occurrence } = row;
   const isIncome = payment.kind === 'income';
@@ -90,6 +92,28 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
       : isMono
         ? theme.colors.textPrimary
         : theme.colors.skyBright;
+  /**
+   * Brand rail of the opened day: the same bright core the feed rows carry,
+   * with gold for money in, indigo for a charge ahead and ruby for debt.
+   * Settled occurrences keep their flat marker, exactly as on the main screen.
+   */
+  const brandCore =
+    isVesper && !isPaid
+      ? isIncome
+        ? theme.colors.incomeAccentBright
+        : isOverdue
+          ? theme.colors.overdueAccentBright
+          : theme.colors.rowAccentBright
+      : null;
+  const brandGlow = !brandCore
+    ? null
+    : isIncome
+      ? styles.indicatorGlowIncome
+      : isOverdue
+        ? styles.indicatorGlowOverdue
+        : styles.indicatorGlowUpcoming;
+  /** Settled money in lands on the moon teal, the same cue the feed uses. */
+  const barColor = brandCore ?? (isVesper && isIncome && isPaid ? theme.colors.paid : indicator);
   const amountInk = isIncome || isPaid
     ? theme.colors.paid
     : isOverdue
@@ -117,7 +141,7 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
       accessibilityHint={isIncome ? 'Открыть форму поступления' : 'Открыть форму платежа'}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <View style={[styles.indicator, { backgroundColor: indicator }]} />
+      <View style={[styles.indicator, { backgroundColor: barColor }, brandGlow]} />
       <View style={styles.rowText}>
         <Text
           style={[styles.rowTitle, isPaid ? styles.rowTitleDone : null]}
@@ -522,13 +546,15 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.lg,
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorderStrong,
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.sheetGlassBorder,
       backgroundColor:
         theme.variant === 'mono'
           ? theme.colors.monoSheet
           : theme.variant === 'glass'
             ? 'transparent'
-            : theme.colors.sheetSurface,
+            : theme.colors.sheetGlass,
+      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
@@ -584,8 +610,8 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     /** Month navigation centred as one group, far from the close button. */
     monthRow: {
@@ -601,15 +627,19 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     /**
      * Fixed seat of the month title: the arrows keep the same x on every
-     * month name, whether it is «май 2027» or «сентябрь 2027».
+     * month name, whether it is «май 2027» or «сентябрь 2027». The seat gives
+     * way only on a 320 px screen, where 170 + two 44 px arrows + gaps would
+     * push both arrow buttons past the edges of the sheet.
      */
     monthPress: {
       width: 170,
+      flexShrink: 1,
+      minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -628,6 +658,8 @@ const createStyles = (theme: Theme) =>
       ...typography.headline,
       fontSize: 16,
       width: 170,
+      flexShrink: 1,
+      minWidth: 0,
       textAlign: 'center',
       color: theme.colors.textPrimary,
     },
@@ -658,6 +690,8 @@ const createStyles = (theme: Theme) =>
     pickerCellSelected: {
       borderColor: theme.colors.accentBorder,
       backgroundColor: theme.colors.accentSoft,
+      /* Amber halo of the month open in the sheet. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     pickerCellText: {
       fontSize: 13,
@@ -784,6 +818,53 @@ const createStyles = (theme: Theme) =>
       width: 3,
       height: 22,
       borderRadius: 2,
+    },
+    /**
+     * Brand rail of the day list: a 3 px line still reads on the night plate
+     * because the marker lights itself — one shadow on native, two halos on
+     * web, exactly as the feed rows paint their own.
+     */
+    indicatorGlowUpcoming: {
+      ...(Platform.OS === 'web'
+        ? {
+            boxShadow:
+              `0 0 5px ${withAlpha(theme.colors.rowAccentBright, 0.9)}, ` +
+              `0 0 14px ${withAlpha(theme.colors.rowAccentDeep, 0.75)}`,
+          }
+        : {
+            shadowColor: theme.colors.rowAccentDeep,
+            shadowOffset: { width: 0, height: 0 },
+            shadowOpacity: 0.95,
+            shadowRadius: 8,
+          }),
+    },
+    indicatorGlowOverdue: {
+      ...(Platform.OS === 'web'
+        ? {
+            boxShadow:
+              `0 0 5px ${withAlpha(theme.colors.overdueAccentBright, 0.9)}, ` +
+              `0 0 14px ${withAlpha(theme.colors.overdueAccent, 0.75)}`,
+          }
+        : {
+            shadowColor: theme.colors.overdueAccent,
+            shadowOffset: { width: 0, height: 0 },
+            shadowOpacity: 0.95,
+            shadowRadius: 8,
+          }),
+    },
+    indicatorGlowIncome: {
+      ...(Platform.OS === 'web'
+        ? {
+            boxShadow:
+              `0 0 5px ${withAlpha(theme.colors.incomeAccentBright, 0.9)}, ` +
+              `0 0 14px ${withAlpha(theme.colors.incomeAccentDeep, 0.75)}`,
+          }
+        : {
+            shadowColor: theme.colors.incomeAccentDeep,
+            shadowOffset: { width: 0, height: 0 },
+            shadowOpacity: 0.95,
+            shadowRadius: 8,
+          }),
     },
     rowText: {
       flex: 1,

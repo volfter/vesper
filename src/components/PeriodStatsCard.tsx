@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -171,7 +172,8 @@ export function PeriodStatsCard({
 
   return (
     <View style={styles.stack}>
-      {/* Card 1: the editable period and the money it sums up. */}
+      {/* Card 1: the editable period and the money it sums up. The evening
+          colour lives in the backdrop scene and reads through this glass. */}
       <View style={styles.card}>
         <GlassBackdrop tone="card" radius={radius.card} corners="all" />
         <PeriodSummaryBar
@@ -237,13 +239,30 @@ export function PeriodStatsCard({
             </View>
           ) : (
             <View
-              style={styles.progressTrack}
+              style={[
+                styles.progressTrack,
+                theme.progressRamp !== null ? styles.progressTrackVesper : null,
+              ]}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
               <Animated.View
-                style={[styles.progressFill, { transform: [{ scaleX: paidBar }] }]}
-              />
+                style={[
+                  styles.progressFill,
+                  theme.progressRamp !== null ? styles.progressFillGlow : null,
+                  { transform: [{ scaleX: paidBar }] },
+                ]}
+              >
+                {theme.progressRamp !== null ? (
+                  /* Brand bar: sunset coral into amber gold under the star halo. */
+                  <LinearGradient
+                    colors={theme.progressRamp}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={styles.progressFillRamp}
+                  />
+                ) : null}
+              </Animated.View>
             </View>
           )}
           <Text
@@ -271,9 +290,12 @@ export function PeriodStatsCard({
             accessible={hasUnpriced}
             accessibilityLabel={hasUnpriced ? `Осталось ${labels.remainingLabel}` : undefined}
           >
-            <Text style={styles.miniLabel} numberOfLines={1}>
-              Осталось
-            </Text>
+            <View style={styles.dotLabelRow}>
+              {isBwr ? <View style={styles.headDot} /> : null}
+              <Text style={styles.miniLabel} numberOfLines={1}>
+                Осталось
+              </Text>
+            </View>
             <Text
               style={styles.miniValue}
               numberOfLines={1}
@@ -300,19 +322,19 @@ export function PeriodStatsCard({
                     hitSlop={spacing.xs}
                     style={({ pressed }) => [styles.anchorButton, pressed && styles.pressed]}
                   >
-                    <Text
-                      style={styles.anchorValue}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.8}
-                    >
-                      <Text style={styles.overdueValue}>{overdueAmount}</Text>
-                      <Text style={styles.unpricedTail}>{`  + ${unpricedOccurrences} без суммы`}</Text>
-                    </Text>
+                    {/* No single line here: the figure wraps between the sum
+                        and its tail instead of cutting either with an ellipsis. */}
+                    <View style={styles.anchorFigure}>
+                      <Text style={[styles.anchorValue, styles.overdueValue]}>{overdueAmount}</Text>
+                      <Text style={[styles.anchorValue, styles.unpricedTail]}>
+                        {`+ ${unpricedOccurrences} без суммы`}
+                      </Text>
+                    </View>
                     <ChevronRight
                       size={12}
                       color={theme.colors.textSecondary}
                       strokeWidth={2.6}
+                      style={styles.anchorChevron}
                     />
                   </Pressable>
                 ) : (
@@ -372,9 +394,12 @@ export function PeriodStatsCard({
           <GlassBackdrop tone="card" radius={radius.card} corners="all" />
           <View style={styles.miniHead}>
             <View style={styles.incomeHeader}>
-              <Text style={styles.incomeHeaderText} numberOfLines={1}>
-                Поступления
-              </Text>
+              <View style={styles.dotLabelRow}>
+                {isBwr ? <View style={styles.headDot} /> : null}
+                <Text style={styles.incomeHeaderText} numberOfLines={1}>
+                  Поступления
+                </Text>
+              </View>
               <ChevronRight size={typography.label.fontSize} color={theme.colors.textSecondary} />
             </View>
             <Text
@@ -494,15 +519,35 @@ const createStyles = (theme: Theme) => {
       height: 4,
       borderRadius: radius.pill,
       overflow: 'hidden',
-      backgroundColor: theme.colors.monoRingTrack,
+      backgroundColor: theme.colors.progressTrack,
     },
     progressFill: {
       /** Full width at rest: the paid share only scales it from the left edge. */
       width: '100%',
       height: '100%',
       borderRadius: radius.pill,
-      backgroundColor: theme.colors.monoRingArc,
+      backgroundColor: theme.colors.progressFill,
       transformOrigin: 'left center',
+    },
+    /**
+     * Brand bar: the halo of the amber star has to spill past the 4 px rail,
+     * so its track lets the shadow out while the fill keeps the pill corners.
+     */
+    progressTrackVesper: {
+      overflow: 'visible',
+    },
+    progressFillGlow: {
+      /* The glow colour is the theme accent; web gets the CSS halo on top. */
+      shadowColor: theme.colors.progressFill,
+      shadowOffset: { width: 0, height: 0 },
+      shadowOpacity: 0.55,
+      shadowRadius: 8,
+      ...(theme.accentGlow !== null ? { boxShadow: `0 0 12px ${theme.accentGlow}` } : {}),
+    },
+    progressFillRamp: {
+      width: '100%',
+      height: '100%',
+      borderRadius: radius.pill,
     },
     /** BWR: a dense 3 × N grid with a fixed 6 px step on both axes. */
     dotMatrix: {
@@ -545,7 +590,23 @@ const createStyles = (theme: Theme) => {
     miniHead: {
       gap: 4,
     },
+    /** Heading plus its optional BWR marker: the dot never eats the label. */
+    dotLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minWidth: 0,
+      flexShrink: 1,
+    },
+    /** BWR: a 5 px carmine marker opens the two lower plates. */
+    headDot: {
+      width: 5,
+      height: 5,
+      borderRadius: 999,
+      marginRight: 6,
+      backgroundColor: theme.colors.accent,
+    },
     miniLabel: {
+      flexShrink: 1,
       fontSize: typography.label.fontSize,
       lineHeight: typography.label.lineHeight,
       fontWeight: '500',
@@ -611,9 +672,25 @@ const createStyles = (theme: Theme) => {
     },
     anchorValue: {
       flexShrink: 1,
+      minWidth: 0,
       fontSize: 12,
       fontWeight: '600',
       color: theme.colors.textPrimary,
+    },
+    /** The figure may break between the sum and the tail, never inside them. */
+    anchorFigure: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'baseline',
+      flexShrink: 1,
+      minWidth: 0,
+      columnGap: 4,
+    },
+    /** The arrow trails the last wrapped line instead of floating mid-block. */
+    anchorChevron: {
+      alignSelf: 'flex-end',
+      flexShrink: 0,
+      marginBottom: 1,
     },
     /** «+ 5 без суммы»: calm ink next to the overdue sum. */
     unpricedTail: {

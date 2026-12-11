@@ -44,7 +44,16 @@ import {
 } from '@/storage/settingsStore';
 import { resetSyncMeta } from '@/storage/syncStore';
 import type { Theme, ThemeMeta } from '@/theme';
-import { MIN_TOUCH, THEME_META, radius, spacing, surfaceChrome, typography, useResponsive } from '@/theme';
+import {
+  MIN_TOUCH,
+  THEME_META,
+  glassBackdropFilter,
+  radius,
+  spacing,
+  surfaceChrome,
+  typography,
+  useResponsive,
+} from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { confirmAction, notifyAction } from '@/utils/confirm';
 import { formatMoney, pluralRu, roundMoney } from '@/utils/format';
@@ -646,7 +655,7 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
       padding: spacing.md,
       ...surfaceChrome(theme),
-      backgroundColor: theme.colors.glass,
+      backgroundColor: theme.colors.cardGlass,
     },
     cardTitleRow: {
       flexDirection: 'row',
@@ -716,8 +725,8 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 8,
       borderRadius: theme.controlRadius,
       borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
+      borderColor: theme.colors.fieldEdge,
+      backgroundColor: theme.colors.fieldFill,
     },
     themeCardActive: {
       /* Monochrome inverts the selected swatch instead of tinting it. */
@@ -725,6 +734,8 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
+      /* Amber halo of the applied palette. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     themePreview: {
       width: 34,
@@ -777,6 +788,8 @@ const createStyles = (theme: Theme) =>
     pillActive: {
       borderColor: theme.colors.accent,
       backgroundColor: theme.colors.accent,
+      /* Amber halo of the chosen reminder. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     pillText: {
       fontSize: 13,
@@ -801,6 +814,8 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.accentBorder,
       backgroundColor: theme.colors.accentSoft,
+      /* Amber halo of the actionable accent row. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     permissionButtonText: {
       fontSize: 12.5,
@@ -870,9 +885,12 @@ const createStyles = (theme: Theme) =>
       borderTopRightRadius: radius.lg,
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
       backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
+        theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetGlass,
+      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
+      ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
     },
     importTitle: {
       ...typography.headline,
@@ -886,9 +904,9 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.controlRadius,
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
       backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
+        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.fieldFill,
       color: theme.colors.textPrimary,
       fontSize: 12,
       textAlignVertical: 'top',
@@ -915,9 +933,12 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.cardRadius,
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
       backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
+        theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetGlass,
+      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
+      ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
     },
     promptTitle: {
@@ -931,9 +952,9 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.controlRadius,
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
       backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
+        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.fieldFill,
       color: theme.colors.textPrimary,
       fontSize: 16,
       fontWeight: '600',
@@ -952,7 +973,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.controlRadius,
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
       backgroundColor: 'transparent',
     },
     ghostText: {
@@ -967,6 +988,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       borderRadius: theme.controlRadius,
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+      /* Amber halo of the primary action. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     applyButtonText: {
       fontSize: 13.5,

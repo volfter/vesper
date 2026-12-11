@@ -614,13 +614,15 @@ const createStyles = (theme: Theme) =>
     sheet: {
       borderWidth: 1,
       borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorderStrong,
+        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.sheetGlassBorder,
       backgroundColor:
         theme.variant === 'mono'
           ? theme.colors.monoSheet
           : theme.variant === 'glass'
             ? 'transparent'
-            : theme.colors.sheetSurface,
+            : theme.colors.sheetGlass,
+      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
@@ -667,8 +669,8 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     monthPress: {
       flex: 1,
@@ -821,6 +823,8 @@ const createStyles = (theme: Theme) =>
     },
     statusChipActive: {
       backgroundColor: theme.colors.chipActiveSurface,
+      /* Amber halo of the selected status chip. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     /** Breathing ring of the active chip: it fills the plate exactly. */
     statusHalo: {
@@ -870,8 +874,8 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.md,
       borderRadius: radius.sm,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     cancelText: {
       ...typography.label,
@@ -885,6 +889,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       borderRadius: radius.sm,
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+      /* Amber halo of the primary action. */
+      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     applyDisabled: {
       opacity: 0.45,
