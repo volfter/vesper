@@ -47,3 +47,7 @@ CLAUDE.md
 
 # design sources (local only)
 *.ai
+1x/
+
+# local scratch (may hold credentials or half-finished notes)
+notes.txt
