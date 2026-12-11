@@ -1,9 +1,9 @@
-import { Settings, UserRound } from 'lucide-react-native';
+import { Cloud, CloudOff, LogIn, Settings } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { VesperLogo } from '@/components/VesperLogo';
-import { usePeriodPayments } from '@/hooks/usePeriodPayments';
+import type { SyncStatus } from '@/hooks/usePaymentSync';
 import type { Theme } from '@/theme';
 import { radius, glassBackdropFilter, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
@@ -12,8 +12,10 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 const WINK_MS = 1300;
 
 interface AppHeaderProps {
-  /** First letter of the signed-in account, `null` for a guest. */
-  accountInitial: string | null;
+  /** Guest plates show the sign-in arrow, signed-in ones the cloud state. */
+  isSignedIn: boolean;
+  /** Cloud state of the signed-in account (#7); ignored for a guest. */
+  syncStatus?: SyncStatus;
   /** Opens the account screen: sign-in, sync and sharing (#40). */
   onOpenAccount: () => void;
   /** Opens the app settings screen: themes, reminders, data (#40). */
@@ -23,13 +25,17 @@ interface AppHeaderProps {
 /**
  * Feed-style header: the account on the left, the Vesper wordmark in the
  * middle and the settings gear on the right. The two sides are separate
- * destinations (#40) — the avatar never opens settings and the gear never
- * opens the account.
+ * destinations (#40) — the account plate never opens settings and the gear
+ * never opens the account.
  */
-export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: AppHeaderProps) {
+export function AppHeader({
+  isSignedIn,
+  syncStatus,
+  onOpenAccount,
+  onOpenSettings,
+}: AppHeaderProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { sync } = usePeriodPayments();
   const isMono = theme.variant === 'mono';
   /** BWR: the plates sink into the void, leaving a quiet contour only. */
   const isBwr = theme.id === 'bwr';
@@ -60,48 +66,45 @@ export function AppHeader({ accountInitial, onOpenAccount, onOpenSettings }: App
     }, WINK_MS);
   };
 
-  // Green means the queue reached the cloud; monochrome settles for pure ink.
-  const syncTone =
-    sync.status === 'synced'
-      ? isMono
-        ? theme.colors.monoCheckFill
-        : theme.colors.emerald
-      : theme.colors.warning;
   const plateIcon = theme.colors.headerIcon;
+
+  /**
+   * Cloud mark of the signed-in plate: the shape names the state, the ink
+   * follows the theme. Normal sync keeps the plain outline — a tick inside
+   * the 18 px cloud smears into its own lower edge. Mono chrome keeps that
+   * cloud in plain ink: its accent is the brand red (BWR) or pure black
+   * (Swiss), never "all good".
+   */
+  const syncedColor = isMono ? theme.colors.textPrimary : theme.colors.accent;
+  const syncMark =
+    syncStatus === 'error'
+      ? { Icon: CloudOff, color: theme.colors.danger, opacity: 1 }
+      : syncStatus === 'synced' || syncStatus === 'syncing'
+        ? { Icon: Cloud, color: syncedColor, opacity: 1 }
+        : // Offline, sync switched off or a device-only workspace: muted and
+          // stepped back, so a missing cloud never shouts.
+          { Icon: CloudOff, color: theme.colors.textMuted, opacity: 0.65 };
+  const { Icon: SyncMark, color: syncColor, opacity: syncOpacity } = syncMark;
 
   return (
     <View style={styles.root}>
       <Pressable
         onPress={onOpenAccount}
         accessibilityRole="button"
-        accessibilityLabel={
-          accountInitial ? 'Аккаунт и синхронизация' : 'Войти в аккаунт'
-        }
-        style={({ pressed }) => [styles.avatarHit, pressed && styles.pressed]}
+        accessibilityLabel={isSignedIn ? 'Аккаунт и синхронизация' : 'Войти в аккаунт'}
+        style={({ pressed }) => [
+          styles.side,
+          isMono && styles.plateMono,
+          isBwr && styles.plateBwr,
+          isVesper && styles.plateVesper,
+          pressed && styles.pressed,
+        ]}
       >
-        <View
-          style={[
-            styles.avatar,
-            isMono && styles.plateMono,
-            isBwr && styles.plateBwr,
-            isVesper && styles.plateVesper,
-          ]}
-        >
-          {accountInitial ? (
-            <Text style={styles.avatarText}>{accountInitial}</Text>
-          ) : (
-            <UserRound size={18} color={plateIcon} strokeWidth={2} />
-          )}
-        </View>
-        {accountInitial ? (
-          <View
-            style={[
-              styles.statusDot,
-              { backgroundColor: syncTone },
-              isMono && !isBwr && styles.statusDotMono,
-            ]}
-          />
-        ) : null}
+        {isSignedIn ? (
+          <SyncMark size={18} color={syncColor} strokeWidth={2} opacity={syncOpacity} />
+        ) : (
+          <LogIn size={18} color={theme.colors.textSecondary} strokeWidth={2} />
+        )}
       </Pressable>
 
       <Pressable
@@ -139,36 +142,16 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'space-between',
       minHeight: 40,
     },
+    /** Both header plates share one circle, so the header reads symmetric. */
     side: {
       width: 40,
       height: 40,
-      /** Same circle as the avatar on every theme: the header reads symmetric. */
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.glass,
-    },
-    avatarHit: {
-      width: 40,
-      height: 40,
-    },
-    avatar: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.glass,
-    },
-    avatarText: {
-      fontSize: 16,
-      fontWeight: '800',
-      color: theme.colors.textPrimary,
-      letterSpacing: -0.2,
     },
     /** Mono plates: dense graphite fill, crisp white ink, no glow. */
     plateMono: {
@@ -189,20 +172,6 @@ const createStyles = (theme: Theme) =>
       borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
       backgroundColor: theme.colors.headerPlate,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
-    },
-    /** Sync state of the signed-in account: green settled, amber anything else. */
-    statusDot: {
-      position: 'absolute',
-      right: 0,
-      bottom: 0,
-      width: 10,
-      height: 10,
-      borderRadius: radius.pill,
-      borderWidth: 2,
-      borderColor: theme.colors.background,
-    },
-    statusDotMono: {
-      borderColor: theme.colors.monoPlate,
     },
     pressed: {
       opacity: 0.7,

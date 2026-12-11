@@ -20,6 +20,7 @@ import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { OccurrenceAmountModal } from '@/components/OccurrenceAmountModal';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { ReminderMomentPicker } from '@/components/ReminderMomentPicker';
+import type { SyncStatus } from '@/hooks/usePaymentSync';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/settingsStore';
 import { buildTheme, isThemeId, THEME_IDS, THEME_META, type ThemeId } from '@/theme';
 import type { Currency, Payment, PaymentFormValues } from '@/types';
@@ -40,7 +41,8 @@ jest.mock('lucide-react-native', () => ({
   Trash2: () => null, X: () => null, Pencil: () => null, Settings: () => null,
   Lock: () => null, Mail: () => null, ChevronLeft: 'ChevronLeft', Pause: () => null,
   Play: () => null, Search: () => null, Wallet: () => null, Check: 'Check',
-  UserRound: 'UserRound', CalendarDays: 'CalendarDays', Calculator: 'Calculator',
+  LogIn: 'LogIn', Cloud: 'Cloud', CloudOff: 'CloudOff',
+  CalendarDays: 'CalendarDays', Calculator: 'Calculator',
   ChevronRight: 'ChevronRight', Plus: 'Plus',
   ChevronDown: () => null, ChevronUp: () => null, Copy: () => null,
   Coins: () => null, Clock: () => null,
@@ -456,18 +458,33 @@ describe('Vellum theme', () => {
     mockThemeId = 'vellum';
     const onOpenAccount = jest.fn();
     const onOpenSettings = jest.fn();
+    const render = (isSignedIn: boolean, syncStatus: SyncStatus) =>
+      createElement(AppHeader, { isSignedIn, syncStatus, onOpenAccount, onOpenSettings });
     root = createRoot();
-    await act(() => root.render(createElement(AppHeader, { accountInitial: null, onOpenAccount, onOpenSettings })));
+    await act(() => root.render(render(false, 'local')));
     const settings = byLabel('Настройки');
     expect(StyleSheet.flatten(settings.props.style({ pressed: false }))).toMatchObject({
       width: 40, height: 40, borderRadius: 999, borderWidth: 1,
       backgroundColor: '#FFFFFF', borderColor: '#E4DFD4',
     });
-    expect(byType('UserRound').props.color).toBe('#1C1E21');
-    await act(() => byLabel('Войти в аккаунт').props.onPress());
+    const account = byLabel('Войти в аккаунт');
+    expect(StyleSheet.flatten(account.props.style({ pressed: false }))).toMatchObject({
+      width: 40, height: 40, borderRadius: 999,
+    });
+    expect(byType('LogIn').props).toMatchObject({ color: '#6A6762', strokeWidth: 2 });
+    await act(() => account.props.onPress());
     await act(() => settings.props.onPress());
     expect(onOpenAccount).toHaveBeenCalledTimes(1);
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
+
+    // Signed in: the same plate carries the cloud state instead of a letter.
+    await act(() => root.render(render(true, 'synced')));
+    expect(byLabel('Аккаунт и синхронизация')).toBeTruthy();
+    expect(byType('Cloud').props).toMatchObject({ color: '#3C7462', opacity: 1 });
+    await act(() => root.render(render(true, 'offline')));
+    expect(byType('CloudOff').props).toMatchObject({ color: '#9B968E', opacity: 0.65 });
+    await act(() => root.render(render(true, 'error')));
+    expect(byType('CloudOff').props).toMatchObject({ color: '#8A4B3C', opacity: 1 });
   });
 
   it('keeps period controls and category selection in their existing order', async () => {

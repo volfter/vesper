@@ -112,6 +112,7 @@ export default function HomeScreen() {
     startEmpty,
     clearDemo,
     markHintShown,
+    sync,
   } = usePeriodPayments();
   const { user } = useAuth();
   const {
@@ -517,7 +518,8 @@ export default function HomeScreen() {
           onScroll={closeOpenSwipeRow}
         >
           <AppHeader
-            accountInitial={user ? user.name.charAt(0).toUpperCase() : null}
+            isSignedIn={user !== null}
+            syncStatus={sync.status}
             onOpenAccount={() => router.push('/account')}
             onOpenSettings={() => router.push('/settings')}
           />
