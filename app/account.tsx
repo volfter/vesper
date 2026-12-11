@@ -26,6 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AppSwitch } from '@/components/AppSwitch';
 import { AuthForm } from '@/components/AuthForm';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { KeyboardAwareView } from '@/components/KeyboardAwareView';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
@@ -38,7 +39,7 @@ import { loadSyncMeta, type SyncMeta } from '@/storage/syncStore';
 import type { Theme } from '@/theme';
 import { radius, spacing, surfaceChrome, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import { confirmAction, notifyAction } from '@/utils/confirm';
+import { notifyAction } from '@/utils/confirm';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
 
@@ -79,6 +80,8 @@ export default function AccountScreen() {
   const [joinCode, setJoinCode, clearJoinCode] = useSessionDraft(`join:${user?.id ?? 'guest'}`, '');
   const [joinError, setJoinError] = useState<string | null>(null);
   const [isJoining, setJoining] = useState(false);
+  /** Signing out and moving the records to the cloud wait for one dialog. */
+  const [pendingAction, setPendingAction] = useState<'signOut' | 'migrate' | null>(null);
 
   // Re-read the queue every time a pass finishes so the counters stay honest.
   useEffect(() => {
@@ -98,15 +101,13 @@ export default function AccountScreen() {
     : 'Ещё не было';
   const pending = syncMeta ? pendingChanges(syncMeta) : 0;
 
-  const handleSignOut = async () => {
-    const confirmed = await confirmAction({
-      title: 'Выйти из аккаунта?',
-      message: 'Платежи останутся в локальном кэше на этом устройстве.',
-      confirmLabel: 'Выйти',
-    });
-    if (!confirmed) {
-      return;
-    }
+  const handleSignOut = () => {
+    hapticSelection();
+    setPendingAction('signOut');
+  };
+
+  const confirmSignOut = async () => {
+    setPendingAction(null);
     await signOut();
     notifyAction('Вы вышли', 'Данные остались на устройстве.');
   };
@@ -120,15 +121,13 @@ export default function AccountScreen() {
     notifyAction('Код скопирован', sync.inviteCode);
   };
 
-  const handleMigrate = async () => {
-    const confirmed = await confirmAction({
-      title: 'Перенести платежи в облако?',
-      message: 'Демо-данные станут вашим реальным бюджетом и уйдут в аккаунт.',
-      confirmLabel: 'Перенести',
-    });
-    if (!confirmed) {
-      return;
-    }
+  const handleMigrate = () => {
+    hapticSelection();
+    setPendingAction('migrate');
+  };
+
+  const confirmMigrate = () => {
+    setPendingAction(null);
     hapticImpactLight();
     migrateLocalToCloud();
   };
@@ -221,7 +220,7 @@ export default function AccountScreen() {
                 </View>
                 <View style={styles.separator} />
                 <Pressable
-                  onPress={() => void handleSignOut()}
+                  onPress={handleSignOut}
                   accessibilityRole="button"
                   style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
                 >
@@ -307,7 +306,7 @@ export default function AccountScreen() {
 
                 {isDemoData ? (
                   <Pressable
-                    onPress={() => void handleMigrate()}
+                    onPress={handleMigrate}
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
                   >
@@ -393,6 +392,27 @@ export default function AccountScreen() {
           )}
         </ScrollView>
       </SafeAreaView>
+
+      <ConfirmDialog
+        visible={pendingAction !== null}
+        title={pendingAction === 'migrate' ? 'Перенести платежи в облако?' : 'Выйти из аккаунта?'}
+        message={
+          pendingAction === 'migrate'
+            ? 'Демо-данные станут вашим реальным бюджетом и уйдут в аккаунт.'
+            : 'Платежи останутся в локальном кэше на этом устройстве.'
+        }
+        cancelLabel={pendingAction === 'migrate' ? 'Отмена' : 'Остаться'}
+        confirmLabel={pendingAction === 'migrate' ? 'Перенести' : 'Выйти'}
+        tone="neutral"
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => {
+          if (pendingAction === 'migrate') {
+            confirmMigrate();
+            return;
+          }
+          void confirmSignOut();
+        }}
+      />
     </KeyboardAwareView>
   );
 }

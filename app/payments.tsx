@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddEntryFab, type AddEntryChoice } from '@/components/AddEntryFab';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CurrencyFilterButton } from '@/components/CurrencyFilterButton';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
@@ -138,6 +139,8 @@ export default function AllPaymentsScreen() {
   const [currencyFilter, setCurrencyFilter] = useState<Currency | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [deleted, setDeleted] = useState<PaymentDeletionSnapshot | null>(null);
+  /** The trash icon waits here for its confirmation (#57). */
+  const [deleteTarget, setDeleteTarget] = useState<Payment | null>(null);
 
   /** Immediate highlight, deferred list: a tap never waits for the cards. */
   const selectSegment = useCallback((value: KindFilter) => {
@@ -218,11 +221,26 @@ export default function AllPaymentsScreen() {
   };
 
   const handleDelete = (payment: Payment) => {
-    hapticImpactLight();
     const snapshot = deletePayment(payment.id);
     if (snapshot) {
       setDeleted(snapshot);
     }
+  };
+
+  /** Trash icon of a row: the confirmation comes before anything leaves. */
+  const requestDelete = (payment: Payment) => {
+    hapticSelection();
+    setDeleteTarget(payment);
+  };
+
+  const confirmRowDelete = () => {
+    const payment = deleteTarget;
+    setDeleteTarget(null);
+    if (!payment) {
+      return;
+    }
+    hapticImpactLight();
+    handleDelete(payment);
   };
 
   /** Editing keeps the direction of the record: a receipt stays a receipt. */
@@ -430,7 +448,7 @@ export default function AllPaymentsScreen() {
                       </Pressable>
 
                       <Pressable
-                        onPress={() => handleDelete(payment)}
+                        onPress={() => requestDelete(payment)}
                         hitSlop={6}
                         accessibilityRole="button"
                         accessibilityLabel={`Удалить ${payment.title}`}
@@ -472,6 +490,18 @@ export default function AllPaymentsScreen() {
           onClose={() => setEditor(null)}
           onSubmit={submitEditor}
           onDelete={editor.payment ? deleteFromEditor : null}
+        />
+      ) : null}
+
+      {deleteTarget ? (
+        <ConfirmDialog
+          visible
+          title={`Удалить ${deleteTarget.kind === 'income' ? 'поступление' : 'платёж'}?`}
+          message={`«${deleteTarget.title}» исчезнет из «Всех записей». Запись можно вернуть сразу после удаления.`}
+          cancelLabel="Оставить"
+          confirmLabel="Удалить"
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={confirmRowDelete}
         />
       ) : null}
 

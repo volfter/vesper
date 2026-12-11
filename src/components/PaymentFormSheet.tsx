@@ -211,6 +211,8 @@ export function PaymentFormSheet({
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [errors, setErrors] = useState<PaymentFormErrors>({});
   const [isConfirmOpen, setConfirmOpen] = useState(false);
+  /** The delete button asks first; the discard dialog above keeps the draft. */
+  const [isDeleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [isCategoryManagerOpen, setCategoryManagerOpen] = useState(false);
   const [isCategoryPickerOpen, setCategoryPickerOpen] = useState(false);
   /** The whole sum line focuses the digits, not just the rendered text. */
@@ -1004,7 +1006,8 @@ export function PaymentFormSheet({
                 <Pressable
                   onPress={() => {
                     hapticImpactLight();
-                    onDelete();
+                    Keyboard.dismiss();
+                    setDeleteConfirmOpen(true);
                   }}
                   accessibilityRole="button"
                   accessibilityLabel="Удалить платёж"
@@ -1028,6 +1031,24 @@ export function PaymentFormSheet({
           onConfirm={() => {
             setConfirmOpen(false);
             onClose();
+          }}
+        />
+
+        <ConfirmDialog
+          visible={isDeleteConfirmOpen}
+          title="Удалить платёж?"
+          message={
+            initialPayment === null
+              ? undefined
+              : `«${initialPayment.title}» исчезнет из ленты. Запись можно вернуть сразу после удаления.`
+          }
+          cancelLabel="Оставить"
+          confirmLabel="Удалить"
+          onCancel={() => setDeleteConfirmOpen(false)}
+          onConfirm={() => {
+            setDeleteConfirmOpen(false);
+            hapticImpactLight();
+            onDelete?.();
           }}
         />
 

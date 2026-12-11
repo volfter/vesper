@@ -18,22 +18,30 @@ import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
 
+/**
+ * `destructive` paints the confirmation in the danger tone of the theme;
+ * `neutral` uses the ordinary accent call-to-action for actions that are not a
+ * data loss (signing out, moving records to the cloud, replacing them on import).
+ */
+export type ConfirmTone = 'destructive' | 'neutral';
+
 interface ConfirmDialogProps {
   visible: boolean;
   title: string;
   message?: string;
-  /** Destructive action, drawn in the danger tone. */
   confirmLabel: string;
   /** Safe action; also where the screen reader lands first. */
   cancelLabel: string;
+  /** Danger tone by default: every existing caller confirmed a data loss. */
+  tone?: ConfirmTone;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 /**
- * In-app confirmation for form closing (#30). Unlike the system `Alert`, it
- * follows the tactile theme, never blocks the web thread and keeps the safe
- * action first for assistive technology.
+ * In-app confirmation for destructive and irreversible actions (#30, #57).
+ * Unlike the system `Alert`, it follows the tactile theme, never blocks the
+ * web thread and keeps the safe action first for assistive technology.
  */
 export function ConfirmDialog({
   visible,
@@ -41,6 +49,7 @@ export function ConfirmDialog({
   message,
   confirmLabel,
   cancelLabel,
+  tone = 'destructive',
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -104,9 +113,14 @@ export function ConfirmDialog({
             }}
             accessibilityRole="button"
             accessibilityLabel={confirmLabel}
-            style={({ pressed }) => [styles.dangerAction, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              tone === 'destructive' ? styles.dangerAction : styles.neutralAction,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.dangerText}>{confirmLabel}</Text>
+            <Text style={tone === 'destructive' ? styles.dangerText : styles.neutralText}>
+              {confirmLabel}
+            </Text>
           </Pressable>
         </AnimatedDialog>
       </View>
@@ -181,6 +195,23 @@ const createStyles = (theme: Theme) =>
       fontSize: 14,
       fontWeight: '700',
       color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.danger,
+    },
+    /** Neutral: the ordinary accent call-to-action of the sheet footers. */
+    neutralAction: {
+      minHeight: MIN_TOUCH + 4,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+    },
+    neutralText: {
+      paddingHorizontal: spacing.sm,
+      textAlign: 'center',
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     pressed: {
       opacity: 0.75,

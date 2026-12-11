@@ -19,6 +19,7 @@ import { UnpricedSheet } from '@/components/UnpricedSheet';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { OccurrenceAmountModal } from '@/components/OccurrenceAmountModal';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
+import { PaymentsPanel } from '@/components/PaymentsPanel';
 import { ReminderMomentPicker } from '@/components/ReminderMomentPicker';
 import type { SyncStatus } from '@/hooks/usePaymentSync';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/settingsStore';
@@ -45,7 +46,7 @@ jest.mock('lucide-react-native', () => ({
   CalendarDays: 'CalendarDays', Calculator: 'Calculator',
   ChevronRight: 'ChevronRight', Plus: 'Plus',
   ChevronDown: () => null, ChevronUp: () => null, Copy: () => null,
-  Coins: () => null, Clock: () => null,
+  Coins: () => null, Clock: () => null, Info: 'Info',
 }));
 // Reanimated's entry point boots the Worklets native module, which jest cannot
 // load; the row only needs the hooks and an `Animated.View` host.
@@ -200,6 +201,10 @@ beforeEach(() => {
 let root: Root;
 const byType = (type: string) => root.container.queryAll((node) => node.type === type)[0]!;
 const byLabel = (label: string) => root.container.queryAll((node) => node.props.accessibilityLabel === label)[0]!;
+/** One screen can hold several dialogs, so they are read by their heading. */
+const dialog = (title: string) => root.container.queryAll(
+  (node) => node.type === 'ConfirmDialog' && node.props.title === title,
+)[0]!;
 afterEach(async () => { if (root) await act(() => root.unmount()); });
 
 async function selectCurrency(label: string, currency: Currency) {
@@ -1610,6 +1615,11 @@ describe('income discovery', () => {
     );
     await act(() => entries()[0]!.props.onPress());
     await act(() => byLabel('Удалить поступление').props.onPress());
+    expect(mockPeriod.deletePayment).not.toHaveBeenCalled();
+    await act(() => dialog('Удалить поступление?').props.onCancel());
+    expect(mockPeriod.deletePayment).not.toHaveBeenCalled();
+    await act(() => byLabel('Удалить поступление').props.onPress());
+    await act(() => dialog('Удалить поступление?').props.onConfirm());
     expect(mockPeriod.deletePayment).toHaveBeenCalledWith(payment.id);
     await act(() => byType('UndoSnackbar').props.onAction());
     expect(mockPeriod.restorePayment).toHaveBeenCalledWith(expect.objectContaining({ payment }));
@@ -1940,5 +1950,148 @@ describe('unpriced sheet (#52)', () => {
     expect(root.container.queryAll(
       (node) => node.props.children === 'В периоде нет платежей без суммы',
     )).toHaveLength(1);
+  });
+});
+
+describe('deletions ask for a confirmation (#57)', () => {
+  /** The text of a button lives in a nested node; the press sits on its Pressable. */
+  const button = (label: string) => {
+    let node = root.container.queryAll((child) => child.props.children === label)[0]!;
+    while (node.type !== 'Pressable' && node.parent) {
+      node = node.parent;
+    }
+    return node;
+  };
+  const occurrence = {
+    id: 'entry@2026-12-09', paymentId: 'entry', dueDate: '2026-12-09',
+    actualAmount: null, isPaid: false, paidAt: null,
+  };
+
+  it('keeps the record when the expense delete dialog is cancelled and drops it on confirm', async () => {
+    const onDelete = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(PaymentFormSheet, {
+      initialPayment: { ...payment, kind: 'expense', title: 'Rent' }, defaultDate: '2026-12-09',
+      onClose: jest.fn(), onSubmit: jest.fn(), onDelete,
+    })));
+    await act(() => byLabel('Удалить платёж').props.onPress());
+    const deleteDialog = () => dialog('Удалить платёж?');
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(deleteDialog().props).toMatchObject({
+      visible: true, cancelLabel: 'Оставить', confirmLabel: 'Удалить',
+    });
+    // The danger tone is the default, so the field stays unset here.
+    expect(deleteDialog().props.tone).toBeUndefined();
+    await act(() => deleteDialog().props.onCancel());
+    expect(deleteDialog().props.visible).toBe(false);
+    expect(onDelete).not.toHaveBeenCalled();
+    await act(() => byLabel('Удалить платёж').props.onPress());
+    await act(() => deleteDialog().props.onConfirm());
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the receipt when the income delete dialog is cancelled and drops it on confirm', async () => {
+    const onDelete = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(IncomeFormSheet, {
+      initialIncome: payment, defaultDate: '2026-12-09',
+      onClose: jest.fn(), onSubmit: jest.fn(), onDelete,
+    })));
+    await act(() => byLabel('Удалить поступление').props.onPress());
+    const deleteDialog = () => dialog('Удалить поступление?');
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(deleteDialog().props).toMatchObject({ visible: true, confirmLabel: 'Удалить' });
+    await act(() => deleteDialog().props.onCancel());
+    expect(onDelete).not.toHaveBeenCalled();
+    await act(() => byLabel('Удалить поступление').props.onPress());
+    await act(() => deleteDialog().props.onConfirm());
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before the reset drops a confirmed occurrence sum', async () => {
+    const onSave = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(OccurrenceAmountModal, {
+      payment: { ...payment, amount: 100 }, occurrence, actualAmount: 12.5,
+      onSave, onClose: jest.fn(),
+    })));
+    await act(() => button('Сбросить').props.onPress());
+    const resetDialog = () => dialog('Сбросить фактическую сумму?');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(resetDialog().props).toMatchObject({ visible: true, confirmLabel: 'Сбросить' });
+    await act(() => resetDialog().props.onCancel());
+    expect(onSave).not.toHaveBeenCalled();
+    await act(() => button('Сбросить').props.onPress());
+    await act(() => resetDialog().props.onConfirm());
+    expect(onSave).toHaveBeenCalledWith(null);
+  });
+
+  it('asks before saving an empty field over a confirmed occurrence sum', async () => {
+    const onSave = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(OccurrenceAmountModal, {
+      payment: { ...payment, amount: 100 }, occurrence, actualAmount: 12.5,
+      onSave, onClose: jest.fn(),
+    })));
+    await act(() => byLabel('Фактическая сумма этой оплаты').props.onChangeText(''));
+    await act(() => button('Сохранить').props.onPress());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(dialog('Сбросить фактическую сумму?').props.visible).toBe(true);
+    await act(() => dialog('Сбросить фактическую сумму?').props.onCancel());
+    expect(onSave).not.toHaveBeenCalled();
+    await act(() => button('Сохранить').props.onPress());
+    await act(() => dialog('Сбросить фактическую сумму?').props.onConfirm());
+    expect(onSave).toHaveBeenCalledWith(null);
+  });
+
+  it('saves an empty field straight away when no sum is stored yet', async () => {
+    const onSave = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(OccurrenceAmountModal, {
+      payment: { ...payment, amount: 100 }, occurrence, actualAmount: null,
+      onSave, onClose: jest.fn(),
+    })));
+    await act(() => button('Сохранить').props.onPress());
+    expect(onSave).toHaveBeenCalledWith(null);
+    expect(dialog('Сбросить фактическую сумму?').props.visible).toBe(false);
+  });
+
+  it('asks before the trash icon removes a row and keeps the undo bar', async () => {
+    mockPeriod.payments = [{ ...payment, title: 'Salary' }];
+    root = createRoot();
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    await act(() => byLabel('Удалить Salary').props.onPress());
+    const deleteDialog = () => dialog('Удалить поступление?');
+    expect(mockPeriod.deletePayment).not.toHaveBeenCalled();
+    expect(deleteDialog().props).toMatchObject({ visible: true, cancelLabel: 'Оставить' });
+    await act(() => deleteDialog().props.onCancel());
+    expect(mockPeriod.deletePayment).not.toHaveBeenCalled();
+    await act(() => byLabel('Удалить Salary').props.onPress());
+    await act(() => deleteDialog().props.onConfirm());
+    expect(mockPeriod.deletePayment).toHaveBeenCalledWith(payment.id);
+    expect(byType('UndoSnackbar').props.message).toBe('Поступление удалено');
+  });
+
+  it('asks before the demo banner clears the seeded examples', async () => {
+    const onClearDemo = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(PaymentsPanel, {
+      rows: [], periodStart: '2026-12-09', today: '2026-12-09', selectedDate: null,
+      categorySummary: null, isDemoData: true,
+      onToggle: jest.fn(), onEdit: jest.fn(), onEditAmount: jest.fn(),
+      onTogglePause: jest.fn(), onDelete: jest.fn(),
+      peekEditHint: false, onPeekEditHintShown: jest.fn(), onClearSelection: jest.fn(),
+      onOpenAllPayments: jest.fn(), onAddPayment: jest.fn(), onAddIncome: jest.fn(),
+      onClearDemo,
+    })));
+    await act(() => byLabel('Очистить примеры данных').props.onPress());
+    const demoDialog = () => dialog('Очистить примеры данных?');
+    expect(onClearDemo).not.toHaveBeenCalled();
+    expect(demoDialog().props).toMatchObject({ visible: true, confirmLabel: 'Очистить' });
+    await act(() => demoDialog().props.onCancel());
+    expect(onClearDemo).not.toHaveBeenCalled();
+    await act(() => byLabel('Очистить примеры данных').props.onPress());
+    await act(() => demoDialog().props.onConfirm());
+    expect(onClearDemo).toHaveBeenCalledTimes(1);
   });
 });

@@ -22,6 +22,7 @@ import { sortFeedRows } from '@/utils/feed';
 import { formatDayMonth } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { ConfirmDialog } from './ConfirmDialog';
 import { PaymentRow } from './PaymentRow';
 
 /** Dot-matrix backdrop of the monochrome empty state. */
@@ -203,6 +204,8 @@ export function PaymentsPanel({
   /** Chevrons share the overdue ink of the folded plate. */
   const overdueToggleInk = theme.colors.overdueText;
   const [isPriorOpen, setPriorOpen] = useState(false);
+  /** The demo banner clears the seeded examples only after a confirmation. */
+  const [isClearDemoOpen, setClearDemoOpen] = useState(false);
 
   /**
    * A tab or day swap replaces the whole feed. It dims and lifts back in once
@@ -277,7 +280,10 @@ export function PaymentsPanel({
           <Info size={13} color={theme.colors.warning} strokeWidth={2.4} />
           <Text style={styles.demoText}>Это примеры данных</Text>
           <Pressable
-            onPress={onClearDemo}
+            onPress={() => {
+              hapticSelection();
+              setClearDemoOpen(true);
+            }}
             accessibilityRole="button"
             accessibilityLabel="Очистить примеры данных"
             style={({ pressed }) => [styles.demoAction, pressed && styles.pressed]}
@@ -460,6 +466,19 @@ export function PaymentsPanel({
           {footer}
         </Animated.View>
       )}
+
+      <ConfirmDialog
+        visible={isClearDemoOpen}
+        title="Очистить примеры данных?"
+        message="Примеры исчезнут из ленты. Свои записи останутся на месте."
+        cancelLabel="Оставить"
+        confirmLabel="Очистить"
+        onCancel={() => setClearDemoOpen(false)}
+        onConfirm={() => {
+          setClearDemoOpen(false);
+          onClearDemo();
+        }}
+      />
     </View>
   );
 }

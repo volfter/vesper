@@ -189,6 +189,8 @@ export function IncomeFormSheet({
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isConfirmOpen, setConfirmOpen] = useState(false);
+  /** The delete button asks first; the discard dialog above keeps the draft. */
+  const [isDeleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   /** The whole sum line focuses the digits, not just the rendered text. */
   const amountInputRef = useRef<TextInputInstance>(null);
   const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
@@ -739,7 +741,8 @@ export function IncomeFormSheet({
                 <Pressable
                   onPress={() => {
                     hapticImpactLight();
-                    onDelete();
+                    Keyboard.dismiss();
+                    setDeleteConfirmOpen(true);
                   }}
                   accessibilityRole="button"
                   accessibilityLabel="Удалить поступление"
@@ -763,6 +766,24 @@ export function IncomeFormSheet({
           onConfirm={() => {
             setConfirmOpen(false);
             onClose();
+          }}
+        />
+
+        <ConfirmDialog
+          visible={isDeleteConfirmOpen}
+          title="Удалить поступление?"
+          message={
+            initialIncome === null
+              ? undefined
+              : `«${initialIncome.title}» исчезнет из ленты. Запись можно вернуть сразу после удаления.`
+          }
+          cancelLabel="Оставить"
+          confirmLabel="Удалить"
+          onCancel={() => setDeleteConfirmOpen(false)}
+          onConfirm={() => {
+            setDeleteConfirmOpen(false);
+            hapticImpactLight();
+            onDelete?.();
           }}
         />
 

@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -22,6 +23,7 @@ import { currencySymbol, formatMoney, formatMoneyInput, parseMoneyInput } from '
 import { hapticImpactLight } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface OccurrenceAmountModalProps {
   payment: Payment;
@@ -53,13 +55,28 @@ export function OccurrenceAmountModal({
     { maxIntegerDigits: 9 },
   );
   const [error, setError] = useState<string | null>(null);
+  /** «Сбросить» and an empty sum both drop the confirmed amount (#57). */
+  const [isResetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   const value = parseMoneyInput(amount.value);
   const fallback = payment.amount;
 
+  /** Writes the cleared sum only after the user has seen what it resets. */
+  const applyEmptyAmount = () => {
+    setResetConfirmOpen(false);
+    hapticImpactLight();
+    onSave(null);
+  };
+
   const handleSave = () => {
     if (amount.value.trim() !== '' && (value === null || value <= 0)) {
       setError('Сумма должна быть больше нуля');
+      return;
+    }
+    if (amount.value.trim() === '' && actualAmount !== null) {
+      // Clearing a stored sum is a deletion, so it asks first.
+      Keyboard.dismiss();
+      setResetConfirmOpen(true);
       return;
     }
     hapticImpactLight();
@@ -143,7 +160,8 @@ export function OccurrenceAmountModal({
               <Pressable
                 onPress={() => {
                   hapticImpactLight();
-                  onSave(null);
+                  Keyboard.dismiss();
+                  setResetConfirmOpen(true);
                 }}
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
@@ -173,6 +191,20 @@ export function OccurrenceAmountModal({
             </View>
           </AnimatedDialog>
         </KeyboardAvoidingView>
+
+        <ConfirmDialog
+          visible={isResetConfirmOpen}
+          title="Сбросить фактическую сумму?"
+          message={
+            fallback !== null
+              ? `Оплата снова будет считаться по сумме платежа ${formatMoney(fallback, payment.currency)}.`
+              : 'Фактическая сумма будет очищена. Своя сумма у платежа не задана.'
+          }
+          cancelLabel="Оставить"
+          confirmLabel="Сбросить"
+          onCancel={() => setResetConfirmOpen(false)}
+          onConfirm={applyEmptyAmount}
+        />
       </View>
     </Modal>
   );

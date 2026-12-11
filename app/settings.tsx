@@ -29,13 +29,14 @@ import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AnimatedDialog } from '@/components/AnimatedSheet';
 import { AppSwitch } from '@/components/AppSwitch';
 import { CategoryManagerSheet } from '@/components/CategoryManagerSheet';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ReminderMomentPicker } from '@/components/ReminderMomentPicker';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useCategories } from '@/hooks/useCategories';
 import { usePeriodPayments } from '@/hooks/usePeriodPayments';
 import { useSettings } from '@/hooks/useSettings';
-import { clearAllData, parseImportBundle } from '@/storage/localStore';
+import { clearAllData, parseImportBundle, type ExportBundle } from '@/storage/localStore';
 import {
   MAX_REMIND_DAYS,
   MIN_REMIND_DAYS,
@@ -55,7 +56,7 @@ import {
   useResponsive,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import { confirmAction, notifyAction } from '@/utils/confirm';
+import { notifyAction } from '@/utils/confirm';
 import { formatMoney, pluralRu, roundMoney } from '@/utils/format';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
@@ -96,6 +97,9 @@ export default function SettingsScreen() {
   const [isImportOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
+  /** A parsed bundle waits here until the user agrees to replace the records. */
+  const [pendingImport, setPendingImport] = useState<ExportBundle | null>(null);
+  const [isClearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [isCategoriesOpen, setCategoriesOpen] = useState(false);
   /** The custom lead time is a small numeric prompt; the clock has its own sheet. */
   const [daysPrompt, setDaysPrompt] = useState<string | null>(null);
@@ -170,33 +174,37 @@ export default function SettingsScreen() {
     await shareExportBundle();
   };
 
-  const handleImport = async () => {
+  const handleImport = () => {
     const bundle = parseImportBundle(importText);
     if (bundle === null) {
       setImportError('Это не похоже на экспорт Vesper. Проверьте JSON.');
       return;
     }
+    // Replacing everything is irreversible, so the sheet hands over to a dialog.
+    setImportError(null);
+    setImportOpen(false);
+    setPendingImport(bundle);
+  };
+
+  const confirmImport = async () => {
+    const bundle = pendingImport;
+    if (bundle === null) {
+      return;
+    }
+    setPendingImport(null);
     await applyBundle(bundle);
     setImportText('');
-    setImportOpen(false);
     setImportError(null);
     hapticImpactLight();
     notifyAction('Импорт завершён', `Платежей: ${bundle.payments.length}.`);
   };
 
-  const handleClearData = async () => {
-    const confirmed = await confirmAction({
-      title: 'Очистить локальные данные?',
-      message:
-        user !== null && settings.syncEnabled
-          ? 'Данные будут удалены с устройства. Облачная копия вернётся при следующей синхронизации.'
-          : 'Платежи, отметки об оплате и суммы будут удалены с этого устройства.',
-      confirmLabel: 'Очистить',
-      destructive: true,
-    });
-    if (!confirmed) {
-      return;
-    }
+  const handleClearData = () => {
+    setClearConfirmOpen(true);
+  };
+
+  const confirmClearData = async () => {
+    setClearConfirmOpen(false);
     await cancelReminders();
     await clearAllData();
     // Dropping the queue too: otherwise the wiped payments would be pushed as
@@ -629,6 +637,34 @@ export default function SettingsScreen() {
           onClose={() => setCategoriesOpen(false)}
         />
       ) : null}
+
+      <ConfirmDialog
+        visible={isClearConfirmOpen}
+        title="Очистить локальные данные?"
+        message={
+          user !== null && settings.syncEnabled
+            ? 'Данные будут удалены с устройства. Облачная копия вернётся при следующей синхронизации.'
+            : 'Платежи, отметки об оплате и суммы будут удалены с этого устройства.'
+        }
+        cancelLabel="Отмена"
+        confirmLabel="Очистить"
+        onCancel={() => setClearConfirmOpen(false)}
+        onConfirm={() => void confirmClearData()}
+      />
+
+      <ConfirmDialog
+        visible={pendingImport !== null}
+        title="Импортировать JSON?"
+        message={
+          pendingImport === null
+            ? undefined
+            : `Текущие платежи, отметки об оплате и суммы будут заменены. Записей в файле: ${pendingImport.payments.length}.`
+        }
+        cancelLabel="Отмена"
+        confirmLabel="Импортировать"
+        onCancel={() => setPendingImport(null)}
+        onConfirm={() => void confirmImport()}
+      />
     </View>
   );
 }
