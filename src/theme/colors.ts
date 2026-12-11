@@ -193,12 +193,12 @@ const SPECS: readonly PaletteSpec[] = [
     background: '#0C101D',
     backgroundElevated: '#0E1322',
     /**
-     * Evening glass: thin enough for the vector ribbons behind the hero block
-     * to read through it in full colour, dense enough to keep the ink crisp.
+     * Evening glass: the plate sits denser than before, so the vector ribbons
+     * still read through it while the ink inside the cards stays crisp.
      */
-    surface: 'rgba(14, 19, 34, 0.38)',
+    surface: 'rgba(14, 19, 34, 0.48)',
     surfaceStrong: '#202B45',
-    surfaceAlt: 'rgba(24, 33, 58, 0.48)',
+    surfaceAlt: 'rgba(24, 33, 58, 0.56)',
     border: 'rgba(148, 175, 230, 0.14)',
     borderStrong: 'rgba(148, 175, 230, 0.16)',
     borderSubtle: 'rgba(148, 175, 230, 0.08)',
@@ -213,14 +213,14 @@ const SPECS: readonly PaletteSpec[] = [
     textSecondary: '#C2CADB',
     textMuted: '#98A4BE',
     textOnAccent: '#111625',
-    accent: '#E5A95C',
+    accent: '#D4984A',
     /** Settled cue of the evening palette: a calm turquoise-moon teal. */
     paid: '#5BB5A2',
-    warning: '#E5A95C',
-    sparkle: '#E5A95C',
+    warning: '#D4984A',
+    sparkle: '#D4984A',
     /** The small logo star burns the twilight indigo of the evening sky. */
     sparkleSoft: '#8B98D8',
-    previewAccent: '#E5A95C',
+    previewAccent: '#D4984A',
     /** The swatch keeps the opaque card tone, not the on-screen glass fill. */
     previewSurface: '#182034',
     /** Preview pair: the gold accent and the twilight-indigo marker. */
@@ -244,10 +244,10 @@ const SPECS: readonly PaletteSpec[] = [
     overdueAccentBright: '#FB7185',
     overdueText: '#FDA4AF',
     checkboxBorder: '#647294',
-    checkFill: '#E5A95C',
+    checkFill: '#D4984A',
     checkInk: '#111625',
     progressTrack: 'rgba(243, 241, 237, 0.10)',
-    progressFill: '#E5A95C',
+    progressFill: '#D4984A',
     switchTrackOff: '#202B45',
     switchThumbOn: '#111625',
     switchThumbOff: '#9AA6C4',
@@ -770,14 +770,15 @@ const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
       { cx: -60, cy: 880, r: 240 },
     ],
     /**
-     * The arcs take the same ramp as the paid bar and the ribbons: amber gold
-     * into sunset coral into bright indigo, glowing over the night plate.
+     * The arcs follow the muted sunset of the ribbon: terracotta into dusty plum
+     * into deep twilight indigo, with a slightly lifted core so the thin line
+     * still reads as light instead of a grey thread.
      */
     neon: {
-      halo: ['#F59E0B', '#F43F5E', '#818CF8'],
-      glow: ['#F59E0B', '#F43F5E', '#818CF8'],
-      core: ['#FBBF24', '#FB7185', '#A5B4FC'],
-      shadow: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.45))',
+      halo: ['#C97A4A', '#8B4B6B', '#3730A3'],
+      glow: ['#C97A4A', '#8B4B6B', '#3730A3'],
+      core: ['#E0A46A', '#B0728F', '#5B54C4'],
+      shadow: 'drop-shadow(0 0 8px rgba(201, 122, 74, 0.25))',
     },
     orbs: [
       // One whisper of indigo rising from the bottom edge: a reflection of the
@@ -790,17 +791,17 @@ const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
         /**
          * Main S-band: enters off-screen at the top-left, dips across the hero
          * and tapers to a tail before the right edge — a comet, never a slab
-         * cut by the screen. The tail leaves the ruby for a dusk violet that
-         * sinks into night indigo: warm ribbon, no electric blue. The two
+         * cut by the screen. The tail leaves the plum for a dusk indigo that
+         * sinks into night: muted ribbon, no electric blue. The two
          * contours below trace its hems.
          */
         d:
           'M-30 120 C70 60 160 90 215 180 C260 255 300 285 400 300 ' +
           'C310 330 250 330 195 250 C140 170 70 165 -30 230 Z',
         stops: [
-          { offset: 0, color: '#F59E0B', opacity: 0.85 },
-          { offset: 0.3, color: '#F43F5E', opacity: 1 },
-          { offset: 0.64, color: '#4C1D95', opacity: 0.75 },
+          { offset: 0, color: '#C97A4A', opacity: 0.85 },
+          { offset: 0.3, color: '#8B4B6B', opacity: 1 },
+          { offset: 0.64, color: '#3730A3', opacity: 0.75 },
           { offset: 0.86, color: '#312E81', opacity: 0.6 },
           /** The tail dies out instead of ending on the screen edge. */
           { offset: 1, color: '#1E1B4B', opacity: 0 },
@@ -829,9 +830,9 @@ const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
           'M-10 200 C90 145 180 175 235 265 C275 330 320 355 420 378 ' +
           'C330 402 280 402 220 330 C170 260 95 255 -10 260 Z',
         stops: [
-          { offset: 0, color: '#F59E0B', opacity: 0.7 },
-          { offset: 0.34, color: '#F43F5E', opacity: 0.8 },
-          { offset: 0.68, color: '#4C1D95', opacity: 0.62 },
+          { offset: 0, color: '#C97A4A', opacity: 0.7 },
+          { offset: 0.34, color: '#8B4B6B', opacity: 0.8 },
+          { offset: 0.68, color: '#3730A3', opacity: 0.62 },
           { offset: 0.88, color: '#312E81', opacity: 0.5 },
           { offset: 1, color: '#1E1B4B', opacity: 0 },
         ],

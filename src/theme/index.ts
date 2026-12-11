@@ -99,13 +99,13 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     /** Same sheen over the dusk glass of the modal sheets. */
     sheetHighlight: 'rgba(243, 241, 237, 0.22)',
     /** Amber halo of the active chip and the primary action. */
-    controlGlow: 'rgba(229, 169, 92, 0.30)',
+    controlGlow: 'rgba(212, 152, 74, 0.30)',
     backdropGradient: null,
     backdropScene: backdropSceneFor('vesper'),
     backdropSaturate: 165,
-    /** Coral sunset into amber gold, with the star's halo around the bar. */
-    progressRamp: ['#F28B66', '#E5A95C'],
-    accentGlow: 'rgba(229, 169, 92, 0.45)',
+    /** Coral sunset into muted amber, with the star's halo around the bar. */
+    progressRamp: ['#F28B66', '#D4984A'],
+    accentGlow: 'rgba(212, 152, 74, 0.45)',
   },
   'dark-minimal': {
     variant: 'minimal',

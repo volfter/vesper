@@ -31,13 +31,13 @@ const RIBBON_TAPS = [
 
 /**
  * Every decorative arc is painted three times: a wide bloom, a mid glow and one
- * bright core — the same light recipe as the paid bar, so the lines read as
- * neon on the night plate instead of grey thread.
+ * thin core. The layers stay dim on purpose: the orbits are a distant afterglow
+ * behind the interface, not a neon sign competing with it.
  */
 const NEON_LAYERS = [
-  { key: 'halo', width: 14, opacity: 0.14 },
-  { key: 'glow', width: 5, opacity: 0.34 },
-  { key: 'core', width: 1.6, opacity: 0.92 },
+  { key: 'halo', width: 14, opacity: 0.08 },
+  { key: 'glow', width: 5, opacity: 0.18 },
+  { key: 'core', width: 1.6, opacity: 0.58 },
 ] as const;
 
 /** Ramp stops of a neon layer, spread evenly over the arc box. */

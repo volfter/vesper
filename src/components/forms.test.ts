@@ -242,7 +242,7 @@ describe('Vesper theme', () => {
       name: 'Vesper', group: 'Тёмные', isDark: true,
       /** Page, card, gold accent and the twilight-indigo marker. */
       preview: {
-        background: '#0C101D', surface: '#182034', accent: '#E5A95C', paid: '#8B98D8',
+        background: '#0C101D', surface: '#182034', accent: '#D4984A', paid: '#8B98D8',
       },
     });
     expect(THEME_IDS.filter((id) => id === 'vesper')).toHaveLength(1);
@@ -259,24 +259,24 @@ describe('Vesper theme', () => {
       cardBackdropBlur: 22, backdropSaturate: 165,
       cardHighlight: 'rgba(255, 255, 255, 0.22)',
       backdropGradient: null,
-      /** The halo of the amber star and the coral-to-gold paid bar. */
-      progressRamp: ['#F28B66', '#E5A95C'],
-      accentGlow: 'rgba(229, 169, 92, 0.45)',
+      /** The halo of the muted amber star and the coral-to-amber paid bar. */
+      progressRamp: ['#F28B66', '#D4984A'],
+      accentGlow: 'rgba(212, 152, 74, 0.45)',
       gradients: {
-        /** The paid check stays one solid gold disc, never a ramp. */
-        paid: ['#E5A95C', '#E5A95C'],
+        /** The paid check stays one solid amber disc, never a ramp. */
+        paid: ['#D4984A', '#D4984A'],
       },
       colors: {
-        background: '#0C101D', surface: 'rgba(14, 19, 34, 0.38)',
-        surfaceAlt: 'rgba(24, 33, 58, 0.48)',
+        background: '#0C101D', surface: 'rgba(14, 19, 34, 0.48)',
+        surfaceAlt: 'rgba(24, 33, 58, 0.56)',
         border: 'rgba(148, 175, 230, 0.14)', borderSubtle: 'rgba(148, 175, 230, 0.08)',
         textPrimary: '#F3F1ED', textSecondary: '#C2CADB', textMuted: '#98A4BE',
-        textOnAccent: '#111625', accent: '#E5A95C', sparkle: '#E5A95C',
+        textOnAccent: '#111625', accent: '#D4984A', sparkle: '#D4984A',
         sparkleSoft: '#8B98D8', paid: '#5BB5A2', rowAccent: '#8B98D8',
         rowSettledAccent: '#5BB5A2',
-        checkboxBorder: '#647294', checkboxChecked: '#E5A95C', checkboxCheck: '#111625',
-        progressFill: '#E5A95C', progressTrack: 'rgba(243, 241, 237, 0.10)',
-        switchTrackOn: '#E5A95C', switchTrackOff: '#202B45',
+        checkboxBorder: '#647294', checkboxChecked: '#D4984A', checkboxCheck: '#111625',
+        progressFill: '#D4984A', progressTrack: 'rgba(243, 241, 237, 0.10)',
+        switchTrackOn: '#D4984A', switchTrackOff: '#202B45',
         switchThumbOn: '#111625', switchThumbOff: '#9AA6C4',
         headerPlate: 'rgba(14, 19, 34, 0.38)',
         headerPlateBorder: 'rgba(148, 175, 230, 0.14)',
@@ -304,7 +304,7 @@ describe('Vesper theme', () => {
     const main = ribbons[0]!;
     expect(main).toMatchObject({ opacity: 0.72 });
     expect(main.stops.slice(0, 4).map((stop) => stop.color)).toEqual([
-      '#F59E0B', '#F43F5E', '#4C1D95', '#312E81',
+      '#C97A4A', '#8B4B6B', '#3730A3', '#312E81',
     ]);
     /** The tail fades to nothing: no band ever ends on a visible edge. */
     expect(main.stops[main.stops.length - 1]).toMatchObject({ opacity: 0 });
@@ -312,19 +312,19 @@ describe('Vesper theme', () => {
     expect(ribbons[1]).toMatchObject({ opacity: 0.45 });
     /** Three orbits, all anchored off-canvas, so each one sweeps as an open arc. */
     expect(scene!.arcs).toHaveLength(3);
-    /** Every arc takes the paid-bar ramp: bloom, glow and one bright core. */
+    /** Every arc takes the muted sunset ramp: bloom, glow and one lighter core. */
     expect(scene!.neon).toEqual({
-      halo: ['#F59E0B', '#F43F5E', '#818CF8'],
-      glow: ['#F59E0B', '#F43F5E', '#818CF8'],
-      core: ['#FBBF24', '#FB7185', '#A5B4FC'],
-      shadow: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.45))',
+      halo: ['#C97A4A', '#8B4B6B', '#3730A3'],
+      glow: ['#C97A4A', '#8B4B6B', '#3730A3'],
+      core: ['#E0A46A', '#B0728F', '#5B54C4'],
+      shadow: 'drop-shadow(0 0 8px rgba(201, 122, 74, 0.25))',
     });
     expect(buildTheme('dark-glass').backdropScene?.ribbons).toBeUndefined();
     /** Only the brand theme glows: the frosted scene stays orb-only. */
     expect(buildTheme('dark-glass').backdropScene?.neon).toBeUndefined();
   });
 
-  it('paints the paid bar as a coral-to-gold ramp under a halo', async () => {
+  it('paints the paid bar as a coral-to-amber ramp under a halo', async () => {
     mockThemeId = 'vesper';
     root = createRoot();
     await act(() => root.render(createElement(PeriodStatsCard, {
@@ -337,13 +337,13 @@ describe('Vesper theme', () => {
     const bars = root.container.queryAll((node) => node.type === 'LinearGradient');
     expect(bars).toHaveLength(1);
     expect(bars[0]!.props).toMatchObject({
-      colors: ['#F28B66', '#E5A95C'],
+      colors: ['#F28B66', '#D4984A'],
       start: { x: 0, y: 0.5 },
       end: { x: 1, y: 0.5 },
     });
     /** No gradient is drawn inside the card: the colour comes from the scene. */
     expect(root.container.queryAll((node) =>
-      StyleSheet.flatten(node.props.style)?.boxShadow === '0 0 12px rgba(229, 169, 92, 0.45)'))
+      StyleSheet.flatten(node.props.style)?.boxShadow === '0 0 12px rgba(212, 152, 74, 0.45)'))
       .toHaveLength(1);
   });
 
