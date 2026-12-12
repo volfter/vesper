@@ -26,7 +26,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/settings
 import { buildTheme, isThemeId, THEME_IDS, THEME_META, type ThemeId } from '@/theme';
 import type { Currency, Payment, PaymentFormValues } from '@/types';
 import { scheduleDueDates, schedulePayments, summarizeOccurrences, toISODate } from '@/utils/dateEngine';
-import { CURRENCY_PRESETS, formatDateInput, formatDayMonth, formatDayMonthLong, formatMoney } from '@/utils/format';
+import { CURRENCY_PRESETS, formatDateInput, formatDayMonth, formatDayMonthLong, formatMoney, formatPaymentAmount, formatScheduleLabel } from '@/utils/format';
 
 jest.mock('react-native/Libraries/Components/Pressable/Pressable', () => ({
   __esModule: true, default: 'Pressable',
@@ -47,6 +47,7 @@ jest.mock('lucide-react-native', () => ({
   ChevronRight: 'ChevronRight', Plus: 'Plus',
   ChevronDown: () => null, ChevronUp: () => null, Copy: () => null,
   Coins: () => null, Clock: () => null, Info: 'Info',
+  MoreVertical: () => null,
 }));
 // Reanimated's entry point boots the Worklets native module, which jest cannot
 // load; the row only needs the hooks and an `Animated.View` host.
@@ -1953,6 +1954,73 @@ describe('unpriced sheet (#52)', () => {
   });
 });
 
+describe('narrow row actions', () => {
+  it('keeps one «⋮» button per row and folds both actions into its menu', async () => {
+    mockPeriod.payments = [{ ...payment, title: 'Salary', isActive: true }];
+    root = createRoot();
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    // The short search label stays whole inside the field beside the filter.
+    expect(byLabel('Поиск по названию платежа').props.placeholder).toBe('Поиск');
+    // Three stacked lines: title 16/600, the whole sum 17/700, schedule at 13.
+    const title = root.container.queryAll(
+      (node) => node.props.children === 'Salary' && node.props.numberOfLines === 1,
+    )[0]!;
+    expect(StyleSheet.flatten(title.props.style)).toMatchObject({ fontSize: 16, fontWeight: '600' });
+    const sum = root.container.queryAll(
+      (node) => node.props.children === formatPaymentAmount(payment),
+    )[0]!;
+    expect(StyleSheet.flatten(sum.props.style)).toMatchObject({ fontSize: 17, fontWeight: '700' });
+    const meta = root.container.queryAll((node) => Array.isArray(node.props.children) &&
+      node.props.children.includes(formatScheduleLabel(payment)))[0]!;
+    expect(meta.props.numberOfLines).toBe(2);
+    expect(StyleSheet.flatten(meta.props.style)).toMatchObject({ fontSize: 13 });
+    // Both circles are gone: the row keeps a single trigger.
+    expect(byLabel('Приостановить Salary')).toBeUndefined();
+    expect(byLabel('Удалить Salary')).toBeUndefined();
+    expect(byLabel('Действия: Salary').props.accessibilityState.expanded).toBe(false);
+    // The «⋮» sits inside the tappable card, yet only it owns the press.
+    await act(() => byLabel('Действия: Salary').props.onPress());
+    expect(byLabel('Сохранить поступление')).toBeUndefined();
+    expect(byLabel('Действия: Salary').props.accessibilityState.expanded).toBe(true);
+    expect(byLabel('Приостановить Salary')).toBeDefined();
+    expect(byLabel('Удалить Salary')).toBeDefined();
+    await act(() => byLabel('Приостановить Salary').props.onPress());
+    expect(mockPeriod.savePayment).toHaveBeenCalledWith(
+      expect.objectContaining({ isActive: false }), { id: payment.id },
+    );
+    expect(byLabel('Действия: Salary').props.accessibilityState.expanded).toBe(false);
+  });
+});
+
+describe('summary card height', () => {
+  it('keeps one plate height and a single-line headline on every tab', async () => {
+    mockPeriod.payments = [
+      { ...payment, id: 'in', title: 'Salary', isActive: true },
+      { ...payment, id: 'out', title: 'Rent', kind: 'expense', isActive: true },
+    ];
+    root = createRoot();
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    const plates = () =>
+      root.container.queryAll(
+        (node) => ((StyleSheet.flatten(node.props.style) as { height?: number } | undefined)
+          ?.height) === 96,
+      );
+    const headline = () =>
+      root.container.queryAll((node) => node.props.adjustsFontSizeToFit === true)[0]!;
+    // «Все» carries the third income line inside the same fixed plate.
+    expect(plates()).toHaveLength(1);
+    expect(root.container.queryAll((node) => Array.isArray(node.props.children) &&
+      node.props.children.join('').startsWith('+ ')).length).toBeGreaterThan(0);
+    for (const tab of ['expense', 'income']) {
+      await act(() => byLabel('Тип записей').props.onChange(tab));
+      expect(plates()).toHaveLength(1);
+      expect(headline().props).toMatchObject({ numberOfLines: 1, minimumFontScale: 0.85 });
+      // The direction never returns to the headline: «… в месяц» stays one line.
+      expect(headline().props.children.join('')).not.toContain('поступлений');
+    }
+  });
+});
+
 describe('deletions ask for a confirmation (#57)', () => {
   /** The text of a button lives in a nested node; the press sits on its Pressable. */
   const button = (label: string) => {
@@ -2056,17 +2124,22 @@ describe('deletions ask for a confirmation (#57)', () => {
     expect(dialog('Сбросить фактическую сумму?').props.visible).toBe(false);
   });
 
-  it('asks before the trash icon removes a row and keeps the undo bar', async () => {
+  it('asks before the row menu removes a record and keeps the undo bar', async () => {
     mockPeriod.payments = [{ ...payment, title: 'Salary' }];
     root = createRoot();
     await act(() => root.render(createElement(AllPaymentsScreen)));
-    await act(() => byLabel('Удалить Salary').props.onPress());
+    // The phone row hides both actions behind its «⋮» button.
+    const openRowMenu = async () => {
+      await act(() => byLabel('Действия: Salary').props.onPress());
+      await act(() => byLabel('Удалить Salary').props.onPress());
+    };
+    await openRowMenu();
     const deleteDialog = () => dialog('Удалить поступление?');
     expect(mockPeriod.deletePayment).not.toHaveBeenCalled();
     expect(deleteDialog().props).toMatchObject({ visible: true, cancelLabel: 'Оставить' });
     await act(() => deleteDialog().props.onCancel());
     expect(mockPeriod.deletePayment).not.toHaveBeenCalled();
-    await act(() => byLabel('Удалить Salary').props.onPress());
+    await openRowMenu();
     await act(() => deleteDialog().props.onConfirm());
     expect(mockPeriod.deletePayment).toHaveBeenCalledWith(payment.id);
     expect(byType('UndoSnackbar').props.message).toBe('Поступление удалено');
