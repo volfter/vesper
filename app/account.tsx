@@ -43,7 +43,7 @@ import type { Theme } from '@/theme';
 import { radius, spacing, surfaceChrome, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { notifyAction } from '@/utils/confirm';
-import { pluralRu } from '@/utils/format';
+import { formatDayMonth, pluralRu } from '@/utils/format';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
 
@@ -101,8 +101,9 @@ export default function AccountScreen() {
     };
   }, [sync.lastSyncedAt]);
 
+  /** "12 дек, 15:49" — the Russian short day of the last finished pass. */
   const lastSynced = sync.lastSyncedAt
-    ? dayjs(sync.lastSyncedAt).format('D MMM, HH:mm')
+    ? `${formatDayMonth(sync.lastSyncedAt)}, ${dayjs(sync.lastSyncedAt).format('HH:mm')}`
     : 'Ещё не было';
   const pending = syncMeta ? pendingChanges(syncMeta) : 0;
 
@@ -326,8 +327,12 @@ export default function AccountScreen() {
 
                 <View style={styles.separator} />
                 <View style={styles.metaRow}>
-                  <Text style={styles.metaLabel}>Последняя синхронизация</Text>
-                  <Text style={styles.metaValue}>{lastSynced}</Text>
+                  <Text style={[styles.metaLabel, styles.syncLabel]}>
+                    Последняя синхронизация
+                  </Text>
+                  <Text style={[styles.metaValue, styles.syncValue]} numberOfLines={1}>
+                    {lastSynced}
+                  </Text>
                 </View>
                 <View style={styles.separator} />
                 <View style={styles.metaRow}>
@@ -756,6 +761,14 @@ const createStyles = (theme: Theme) =>
       fontSize: 12.5,
       fontWeight: '600',
       color: theme.colors.textPrimary,
+    },
+    /** The sync row: the label yields width, so the date stays off the card pad. */
+    syncLabel: {
+      flex: 1,
+      flexShrink: 1,
+    },
+    syncValue: {
+      flexShrink: 0,
     },
     separator: {
       height: StyleSheet.hairlineWidth,
