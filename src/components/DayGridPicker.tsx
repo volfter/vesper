@@ -30,6 +30,11 @@ interface DayGridPickerProps {
   quickPicks?: readonly DayQuickPick[];
   /** A chip that means more than a date (a reminder lead) handles its own tap. */
   onQuickPick?: (iso: string) => void;
+  /**
+   * ISO day of the chip whose preset is active, `null` while a concrete day is
+   * picked. Omitted keeps the plain "chip lands on the picked day" highlight.
+   */
+  activeQuickPick?: string | null;
 }
 
 const CELL_WIDTH = `${100 / 7}%` as `${number}%`;
@@ -44,7 +49,9 @@ function startOfMonth(iso: string): Dayjs {
  * the web entry point renders this instead — same month-grid look as the
  * period calendar, one month at a time, with the minimum day enforced.
  */
-export function DayGridPicker({ value, minimumDate, onSelect, quickPicks, onQuickPick }: DayGridPickerProps) {
+export function DayGridPicker({
+  value, minimumDate, onSelect, quickPicks, onQuickPick, activeQuickPick,
+}: DayGridPickerProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
@@ -151,7 +158,11 @@ export function DayGridPicker({ value, minimumDate, onSelect, quickPicks, onQuic
       {quickPicks && quickPicks.length > 0 ? (
         <View style={styles.quickRow}>
           {quickPicks.map((pick) => {
-            const isSelected = pick.date === value;
+            // A chip stays lit only while its preset is the active mode: a
+            // pinned day keeps no preset selected, even on the same date.
+            const isSelected = activeQuickPick === undefined
+              ? pick.date === value
+              : activeQuickPick === pick.date;
             const isDisabled = pick.disabled === true;
             return (
               <Pressable

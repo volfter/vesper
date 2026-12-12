@@ -51,8 +51,10 @@ import { hapticImpactLight, hapticSelection, hapticWarning } from '@/utils/hapti
 import {
   describeReminderMoment,
   previewReminder,
+  reminderPillMoment,
   requestNotificationPermission,
   sameDayReminderClock,
+  shiftPinnedReminder,
   type ReminderPreviewInput,
 } from '@/utils/reminders';
 
@@ -348,9 +350,6 @@ export function PaymentFormSheet({
   const canManageCategories =
     onAddCategory !== undefined && onRenameCategory !== undefined && onRemoveCategory !== undefined;
 
-  /** A pinned day keeps the clock from the time row below the presets. */
-  const hasCustomMoment = remindAt !== null;
-
   /** The same inputs the scheduler will read once the form is submitted. */
   const reminderInput = {
     kind: initialPayment?.kind ?? 'expense',
@@ -364,10 +363,18 @@ export function PaymentFormSheet({
     endDate: repeat === 'once' || !hasEndDate || endDate === '' ? null : endDate,
   } satisfies ReminderPreviewInput;
   const remindPreview = previewReminder(reminderInput, settings.reminderTime);
+  /**
+   * One moment feeds both pills and the note under them: a pinned day keeps
+   * the clock of the time row, so picking a date can never leave the note on
+   * the old relative lead.
+   */
+  const remindMoment = reminderPillMoment(reminderInput, remindTime, remindPreview);
   /** "Напомнит 07.12.2026 в 09:00", red only when that moment is already down. */
-  const remindSummary = remindEnabled && remindPreview.at !== null
+  const remindSummary = remindEnabled && remindMoment !== null
     ? {
-        text: `Напомнит ${describeReminderMoment(remindPreview.at)}`,
+        text: `Напомнит ${describeReminderMoment(remindMoment)}`,
+        // The preview flags say exactly whether the shown moment is behind:
+        // a spent pin raises `customPast`, a spent lead raises `past`.
         warn: remindPreview.past || remindPreview.customPast,
       }
     : null;
@@ -383,12 +390,8 @@ export function PaymentFormSheet({
   /** The date sheet opens on the pinned day, or on the first day still ahead. */
   const customDateValue =
     remindAt !== null ? remindAt.slice(0, 10) : startDate > today ? startDate : today;
-  /** The day the date pill reads: the pinned day, else the computed nudge. */
-  const remindDay = hasCustomMoment
-    ? remindAt.slice(0, 10)
-    : remindPreview.at !== null
-      ? toISODate(remindPreview.at)
-      : customDateValue;
+  /** The day pill reads the very same moment as the note beneath it. */
+  const remindDay = remindMoment !== null ? toISODate(remindMoment) : customDateValue;
   /** Lead chips live under the calendar grid and stay relative days. */
   const dueDate = remindPreview.dueDate;
   const reminderQuickPicks = dueDate === null
@@ -475,6 +478,16 @@ export function PaymentFormSheet({
     if (dueDate !== null) {
       setRemindDaysBefore(clampRemindDays(dayjs(dueDate).diff(dayjs(iso), 'day')));
     }
+  };
+
+  /**
+   * A moved payment date drags its reminder along: a pinned day keeps the same
+   * distance from the new date, a relative preset is recomputed by its lead.
+   */
+  const applyStartDate = (iso: string) => {
+    setRemindAt(shiftPinnedReminder(remindAt, remindTime, startDate, iso));
+    setStartDate(iso);
+    clearError('startDate');
   };
 
   /** Adds a tab and, on success, files the current draft under it. */
@@ -798,10 +811,7 @@ export function PaymentFormSheet({
                     <DateField
                       label={repeat === 'once' ? 'Дата платежа' : 'Дата первого списания'}
                       value={startDate}
-                      onChange={(iso) => {
-                        setStartDate(iso);
-                        clearError('startDate');
-                      }}
+                      onChange={applyStartDate}
                       draftValue={startDateText}
                       onDraftChange={setStartDateText}
                       quickPicks={QUICK_DATES}
@@ -1065,6 +1075,7 @@ export function PaymentFormSheet({
           minimumDate={today}
           quickPicks={reminderQuickPicks}
           onQuickPick={applyRemindPreset}
+          activeQuickPick={remindAt === null ? remindDay : null}
           onClose={() => setDatePickerOpen(false)}
           onConfirm={applyRemindDate}
         />

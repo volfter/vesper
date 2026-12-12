@@ -18,6 +18,8 @@ interface ReminderDatePickerProps {
   quickPicks: readonly DayQuickPick[];
   /** A preset means a lead, so the form sets it instead of pinning a day. */
   onQuickPick: (iso: string) => void;
+  /** ISO day of the active preset; `null` while a concrete day is pinned. */
+  activeQuickPick?: string | null;
   onClose: () => void;
   /** A tapped day pins an absolute moment. */
   onConfirm: (iso: string) => void;
@@ -32,7 +34,7 @@ export function ReminderDatePicker(props: ReminderDatePickerProps) {
 }
 
 function DateSheet({
-  value, minimumDate, quickPicks, onQuickPick, onClose, onConfirm,
+  value, minimumDate, quickPicks, onQuickPick, activeQuickPick, onClose, onConfirm,
 }: ReminderDatePickerProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -65,6 +67,7 @@ function DateSheet({
             minimumDate={minimumDate}
             quickPicks={quickPicks}
             onQuickPick={onQuickPick}
+            activeQuickPick={activeQuickPick}
             onSelect={onConfirm}
           />
         </AnimatedDialog>

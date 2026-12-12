@@ -34,8 +34,10 @@ import {
   describeReminderMoment,
   previewReminder,
   reminderIsEnabled,
+  reminderPillMoment,
   requestNotificationPermission,
   sameDayReminderClock,
+  shiftPinnedReminder,
 } from '@/utils/reminders';
 
 import { AnimatedSheet } from './AnimatedSheet';
@@ -295,10 +297,18 @@ export function IncomeFormSheet({
     endDate: repeat === 'once' ? null : initialIncome?.endDate ?? null,
   };
   const remindPreview = previewReminder(reminderInput, settings.reminderTime);
+  /**
+   * One moment feeds both pills and the note under them: a pinned day keeps
+   * the clock of the time row, so picking a date can never leave the note on
+   * the old relative lead.
+   */
+  const remindMoment = reminderPillMoment(reminderInput, remindTime, remindPreview);
   /** "Напомнит 07.12.2026 в 09:00", red only when that moment is already down. */
-  const remindSummary = remindEnabled && remindPreview.at !== null
+  const remindSummary = remindEnabled && remindMoment !== null
     ? {
-        text: `Напомнит ${describeReminderMoment(remindPreview.at)}`,
+        text: `Напомнит ${describeReminderMoment(remindMoment)}`,
+        // The preview flags say exactly whether the shown moment is behind:
+        // a spent pin raises `customPast`, a spent lead raises `past`.
         warn: remindPreview.past || remindPreview.customPast,
       }
     : null;
@@ -311,16 +321,11 @@ export function IncomeFormSheet({
   /** The global switch is the only thing left to fix, so offer it right here. */
   const remindersOff = !settings.remindersEnabled;
   const today = dayjs().format('YYYY-MM-DD');
-  const hasCustomMoment = remindAt !== null;
   /** The date sheet opens on the pinned day, or on the first day still ahead. */
   const customDateValue =
     remindAt !== null ? remindAt.slice(0, 10) : date > today ? date : today;
-  /** The day the date pill reads: the pinned day, else the computed nudge. */
-  const remindDay = hasCustomMoment
-    ? remindAt.slice(0, 10)
-    : remindPreview.at !== null
-      ? toISODate(remindPreview.at)
-      : customDateValue;
+  /** The day pill reads the very same moment as the note beneath it. */
+  const remindDay = remindMoment !== null ? toISODate(remindMoment) : customDateValue;
   /** Lead chips live under the calendar grid and stay relative days. */
   const dueDate = remindPreview.dueDate;
   const reminderQuickPicks = dueDate === null
@@ -330,10 +335,12 @@ export function IncomeFormSheet({
         date: shiftISODate(dueDate, -preset.days),
       }));
 
-  /** The pinned day keeps the clock picked in the time row. */
+  /** A tapped day pins that exact moment, so the pills and the note share it. */
   const applyRemindDate = (iso: string) => {
     setDatePickerOpen(false);
     setRemindAt(`${iso}T${remindTime}`);
+    // Later repeats keep the nearest preset the picked day implies.
+    setRemindLead(dueDate !== null && dayjs(dueDate).isAfter(dayjs(iso), 'day') ? 1 : 0);
   };
 
   /** A lead chip stores the relative day, so later repeats keep the same lead. */
@@ -342,6 +349,15 @@ export function IncomeFormSheet({
     setRemindAt(null);
     // A receipt nudge only knows «on the day» and «a day earlier».
     setRemindLead(dueDate !== null && dayjs(dueDate).isAfter(dayjs(iso), 'day') ? 1 : 0);
+  };
+
+  /**
+   * A moved receipt date drags its reminder along: a pinned day keeps the same
+   * distance from the new date, a relative lead is recomputed by the preview.
+   */
+  const applyDate = (iso: string) => {
+    setRemindAt(shiftPinnedReminder(remindAt, remindTime, date, iso));
+    setDate(iso);
   };
 
   const applyRemindTime = (clock: string) => {
@@ -582,9 +598,7 @@ export function IncomeFormSheet({
               <DateField
                 label={repeat === 'once' ? 'Дата поступления' : 'Первое поступление'}
                 value={date}
-                onChange={(iso) => {
-                  setDate(iso);
-                }}
+                onChange={applyDate}
                 draftValue={dateText}
                 onDraftChange={setDateText}
                 quickPicks={QUICK_DATES}
@@ -800,6 +814,7 @@ export function IncomeFormSheet({
           minimumDate={today}
           quickPicks={reminderQuickPicks}
           onQuickPick={applyRemindPreset}
+          activeQuickPick={remindAt === null ? remindDay : null}
           onClose={() => setDatePickerOpen(false)}
           onConfirm={applyRemindDate}
         />

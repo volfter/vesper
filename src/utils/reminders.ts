@@ -226,6 +226,44 @@ export function describeReminderMoment(at: Date): string {
 }
 
 /**
+ * The moment the two form pills read: the pinned day takes the clock of the
+ * time row, a record without a pin keeps the relative nudge. A pin that is
+ * already behind still wins — the queue may skip it, but the note under the
+ * pills must describe exactly the day and the clock they show.
+ */
+export function reminderPillMoment(
+  input: ReminderPreviewInput,
+  clock: string,
+  preview: ReminderPreview,
+): Date | null {
+  const pinned = parseReminderMoment(input.remindAt);
+  if (pinned === null) {
+    return preview.at;
+  }
+  return parseReminderMoment(`${toISODate(pinned)}T${clock}`) ?? pinned;
+}
+
+/**
+ * Keeps a pinned day the same distance from the payment date when that date
+ * moves, so a nudge set a few days early follows its payment instead of
+ * pointing at the old day. A record without a pin stays relative: the preview
+ * recomputes it from the stored lead time.
+ */
+export function shiftPinnedReminder(
+  remindAt: string | null,
+  clock: string,
+  fromDate: string,
+  toDate: string,
+): string | null {
+  const pinned = parseReminderMoment(remindAt);
+  if (pinned === null || fromDate === '' || toDate === '' || fromDate === toDate) {
+    return remindAt;
+  }
+  const days = dayjs(fromDate).startOf('day').diff(dayjs(pinned).startOf('day'), 'day');
+  return `${shiftISODate(toDate, -days)}T${clock}`;
+}
+
+/**
  * A same-day nudge whose clock has already passed cannot fire, so the forms
  * pull it to the next whole hour instead of opening the switch on a red note.
  * Returns the replacement "HH:mm", or `null` when the moment needs no change

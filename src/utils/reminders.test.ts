@@ -16,9 +16,11 @@ import {
   describeReminderMoment,
   parseReminderTime,
   previewReminder,
+  reminderPillMoment,
   requestNotificationPermission,
   rescheduleReminders,
   sameDayReminderClock,
+  shiftPinnedReminder,
 } from '@/utils/reminders';
 
 /** In-memory AsyncStorage: the paid registry is read by the scheduler. */
@@ -562,6 +564,63 @@ describe('reminder preview', () => {
     );
     const off = previewReminder({ ...base, remindEnabled: false }, '09:00');
     expect(off).toEqual({ at: null, dueDate: null, customPast: false, past: false });
+  });
+});
+
+describe('form reminder pills', () => {
+  const today = todayISO();
+  const base = {
+    kind: 'expense' as const,
+    remindOnDate: false,
+    remindEnabled: true,
+    remindDaysBefore: 3,
+    remindTime: '08:15',
+    remindAt: null,
+    scheduleType: 'once' as const,
+    intervalValue: 1,
+    intervalUnit: 'month' as const,
+    dayOfMonth: null,
+    startDate: shiftISODate(today, 10),
+    endDate: null,
+  };
+  // Late enough for any same-day clock to be spent, so the pin is behind.
+  const now = dayjs(`${today}T23:59`).toDate();
+
+  it('keeps the pinned day the note beneath the pills reads', () => {
+    // The picked moment is already behind, so the queue falls back to the
+    // lead; the pills keep showing the picked day, and the note follows.
+    const remindAt = `${today}T08:15`;
+    const input = { ...base, remindAt };
+    const preview = previewReminder(input, '09:00', now);
+    expect(preview.customPast).toBe(true);
+    expect(describeReminderMoment(preview.at!)).toBe(
+      `${formatDateInput(shiftISODate(today, 7))} в 08:15`,
+    );
+    expect(describeReminderMoment(reminderPillMoment(input, '08:15', preview)!)).toBe(
+      `${formatDateInput(today)} в 08:15`,
+    );
+  });
+
+  it('reads the relative nudge while no day is pinned', () => {
+    const preview = previewReminder(base, '09:00', now);
+    expect(reminderPillMoment(base, '08:15', preview)).toEqual(preview.at);
+  });
+
+  it('drags a pinned day along with the payment date', () => {
+    const from = shiftISODate(today, 10);
+    const pinned = `${shiftISODate(from, -3)}T08:15`;
+    const moved = shiftPinnedReminder(pinned, '08:15', from, shiftISODate(from, 5));
+    expect(moved).toBe(`${shiftISODate(from, 2)}T08:15`);
+    // The lead stays three days, so the pinned day keeps its distance too.
+    expect(dayjs(moved!.slice(0, 10)).diff(shiftISODate(from, 5), 'day')).toBe(-3);
+  });
+
+  it('leaves an unpinned reminder and a same date alone', () => {
+    const date = shiftISODate(today, 10);
+    expect(shiftPinnedReminder(null, '08:15', date, shiftISODate(date, 2))).toBeNull();
+    expect(shiftPinnedReminder('broken', '08:15', date, shiftISODate(date, 2))).toBe('broken');
+    const pinned = `${shiftISODate(date, -1)}T08:15`;
+    expect(shiftPinnedReminder(pinned, '08:15', date, date)).toBe(pinned);
   });
 });
 
