@@ -5,8 +5,8 @@
 # two authenticate differently and must opt out:
 #   - telegram-webhook: Telegram sends no Supabase credential, the handler
 #     checks `X-Telegram-Bot-Api-Secret-Token` itself;
-#   - dispatch-telegram-reminders: pg_cron calls it with the secret key on
-#     `apikey`, which `auth: 'secret'` validates.
+#   - dispatch-telegram-reminders: pg_cron calls it with the `cron_key` secret
+#     on `apikey`, which `auth: 'secret:cron_key'` validates.
 
 project_id = "ndtvjcdofegejnymakmx"
 

@@ -10,7 +10,7 @@
 | Бот и токен | [@BotFather](https://t.me/BotFather) → `/newbot` → `TELEGRAM_BOT_TOKEN` |
 | Username бота | BotFather отдаёт его вместе с токеном, без `@` |
 | Ref проекта | `ndtvjcdofegejnymakmx` (он же в `supabase/config.toml`) |
-| Secret key проекта | Dashboard → Settings → API keys → `sb_secret_…` |
+| Secret key проекта | Dashboard → Settings → API keys → `sb_secret_…`, имя ключа — `cron_key` |
 | Supabase CLI | `supabase --version` (v2+), вход: `supabase login` |
 
 ## 1. Схема
@@ -42,6 +42,14 @@ supabase secrets set \
 `TELEGRAM_WEBHOOK_SECRET` — произвольная строка; её же получит `setWebhook`,
 и вебхук отвергнет любой запрос без заголовка `X-Telegram-Bot-Api-Secret-Token`.
 
+Ключ для `pg_cron` создаётся один раз в Dashboard → Settings → API keys и должен
+называться **`cron_key`** (тип `secret`, формат `sb_secret_…`). Имя важно:
+`auth: 'secret'` в `@supabase/server` принимает только ключ с именем `default`,
+поэтому функция объявляет `auth: 'secret:cron_key'`. Legacy JWT-ключи
+(`anon` / `service_role`, `eyJ…`) этот слой не принимает вообще — вызов с ними
+всегда даёт `401 INVALID_API_KEY`, даже если PostgREST такой ключ считает
+валидным.
+
 ## 3. Деплой функций
 
 ```bash
@@ -53,7 +61,7 @@ supabase functions deploy telegram-webhook dispatch-telegram-reminders telegram-
 | Функция | `verify_jwt` | Кто вызывает | Проверка |
 | --- | --- | --- | --- |
 | `telegram-webhook` | `false` | Telegram | `X-Telegram-Bot-Api-Secret-Token` |
-| `dispatch-telegram-reminders` | `false` | `pg_cron` | `auth: 'secret'` (secret key в `apikey`) |
+| `dispatch-telegram-reminders` | `false` | `pg_cron` | `auth: 'secret:cron_key'` (ключ `cron_key` в `apikey`) |
 | `telegram-test` | `true` | приложение | JWT пользователя |
 
 Если CLI игнорирует `config.toml`, добавьте флаг:
@@ -107,7 +115,8 @@ select cron.schedule(
       || '/functions/v1/dispatch-telegram-reminders',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'vesper_secret_key')
+      'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'vesper_secret_key'),
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'vesper_secret_key')
     ),
     body := '{}'::jsonb,
     timeout_milliseconds := 30000
@@ -116,14 +125,37 @@ select cron.schedule(
 );
 ```
 
+В `vesper_secret_key` лежит ключ `cron_key` (`sb_secret_…`), но не legacy
+`service_role`: в `apikey` ключ читается слоем `@supabase/server`, а он legacy
+JWT не принимает. `Authorization: Bearer` дублирует тот же ключ — так вызов
+переживёт прокси, который перекладывает `apikey` в стандартный заголовок.
+
+Ротация ключа: создать новый `secret`-ключ с именем `cron_key` в Dashboard,
+затем обновить Vault — задание менять не нужно, оно читает значение оттуда:
+
+```sql
+select vault.update_secret(
+  (select id from vault.secrets where name = 'vesper_secret_key'),
+  'sb_secret_...',
+  'vesper_secret_key',
+  'Vesper: secret key для cron'
+);
+```
+
 Проверка: `select * from cron.job;`, `select * from cron.job_run_details order by start_time desc limit 10;`,
-ответы функций — `select * from net._http_response order by created desc limit 10;`.
+ответы функций — `select * from net._http_response order by created desc limit 10;`
+(ожидаемый `status_code` — `200`; `401` с `INVALID_API_KEY` означает, что в
+Vault лежит не тот ключ или он не назван `cron_key`).
 
 Ручной прогон:
 
 ```bash
+export SUPABASE_REF=ndtvjcdofegejnymakmx
+export SUPABASE_CRON_KEY=sb_secret_...   # ключ cron_key
+
 curl -i -X POST "https://${SUPABASE_REF}.supabase.co/functions/v1/dispatch-telegram-reminders" \
-  -H "apikey: ${SUPABASE_SECRET_KEY}" \
+  -H "apikey: ${SUPABASE_CRON_KEY}" \
+  -H "Authorization: Bearer ${SUPABASE_CRON_KEY}" \
   -H "Content-Type: application/json" \
   -d '{}'
 ```

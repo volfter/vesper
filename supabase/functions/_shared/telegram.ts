@@ -15,11 +15,15 @@ export async function sendTelegramMessage(
   chatId: number,
   text: string,
 ): Promise<TelegramSendResult> {
-  if (token === '') {
+  // A stray space or newline pasted into the secret leaks into the URL and
+  // makes `fetch` throw `TypeError: Invalid URL`, so the token is normalised
+  // at the single place it is used.
+  const botToken = token.trim();
+  if (botToken === '') {
     return { ok: false, status: 0, description: 'TELEGRAM_BOT_TOKEN is not set' };
   }
   try {
-    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

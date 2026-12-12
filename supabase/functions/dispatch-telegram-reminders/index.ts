@@ -2,10 +2,12 @@
  * Cron entry point: delivers Telegram reminders for every linked account.
  *
  * Scheduled by `pg_cron` through `pg_net` every 10 minutes (see
- * TELEGRAM_SETUP.md). The caller authenticates with the project secret key on
- * `apikey`, so `verify_jwt` is off for this function and `auth: 'secret'` is
- * the only gate. `sent_reminder_logs` keeps a re-run from sending a nudge
- * twice, and the `unique` key there is the final guard.
+ * TELEGRAM_SETUP.md). The caller authenticates with the `cron_key` secret on
+ * `apikey`, so `verify_jwt` is off for this function and `auth:
+ * 'secret:cron_key'` is the only gate: the bare `'secret'` mode accepts only
+ * the project key named `default`, which a dedicated cron key never matches.
+ * `sent_reminder_logs` keeps a re-run from sending a nudge twice, and the
+ * `unique` key there is the final guard.
  */
 
 import { withSupabase } from 'npm:@supabase/server@1';
@@ -121,7 +123,7 @@ function utcToday(now: number): string {
 }
 
 export default {
-  fetch: withSupabase({ auth: 'secret' }, async (request, ctx) => {
+  fetch: withSupabase({ auth: 'secret:cron_key' }, async (request, ctx) => {
     if (request.method !== 'POST') {
       return new Response('Method not allowed', { status: 405 });
     }
