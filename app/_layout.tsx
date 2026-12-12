@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from '@/hooks/useAuth';
 import { CategoriesProvider } from '@/hooks/useCategories';
+import { useNotificationChannelSync } from '@/hooks/useNotificationChannelSync';
 import { PaymentsProvider, usePeriodPayments } from '@/hooks/usePeriodPayments';
 import { SettingsProvider, useSettings } from '@/hooks/useSettings';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -45,6 +46,9 @@ function AppShell() {
   const { isLoaded } = useSettings();
   const { isHydrated } = usePeriodPayments();
   const isReady = isLoaded && isHydrated;
+  // Pushes the reminder settings and the device time zone to the Telegram
+  // channel in the background; it never gates the first frame.
+  useNotificationChannelSync();
 
   useEffect(() => {
     if (!isReady) {

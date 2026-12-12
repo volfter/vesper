@@ -7,7 +7,9 @@ import {
   Copy,
   LogOut,
   RefreshCw,
+  Send,
   Settings,
+  Unlink,
   UserRound,
   Users,
 } from 'lucide-react-native';
@@ -35,11 +37,13 @@ import { usePeriodPayments } from '@/hooks/usePeriodPayments';
 import type { SyncStatus } from '@/hooks/usePaymentSync';
 import { useSettings } from '@/hooks/useSettings';
 import { useSessionDraft } from '@/hooks/useSessionDraft';
+import { useTelegramChannel } from '@/hooks/useTelegramChannel';
 import { loadSyncMeta, type SyncMeta } from '@/storage/syncStore';
 import type { Theme } from '@/theme';
 import { radius, spacing, surfaceChrome, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { notifyAction } from '@/utils/confirm';
+import { pluralRu } from '@/utils/format';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
 
@@ -75,13 +79,14 @@ export default function AccountScreen() {
   const { settings, updateSettings } = useSettings();
   const { sync, migrateLocalToCloud, isDemoData } = usePeriodPayments();
   const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
+  const telegram = useTelegramChannel();
 
   const [syncMeta, setSyncMeta] = useState<SyncMeta | null>(null);
   const [joinCode, setJoinCode, clearJoinCode] = useSessionDraft(`join:${user?.id ?? 'guest'}`, '');
   const [joinError, setJoinError] = useState<string | null>(null);
   const [isJoining, setJoining] = useState(false);
   /** Signing out and moving the records to the cloud wait for one dialog. */
-  const [pendingAction, setPendingAction] = useState<'signOut' | 'migrate' | null>(null);
+  const [pendingAction, setPendingAction] = useState<'signOut' | 'migrate' | 'telegram' | null>(null);
 
   // Re-read the queue every time a pass finishes so the counters stay honest.
   useEffect(() => {
@@ -132,6 +137,38 @@ export default function AccountScreen() {
     migrateLocalToCloud();
   };
 
+  const handleTelegramConnect = async () => {
+    hapticSelection();
+    await telegram.connect();
+  };
+
+  const handleTelegramTest = async () => {
+    hapticImpactLight();
+    const sent = await telegram.sendTest();
+    if (sent) {
+      notifyAction('Тест отправлен', 'Проверьте чат с ботом Vesper.');
+    }
+  };
+
+  const handleTelegramCopy = async () => {
+    if (telegram.linkCode === null) {
+      return;
+    }
+    hapticImpactLight();
+    const command = `/start ${telegram.linkCode}`;
+    await Clipboard.setStringAsync(command);
+    notifyAction('Команда скопирована', command);
+  };
+
+  const confirmTelegramUnlink = async () => {
+    setPendingAction(null);
+    hapticSelection();
+    const detached = await telegram.disconnect();
+    if (detached) {
+      notifyAction('Telegram отключён', 'Напоминания больше не придут в чат.');
+    }
+  };
+
   const handleJoin = async () => {
     const code = joinCode.trim();
     if (isJoining || code === '') {
@@ -152,6 +189,27 @@ export default function AccountScreen() {
   };
 
   const accountInitial = user ? user.name.charAt(0).toUpperCase() : null;
+
+  const dialog = pendingAction === 'migrate'
+    ? {
+      title: 'Перенести платежи в облако?',
+      message: 'Демо-данные станут вашим реальным бюджетом и уйдут в аккаунт.',
+      cancelLabel: 'Отмена',
+      confirmLabel: 'Перенести',
+    }
+    : pendingAction === 'telegram'
+      ? {
+        title: 'Отключить Telegram?',
+        message: 'Напоминания перестанут приходить в чат. Подключить можно снова в любой момент.',
+        cancelLabel: 'Оставить',
+        confirmLabel: 'Отключить',
+      }
+      : {
+        title: 'Выйти из аккаунта?',
+        message: 'Платежи останутся в локальном кэше на этом устройстве.',
+        cancelLabel: 'Остаться',
+        confirmLabel: 'Выйти',
+      };
 
   return (
     <KeyboardAwareView style={styles.root}>
@@ -388,6 +446,177 @@ export default function AccountScreen() {
                 </View>
                 {joinError ? <Text style={styles.error}>{joinError}</Text> : null}
               </View>
+
+              <View style={styles.card}>
+                <View style={styles.cardTitleRow}>
+                  <Text style={styles.cardTitle}>Уведомления в Telegram</Text>
+                  {telegram.isLinked ? <Text style={styles.roleBadge}>Подключён</Text> : null}
+                </View>
+
+                {telegram.isLoading ? (
+                  <View style={styles.statusLine}>
+                    <ActivityIndicator size="small" color={theme.colors.accent} />
+                    <Text style={styles.metaLabel}>Проверяем подключение…</Text>
+                  </View>
+                ) : telegram.isLinked ? (
+                  <>
+                    <View style={styles.statusLine}>
+                      <Send size={14} color={theme.colors.positive} strokeWidth={2.2} />
+                      <Text style={[styles.statusValue, styles.telegramHandle]} numberOfLines={1}>
+                        {telegram.channel?.username
+                          ? `@${telegram.channel.username}`
+                          : 'Чат подключён'}
+                      </Text>
+                    </View>
+                    <Text style={styles.hint}>
+                      {settings.remindersEnabled
+                        ? `Напомним в чате за ${settings.remindDaysBefore} ${
+                          pluralRu(settings.remindDaysBefore, ['день', 'дня', 'дней'])
+                        } до срока, в ${settings.reminderTime} — даже если приложение закрыто.`
+                        : 'Напоминания выключены в Настройках — Telegram будет молчать.'}
+                    </Text>
+                    <View style={styles.telegramRow}>
+                      <Pressable
+                        onPress={() => void handleTelegramTest()}
+                        accessibilityRole="button"
+                        accessibilityLabel="Отправить тестовое сообщение"
+                        accessibilityState={{ disabled: telegram.action !== null }}
+                        style={({ pressed }) => [
+                          styles.accentButton,
+                          styles.telegramGrow,
+                          telegram.action !== null && styles.disabled,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        {telegram.action === 'test' ? (
+                          <ActivityIndicator
+                            size="small"
+                            color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
+                          />
+                        ) : (
+                          <>
+                            <Send
+                              size={15}
+                              color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
+                              strokeWidth={2.2}
+                            />
+                            <Text style={styles.accentButtonText}>Тест</Text>
+                          </>
+                        )}
+                      </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          hapticSelection();
+                          setPendingAction('telegram');
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Отключить Telegram"
+                        accessibilityState={{ disabled: telegram.action !== null }}
+                        style={({ pressed }) => [
+                          styles.ghostButton,
+                          styles.telegramGhost,
+                          telegram.action !== null && styles.disabled,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        {telegram.action === 'unlink' ? (
+                          <ActivityIndicator size="small" color={theme.colors.textSecondary} />
+                        ) : (
+                          <>
+                            <Unlink
+                              size={14}
+                              color={theme.colors.textSecondary}
+                              strokeWidth={2.2}
+                            />
+                            <Text style={styles.ghostText}>Отключить</Text>
+                          </>
+                        )}
+                      </Pressable>
+                    </View>
+                  </>
+                ) : telegram.linkCode !== null ? (
+                  <>
+                    <Text style={styles.hint}>
+                      Отправьте боту команду ниже — подтверждение придёт в Telegram, и карточка
+                      обновится сама.
+                    </Text>
+                    <View style={styles.codeRow}>
+                      <Text
+                        style={[styles.codeText, styles.telegramCode]}
+                        selectable
+                        numberOfLines={1}
+                      >
+                        /start {telegram.linkCode}
+                      </Text>
+                      <Pressable
+                        onPress={() => void handleTelegramCopy()}
+                        hitSlop={6}
+                        accessibilityRole="button"
+                        accessibilityLabel="Скопировать команду подключения"
+                        style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                      >
+                        <Copy size={16} color={theme.colors.accent} strokeWidth={2.2} />
+                      </Pressable>
+                    </View>
+                    <Pressable
+                      onPress={telegram.refresh}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [
+                        styles.ghostButton,
+                        styles.telegramRefresh,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.ghostText}>Проверить подключение</Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.hint}>
+                      Платежи и поступления придут в чат с ботом{settings.remindersEnabled
+                        ? ` за ${settings.remindDaysBefore} ${
+                          pluralRu(settings.remindDaysBefore, ['день', 'дня', 'дней'])
+                        } до срока, в ${settings.reminderTime}`
+                        : ''} — даже если приложение закрыто.
+                    </Text>
+                    <Pressable
+                      onPress={() => void handleTelegramConnect()}
+                      accessibilityRole="button"
+                      accessibilityState={{
+                        disabled: telegram.action !== null || telegram.botUsername === '',
+                      }}
+                      style={({ pressed }) => [
+                        styles.accentButton,
+                        (telegram.action !== null || telegram.botUsername === '') && styles.disabled,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      {telegram.action === 'link' ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
+                        />
+                      ) : (
+                        <>
+                          <Send
+                            size={15}
+                            color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
+                            strokeWidth={2.2}
+                          />
+                          <Text style={styles.accentButtonText}>Подключить Telegram</Text>
+                        </>
+                      )}
+                    </Pressable>
+                    {telegram.botUsername === '' ? (
+                      <Text style={styles.hint}>
+                        Бот не настроен: задайте EXPO_PUBLIC_TELEGRAM_BOT_USERNAME.
+                      </Text>
+                    ) : null}
+                  </>
+                )}
+
+                {telegram.error ? <Text style={styles.error}>{telegram.error}</Text> : null}
+              </View>
             </>
           )}
         </ScrollView>
@@ -395,19 +624,19 @@ export default function AccountScreen() {
 
       <ConfirmDialog
         visible={pendingAction !== null}
-        title={pendingAction === 'migrate' ? 'Перенести платежи в облако?' : 'Выйти из аккаунта?'}
-        message={
-          pendingAction === 'migrate'
-            ? 'Демо-данные станут вашим реальным бюджетом и уйдут в аккаунт.'
-            : 'Платежи останутся в локальном кэше на этом устройстве.'
-        }
-        cancelLabel={pendingAction === 'migrate' ? 'Отмена' : 'Остаться'}
-        confirmLabel={pendingAction === 'migrate' ? 'Перенести' : 'Выйти'}
+        title={dialog.title}
+        message={dialog.message}
+        cancelLabel={dialog.cancelLabel}
+        confirmLabel={dialog.confirmLabel}
         tone="neutral"
         onCancel={() => setPendingAction(null)}
         onConfirm={() => {
           if (pendingAction === 'migrate') {
             confirmMigrate();
+            return;
+          }
+          if (pendingAction === 'telegram') {
+            void confirmTelegramUnlink();
             return;
           }
           void confirmSignOut();
@@ -659,5 +888,30 @@ const createStyles = (theme: Theme) =>
     },
     pressed: {
       opacity: 0.7,
+    },
+    /** Telegram card: two equal actions under one status line. */
+    telegramRow: {
+      flexDirection: 'row',
+      gap: spacing.xs,
+    },
+    telegramGrow: {
+      flex: 1,
+    },
+    telegramGhost: {
+      flex: 1,
+      flexDirection: 'row',
+      gap: spacing.xxs,
+      height: 44,
+      paddingHorizontal: spacing.xs,
+    },
+    telegramRefresh: {
+      height: 44,
+    },
+    telegramHandle: {
+      flexShrink: 1,
+    },
+    telegramCode: {
+      fontSize: 14,
+      letterSpacing: 1.2,
     },
   });

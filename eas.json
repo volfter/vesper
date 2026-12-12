@@ -15,7 +15,8 @@
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://ndtvjcdofegejnymakmx.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_b_oLJeeez9z0X8qitxgYeg_uu8JBluR"
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_b_oLJeeez9z0X8qitxgYeg_uu8JBluR",
+        "EXPO_PUBLIC_TELEGRAM_BOT_USERNAME": ""
       }
     },
     "production": {

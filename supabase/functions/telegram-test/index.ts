@@ -1,0 +1,73 @@
+/**
+ * "Тест" button of the account card: sends one message to the caller's linked
+ * chat. Runs with the caller's JWT (`auth: 'user'`), so the channel row is
+ * read through their own RLS policy — no user id is taken from the body.
+ */
+
+import { withSupabase } from 'npm:@supabase/server@1';
+
+import { pluralRu } from '../_shared/messages.ts';
+import { normalizeClock } from '../_shared/schedule.ts';
+import { isChatUnreachable, sendTelegramMessage } from '../_shared/telegram.ts';
+
+const BOT_TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '';
+
+interface ChannelRow {
+  telegram_chat_id: number | string | null;
+  global_reminders_enabled: boolean;
+  global_reminder_time: string;
+  global_days_before: number;
+  timezone: string;
+}
+
+export default {
+  fetch: withSupabase({ auth: 'user' }, async (_request, ctx) => {
+    if (BOT_TOKEN === '') {
+      return Response.json({ error: 'TELEGRAM_BOT_TOKEN is not set' }, { status: 500 });
+    }
+    const { data: auth, error: authError } = await ctx.supabase.auth.getUser();
+    if (authError !== null || auth.user === null) {
+      return Response.json({ error: 'unauthorized' }, { status: 401 });
+    }
+
+    const { data, error } = await ctx.supabase
+      .from('user_notification_channels')
+      .select('telegram_chat_id, global_reminders_enabled, global_reminder_time, global_days_before, timezone')
+      .eq('user_id', auth.user.id)
+      .maybeSingle();
+    if (error !== null) {
+      return Response.json({ error: error.message }, { status: 500 });
+    }
+    const channel = data as ChannelRow | null;
+    const rawChatId = channel?.telegram_chat_id ?? null;
+    const chatId = rawChatId === null ? null : Number(rawChatId);
+    if (chatId === null || !Number.isFinite(chatId) || chatId === 0) {
+      return Response.json({ error: 'not_linked' }, { status: 409 });
+    }
+
+    const days = Number(channel?.global_days_before ?? 3);
+    const clock = normalizeClock(channel?.global_reminder_time ?? '09:00');
+    const unit = pluralRu(days, ['день', 'дня', 'дней']);
+    const text = channel?.global_reminders_enabled === true
+      ? [
+        '✨ Это тестовое сообщение Vesper.',
+        `Напоминания придут за ${days}\u00A0${unit} до срока, в ${clock} (${channel?.timezone ?? 'UTC'}).`,
+      ].join('\n')
+      : '✨ Это тестовое сообщение Vesper.\nНапоминания сейчас выключены — включите их в Настройках.';
+
+    const result = await sendTelegramMessage(BOT_TOKEN, chatId, text);
+    if (!result.ok) {
+      if (isChatUnreachable(result)) {
+        // Blocked bot or deleted chat: drop the link so the cron stops retrying.
+        await ctx.supabase
+          .from('user_notification_channels')
+          .update({ telegram_chat_id: null, telegram_username: null })
+          .eq('user_id', auth.user.id);
+        return Response.json({ error: 'not_linked' }, { status: 409 });
+      }
+      return Response.json({ error: result.description }, { status: 502 });
+    }
+
+    return Response.json({ ok: true });
+  }),
+};

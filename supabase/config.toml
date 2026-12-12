@@ -1,0 +1,20 @@
+# Supabase CLI configuration for Vesper.
+#
+# `verify_jwt` is what the platform checks before a function runs. The app
+# calls `telegram-test` with a user session, so it keeps the default; the other
+# two authenticate differently and must opt out:
+#   - telegram-webhook: Telegram sends no Supabase credential, the handler
+#     checks `X-Telegram-Bot-Api-Secret-Token` itself;
+#   - dispatch-telegram-reminders: pg_cron calls it with the secret key on
+#     `apikey`, which `auth: 'secret'` validates.
+
+project_id = "ndtvjcdofegejnymakmx"
+
+[functions.telegram-webhook]
+verify_jwt = false
+
+[functions.dispatch-telegram-reminders]
+verify_jwt = false
+
+[functions.telegram-test]
+verify_jwt = true

@@ -70,7 +70,40 @@ create table if not exists public.payment_occurrences (
   updated_at timestamptz not null default now()
 );
 
+-- Telegram delivery: one row per account. The app writes the reminder
+-- settings, the device time zone and the one-time link code; the bot webhook
+-- writes the chat id after `/start <code>`.
+create table if not exists public.user_notification_channels (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  telegram_chat_id bigint,
+  telegram_username text,
+  link_code text unique,
+  link_code_expires_at timestamptz,
+  timezone text not null default 'Europe/Moscow',
+  global_reminders_enabled boolean not null default true,
+  global_reminder_time text not null default '09:00',
+  global_days_before integer not null default 1,
+  updated_at timestamptz not null default now()
+);
+
+-- Every delivered nudge, so a re-run of the cron function never sends the
+-- same reminder twice. Written and read only by the service role.
+create table if not exists public.sent_reminder_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  payment_id uuid not null references public.payments (id) on delete cascade,
+  due_date text not null,
+  trigger_key text not null,
+  sent_at timestamptz not null default now(),
+  unique (user_id, payment_id, due_date, trigger_key)
+);
+
 create unique index if not exists workspaces_invite_code_key on public.workspaces (invite_code);
+create unique index if not exists user_notification_channels_chat_key
+  on public.user_notification_channels (telegram_chat_id)
+  where telegram_chat_id is not null;
+create index if not exists sent_reminder_logs_user_idx
+  on public.sent_reminder_logs (user_id, due_date);
 create index if not exists payments_workspace_idx on public.payments (workspace_id);
 create index if not exists payment_occurrences_workspace_idx on public.payment_occurrences (workspace_id);
 create index if not exists payment_occurrences_payment_idx on public.payment_occurrences (payment_id);
@@ -100,6 +133,26 @@ alter table public.payments add column if not exists deleted_at timestamptz;
 alter table public.payment_occurrences add column if not exists paid_updated_at timestamptz;
 alter table public.payment_occurrences add column if not exists amount_updated_at timestamptz;
 
+-- `remind_time` is the per-record clock the Telegram dispatcher reads; a row
+-- without it falls back to the channel's global time.
+
+-- The channel table is created above; these lines keep an older deployment in
+-- step when only part of the columns arrived.
+alter table public.user_notification_channels add column if not exists telegram_chat_id bigint;
+alter table public.user_notification_channels add column if not exists telegram_username text;
+alter table public.user_notification_channels add column if not exists link_code text;
+alter table public.user_notification_channels add column if not exists link_code_expires_at timestamptz;
+alter table public.user_notification_channels
+  add column if not exists timezone text not null default 'Europe/Moscow';
+alter table public.user_notification_channels
+  add column if not exists global_reminders_enabled boolean not null default true;
+alter table public.user_notification_channels
+  add column if not exists global_reminder_time text not null default '09:00';
+alter table public.user_notification_channels
+  add column if not exists global_days_before integer not null default 1;
+alter table public.user_notification_channels
+  add column if not exists updated_at timestamptz not null default now();
+
 -- Legacy rows keep loading; new writes obey the same domains as the client.
 do $$
 begin
@@ -123,6 +176,23 @@ begin
   ) then
     alter table public.payments add constraint payments_remind_days_check
       check (remind_days_before between 1 and 30) not valid;
+  end if;
+  -- The channel mirrors the settings rules: "HH:mm" and 0–30 days.
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.user_notification_channels'::regclass
+      and conname = 'channels_reminder_time_check'
+  ) then
+    alter table public.user_notification_channels add constraint channels_reminder_time_check
+      check (global_reminder_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') not valid;
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.user_notification_channels'::regclass
+      and conname = 'channels_days_check'
+  ) then
+    alter table public.user_notification_channels add constraint channels_days_check
+      check (global_days_before between 0 and 30) not valid;
   end if;
 end $$;
 
@@ -310,6 +380,39 @@ create policy payment_occurrences_delete_member on public.payment_occurrences
 
 grant select, insert, update, delete on public.payments to authenticated;
 grant select, insert, update, delete on public.payment_occurrences to authenticated;
+
+-- --------------------------------------------------------------------------
+-- Telegram channel: the owner is the only one who may touch the row
+-- --------------------------------------------------------------------------
+alter table public.user_notification_channels enable row level security;
+alter table public.sent_reminder_logs enable row level security;
+
+drop policy if exists user_notification_channels_select_own on public.user_notification_channels;
+drop policy if exists user_notification_channels_insert_own on public.user_notification_channels;
+drop policy if exists user_notification_channels_update_own on public.user_notification_channels;
+
+create policy user_notification_channels_select_own on public.user_notification_channels
+  for select to authenticated
+  using (user_id = auth.uid());
+
+create policy user_notification_channels_insert_own on public.user_notification_channels
+  for insert to authenticated
+  with check (user_id = auth.uid());
+
+-- Both `using` and `with check` pin the row to the caller: a rewritten
+-- `user_id` would move the row to somebody else, so it is rejected.
+create policy user_notification_channels_update_own on public.user_notification_channels
+  for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+-- No DELETE policy on purpose: unlinking clears `telegram_chat_id`, and the
+-- row itself disappears with the account (cascade on auth.users).
+grant select, insert, update on public.user_notification_channels to authenticated;
+
+-- The delivery log stays server-only: RLS without policies denies every
+-- client, and the service role used by the cron function bypasses it.
+revoke all on public.sent_reminder_logs from anon, authenticated;
 
 -- Memberships: read, plus leaving / owner-removal. INSERT is deliberately not
 -- granted (#24); the SECURITY DEFINER functions write as their owner, so they

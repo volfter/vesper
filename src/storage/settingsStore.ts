@@ -30,6 +30,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 const KEY = 'vesper/settings/v1';
+/** Which account already adopted its cloud reminder settings on this device. */
+const CHANNELS_PULL_KEY = 'vesper/channels/pull/v1';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -138,5 +140,27 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
     await AsyncStorage.setItem(KEY, JSON.stringify(settings));
   } catch {
     // In-memory settings stay authoritative if the write fails.
+  }
+}
+
+/**
+ * Cloud reminder settings are adopted once per device and account: afterwards
+ * this device is the source of truth and only pushes. A read or write failure
+ * simply means the adoption happens again on the next launch.
+ */
+export async function loadChannelsPullUserId(): Promise<string | null> {
+  try {
+    const raw = await AsyncStorage.getItem(CHANNELS_PULL_KEY);
+    return raw !== null && raw !== '' ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveChannelsPullUserId(userId: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(CHANNELS_PULL_KEY, userId);
+  } catch {
+    // The next launch repeats the one-time adoption.
   }
 }
