@@ -20,8 +20,8 @@ export function normalizeExpression(input: string): string {
 
 /**
  * Result of `input`, or `null` while the expression is incomplete or invalid
- * (a trailing operator, unbalanced symbols, division by zero). An empty
- * expression counts as zero. `%` is a postfix "divide by 100".
+ * (a trailing operator, unbalanced or unclosed brackets, division by zero). An
+ * empty expression counts as zero. `%` is a postfix "divide by 100".
  */
 export function evaluateExpression(input: string): number | null {
   const source = normalizeExpression(input);
@@ -51,6 +51,22 @@ export function evaluateExpression(input: string): number | null {
     return Number.isFinite(value) ? value : null;
   };
 
+  /** A number or a bracketed sum: `(456 + 44)` counts as one operand. */
+  const parsePrimary = (): number | null => {
+    skipSpaces();
+    if (source[index] === '(') {
+      index += 1;
+      const inner = parseSum();
+      skipSpaces();
+      if (inner === null || source[index] !== ')') {
+        return null;
+      }
+      index += 1;
+      return inner;
+    }
+    return parseNumber();
+  };
+
   const parseFactor = (): number | null => {
     skipSpaces();
     let sign = 1;
@@ -61,7 +77,7 @@ export function evaluateExpression(input: string): number | null {
       index += 1;
       skipSpaces();
     }
-    let value = parseNumber();
+    let value = parsePrimary();
     if (value === null) {
       return null;
     }
@@ -139,10 +155,73 @@ export function evaluateLiveExpression(input: string): number | null {
     if (value !== null) {
       return value;
     }
-    // Only a dangling operator means "still typing"; anything else is broken math.
-    if (!/[+\-×÷*/%,]$/.test(candidate)) {
+    // Only a dangling operator or bracket means "still typing"; anything else
+    // is broken math. Checked on the normalized text so `−` and `×` count too.
+    if (!/[+\-*/%,.(]$/.test(normalizeExpression(candidate))) {
       return null;
     }
     candidate = candidate.slice(0, -1).trimEnd();
   }
+}
+
+/** A trailing sign that is still waiting for its right-hand operand. */
+export function endsWithOperator(input: string): boolean {
+  return /[+−×÷-]$/.test(input);
+}
+
+/**
+ * Joins the charges ticked in the period checklist into the manual entry. The
+ * ticked rows always read as one additive group; how it joins depends on the
+ * sign sitting at the seam:
+ * - an empty entry (or a lone `0`) takes the group as is — `456 + 44`;
+ * - a finished number takes a plus — `1000 + 456 + 44`;
+ * - a trailing `+` glues the group on as is — `334 + 456 + 44`;
+ * - a trailing `−`, `×` or `÷` binds the whole group, so two or more charges
+ *   get brackets — `334 − (456 + 44)` — while a single one stays bare.
+ */
+export function composeCheckedGroup(base: string, amounts: readonly number[]): string {
+  if (amounts.length === 0) {
+    return base.trimEnd();
+  }
+  const group = amounts.join(' + ');
+  const head = base.trimEnd();
+
+  if (endsWithOperator(head)) {
+    const operator = head.slice(-1);
+    const rest = head.slice(0, -1).trimEnd();
+    const joined = operator !== '+' && amounts.length > 1 ? `(${group})` : group;
+    return rest === '' ? `${operator} ${joined}` : `${rest} ${operator} ${joined}`;
+  }
+
+  // A lone zero is an empty entry: the group replaces it outright.
+  if (head === '' || /^0+$/.test(head)) {
+    return group;
+  }
+  return `${head} + ${group}`;
+}
+
+/**
+ * Backspace inside the calculator: one glyph at a time, except that a
+ * bracketed group leaves as a whole — dropping only `)` would leave the entry
+ * unbalanced — and takes the operator that introduced it along.
+ */
+export function backspaceExpression(input: string): string {
+  const text = input.trimEnd();
+
+  if (!text.endsWith(')')) {
+    return text.slice(0, -1).trimEnd();
+  }
+
+  let depth = 0;
+  for (let index = text.length - 1; index >= 0; index -= 1) {
+    if (text[index] === ')') {
+      depth += 1;
+    } else if (text[index] === '(') {
+      depth -= 1;
+      if (depth === 0) {
+        return text.slice(0, index).replace(/[+−×÷-]\s*$/, '').trimEnd();
+      }
+    }
+  }
+  return text.slice(0, -1);
 }

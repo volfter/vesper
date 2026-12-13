@@ -1,11 +1,32 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { evaluateExpression, evaluateLiveExpression, normalizeExpression } from '@/utils/expression';
+import {
+  backspaceExpression,
+  composeCheckedGroup,
+  evaluateExpression,
+  evaluateLiveExpression,
+  normalizeExpression,
+} from '@/utils/expression';
 
 describe('evaluateExpression', () => {
   it('respects operator precedence', () => {
     expect(evaluateExpression('2 + 3 × 4')).toBe(14);
     expect(evaluateExpression('10 − 6 ÷ 2')).toBe(7);
+  });
+
+  it('reads brackets as one operand', () => {
+    expect(evaluateExpression('334 − (456 + 44)')).toBe(-166);
+    expect(evaluateExpression('1000 − (456 + 44)')).toBe(500);
+    expect(evaluateExpression('2 + 3 × (4 − 1)')).toBe(11);
+    expect(evaluateExpression('(10 + 5) × 2')).toBe(30);
+    expect(evaluateExpression('−(5 + 5)')).toBe(-10);
+    expect(evaluateExpression('(1,5 + 2) × 2')).toBe(7);
+  });
+
+  it('rejects unbalanced brackets', () => {
+    expect(evaluateExpression('334 − (456 + 44')).toBeNull();
+    expect(evaluateExpression('334 − 456 + 44)')).toBeNull();
+    expect(evaluateExpression('()')).toBeNull();
   });
 
   it('reads quick-pill segments with a leading sign', () => {
@@ -59,6 +80,54 @@ describe('evaluateLiveExpression', () => {
 
   it('reads an empty expression as zero', () => {
     expect(evaluateLiveExpression('')).toBe(0);
+  });
+
+  it('keeps the entry alive on an open bracket', () => {
+    expect(evaluateLiveExpression('334 − (')).toBe(334);
+    expect(evaluateLiveExpression('334 − (456 + 44)')).toBe(-166);
+  });
+});
+
+describe('composeCheckedGroup', () => {
+  it('leaves the manual entry untouched without ticks', () => {
+    expect(composeCheckedGroup('', [])).toBe('');
+    expect(composeCheckedGroup('334 −', [])).toBe('334 −');
+  });
+
+  it('drops the ticked amounts in as plain plusses', () => {
+    expect(composeCheckedGroup('', [456])).toBe('456');
+    expect(composeCheckedGroup('', [456, 44])).toBe('456 + 44');
+    expect(composeCheckedGroup('0', [456])).toBe('456');
+    expect(composeCheckedGroup('1000', [456, 44])).toBe('1000 + 456 + 44');
+    expect(composeCheckedGroup('334 +', [456, 44])).toBe('334 + 456 + 44');
+  });
+
+  it('brackets a multi-charge group under a subtraction', () => {
+    expect(composeCheckedGroup('334 −', [456])).toBe('334 − 456');
+    expect(composeCheckedGroup('334 −', [456, 44])).toBe('334 − (456 + 44)');
+    expect(composeCheckedGroup('334 ×', [456, 44])).toBe('334 × (456 + 44)');
+    expect(composeCheckedGroup('334 ÷', [456])).toBe('334 ÷ 456');
+  });
+
+  it('adds up to the arithmetic the sheet shows', () => {
+    expect(evaluateExpression(composeCheckedGroup('334 −', [456, 44]))).toBe(-166);
+    expect(evaluateExpression(composeCheckedGroup('1000 −', [456, 44]))).toBe(500);
+    expect(evaluateExpression(composeCheckedGroup('', [456, 44]))).toBe(500);
+  });
+});
+
+describe('backspaceExpression', () => {
+  it('removes one glyph at a time', () => {
+    expect(backspaceExpression('334')).toBe('33');
+    expect(backspaceExpression('334 − 45')).toBe('334 − 4');
+    expect(backspaceExpression('334 −')).toBe('334');
+    expect(backspaceExpression('')).toBe('');
+  });
+
+  it('takes a bracketed group away with its operator', () => {
+    expect(backspaceExpression('334 − (456 + 44)')).toBe('334');
+    expect(backspaceExpression('334 − 456 − (44 + 8)')).toBe('334 − 456');
+    expect(backspaceExpression('(456 + 44)')).toBe('');
   });
 });
 

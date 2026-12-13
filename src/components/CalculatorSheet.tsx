@@ -31,7 +31,13 @@ import {
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
-import { evaluateExpression, evaluateLiveExpression } from '@/utils/expression';
+import {
+  backspaceExpression,
+  composeCheckedGroup,
+  endsWithOperator,
+  evaluateExpression,
+  evaluateLiveExpression,
+} from '@/utils/expression';
 import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDayMonth, formatMoney, roundMoney } from '@/utils/format';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 
@@ -44,7 +50,7 @@ interface CalculatorSheetProps {
   /**
    * Every occurrence of the active period. The checklist keeps one row per
    * charge — a repeating payment with two dates in the period is two rows —
-   * and subtracts them one at a time.
+   * and adds the ticked ones to the entry as one group.
    */
   rows: readonly ScheduledPayment[];
   onClose: () => void;
@@ -80,39 +86,20 @@ function roundCents(value: number): number {
 }
 
 /**
- * Readable history line: grouped thousands and one space on each side of every
- * operator, so `1234+1534` reads as `1 234 + 1 534`.
+ * Readable history line: grouped thousands, one space on each side of every
+ * operator and brackets hugging their contents — `334 − (456 + 44)`.
  */
 function formatExpression(text: string): string {
   const spaced = text
     .replace(/-/g, '−')
     .replace(/([+−×÷])/g, ' $1 ')
+    .replace(/\(/g, ' (')
+    .replace(/\)/g, ') ')
     .replace(/\s+/g, ' ')
     .trim()
     // A leading sign is unary: it hugs its number instead of floating alone.
     .replace(/^([−+])\s+/, '$1');
   return groupDigits(spaced);
-}
-
-/** A sign that can dangle at the end of the expression while typing. */
-function endsWithOperator(text: string): boolean {
-  return /[+−×÷-]$/.test(text);
-}
-
-/**
- * Manual entry plus one subtraction per checked charge. A dangling operator at
- * the seam is dropped, so the chain never shows two signs in a row: `25 +`
- * with a checked 50 reads as `25 − 50`.
- */
-function composeExpression(base: string, amounts: readonly number[]): string {
-  let output = base.trim();
-  for (const amount of amounts) {
-    if (endsWithOperator(output)) {
-      output = output.slice(0, -1).trimEnd();
-    }
-    output = output === '' ? `− ${amount}` : `${output} − ${amount}`;
-  }
-  return output;
 }
 
 /** Ordinary money stays grouped; runaway results collapse into a short exponent. */
@@ -126,8 +113,9 @@ function formatTotalAmount(value: number): string {
 
 /**
  * Calculator over the active period: quick pills pull the known totals in,
- * the checklist subtracts single charges, and the keypad does the rest.
- * Evaluation goes through the safe parser in `utils/expression` — never `eval`.
+ * the checklist adds the ticked charges as one group, and the keypad does the
+ * rest. Evaluation goes through the safe parser in `utils/expression` — never
+ * `eval`.
  */
 export function CalculatorSheet({ summary, nextIncome, rows, onClose }: CalculatorSheetProps) {
   const theme = useTheme();
@@ -200,16 +188,14 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
 
   const hasItems = items.length > 0;
   const checkedItems = items.filter((item) => checked.has(item.id));
-  const fullExpression = composeExpression(
-    expression,
-    checkedItems.map((item) => item.amount),
-  );
+  const checkedAmounts = checkedItems.map((item) => item.amount);
+  const fullExpression = composeCheckedGroup(expression, checkedAmounts);
   const total = evaluateLiveExpression(fullExpression);
   const totalValue = total === null ? null : String(roundCents(total));
   /** "=" commits only complete arithmetic; a dangling operator stays a preview. */
   const exactTotal = evaluateExpression(fullExpression);
   /** The result line only earns its place once an operation is actually there. */
-  const hasOperation = /[+−×÷%]/.test(fullExpression);
+  const hasOperation = /[(+−×÷%]/.test(fullExpression);
   const displayEntry = fullExpression === '' ? '0' : formatExpression(fullExpression);
   /** Blank while a single number is typed; the row keeps its height regardless. */
   const displayResult = !hasOperation
@@ -231,22 +217,25 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
   const append = (chunk: string) => {
     hapticSelection();
     const isDigit = /^\d+$/.test(chunk);
-    // What is on screen is what gets edited: a checked deduction first moves
-    // into the manual chain, so the next key acts on the visible formula.
+    // What is on screen is what gets edited: a checked group first moves into
+    // the manual chain, so the next key acts on the visible formula.
     const hasChecked = checkedItems.length > 0;
-    const checkedBase = hasChecked
-      ? composeExpression(expression, checkedItems.map((item) => item.amount))
-      : null;
+    const checkedBase = hasChecked ? composeCheckedGroup(expression, checkedAmounts) : null;
     setExpression((current) => {
       const source = checkedBase ?? current;
       const trimmed = source.trimEnd();
       const operand = trimmed.split(/[+−×÷%]/).pop() ?? '';
+      /** A bracketed group is a finished operand: a digit joins it with `+`. */
+      const afterGroup = trimmed.endsWith(')');
 
       if (chunk === '%') {
         return trimmed === '' || /[+−×÷%]$/.test(trimmed) ? source : `${trimmed}%`;
       }
 
       if (chunk === ',' || isDigit) {
+        if (afterGroup) {
+          return `${trimmed} + ${chunk === ',' ? '0,' : chunk.replace(/^0+/, '') || '0'}`;
+        }
         // After "=" or a pill the next digit opens a clean number.
         const freshStart = awaitsNewNumber || operand.endsWith('%');
         if (chunk === ',') {
@@ -286,9 +275,7 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
     hapticSelection();
     const value = String(roundCents(amount));
     const hasChecked = checkedItems.length > 0;
-    const checkedBase = hasChecked
-      ? composeExpression(expression, checkedItems.map((item) => item.amount))
-      : null;
+    const checkedBase = hasChecked ? composeCheckedGroup(expression, checkedAmounts) : null;
     setExpression((current) => {
       const trimmed = (checkedBase ?? current).trimEnd();
       // A committed result is a clean slate: the pill starts a positive number.
@@ -297,6 +284,10 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
       }
       if (endsWithOperator(trimmed)) {
         return `${trimmed} ${value}`;
+      }
+      // A bracketed group is closed: the pill can only follow it with a plus.
+      if (trimmed.endsWith(')')) {
+        return `${trimmed} + ${value}`;
       }
       if (/[\d.,]$/.test(trimmed)) {
         return trimmed.replace(/[\d.,]+$/, value);
@@ -319,11 +310,10 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
     }
     if (key === '⌫') {
       hapticSelection();
-      const composed = checkedItems.length > 0
-        ? composeExpression(expression, checkedItems.map((item) => item.amount))
-        : null;
-      setExpression((current) => (composed ?? current).slice(0, -1));
-      if (composed !== null) setChecked(new Set());
+      // The ticks live inside the composed entry: delete from the composed
+      // text and commit it, so a bracketed group leaves as a whole.
+      setExpression(backspaceExpression(composeCheckedGroup(expression, checkedAmounts)));
+      if (checkedAmounts.length > 0) setChecked(new Set());
       setIsCopied(false);
       setAwaitsNewNumber(false);
       return;
@@ -342,15 +332,18 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
 
   const toggleItem = (item: ChecklistItem) => {
     hapticSelection();
-    setChecked((current) => {
-      const next = new Set(current);
-      if (next.has(item.id)) {
-        next.delete(item.id);
-      } else {
-        next.add(item.id);
+    const next = new Set(checked);
+    if (next.has(item.id)) {
+      next.delete(item.id);
+      // Unticking the last charge drops the operator that introduced the
+      // group, so the entry falls back to its manual part alone.
+      if (next.size === 0) {
+        setExpression((current) => current.trimEnd().replace(/[+−×÷-]$/, '').trimEnd());
       }
-      return next;
-    });
+    } else {
+      next.add(item.id);
+    }
+    setChecked(next);
     setIsCopied(false);
   };
 
