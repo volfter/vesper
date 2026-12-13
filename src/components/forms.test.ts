@@ -43,7 +43,7 @@ jest.mock('lucide-react-native', () => ({
   Lock: () => null, Mail: () => null, ChevronLeft: 'ChevronLeft', Pause: () => null,
   Play: () => null, Search: () => null, Wallet: () => null, Check: 'Check',
   LogIn: 'LogIn', Cloud: 'Cloud', CloudOff: 'CloudOff',
-  CalendarDays: 'CalendarDays', Calculator: 'Calculator',
+  CalendarDays: 'CalendarDays', Calculator: 'Calculator', BarChart2: 'BarChart2',
   ChevronRight: 'ChevronRight', Plus: 'Plus',
   ChevronDown: () => null, ChevronUp: () => null, Copy: () => null,
   Coins: () => null, Clock: () => null, Info: 'Info',
@@ -192,6 +192,7 @@ const mockPeriod = {
 const periodHeader = {
   startDate: '2026-12-09', endDate: '2026-12-22', days: 14, isDayFiltered: false,
   onEditPeriod: jest.fn(), onOpenCalendar: jest.fn(), onOpenCalculator: jest.fn(),
+  onOpenStats: jest.fn(),
 };
 beforeEach(() => {
   jest.clearAllMocks();
@@ -499,17 +500,19 @@ describe('Vellum theme', () => {
     const onEditPeriod = jest.fn();
     const onOpenCalendar = jest.fn();
     const onOpenCalculator = jest.fn();
+    const onOpenStats = jest.fn();
     root = createRoot();
     await act(() => root.render(createElement(PeriodSummaryBar, {
       startDate: '2026-12-01', endDate: '2026-12-31', days: 31, isDayFiltered: false,
-      onEditPeriod, onOpenCalendar, onOpenCalculator,
+      onEditPeriod, onOpenCalendar, onOpenCalculator, onOpenStats,
     })));
     const buttons = root.container.queryAll((node) => node.type === 'Pressable');
     expect(buttons.map((node) => node.props.accessibilityHint)).toEqual([
-      'Открыть выбор границ периода', 'Открыть калькулятор с суммами периода', 'Открыть сетку месяца и выбрать день',
+      'Открыть выбор границ периода', 'Открыть статистику по периодам и категориям',
+      'Открыть калькулятор с суммами периода', 'Открыть сетку месяца и выбрать день',
     ]);
     for (const button of buttons) await act(() => button.props.onPress());
-    for (const callback of [onEditPeriod, onOpenCalculator, onOpenCalendar]) expect(callback).toHaveBeenCalledTimes(1);
+    for (const callback of [onEditPeriod, onOpenStats, onOpenCalculator, onOpenCalendar]) expect(callback).toHaveBeenCalledTimes(1);
     await act(() => root.render(createElement(CategoryTabs, {
       tabs: [{ key: 'all', label: 'Все' }, { key: 'Home', label: 'Дом' }], value: 'all', onChange,
     })));

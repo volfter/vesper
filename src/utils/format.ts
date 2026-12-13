@@ -190,6 +190,28 @@ export function formatMonthTitle(iso: string): string {
   return `${MONTHS_FULL[date.month()] ?? ''} ${date.year()}`;
 }
 
+/** Prepositional months of a spoken month: "в октябре 2026". */
+const MONTHS_PREPOSITIONAL = [
+  'январе',
+  'феврале',
+  'марте',
+  'апреле',
+  'мае',
+  'июне',
+  'июле',
+  'августе',
+  'сентябре',
+  'октябре',
+  'ноябре',
+  'декабре',
+] as const;
+
+/** "в октябре 2026" — the base of a comparison line. */
+export function formatMonthPhrase(iso: string): string {
+  const date = dayjs(iso);
+  return `в ${MONTHS_PREPOSITIONAL[date.month()] ?? ''} ${date.year()}`;
+}
+
 /** "14 декабря" — the spoken day of the calendar block header. */
 export function formatDayMonthLong(iso: string): string {
   const date = dayjs(iso);

@@ -53,6 +53,8 @@ interface PeriodStatsCardProps {
   onOpenCalendar: () => void;
   /** Opens `CalculatorSheet` over the screen. */
   onOpenCalculator: () => void;
+  /** Opens the extended statistics screen of the window. */
+  onOpenStats: () => void;
   summary: OccurrenceSummary;
   /** Money in over the active period, already summed by the store. */
   periodIncome: PeriodIncome;
@@ -81,6 +83,7 @@ export function PeriodStatsCard({
   onEditPeriod,
   onOpenCalendar,
   onOpenCalculator,
+  onOpenStats,
   summary,
   periodIncome,
   nextIncome,
@@ -184,6 +187,7 @@ export function PeriodStatsCard({
           onEditPeriod={onEditPeriod}
           onOpenCalendar={onOpenCalendar}
           onOpenCalculator={onOpenCalculator}
+          onOpenStats={onOpenStats}
         />
 
         <View style={styles.rule} />

@@ -1,11 +1,17 @@
-import { CalendarDays, Calculator, Pencil } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BarChart2, CalendarDays, Calculator, Pencil } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import type { Theme } from '@/theme';
 import { radius, glassBackdropFilter, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { formatDayMonth, formatDaysShort } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
+
+/**
+ * From this window width on the three icon plates keep their 8 px step. A
+ * narrower phone tightens it to 6 px, so the date line keeps its room.
+ */
+const NARROW_WIDTH = 390;
 
 interface PeriodSummaryBarProps {
   startDate: string;
@@ -18,13 +24,16 @@ interface PeriodSummaryBarProps {
   onOpenCalendar: () => void;
   /** Opens `CalculatorSheet` over the screen. */
   onOpenCalculator: () => void;
+  /** Opens the extended statistics of the window. */
+  onOpenStats: () => void;
   /** A day filter is active, so the calendar button reads as pressed. */
   isDayFiltered: boolean;
 }
 
 /**
  * Header of the period plate: the tappable window title with its day count
- * and the two 38×38 icon plates that open the calculator and the month grid.
+ * and the three 38×38 icon plates that open the statistics, the calculator
+ * and the month grid.
  */
 export function PeriodSummaryBar({
   startDate,
@@ -33,6 +42,7 @@ export function PeriodSummaryBar({
   onEditPeriod,
   onOpenCalendar,
   onOpenCalculator,
+  onOpenStats,
   isDayFiltered,
 }: PeriodSummaryBarProps) {
   const theme = useTheme();
@@ -44,6 +54,8 @@ export function PeriodSummaryBar({
   const isVesper = theme.id === 'vesper';
   const plateIcon = theme.colors.headerIcon;
   const activeIcon = isMono ? theme.colors.monoPlateIcon : theme.colors.accent;
+  /** Three plates next to the date: a 360 px phone needs the tighter step. */
+  const isNarrow = useWindowDimensions().width < NARROW_WIDTH;
 
   const periodSpoken = `Период ${formatDayMonth(startDate)} — ${formatDayMonth(
     endDate,
@@ -72,7 +84,7 @@ export function PeriodSummaryBar({
               style={styles.periodTitle}
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.85}
+              minimumFontScale={0.8}
             >
               {formatDayMonth(startDate)} — {formatDayMonth(endDate)}
             </Text>
@@ -93,7 +105,28 @@ export function PeriodSummaryBar({
         </Pressable>
       </View>
 
-      <View style={styles.actions}>
+      <View style={[styles.actions, isNarrow && styles.actionsNarrow]}>
+        <Pressable
+          onPress={() => {
+            hapticSelection();
+            onOpenStats();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Статистика периода"
+          accessibilityHint="Открыть статистику по периодам и категориям"
+          hitSlop={3}
+          style={({ pressed }) => [
+            styles.iconButton,
+            isMono && styles.iconButtonMono,
+            isBwr && styles.iconButtonRound,
+            isBwr && styles.iconButtonBwr,
+            isVesper && styles.iconButtonVesper,
+            pressed && styles.iconButtonPressed,
+          ]}
+        >
+          <BarChart2 size={18} color={plateIcon} strokeWidth={2} />
+        </Pressable>
+
         <Pressable
           onPress={() => {
             hapticSelection();
@@ -220,6 +253,10 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
+    },
+    /** Narrow phone: a 6 px step buys the date line its room back. */
+    actionsNarrow: {
+      gap: 6,
     },
     /** 38×38: a compact geometric plate, never a pill or a wide plate. */
     iconButton: {

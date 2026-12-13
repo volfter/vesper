@@ -541,6 +541,7 @@ export default function HomeScreen() {
             onEditPeriod={() => setPeriodOpen(true)}
             onOpenCalendar={() => setCalendarOpen(true)}
             onOpenCalculator={() => setCalculatorOpen(true)}
+            onOpenStats={() => router.push('/stats')}
             onAddIncome={startCreatingIncome}
             onViewIncomes={() => router.push({ pathname: '/payments', params: { kind: 'income' } })}
             onOpenUnpriced={() => setUnpricedOpen(true)}
