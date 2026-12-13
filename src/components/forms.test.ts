@@ -1668,8 +1668,8 @@ describe('calculator result commitment and precision', () => {
     expect(byLabel('Ввод').props.children).toBe(text.replace(/\u00A0/g, ' '));
   };
   /** Bottom line: the live result, present only while the entry holds an operator. */
-  const expectResult = (text: string) => {
-    expect(root.container.queryAll((node) => node.props.children === `= ${text}\u00A0₽`).length).toBeGreaterThan(0);
+  const expectResult = (text: string, symbol = '₽') => {
+    expect(root.container.queryAll((node) => node.props.children === `= ${text}\u00A0${symbol}`).length).toBeGreaterThan(0);
   };
   const expectNoResult = () => {
     expect(root.container.queryAll((node) => typeof node.props.children === 'string' &&
@@ -1758,7 +1758,7 @@ describe('calculator result commitment and precision', () => {
     expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
   });
 
-  it('commits checklist deductions once before subsequent operations', async () => {
+  it('commits the ticked group once before subsequent operations', async () => {
     const rows = schedulePayments([{ ...payment, kind: 'expense', isActive: true, amount: 3,
       scheduleType: 'once', startDate: '2026-12-09', endDate: null,
     }], { start: '2026-12-09', end: '2026-12-09' });
@@ -1769,10 +1769,42 @@ describe('calculator result commitment and precision', () => {
     await keys('1', '0', 'Платежи периода, 1');
     const checkbox = () => root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox')[0]!;
     await act(() => checkbox().props.onPress());
+    // A ticked charge joins the entry with a plus, never a forced minus.
+    expectEntry('10 + 3');
+    expectResult('13', '$');
     await keys('Равно');
     expect(checkbox().props.accessibilityState.checked).toBe(false);
     await keys('Равно', '×', '4', 'Равно');
-    expectEntry('28');
+    expectEntry('52');
+  });
+
+  it('brackets a multi-charge group under a minus and takes it away whole', async () => {
+    const rows = schedulePayments([
+      { ...payment, id: 'big', kind: 'expense', isActive: true, amount: 456,
+        scheduleType: 'once', startDate: '2026-12-09', endDate: null },
+      { ...payment, id: 'small', kind: 'expense', isActive: true, amount: 44,
+        scheduleType: 'once', startDate: '2026-12-09', endDate: null },
+    ], { start: '2026-12-09', end: '2026-12-09' });
+    root = createRoot();
+    await act(() => root.render(createElement(CalculatorSheet, {
+      rows, summary: summarizeOccurrences(rows, '2026-12-09'), nextIncome: null, onClose: jest.fn(),
+    })));
+    const boxes = () => root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox');
+    await keys('3', '3', '4', '−', 'Платежи периода, 2');
+    await act(() => boxes()[0]!.props.onPress());
+    // One charge needs no brackets: `334 − 456`.
+    expectEntry('334 − 456');
+    await act(() => boxes()[1]!.props.onPress());
+    expectEntry('334 − (456 + 44)');
+    expectResult('−166', '$');
+    // Unticking one charge unwraps the group and keeps the minus.
+    await act(() => boxes()[1]!.props.onPress());
+    expectEntry('334 − 456');
+    await act(() => boxes()[1]!.props.onPress());
+    // Backspace takes the whole bracket and its operator away.
+    await keys('Удалить последний символ');
+    expectEntry('334');
+    expect(boxes().every((node) => node.props.accessibilityState.checked === false)).toBe(true);
   });
 });
 
