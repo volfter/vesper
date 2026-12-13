@@ -270,7 +270,7 @@ function CompactPaymentCard({
   const isIncome = payment.kind === 'income';
 
   return (
-    <View style={styles.cardBase}>
+    <View style={[styles.cardBase, styles.cardCompact]}>
       <Pressable
         onPress={onOpen}
         onLongPress={onOpen}
@@ -287,12 +287,6 @@ function CompactPaymentCard({
           >
             {payment.title}
           </Text>
-          <RowActionsMenu
-            title={payment.title}
-            isPaused={isPaused}
-            onTogglePause={onTogglePause}
-            onRequestDelete={onRequestDelete}
-          />
         </View>
 
         <View style={styles.compactAmountRow}>
@@ -332,6 +326,15 @@ function CompactPaymentCard({
           </Text>
         </View>
       </Pressable>
+
+      {/* Beside the tappable plate, never inside it: web renders both roles as
+          real <button> elements, and a button may not nest another button. */}
+      <RowActionsMenu
+        title={payment.title}
+        isPaused={isPaused}
+        onTogglePause={onTogglePause}
+        onRequestDelete={onRequestDelete}
+      />
     </View>
   );
 }
@@ -951,20 +954,26 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
     },
+    /** Phone: the text plate and the «⋮» are siblings, so neither nests the other. */
+    cardCompact: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+    },
     /**
      * A phone stacks the record on three lines, so the title, the sum and the
      * schedule each get the whole card width and none of them needs an
-     * ellipsis.
+     * ellipsis. The right inset keeps the title clear of the «⋮».
      */
     compactBody: {
+      flex: 1,
       minWidth: 0,
+      paddingRight: spacing.xs,
     },
-    /** Line 1: the title takes everything the «⋮» button leaves. */
+    /** Line 1 keeps the «⋮» height, so the title stays centred beside it. */
     compactHead: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.xs,
+      minHeight: 32,
     },
     compactTitle: {
       flex: 1,

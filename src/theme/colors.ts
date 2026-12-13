@@ -142,6 +142,8 @@ interface PaletteSpec {
   switchTrackOff?: string;
   switchThumbOn?: string;
   switchThumbOff?: string;
+  /** Seven fixed shades of the category charts; mono themes stay achromatic. */
+  chart?: readonly string[];
   background: string;
   backgroundElevated: string;
   /** Card fill; glass themes pass a translucent rgba here. */
@@ -216,6 +218,11 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#D4984A',
     /** Settled cue of the evening palette: a calm turquoise-moon teal. */
     paid: '#5BB5A2',
+    /**
+     * Chart shades of the dusk: amber gold, twilight indigo, emerald mint,
+     * sunset coral, sky blue, amethyst and warm amber — clean and glowing.
+     */
+    chart: ['#E5A95C', '#8B98D8', '#4BB596', '#E06658', '#60A5FA', '#C084FC', '#FBBF24'],
     warning: '#D4984A',
     sparkle: '#D4984A',
     /** The small logo star burns the twilight indigo of the evening sky. */
@@ -284,6 +291,11 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#38BDF8',
     paid: '#34D399',
     danger: '#F87171',
+    /**
+     * Chart shades: amber gold, twilight indigo, emerald mint, sunset coral,
+     * sky blue, amethyst and warm amber.
+     */
+    chart: ['#E5A95C', '#8B98D8', '#4BB596', '#E06658', '#60A5FA', '#C084FC', '#FBBF24'],
     sheetSurface: '#121316',
     inputFill: '#1A1C21',
     divider: '#22252B',
@@ -310,6 +322,11 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#818CF8',
     paid: '#2DD4BF',
     danger: '#FB7185',
+    /**
+     * Chart shades: amber gold, twilight indigo, emerald mint, sunset coral,
+     * sky blue, amethyst and warm amber.
+     */
+    chart: ['#E5A95C', '#8B98D8', '#4BB596', '#E06658', '#60A5FA', '#C084FC', '#FBBF24'],
     sheetSurface: 'rgba(10, 14, 28, 0.76)',
     inputFill: 'rgba(255, 255, 255, 0.06)',
     divider: 'rgba(255, 255, 255, 0.09)',
@@ -377,6 +394,8 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#DCDCE0',
     paid: '#8E8D94',
     danger: '#E4E4E8',
+    /** Chart shades: seven grey steps, no hue at all. */
+    chart: ['#E8E8E8', '#8E8E8E', '#B4B4B4', '#6E6E6E', '#DCDCDC', '#A3A3A3', '#555555'],
     sheetSurface: '#1B1A20',
     inputFill: '#26252B',
     divider: 'rgba(255, 255, 255, 0.08)',
@@ -464,6 +483,8 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#C42B33',
     paid: '#E4E4E8',
     danger: '#C42B33',
+    /** Chart shades: the brand red, near-white paper and graphite steps. */
+    chart: ['#C42B33', '#E4E4E4', '#8C8C8C', '#D46A70', '#B8B8B8', '#F4F4F4', '#5A5A5A'],
     sheetSurface: '#111111',
     inputFill: '#1C1C1C',
     divider: 'rgba(255, 255, 255, 0.10)',
@@ -487,6 +508,8 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#0284C7',
     paid: '#059669',
     danger: '#DC2626',
+    /** Chart shades: sky, emerald, amber, red, violet, pink, slate. */
+    chart: ['#0284C7', '#059669', '#D97706', '#DC2626', '#7C3AED', '#DB2777', '#64748B'],
     sheetSurface: '#FFFFFF',
     inputFill: '#F1F0EB',
     divider: '#E8E6E0',
@@ -513,6 +536,8 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#4F46E5',
     paid: '#0D9488',
     danger: '#DC2626',
+    /** Chart shades: indigo, teal, amber, rose, purple, blue, olive. */
+    chart: ['#4F46E5', '#0D9488', '#D97706', '#E11D48', '#9333EA', '#2563EB', '#65A30D'],
     sheetSurface: 'rgba(248, 251, 255, 0.78)',
     inputFill: 'rgba(255, 255, 255, 0.72)',
     divider: 'rgba(15, 23, 42, 0.08)',
@@ -578,6 +603,8 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#18181B',
     paid: '#71717A',
     danger: '#3F3F46',
+    /** Chart shades: seven graphite steps of the Swiss ledger. */
+    chart: ['#181818', '#525252', '#A1A1A1', '#3F3F3F', '#717171', '#D4D4D4', '#272727'],
     sheetSurface: '#FFFFFF',
     inputFill: '#F4F4F5',
     divider: '#E4E4E7',
@@ -608,6 +635,8 @@ const SPECS: readonly PaletteSpec[] = [
     textOnAccent: '#FFFFFF',
     accent: '#3C7462',
     paid: '#3C7462',
+    /** Chart shades of the paper: sage, ochre, slate blue, clay, dust. */
+    chart: ['#3C7462', '#8A6D3B', '#5B7C99', '#A05B4A', '#6B6B8A', '#7A8B53', '#9A7B8F'],
     warning: '#C88A2B',
     sparkle: '#C88A2B',
     previewAccent: '#C88A2B',
@@ -1129,6 +1158,30 @@ const PALETTES = Object.fromEntries(
 
 export function paletteFor(id: ThemeId): Colors {
   return PALETTES[id];
+}
+
+/**
+ * Fixed shades of the category charts: a category name hashes into this list,
+ * so one category keeps one colour on every chart of the screen. The
+ * monochrome palettes carry greys and their brand ink instead of a rainbow.
+ */
+const CHART_PALETTES = Object.fromEntries(
+  SPECS.map((spec) => [
+    spec.id,
+    spec.chart ?? [
+      spec.accent,
+      spec.paid,
+      spec.danger,
+      spec.textSecondary,
+      spec.textPrimary,
+      spec.textMuted,
+      spec.border,
+    ],
+  ]),
+) as Record<ThemeId, readonly string[]>;
+
+export function chartPaletteFor(id: ThemeId): readonly string[] {
+  return CHART_PALETTES[id];
 }
 
 export function isThemeId(value: unknown): value is ThemeId {

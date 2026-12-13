@@ -1,17 +1,27 @@
-import type { Currency } from '@/types';
+import dayjs from 'dayjs';
+
+import type { Theme } from '@/theme';
+import type { Currency, Payment } from '@/types';
 
 import { paymentCategory } from './categories';
-import type { ScheduledPayment } from './dateEngine';
+import { shiftISODate, toISODate, type ScheduledPayment } from './dateEngine';
 import {
   CURRENCY_PRESETS,
   DEFAULT_CURRENCY,
+  MONTHS_GENITIVE,
+  MONTHS_PICKER,
+  formatDayMonthLong,
   formatMoney,
+  formatMonthTitle,
   normalizeCurrency,
   roundMoney,
 } from './format';
 
 /** Group of charges filed under no category tab. */
 export const UNCATEGORIZED = 'Без категории';
+
+/** Tail of the donut chart: everything past the loudest slices merges here. */
+export const OTHER_SLICE = 'Другое';
 
 /** Money flow of one currency inside the chosen stretch. */
 export interface StatsCurrencyFlow {
@@ -56,15 +66,6 @@ export interface StatsSlice {
   paidCount: number;
   /** Occurrences without an amount, receipts and charges alike. */
   unpricedCount: number;
-}
-
-/** Charge load of a single-currency stretch. */
-export interface ExpenseLoad {
-  /** Share of the receipts already taken by charges, 0…1, clamped at 1. */
-  share: number;
-  /** Charges beyond the receipts, `0` while money in still covers them. */
-  overBy: number;
-  currency: Currency;
 }
 
 /** Category names are free text, so the group key needs an impossible separator. */
@@ -225,167 +226,418 @@ export function balanceLabel(stats: StatsSlice): string {
   return labels.length > 0 ? labels.join(' · ') : formatMoney(0);
 }
 
-/**
- * Share of the receipts taken by charges. Two currencies in one stretch leave
- * nothing to divide, so the bar steps aside instead of lying.
- */
-export function expenseLoad(stats: StatsSlice): ExpenseLoad | null {
-  const flow = stats.flows.length === 1 ? (stats.flows[0] ?? null) : null;
-  if (!flow || flow.income <= 0) {
-    return null;
-  }
-  return {
-    share: Math.min(1, flow.expense / flow.income),
-    overBy: roundMoney(Math.max(0, flow.expense - flow.income)),
-    currency: flow.currency,
-  };
-}
+/** Scale of the dashboard: calendar weeks, two-week blocks, months or years. */
+export type StatsScale = 'week' | 'twoWeeks' | 'month' | 'year';
 
-/** Sentence under the charge bar; the numbers stay per currency. */
-export function describeLoad(load: ExpenseLoad): string {
-  if (load.overBy > 0) {
-    return `Расходы превышают поступления на ${formatMoney(load.overBy, load.currency)}`;
-  }
-  return `Обязательные платежи занимают ${Math.round(load.share * 100)}% поступлений`;
-}
-
-/** Charges of one stretch split by how they repeat. */
-export interface ExpenseStructure {
-  currency: Currency;
-  /** Charges of repeating schedules, `once` excluded. */
-  recurring: number;
-  /** One-off charges. */
-  oneOff: number;
-  /** All priced charges of the stretch; `recurring + oneOff`. */
-  total: number;
-  /** Share taken by the repeating charges, 0…1. */
-  recurringShare: number;
-}
-
-/**
- * Recurring against one-off charges. Like the load bar, the split needs one
- * currency: two of them leave no honest denominator for the shares.
- */
-export function expenseStructure(stats: StatsSlice): ExpenseStructure | null {
-  const flow = stats.flows.length === 1 ? (stats.flows[0] ?? null) : null;
-  if (!flow || flow.expense <= 0) {
-    return null;
-  }
-
-  let recurring = 0;
-  let oneOff = 0;
-  for (const slice of stats.categories) {
-    if (slice.currency !== flow.currency) {
-      continue;
-    }
-    for (const row of slice.rows) {
-      const amount = row.occurrence.actualAmount ?? row.payment.amount;
-      if (amount === null) {
-        continue;
-      }
-      if (row.payment.scheduleType === 'once') {
-        oneOff = roundMoney(oneOff + amount);
-      } else {
-        recurring = roundMoney(recurring + amount);
-      }
-    }
-  }
-
-  return {
-    currency: flow.currency,
-    recurring,
-    oneOff,
-    total: flow.expense,
-    recurringShare: flow.expense > 0 ? recurring / flow.expense : 0,
-  };
-}
-
-/** A stretch of the feed, named the way the comparison line speaks of it. */
-export interface StretchRange {
+/** One stretch a chart column and a breakdown speak for. */
+export interface ChartStretch {
+  /** Stable id: the first day of the stretch, so a pick survives a rebuild. */
+  key: string;
   /** Inclusive lower bound, ISO date. */
   start: string;
   /** Inclusive upper bound, ISO date. */
   end: string;
-  /** Sentence tail: "в прошлом месяце", "в октябре 2026", "за 1 ноя — 15 ноя". */
+  /** Full spoken name: «Декабрь 2026», «8 — 14 декабря», «2025 год». */
   label: string;
+  /** Caption under a column of the bar chart: «Дек», «8–14», «30.11», «2025». */
+  shortLabel: string;
 }
 
-/** One side of the comparison: its bounds and its money picture. */
-export interface StretchSide {
-  range: StretchRange;
-  stats: StatsSlice;
+/** Money of one flow inside one currency; other currencies stay out. */
+export interface StretchMoney {
+  income: number;
+  expense: number;
+  /** `income − expense`. */
+  balance: number;
 }
 
-/** Manual base of the comparison picked on the stats screen. */
-export type CompareTarget =
-  | { kind: 'month'; month: string }
-  | { kind: 'range'; start: string; end: string };
-
-/** Expense motion of the active stretch against a chosen base. */
-export interface ExpenseComparison {
-  /** The active stretch the numbers speak for. */
-  current: StretchRange;
-  /** The stretch it is measured against. */
-  base: StretchRange;
-  /** `current − base`; a negative sign means the charges went down. */
-  delta: number;
-  /** Absolute motion relative to the base, 0…1; `0` while the base is empty. */
-  ratio: number;
-  currency: Currency;
-  /** The base carries no priced charges, so there is nothing to divide by. */
-  isEmptyBase: boolean;
+/** Lowercase start of a sentence turned into a standalone caption. */
+function capitalize(text: string): string {
+  return text.length > 0 ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
-/** The only currency both stretches speak; a mixed pair has no single rate. */
-function sharedCurrency(current: StatsSlice, base: StatsSlice): Currency | null {
-  const currencies = new Set<Currency>();
-  for (const flow of current.flows) {
-    currencies.add(flow.currency);
-  }
-  for (const flow of base.flows) {
-    currencies.add(flow.currency);
-  }
-  return currencies.size === 1 ? ([...currencies][0] ?? null) : null;
+/** Monday of the calendar week holding `iso` (weeks run Пн–Вс). */
+function mondayOf(iso: string): string {
+  const date = dayjs(iso);
+  return toISODate(date.subtract((date.day() + 6) % 7, 'day'));
+}
+
+/** Spoken range of two days inside one month: «7 — 20 декабря». */
+function dayRangeLabel(first: string, last: string): string {
+  const start = dayjs(first);
+  const end = dayjs(last);
+  return start.month() === end.month()
+    ? `${start.date()} — ${end.date()} ${MONTHS_GENITIVE[start.month()] ?? ''}`
+    : `${formatDayMonthLong(first)} — ${formatDayMonthLong(last)}`;
 }
 
 /**
- * How the charges of the active stretch moved against a chosen base. Two
- * currencies on either side leave no single rate, so the pair stays silent;
- * an empty base is reported instead of dropped, because the screen has to
- * explain a manual pick that carries no charges at all.
+ * Column caption of two days: bare numbers inside one month («7–13»); a range
+ * crossing the border names the start day with its month («30.11»), so the
+ * caption never needs an ellipsis under a narrow column.
  */
-export function compareExpenses(current: StretchSide, base: StretchSide): ExpenseComparison | null {
-  const currency = sharedCurrency(current.stats, base.stats);
-  if (!currency) {
-    return null;
-  }
-  const before = base.stats.flows.find((flow) => flow.currency === currency)?.expense ?? 0;
-  const now = current.stats.flows.find((flow) => flow.currency === currency)?.expense ?? 0;
-  const delta = roundMoney(now - before);
+function dayRangeCaption(first: string, last: string): string {
+  const start = dayjs(first);
+  const end = dayjs(last);
+  return start.month() === end.month()
+    ? `${start.date()}–${end.date()}`
+    : `${start.date()}.${String(start.month() + 1).padStart(2, '0')}`;
+}
 
+/** A stretch of `length` days: one calendar week or a two-week block. */
+function dayRangeStretch(start: string, length: number): ChartStretch {
+  const end = shiftISODate(start, length - 1);
   return {
-    current: current.range,
-    base: base.range,
-    delta,
-    ratio: before > 0 ? Math.abs(delta) / before : 0,
-    currency,
-    isEmptyBase: before <= 0,
+    key: start,
+    start,
+    end,
+    label: dayRangeLabel(start, end),
+    shortLabel: dayRangeCaption(start, end),
   };
 }
 
-/** "На 3 200 ₽ (−12%) меньше, чем в прошлом месяце". */
-export function describeComparison(comparison: ExpenseComparison): string {
-  const { base, delta } = comparison;
-  if (comparison.isEmptyBase) {
-    return `В выбранном периоде (${base.label}) расходов не было`;
+function monthStretch(start: string): ChartStretch {
+  const date = dayjs(start);
+  return {
+    key: start,
+    start,
+    end: toISODate(date.endOf('month')),
+    label: capitalize(formatMonthTitle(start)),
+    shortLabel: MONTHS_PICKER[date.month()] ?? '',
+  };
+}
+
+function yearStretch(start: string): ChartStretch {
+  const year = dayjs(start).year();
+  return {
+    key: start,
+    start,
+    end: `${year}-12-31`,
+    label: `${year} год`,
+    shortLabel: String(year),
+  };
+}
+
+/**
+ * Stretches of the chosen scale, oldest first, the last one holding `today`:
+ * calendar weeks (Пн–Вс), two-week blocks ending with the current week,
+ * calendar months or calendar years. `count` is the number of columns.
+ */
+export function buildStretches(scale: StatsScale, today: string, count = 6): ChartStretch[] {
+  const limit = Math.max(1, Math.trunc(count));
+  const ago = (index: number) => limit - 1 - index;
+
+  if (scale === 'year') {
+    const current = dayjs(today).startOf('year');
+    return Array.from({ length: limit }, (_, index) =>
+      yearStretch(toISODate(current.subtract(ago(index), 'year'))),
+    );
   }
-  if (delta === 0) {
-    return `Расходы на том же уровне, что и ${base.label}`;
+  if (scale === 'month') {
+    const current = dayjs(today).startOf('month');
+    return Array.from({ length: limit }, (_, index) =>
+      monthStretch(toISODate(current.subtract(ago(index), 'month'))),
+    );
   }
-  const amount = formatMoney(Math.abs(delta), comparison.currency);
-  /** A real move never reads as 0 %: sub-percent steps round up to one. */
-  const percent = Math.max(1, Math.round(comparison.ratio * 100));
-  return delta < 0
-    ? `На ${amount} (−${percent}%) меньше, чем ${base.label}`
-    : `На ${amount} (+${percent}%) больше, чем ${base.label}`;
+  if (scale === 'twoWeeks') {
+    // The block ends with the current week, so it never reaches into the future.
+    const anchor = shiftISODate(mondayOf(today), -7);
+    return Array.from({ length: limit }, (_, index) =>
+      dayRangeStretch(shiftISODate(anchor, -14 * ago(index)), 14),
+    );
+  }
+  const current = mondayOf(today);
+  return Array.from({ length: limit }, (_, index) =>
+    dayRangeStretch(shiftISODate(current, -7 * ago(index)), 7),
+  );
+}
+
+/** Fewest stretches a history keeps, so a young book still reads a full chart. */
+export const MIN_STRETCHES: Record<StatsScale, number> = {
+  week: 12,
+  twoWeeks: 12,
+  month: 12,
+  year: 5,
+};
+
+/** Earliest start among active records; `null` when nothing is planned. */
+export function earliestActiveDate(payments: readonly Payment[]): string | null {
+  let earliest: string | null = null;
+  for (const payment of payments) {
+    if (!payment.isActive) {
+      continue;
+    }
+    if (earliest === null || payment.startDate < earliest) {
+      earliest = payment.startDate;
+    }
+  }
+  return earliest;
+}
+
+/**
+ * Stretches of the chart from the earliest record up to today, inclusive,
+ * never fewer than the scale floor. The count speaks the same calendar grid
+ * `buildStretches` walks, so the history ends exactly on the current stretch.
+ */
+export function historyCount(
+  scale: StatsScale,
+  today: string,
+  earliest: string | null,
+): number {
+  const floor = MIN_STRETCHES[scale];
+  if (earliest === null || earliest >= today) {
+    return floor;
+  }
+  const start = dayjs(earliest);
+  const end = dayjs(today);
+  if (scale === 'year') {
+    return Math.max(floor, end.year() - start.year() + 1);
+  }
+  if (scale === 'month') {
+    return Math.max(
+      floor,
+      (end.year() - start.year()) * 12 + end.month() - start.month() + 1,
+    );
+  }
+  // Weeks run Пн–Вс, so the span counts whole weeks from the earliest Monday.
+  const weeks = Math.floor(dayjs(mondayOf(today)).diff(dayjs(mondayOf(earliest)), 'day') / 7) + 1;
+  return Math.max(floor, scale === 'week' ? weeks : Math.ceil(weeks / 2));
+}
+
+/** Money of the chosen flow inside one currency. */
+export function stretchMoney(stats: StatsSlice, currency: Currency): StretchMoney {
+  const flow = stats.flows.find((candidate) => candidate.currency === currency);
+  const income = flow?.income ?? 0;
+  const expense = flow?.expense ?? 0;
+  return { income, expense, balance: roundMoney(income - expense) };
+}
+
+/** Settled part of the charges of one currency inside the stretch. */
+export function stretchPaid(stats: StatsSlice, currency: Currency): number {
+  return stats.flows.find((candidate) => candidate.currency === currency)?.paid ?? 0;
+}
+
+/**
+ * The currency the charts speak: the one carrying the most money across the
+ * stretches. A tie follows the preset order, so one render never flips it.
+ */
+export function primaryCurrency(statsList: readonly StatsSlice[]): Currency | null {
+  const totals = new Map<Currency, number>();
+  for (const stats of statsList) {
+    for (const flow of stats.flows) {
+      totals.set(
+        flow.currency,
+        roundMoney((totals.get(flow.currency) ?? 0) + flow.income + flow.expense),
+      );
+    }
+  }
+  let best: Currency | null = null;
+  for (const { value } of CURRENCY_PRESETS) {
+    const total = totals.get(value) ?? 0;
+    if (total > 0 && (best === null || total > (totals.get(best) ?? 0))) {
+      best = value;
+    }
+  }
+  return best;
+}
+
+/** Currencies other than the picked one that carry priced money. */
+export function otherCurrencies(
+  statsList: readonly StatsSlice[],
+  currency: Currency,
+): Currency[] {
+  const others = new Set<Currency>();
+  for (const stats of statsList) {
+    for (const flow of stats.flows) {
+      if (flow.currency !== currency) {
+        others.add(flow.currency);
+      }
+    }
+  }
+  return CURRENCY_PRESETS.flatMap(({ value }) => (others.has(value) ? [value] : []));
+}
+
+/** Categories of one flow (charges or receipts) inside one currency. */
+export interface FlowCategory {
+  category: string;
+  currency: Currency;
+  total: number;
+  /** Charges: settled part. Receipts: money already received. */
+  paidAmount: number;
+  /** Charges: open rest. Receipts: money still expected. */
+  remainingAmount: number;
+  /** Share of this flow's priced money in the currency, 0…1. */
+  share: number;
+  /** Occurrences of the group, oldest first. */
+  rows: ScheduledPayment[];
+}
+
+/** Flow the breakdown speaks: planned charges, settled charges or receipts. */
+export type FlowKind = 'expense' | 'actual' | 'income';
+
+export interface FlowBreakdown {
+  currency: Currency;
+  /** All priced money of the flow in the currency; zero while nothing landed. */
+  total: number;
+  /** Lines, largest first. */
+  categories: FlowCategory[];
+  /** Occurrences of the flow without an amount, oldest first: facts, not sums. */
+  unpricedRows: ScheduledPayment[];
+  /** Count twin of `unpricedRows`, ready for a plain sentence. */
+  unpriced: number;
+}
+
+/**
+ * Grouping of one flow by category inside one currency, feeding the donut and
+ * the accordion of the breakdown card. `actual` keeps only settled charges
+ * («оплачено»); amountless rows are carried for the quiet note, never summed;
+ * records of the other currency stay out of the sums.
+ */
+export function categoryTotals(
+  rows: readonly ScheduledPayment[],
+  flow: FlowKind,
+  currency: Currency,
+): FlowBreakdown {
+  const groups = new Map<string, FlowCategory>();
+  const unpricedRows: ScheduledPayment[] = [];
+  let total = 0;
+
+  for (const row of rows) {
+    const { payment, occurrence } = row;
+    if (!payment.isActive) {
+      continue;
+    }
+    const kind = flow === 'income' ? 'income' : 'expense';
+    if (payment.kind !== kind) {
+      continue;
+    }
+    if (flow === 'actual' && !occurrence.isPaid) {
+      continue;
+    }
+    const amount = occurrence.actualAmount ?? payment.amount;
+    if (amount === null) {
+      unpricedRows.push(row);
+      continue;
+    }
+    if (normalizeCurrency(payment.currency) !== currency) {
+      continue;
+    }
+    const category = paymentCategory(payment) ?? UNCATEGORIZED;
+    let group = groups.get(category);
+    if (!group) {
+      group = {
+        category,
+        currency,
+        total: 0,
+        paidAmount: 0,
+        remainingAmount: 0,
+        share: 0,
+        rows: [],
+      };
+      groups.set(category, group);
+    }
+    group.total = roundMoney(group.total + amount);
+    if (occurrence.isPaid) {
+      group.paidAmount = roundMoney(group.paidAmount + amount);
+    }
+    group.rows.push({ payment, occurrence });
+    total = roundMoney(total + amount);
+  }
+
+  const categories = [...groups.values()].map((group) => ({
+    ...group,
+    remainingAmount: roundMoney(group.total - group.paidAmount),
+    share: total > 0 ? group.total / total : 0,
+    rows: [...group.rows].sort((left, right) =>
+      left.occurrence.dueDate.localeCompare(right.occurrence.dueDate),
+    ),
+  }));
+  categories.sort(
+    (left, right) =>
+      right.total - left.total || left.category.localeCompare(right.category, 'ru'),
+  );
+
+  const sortedUnpriced = [...unpricedRows].sort((left, right) =>
+    left.occurrence.dueDate.localeCompare(right.occurrence.dueDate),
+  );
+
+  return {
+    currency,
+    total,
+    categories,
+    unpricedRows: sortedUnpriced,
+    unpriced: sortedUnpriced.length,
+  };
+}
+
+/** One sector of the donut chart. */
+export interface DonutSlice {
+  category: string;
+  total: number;
+  /** Share of the whole, 0…1. */
+  share: number;
+}
+
+/**
+ * Sectors of the donut: the loudest `limit` categories, everything else merged
+ * into one quiet «Другое», so a long tail never turns the ring into confetti.
+ */
+export function donutSlices(categories: readonly FlowCategory[], limit = 5): DonutSlice[] {
+  const whole = categories.reduce((sum, category) => sum + category.total, 0);
+  if (whole <= 0) {
+    return [];
+  }
+  const top = categories.slice(0, Math.max(1, Math.trunc(limit)));
+  const rest = roundMoney(
+    categories.slice(top.length).reduce((sum, category) => sum + category.total, 0),
+  );
+  const slices: DonutSlice[] = top.map((category) => ({
+    category: category.category,
+    total: category.total,
+    share: category.total / whole,
+  }));
+  if (rest > 0) {
+    slices.push({ category: OTHER_SLICE, total: rest, share: rest / whole });
+  }
+  return slices;
+}
+
+/**
+ * Spending motion of the selected stretch against the previous one:
+ * «На 3 200 ₽ меньше» / «больше» / «На том же уровне».
+ */
+export function compareExpenseLabel(delta: number, currency: Currency): string {
+  const rounded = roundMoney(delta);
+  if (rounded === 0) {
+    return 'На том же уровне';
+  }
+  const amount = formatMoney(Math.abs(rounded), currency);
+  return rounded < 0 ? `На ${amount} меньше` : `На ${amount} больше`;
+}
+
+/** FNV-1a hash of a category name; stable across runs and platforms. */
+function hashName(name: string): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < name.length; index += 1) {
+    hash ^= name.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash;
+}
+
+/**
+ * Fixed chart colour of a category: the same name always lands on the same
+ * shade of the active theme, so one category keeps one colour on every chart.
+ * Mono and BWR palettes carry greys and their brand ink instead of a rainbow.
+ */
+export function getCategoryChartColor(
+  categoryName: string,
+  theme: Pick<Theme, 'chartPalette' | 'colors'>,
+): string {
+  const palette = theme.chartPalette;
+  const name = categoryName.trim();
+  if (palette.length === 0 || name === '') {
+    return theme.colors.accent;
+  }
+  return palette[hashName(name) % palette.length] ?? theme.colors.accent;
 }

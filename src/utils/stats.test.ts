@@ -1,21 +1,27 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { THEME_IDS, chartPaletteFor, paletteFor } from '@/theme/colors';
 import type { Payment } from '@/types';
 import type { ScheduledPayment } from '@/utils/dateEngine';
 import {
+  MIN_STRETCHES,
+  OTHER_SLICE,
   UNCATEGORIZED,
   balanceLabel,
   buildStats,
-  compareExpenses,
-  describeComparison,
-  describeLoad,
-  expenseLoad,
-  expenseStructure,
+  buildStretches,
+  categoryTotals,
+  compareExpenseLabel,
+  donutSlices,
+  earliestActiveDate,
+  getCategoryChartColor,
+  historyCount,
+  otherCurrencies,
+  primaryCurrency,
   signedMoney,
+  stretchMoney,
+  stretchPaid,
   totalsByCurrency,
-  type StatsSlice,
-  type StretchRange,
-  type StretchSide,
 } from '@/utils/stats';
 
 interface RowOverrides extends Partial<Payment> {
@@ -63,6 +69,9 @@ function makeRow({
     },
   };
 }
+
+/** Thursday, 17 December 2026 — inside the week of 14–20 December. */
+const TODAY = '2026-12-17';
 
 describe('buildStats', () => {
   it('rates categories by sum with shares of the priced charges', () => {
@@ -165,7 +174,6 @@ describe('buildStats', () => {
     expect(stats.balance).toBeNull();
     expect(stats.income).toBeNull();
     expect(stats.expense).toBeNull();
-    expect(expenseLoad(stats)).toBeNull();
     expect(balanceLabel(stats)).toBe('+1\u00A0000\u00A0₽ · −100\u00A0$');
   });
 
@@ -176,34 +184,6 @@ describe('buildStats', () => {
     expect(stats.categories).toEqual([]);
     expect(stats.balance).toBeNull();
     expect(balanceLabel(stats)).toBe('0\u00A0₽');
-    expect(expenseLoad(stats)).toBeNull();
-  });
-});
-
-describe('expenseLoad', () => {
-  it('measures the share of the receipts taken by charges', () => {
-    const stats = buildStats([
-      makeRow({ title: 'Зарплата', kind: 'income', amount: 10000, dueDate: '2026-12-05' }),
-      makeRow({ title: 'Аренда', amount: 6500, dueDate: '2026-12-10' }),
-    ]);
-    const load = expenseLoad(stats);
-
-    expect(load).not.toBeNull();
-    expect(load?.overBy).toBe(0);
-    expect(load?.share).toBeCloseTo(0.65, 10);
-    expect(describeLoad(load!)).toBe('Обязательные платежи занимают 65% поступлений');
-  });
-
-  it('caps the bar and names the overrun when charges outrun receipts', () => {
-    const stats = buildStats([
-      makeRow({ title: 'Зарплата', kind: 'income', amount: 10000, dueDate: '2026-12-05' }),
-      makeRow({ title: 'Аренда', amount: 13200, dueDate: '2026-12-10' }),
-    ]);
-    const load = expenseLoad(stats);
-
-    expect(load?.share).toBe(1);
-    expect(load?.overBy).toBe(3200);
-    expect(describeLoad(load!)).toBe('Расходы превышают поступления на 3\u00A0200\u00A0₽');
   });
 });
 
@@ -254,165 +234,371 @@ describe('category paid state', () => {
   });
 });
 
-describe('expenseStructure', () => {
-  it('splits repeating and one-off charges of one currency', () => {
-    const stats = buildStats([
-      makeRow({
-        title: 'Аренда',
-        amount: 52000,
-        scheduleType: 'monthly_date',
-        dueDate: '2026-12-01',
-      }),
-      makeRow({ title: 'Ремонт', amount: 18173, scheduleType: 'once', dueDate: '2026-12-09' }),
-    ]);
-    const structure = expenseStructure(stats);
+describe('buildStretches', () => {
+  it('walks Monday-first calendar weeks up to the week of today', () => {
+    const weeks = buildStretches('week', TODAY, 6);
 
-    expect(structure).not.toBeNull();
-    expect(structure?.recurring).toBe(52000);
-    expect(structure?.oneOff).toBe(18173);
-    expect(structure?.total).toBe(70173);
-    expect(structure?.recurringShare).toBeCloseTo(52000 / 70173, 10);
+    expect(weeks).toHaveLength(6);
+    expect(weeks.map((week) => week.start)).toEqual([
+      '2026-11-09',
+      '2026-11-16',
+      '2026-11-23',
+      '2026-11-30',
+      '2026-12-07',
+      '2026-12-14',
+    ]);
+    expect(weeks[5]?.end).toBe('2026-12-20');
+    expect(weeks[5]?.shortLabel).toBe('14–20');
+    expect(weeks[5]?.label).toBe('14 — 20 декабря');
   });
 
-  it('counts every repeating schedule, not only the monthly one', () => {
-    const stats = buildStats([
-      makeRow({
-        title: 'Корма',
-        amount: 1000,
-        scheduleType: 'interval',
-        intervalValue: 2,
-        intervalUnit: 'week',
-        dueDate: '2026-12-03',
-      }),
-    ]);
-    const structure = expenseStructure(stats);
+  it('reads a week across a month border by the start day with its month', () => {
+    const weeks = buildStretches('week', TODAY, 7);
 
-    expect(structure?.recurring).toBe(1000);
-    expect(structure?.oneOff).toBe(0);
-    expect(structure?.recurringShare).toBe(1);
+    expect(weeks[4]?.start).toBe('2026-11-30');
+    expect(weeks[4]?.label).toBe('30\u00A0ноября — 6\u00A0декабря');
+    // A short caption never needs an ellipsis under a narrow column.
+    expect(weeks[4]?.shortLabel).toBe('30.11');
   });
 
-  it('steps aside for an empty stretch and for two currencies', () => {
-    expect(expenseStructure(buildStats([]))).toBeNull();
+  it('pairs two weeks into one block that ends with the current week', () => {
+    const blocks = buildStretches('twoWeeks', TODAY, 6);
 
-    const mixed = buildStats([
-      makeRow({ title: 'Аренда', amount: 1000, dueDate: '2026-12-05' }),
-      makeRow({ title: 'Подписка', amount: 100, currency: 'USD', dueDate: '2026-12-06' }),
+    expect(blocks.map((block) => block.start)).toEqual([
+      '2026-09-28',
+      '2026-10-12',
+      '2026-10-26',
+      '2026-11-09',
+      '2026-11-23',
+      '2026-12-07',
     ]);
+    expect(blocks[5]).toMatchObject({
+      end: '2026-12-20',
+      label: '7 — 20 декабря',
+      shortLabel: '7–20',
+    });
+    // A block crossing the month border names the start day with its month.
+    expect(blocks[2]?.end).toBe('2026-11-08');
+    expect(blocks[2]?.shortLabel).toBe('26.10');
+  });
 
-    expect(expenseStructure(mixed)).toBeNull();
+  it('walks calendar months up to the month of today', () => {
+    const months = buildStretches('month', TODAY, 6);
+
+    expect(months.map((month) => month.start)).toEqual([
+      '2026-07-01',
+      '2026-08-01',
+      '2026-09-01',
+      '2026-10-01',
+      '2026-11-01',
+      '2026-12-01',
+    ]);
+    expect(months[5]).toMatchObject({
+      end: '2026-12-31',
+      label: 'Декабрь 2026',
+      shortLabel: 'Дек',
+    });
+  });
+
+  it('walks calendar years up to the year of today', () => {
+    const years = buildStretches('year', TODAY, 3);
+
+    expect(years.map((year) => year.start)).toEqual([
+      '2024-01-01',
+      '2025-01-01',
+      '2026-01-01',
+    ]);
+    expect(years[2]).toMatchObject({
+      end: '2026-12-31',
+      label: '2026 год',
+      shortLabel: '2026',
+    });
   });
 });
 
-describe('compareExpenses', () => {
-  const october = buildStats([
-    makeRow({ title: 'Октябрь', amount: 30000, dueDate: '2026-10-10' }),
-  ]);
-  const november = buildStats([
-    makeRow({ title: 'Ноябрь', amount: 50000, dueDate: '2026-11-10' }),
-  ]);
-  const december = buildStats([
-    makeRow({ title: 'Декабрь', amount: 42300, dueDate: '2026-12-10' }),
-  ]);
-  const decemberBefore = buildStats([
-    makeRow({ title: 'Декабрь 2025', amount: 38000, dueDate: '2025-12-10' }),
-  ]);
-  const empty = buildStats([]);
+describe('history of stretches', () => {
+  it('reaches back to the start of the oldest active record', () => {
+    const active = makeRow({ title: 'Аренда', amount: 1000, dueDate: '2026-02-10' }).payment;
+    const paused = makeRow({
+      title: 'Старое',
+      amount: 500,
+      isActive: false,
+      dueDate: '2024-01-10',
+    }).payment;
+    const later = makeRow({ title: 'Свет', amount: 300, dueDate: '2026-05-04' }).payment;
 
-  const side = (range: StretchRange, stats: StatsSlice): StretchSide => ({ range, stats });
-
-  const decemberRange: StretchRange = {
-    start: '2026-12-01',
-    end: '2026-12-31',
-    label: 'в декабре 2026',
-  };
-  const novemberRange: StretchRange = {
-    start: '2026-11-01',
-    end: '2026-11-30',
-    label: 'в прошлом месяце',
-  };
-
-  it('names a drop against the previous month', () => {
-    const comparison = compareExpenses(
-      side(decemberRange, december),
-      side(novemberRange, november),
-    );
-
-    expect(comparison).not.toBeNull();
-    expect(comparison?.delta).toBe(-7700);
-    expect(comparison?.ratio).toBeCloseTo(0.154, 10);
-    expect(comparison?.isEmptyBase).toBe(false);
-    expect(describeComparison(comparison!)).toBe(
-      'На 7\u00A0700\u00A0₽ (−15%) меньше, чем в прошлом месяце',
-    );
+    expect(earliestActiveDate([active, paused, later])).toBe('2026-02-10');
+    expect(earliestActiveDate([paused])).toBeNull();
+    expect(earliestActiveDate([])).toBeNull();
   });
 
-  it('names growth against any chosen month, not only the previous one', () => {
-    const comparison = compareExpenses(
-      side(decemberRange, december),
-      side({ start: '2026-10-01', end: '2026-10-31', label: 'в октябре 2026' }, october),
-    );
-
-    expect(comparison?.delta).toBe(12300);
-    expect(comparison?.ratio).toBeCloseTo(0.41, 10);
-    expect(describeComparison(comparison!)).toBe(
-      'На 12\u00A0300\u00A0₽ (+41%) больше, чем в октябре 2026',
-    );
+  it('counts months from the first record, never below the floor', () => {
+    expect(historyCount('month', TODAY, '2025-01-10')).toBe(24);
+    expect(historyCount('month', TODAY, '2026-12-01')).toBe(MIN_STRETCHES.month);
+    expect(historyCount('month', TODAY, null)).toBe(MIN_STRETCHES.month);
+    expect(historyCount('month', TODAY, '2027-03-01')).toBe(MIN_STRETCHES.month);
   });
 
-  it('compares a month with the same month a year back', () => {
-    const comparison = compareExpenses(
-      side(decemberRange, december),
-      side({ start: '2025-12-01', end: '2025-12-31', label: 'в декабре 2025' }, decemberBefore),
-    );
-
-    expect(comparison?.delta).toBe(4300);
-    expect(describeComparison(comparison!)).toBe(
-      'На 4\u00A0300\u00A0₽ (+11%) больше, чем в декабре 2025',
-    );
+  it('counts calendar years from the first record, never below the floor', () => {
+    expect(historyCount('year', TODAY, '2020-05-04')).toBe(7);
+    expect(historyCount('year', TODAY, '2025-03-01')).toBe(MIN_STRETCHES.year);
   });
 
-  it('explains a base without charges instead of hiding it', () => {
-    const comparison = compareExpenses(
-      side(decemberRange, december),
-      side({ start: '2026-11-01', end: '2026-11-15', label: 'за 1 ноя — 15 ноя' }, empty),
-    );
-
-    expect(comparison?.isEmptyBase).toBe(true);
-    expect(comparison?.ratio).toBe(0);
-    expect(describeComparison(comparison!)).toBe(
-      'В выбранном периоде (за 1 ноя — 15 ноя) расходов не было',
-    );
+  it('counts whole weeks and two-week blocks from the first record', () => {
+    // 19 August sits in the week of the 17th: 18 weeks up to the week of today.
+    expect(historyCount('week', TODAY, '2026-08-19')).toBe(18);
+    expect(historyCount('week', TODAY, '2026-12-01')).toBe(MIN_STRETCHES.week);
+    // Two-week blocks pair the weeks: 31 weeks fold into 16 blocks.
+    expect(historyCount('twoWeeks', TODAY, '2026-08-19')).toBe(MIN_STRETCHES.twoWeeks);
+    expect(historyCount('twoWeeks', TODAY, '2026-05-20')).toBe(16);
   });
 
-  it('reads equal charges as the same level', () => {
-    const comparison = compareExpenses(
-      side(decemberRange, december),
-      side(novemberRange, december),
-    );
+  it('builds one continuous run from the first record up to today', () => {
+    const count = historyCount('month', TODAY, '2025-03-15');
+    const months = buildStretches('month', TODAY, count);
 
-    expect(comparison?.delta).toBe(0);
-    expect(describeComparison(comparison!)).toBe(
-      'Расходы на том же уровне, что и в прошлом месяце',
-    );
+    expect(months).toHaveLength(22);
+    expect(months[0]?.start).toBe('2025-03-01');
+    expect(months[21]?.start).toBe('2026-12-01');
+    expect(months[21]?.end).toBe('2026-12-31');
+  });
+});
+
+describe('getCategoryChartColor', () => {
+  it('picks one fixed shade per category name in every theme palette', () => {
+    for (const id of THEME_IDS) {
+      const theme = { colors: paletteFor(id), chartPalette: chartPaletteFor(id) };
+      const palette = theme.chartPalette;
+      expect(palette).toHaveLength(7);
+
+      const color = getCategoryChartColor('Аренда', theme);
+      expect(palette).toContain(color);
+      // Same category always lands on the same shade, unlike a random pick.
+      expect(getCategoryChartColor('Аренда', theme)).toBe(color);
+    }
   });
 
-  it('reads a silent stretch as a full drop, never as a broken ratio', () => {
-    const comparison = compareExpenses(side(decemberRange, empty), side(novemberRange, november));
+  it('spreads different names across several shades of one palette', () => {
+    const theme = { colors: paletteFor('vesper'), chartPalette: chartPaletteFor('vesper') };
+    const names = ['Аренда', 'Свет', 'Связь', 'Подписки', 'Кредиты', 'Обучение', 'Страховка'];
+    const used = new Set(names.map((name) => getCategoryChartColor(name, theme)));
 
-    expect(comparison?.delta).toBe(-50000);
-    expect(comparison?.ratio).toBe(1);
-    expect(describeComparison(comparison!)).toBe(
-      'На 50\u00A0000\u00A0₽ (−100%) меньше, чем в прошлом месяце',
-    );
+    expect(used.size).toBeGreaterThan(1);
   });
 
-  it('stays silent without a shared currency', () => {
-    const mixed = buildStats([
-      makeRow({ title: 'Ноябрь', amount: 1000, dueDate: '2026-11-05' }),
-      makeRow({ title: 'Доллар', amount: 100, currency: 'USD', dueDate: '2026-11-06' }),
+  it('keeps the monochrome palettes achromatic', () => {
+    const isGrey = (hex: string) =>
+      hex.length === 7 && hex.slice(1, 3) === hex.slice(3, 5) && hex.slice(3, 5) === hex.slice(5, 7);
+
+    for (const id of ['dark-mono', 'light-mono'] as const) {
+      for (const color of chartPaletteFor(id)) {
+        expect(isGrey(color)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('stretchMoney and currency picks', () => {
+  it('reads the chosen flow of one currency, untouched by the other', () => {
+    const stats = buildStats([
+      makeRow({ title: 'Зарплата', kind: 'income', amount: 65000, dueDate: '2026-12-05' }),
+      makeRow({ title: 'Аренда', category: 'Аренда', amount: 25000, dueDate: '2026-12-10' }),
+      makeRow({ title: 'Подписка', amount: 100, currency: 'USD', dueDate: '2026-12-06' }),
     ]);
 
-    expect(compareExpenses(side(decemberRange, december), side(novemberRange, mixed))).toBeNull();
+    expect(stretchMoney(stats, 'RUB')).toEqual({
+      income: 65000,
+      expense: 25000,
+      balance: 40000,
+    });
+    expect(stretchMoney(stats, 'USD')).toEqual({ income: 0, expense: 100, balance: -100 });
+    expect(stretchMoney(buildStats([]), 'RUB')).toEqual({ income: 0, expense: 0, balance: 0 });
+  });
+
+  it('reads the settled part of the charges of one currency', () => {
+    const stats = buildStats([
+      makeRow({ title: 'Аренда', amount: 25000, isPaid: true, dueDate: '2026-12-10' }),
+      makeRow({ title: 'Свет', amount: 3200, dueDate: '2026-12-12' }),
+    ]);
+
+    expect(stretchPaid(stats, 'RUB')).toBe(25000);
+    expect(stretchPaid(stats, 'USD')).toBe(0);
+    expect(stretchPaid(buildStats([]), 'RUB')).toBe(0);
+  });
+
+  it('picks the loudest currency and honours the preset order on a tie', () => {
+    const rub = buildStats([
+      makeRow({ title: 'Аренда', amount: 4000, dueDate: '2026-12-05' }),
+      makeRow({ title: 'Подписка', amount: 100, currency: 'USD', dueDate: '2026-12-06' }),
+    ]);
+    expect(primaryCurrency([rub])).toBe('RUB');
+
+    const tie = buildStats([
+      makeRow({ title: 'Доллар', amount: 100, currency: 'USD', dueDate: '2026-12-05' }),
+      makeRow({ title: 'Рубль', amount: 100, dueDate: '2026-12-06' }),
+    ]);
+    expect(primaryCurrency([tie])).toBe('RUB');
+    expect(primaryCurrency([])).toBeNull();
+  });
+
+  it('names the currencies left outside the chart', () => {
+    const stats = buildStats([
+      makeRow({ title: 'Аренда', amount: 4000, dueDate: '2026-12-05' }),
+      makeRow({ title: 'Подписка', amount: 100, currency: 'USD', dueDate: '2026-12-06' }),
+      makeRow({ title: 'Отель', amount: 50, currency: 'EUR', dueDate: '2026-12-07' }),
+    ]);
+
+    expect(otherCurrencies([stats], 'RUB')).toEqual(['USD', 'EUR']);
+    expect(otherCurrencies([stats], 'USD')).toEqual(['RUB', 'EUR']);
+    expect(otherCurrencies([buildStats([])], 'RUB')).toEqual([]);
+  });
+});
+
+describe('categoryTotals', () => {
+  const rows = [
+    makeRow({
+      title: 'Аренда',
+      category: 'Аренда',
+      amount: 25000,
+      isPaid: true,
+      dueDate: '2026-12-10',
+    }),
+    makeRow({ title: 'Свет', category: 'Коммуналка', amount: 3200, dueDate: '2026-12-12' }),
+    makeRow({ title: 'Вода', category: 'Коммуналка', amount: 800, dueDate: '2026-12-05' }),
+    makeRow({ title: 'Зарплата', kind: 'income', amount: 65000, dueDate: '2026-12-05' }),
+    makeRow({ title: 'Без суммы', category: 'Аренда', dueDate: '2026-12-11' }),
+    makeRow({ title: 'Доллар', category: 'Аренда', amount: 100, currency: 'USD', dueDate: '2026-12-06' }),
+  ];
+
+  it('groups charges by category with settled halves and shares', () => {
+    const expense = categoryTotals(rows, 'expense', 'RUB');
+
+    expect(expense.total).toBe(29000);
+    expect(expense.categories.map((slice) => slice.category)).toEqual(['Аренда', 'Коммуналка']);
+    expect(expense.categories[0]).toMatchObject({
+      total: 25000,
+      paidAmount: 25000,
+      remainingAmount: 0,
+    });
+    expect(expense.categories[1]?.rows.map((row) => row.occurrence.dueDate)).toEqual([
+      '2026-12-05',
+      '2026-12-12',
+    ]);
+    const shareSum = expense.categories.reduce((sum, slice) => sum + slice.share, 0);
+    expect(shareSum).toBeCloseTo(1, 10);
+    // One amountless charge is a fact for the quiet footnote, not a sum.
+    expect(expense.unpriced).toBe(1);
+  });
+
+  it('carries the amountless occurrences of the flow, oldest first', () => {
+    const expense = categoryTotals(rows, 'expense', 'RUB');
+
+    expect(expense.unpricedRows.map((row) => row.payment.title)).toEqual(['Без суммы']);
+    expect(expense.unpricedRows[0]?.occurrence.dueDate).toBe('2026-12-11');
+
+    const unordered = [
+      makeRow({ title: 'Интернет', dueDate: '2026-12-09' }),
+      makeRow({ title: 'Коммуналка', dueDate: '2026-12-02' }),
+    ];
+    expect(
+      categoryTotals(unordered, 'expense', 'RUB').unpricedRows.map((row) => row.payment.title),
+    ).toEqual(['Коммуналка', 'Интернет']);
+  });
+
+  it('keeps only settled charges in the actual slice, at their real amounts', () => {
+    const actualRows = [
+      makeRow({
+        title: 'Аренда',
+        category: 'Аренда',
+        amount: 25000,
+        actualAmount: 24000,
+        isPaid: true,
+        dueDate: '2026-12-10',
+      }),
+      makeRow({ title: 'Свет', category: 'Коммуналка', amount: 3200, dueDate: '2026-12-12' }),
+      makeRow({
+        title: 'Вода',
+        category: 'Коммуналка',
+        amount: 800,
+        actualAmount: 900,
+        isPaid: true,
+        dueDate: '2026-12-05',
+      }),
+      makeRow({ title: 'Без суммы', category: 'Аренда', dueDate: '2026-12-11' }),
+    ];
+    const actual = categoryTotals(actualRows, 'actual', 'RUB');
+
+    expect(actual.total).toBe(24900);
+    expect(actual.categories.map((slice) => slice.category)).toEqual(['Аренда', 'Коммуналка']);
+    expect(actual.categories[0]).toMatchObject({
+      total: 24000,
+      paidAmount: 24000,
+      remainingAmount: 0,
+    });
+    expect(actual.categories[1]?.total).toBe(900);
+    // An unpaid amountless charge belongs to the planned reading only.
+    expect(actual.unpricedRows).toEqual([]);
+  });
+
+  it('reports an empty actual slice while nothing is paid', () => {
+    const actual = categoryTotals(
+      [makeRow({ title: 'Свет', category: 'Коммуналка', amount: 3200, dueDate: '2026-12-12' })],
+      'actual',
+      'RUB',
+    );
+
+    expect(actual.total).toBe(0);
+    expect(actual.categories).toEqual([]);
+    expect(donutSlices(actual.categories)).toEqual([]);
+  });
+
+  it('groups receipts on their own and leaves other currencies out', () => {
+    const income = categoryTotals(rows, 'income', 'RUB');
+
+    expect(income.total).toBe(65000);
+    expect(income.categories).toHaveLength(1);
+    expect(income.categories[0]?.category).toBe(UNCATEGORIZED);
+    expect(income.unpriced).toBe(0);
+  });
+
+  it('reports an empty flow as zero', () => {
+    const empty = categoryTotals([], 'expense', 'RUB');
+
+    expect(empty.total).toBe(0);
+    expect(empty.categories).toEqual([]);
+    expect(empty.unpriced).toBe(0);
+    expect(donutSlices(empty.categories)).toEqual([]);
+  });
+});
+
+describe('donutSlices', () => {
+  const rows = [
+    makeRow({ title: 'Аренда', category: 'Аренда', amount: 25000, dueDate: '2026-12-10' }),
+    makeRow({ title: 'Свет', category: 'Коммуналка', amount: 3200, dueDate: '2026-12-12' }),
+    makeRow({ title: 'Вода', category: 'Коммуналка', amount: 800, dueDate: '2026-12-05' }),
+  ];
+
+  it('keeps every sector while the ring stays readable', () => {
+    const slices = donutSlices(categoryTotals(rows, 'expense', 'RUB').categories, 5);
+
+    expect(slices.map((slice) => slice.category)).toEqual(['Аренда', 'Коммуналка']);
+    expect(slices[0]?.share).toBeCloseTo(25000 / 29000, 10);
+  });
+
+  it('merges the quiet tail into one «Другое» sector', () => {
+    const slices = donutSlices(categoryTotals(rows, 'expense', 'RUB').categories, 1);
+
+    expect(slices.map((slice) => slice.category)).toEqual(['Аренда', OTHER_SLICE]);
+    expect(slices[1]?.total).toBe(4000);
+    const shareSum = slices.reduce((sum, slice) => sum + slice.share, 0);
+    expect(shareSum).toBeCloseTo(1, 10);
+  });
+});
+
+describe('compareExpenseLabel', () => {
+  it('names the direction of the spending motion', () => {
+    expect(compareExpenseLabel(-7700, 'RUB')).toBe('На 7\u00A0700\u00A0₽ меньше');
+    expect(compareExpenseLabel(3200, 'RUB')).toBe('На 3\u00A0200\u00A0₽ больше');
+    expect(compareExpenseLabel(0, 'RUB')).toBe('На том же уровне');
   });
 });

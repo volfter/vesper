@@ -1981,7 +1981,14 @@ describe('narrow row actions', () => {
     expect(byLabel('Приостановить Salary')).toBeUndefined();
     expect(byLabel('Удалить Salary')).toBeUndefined();
     expect(byLabel('Действия: Salary').props.accessibilityState.expanded).toBe(false);
-    // The «⋮» sits inside the tappable card, yet only it owns the press.
+    // The «⋮» is a sibling of the tappable card, never its descendant: web
+    // renders both roles as real <button> elements, and one may not nest.
+    let outer = byLabel('Действия: Salary').parent;
+    while (outer !== null) {
+      expect(outer.props.accessibilityRole).not.toBe('button');
+      outer = outer.parent;
+    }
+    // Only the trigger owns the press.
     await act(() => byLabel('Действия: Salary').props.onPress());
     expect(byLabel('Сохранить поступление')).toBeUndefined();
     expect(byLabel('Действия: Salary').props.accessibilityState.expanded).toBe(true);

@@ -30,6 +30,11 @@ export interface SegmentOption<T extends string> {
 
 interface SegmentedControlProps<T extends string> {
   compact?: boolean;
+  /**
+   * Equal cells on a phone too, on the softer surface track: three long names
+   * («Ожидаемые / Фактические / Поступления») keep one row inside a card.
+   */
+  equal?: boolean;
   accessibilityLabel?: string;
   options: readonly SegmentOption<T>[];
   value: T;
@@ -55,6 +60,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   compact = false,
+  equal = false,
   accessibilityLabel,
 }: SegmentedControlProps<T>) {
   const styles = useThemedStyles(createStyles);
@@ -70,7 +76,7 @@ export function SegmentedControl<T extends string>({
    * other themes keep their original geometry.
    */
   const isVesper = useTheme().id === 'vesper';
-  const isEqualWidth = isWide || (isVesper && options.length <= 2);
+  const isEqualWidth = isWide || equal || (isVesper && options.length <= 2);
 
   const [boxes, setBoxes] = useState<Record<string, SegmentBox>>({});
   /** The plate has no state of its own: it copies the selected tab's box. */
@@ -87,7 +93,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <View
-      style={[styles.track, compact && styles.trackCompact]}
+      style={[styles.track, compact && styles.trackCompact, equal && styles.trackEqual]}
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
     >
@@ -121,13 +127,21 @@ export function SegmentedControl<T extends string>({
               style={[
                 styles.segment,
                 isEqualWidth ? styles.segmentEqual : styles.segmentContent,
+                equal && styles.segmentEqualTight,
                 compact && styles.segmentCompact,
                 compact && isActive && styles.segmentActive,
               ]}
             >
               <Text
-                style={[styles.segmentLabel, isActive && styles.segmentLabelActive]}
+                style={[
+                  styles.segmentLabel,
+                  equal && styles.segmentLabelEqual,
+                  compact && styles.segmentLabelCompact,
+                  isActive && styles.segmentLabelActive,
+                ]}
                 numberOfLines={1}
+                adjustsFontSizeToFit={equal}
+                minimumFontScale={0.82}
               >
                 {option.label}
               </Text>
@@ -318,6 +332,16 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.fieldEdge,
       backgroundColor: theme.colors.fieldFill,
     },
+    /**
+     * Card bar: the softer surface track under the segments. 38 px high with a
+     * 3 px breather leaves the 32 px cells, so the switch stays compact.
+     */
+    trackEqual: {
+      height: 38,
+      padding: 3,
+      borderWidth: 0,
+      backgroundColor: theme.colors.surfaceAlt,
+    },
     /** Hosts the plate next to the segments, with no padding of its own. */
     trackRow: {
       flex: 1,
@@ -329,8 +353,10 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'space-between',
     },
     trackRowCompact: {
-      /** Chips stay content-sized: `flex: 0` drops the zero basis of a grow. */
-      flex: 0,
+      /** Chips stay content-sized; the row may shrink, so chips wrap instead of bleeding. */
+      flexGrow: 0,
+      flexShrink: 1,
+      flexBasis: 'auto',
       flexWrap: 'wrap',
       justifyContent: 'flex-start',
       gap: spacing.xxs,
@@ -361,6 +387,12 @@ const createStyles = (theme: Theme) =>
     segmentEqual: {
       flex: 1,
     },
+    /** Equal cells of the card bar: a lower plate and a tighter label gutter. */
+    segmentEqualTight: {
+      height: 32,
+      minHeight: 32,
+      paddingHorizontal: 4,
+    },
     /** Phone bar: a tab is exactly its label plus 14 px of air on both sides. */
     segmentContent: {
       flexGrow: 0,
@@ -370,8 +402,9 @@ const createStyles = (theme: Theme) =>
     },
     trackCompact: {
       /** Chips stay content-sized, never a zero-width strip. */
-      alignSelf: 'flex-start',
-      width: 'auto',
+      alignSelf: 'stretch',
+      /** The invisible track spans the parent, so overflow becomes a second row. */
+      width: '100%',
       height: 'auto',
       flexWrap: 'wrap',
       padding: 0,
@@ -379,9 +412,14 @@ const createStyles = (theme: Theme) =>
       backgroundColor: 'transparent',
     },
     segmentCompact: {
-      /** `flex: 0` collapsed the chip to its padding on web; size to content. */
+      /**
+       * `segmentEqual`/`segmentContent` land first in the style array, so a
+       * `flex: 1` basis of 0 survives unless it is reset here: without
+       * `flexBasis: 'auto'` the chip collapses to its padding on web.
+       */
       flexGrow: 0,
       flexShrink: 0,
+      flexBasis: 'auto',
       minHeight: MIN_TOUCH,
       paddingHorizontal: spacing.sm,
     },
@@ -400,6 +438,14 @@ const createStyles = (theme: Theme) =>
     },
     segmentLabelActive: {
       color: theme.colors.textOnAccent,
+    },
+    /** Card bar speaks one point quieter: three long names hold one row. */
+    segmentLabelEqual: {
+      fontSize: 12,
+    },
+    /** Compact chips speak one point quieter: three readings hold one row from 390 px. */
+    segmentLabelCompact: {
+      fontSize: 12,
     },
     pressed: {
       opacity: 0.7,

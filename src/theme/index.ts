@@ -4,6 +4,7 @@ import {
   DEFAULT_THEME_ID,
   THEME_META,
   backdropSceneFor,
+  chartPaletteFor,
   lighten,
   paletteFor,
   type BackdropScene,
@@ -259,6 +260,8 @@ export interface Theme extends Structure {
   name: string;
   isDark: boolean;
   colors: Colors;
+  /** Seven fixed shades of the category charts, tuned to this palette. */
+  chartPalette: readonly string[];
   gradients: GradientSet;
   shadows: { card: ViewStyle; pill: ViewStyle };
 }
@@ -281,6 +284,7 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME_ID): Theme {
     name: meta?.name ?? 'Обсидиан',
     isDark,
     colors,
+    chartPalette: chartPaletteFor(id),
     gradients: {
       /* Monochrome stays flat: the same tone twice, no sheen, no ramp. */
       accent:
@@ -407,6 +411,7 @@ export {
   DEFAULT_THEME_ID,
   THEME_IDS,
   THEME_META,
+  chartPaletteFor,
   isThemeId,
   type Colors,
   type ColorToken,
