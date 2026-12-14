@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
   View,
   type TextInputInstance,
+  type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -203,6 +204,18 @@ export function IncomeFormSheet({
   /** Footer rides above the keyboard while the sheet top stays put (#32). */
   const { inset: keyboardInset, topGap, onLayout: onHostLayout } = useKeyboardInset();
 
+  const formContentRef = useRef<ViewInstance>(null);
+  const amountFieldRef = useRef<ViewInstance>(null);
+  const varianceFieldRef = useRef<ViewInstance>(null);
+  const dateFieldRef = useRef<ViewInstance>(null);
+  const stepFieldRef = useRef<ViewInstance>(null);
+  const fieldRefs = {
+    amount: amountFieldRef,
+    variance: varianceFieldRef,
+    date: dateFieldRef,
+    step: stepFieldRef,
+  };
+
   const trimmedTitle = title.trim();
   const amountValue = parseMoneyInput(amount.value);
   const varianceValue = amountValue !== null && isApproximate ? parseMoneyInput(variance.value) : null;
@@ -280,8 +293,22 @@ export function IncomeFormSheet({
   const handleSave = () => {
     const nextErrors = validate();
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
+    const firstError = Object.keys(nextErrors)[0] as keyof FormErrors | undefined;
+    if (firstError !== undefined) {
       hapticWarning();
+      Keyboard.dismiss();
+      requestAnimationFrame(() => {
+        const content = formContentRef.current;
+        if (content) {
+          fieldRefs[firstError].current?.measureLayout(
+            content,
+            (_x, y) => {
+              scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.sm), animated: true });
+            },
+            () => {},
+          );
+        }
+      });
       return;
     }
     hapticImpactLight();
@@ -459,10 +486,10 @@ export function IncomeFormSheet({
             <ScrollView
               ref={scrollRef}
               style={styles.scroll}
-              contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
+              <View ref={formContentRef} collapsable={false} style={styles.scrollContent}>
               {/* Two open lines: the name and the sum share one underline (#45). */}
               <View style={styles.hero}>
                 <View style={styles.heroField}>
@@ -483,6 +510,8 @@ export function IncomeFormSheet({
                 </View>
 
                 <View
+                  ref={amountFieldRef}
+                  collapsable={false}
                   onLayout={({ nativeEvent: { layout: { width } } }) =>
                     setCurrencyLayout((current) => ({ ...current, row: width }))}
                   style={[styles.heroField, errors.amount ? styles.heroFieldInvalid : null]}
@@ -567,7 +596,7 @@ export function IncomeFormSheet({
                 </View>
                 {errors.amount ? <Text style={styles.error}>{errors.amount}</Text> : null}
                 {isApproximate ? (
-                  <View>
+                  <View ref={varianceFieldRef} collapsable={false}>
                     <View style={[styles.varianceShell, errors.variance && styles.heroFieldInvalid]}>
                       <Text style={styles.varianceSymbol}>±</Text>
                       <TextInput
@@ -592,21 +621,23 @@ export function IncomeFormSheet({
                 ) : null}
               </View>
 
-              <DateField
-                label={repeat === 'once' ? 'Дата поступления' : 'Первое поступление'}
-                value={date}
-                onChange={applyDate}
-                draftValue={dateText}
-                onDraftChange={setDateText}
-                quickPicks={QUICK_DATES}
-                defaultValue={defaultDate}
-                onInputFocus={onInputFocus}
-                error={errors.date}
-                compact
-              />
+              <View ref={dateFieldRef} collapsable={false}>
+                <DateField
+                  label={repeat === 'once' ? 'Дата поступления' : 'Первое поступление'}
+                  value={date}
+                  onChange={applyDate}
+                  draftValue={dateText}
+                  onDraftChange={setDateText}
+                  quickPicks={QUICK_DATES}
+                  defaultValue={defaultDate}
+                  onInputFocus={onInputFocus}
+                  error={errors.date}
+                  compact
+                />
+              </View>
 
               {repeat === 'recurring' ? (
-                <View style={styles.section}>
+                <View ref={stepFieldRef} collapsable={false} style={styles.section}>
                   <Text style={styles.fieldLabel}>Регулярность</Text>
                   {isEditing ? (
                     <View style={styles.typeRow}>
@@ -729,6 +760,7 @@ export function IncomeFormSheet({
                     ) : null}
                   </>
                 ) : null}
+              </View>
               </View>
             </ScrollView>
 

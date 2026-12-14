@@ -417,6 +417,7 @@ export function PeriodSheet({
           />
 
           <ScrollView
+            style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
@@ -645,6 +646,11 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.md,
       paddingBottom: spacing.xs,
+    },
+    /** Shrinks inside the capped sheet so the footer never leaves the screen. */
+    scroll: {
+      flexShrink: 1,
+      minHeight: 0,
     },
     scrollContent: {
       gap: spacing.sm,

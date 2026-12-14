@@ -14,6 +14,7 @@ import {
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, cardSurface, radius, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
 import type { Currency } from '@/types';
 import { MONTHS_PICKER, formatMoney } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
@@ -89,6 +90,11 @@ export function StatsBarChart({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const attachScroll = useWebScrollEnhancements('horizontal');
+  const setScrollRef = useCallback((instance: ScrollViewInstance | null) => {
+    scrollRef.current = instance;
+    attachScroll(instance);
+  }, [attachScroll]);
   /** Measured width of the chart viewport: columns share it instead of a fixed seat. */
   const [trackWidth, setTrackWidth] = useState(0);
   /** Measured width of the whole strip: its right edge is derived from it. */
@@ -505,7 +511,7 @@ export function StatsBarChart({
       ) : null}
 
       <ScrollView
-        ref={scrollRef}
+        ref={setScrollRef}
         horizontal
         scrollEnabled={true}
         nestedScrollEnabled={true}

@@ -575,7 +575,10 @@ export default function SettingsScreen() {
         animationType="fade"
         onRequestClose={closePrompt}
       >
-        <View style={styles.promptOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.promptOverlay}
+        >
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={closePrompt}
@@ -617,7 +620,7 @@ export default function SettingsScreen() {
               </Pressable>
             </View>
           </AnimatedDialog>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <ReminderMomentPicker
