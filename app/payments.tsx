@@ -10,6 +10,7 @@ import {
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -522,6 +523,8 @@ export default function AllPaymentsScreen() {
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         >
           <View style={styles.summary}>
             <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />

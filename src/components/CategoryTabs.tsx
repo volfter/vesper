@@ -4,6 +4,7 @@ import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } fro
 import type { TextStyle } from 'react-native';
 
 import type { Theme } from '@/theme';
+import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
 import {
   MOTION_DURATION,
   MOTION_EASING,
@@ -48,10 +49,13 @@ export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsPro
   /** Vesper wears the same pill row as vellum, filled with the amber accent. */
   const isVesper = theme.id === 'vesper';
   const isPillRow = isVellum || isVesper;
+  const attachScroll = useWebScrollEnhancements('horizontal');
 
   const row = (
     <ScrollView
+      ref={attachScroll}
       horizontal
+      nestedScrollEnabled={true}
       showsHorizontalScrollIndicator={false}
       style={styles.scroll}
       contentContainerStyle={[

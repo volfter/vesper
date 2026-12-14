@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import type { Theme } from '@/theme';
+import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
 import {
   MIN_TOUCH,
   radius,
@@ -213,6 +214,7 @@ export function SlidingChoiceChips<T extends string>({
 }: SlidingChoiceChipsProps<T>) {
   const styles = useThemedStyles(createStyles);
   const [contentWidth, setContentWidth] = useState(0);
+  const attachScroll = useWebScrollEnhancements('horizontal');
   // Bound the target before interpolation so narrow layouts do not clip the
   // horizontal animation early while the height and arrow are still moving.
   const expandedWidth = Math.min(contentWidth, Math.max(0, maxWidth));
@@ -228,7 +230,9 @@ export function SlidingChoiceChips<T extends string>({
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
     >
       <ScrollView
+        ref={attachScroll}
         horizontal
+        nestedScrollEnabled={true}
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         accessibilityLabel={accessibilityLabel}

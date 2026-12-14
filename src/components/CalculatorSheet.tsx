@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Check, Copy } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { NextIncome } from '@/hooks/usePeriodPayments';
+import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
 import type { Theme } from '@/theme';
 import {
   MIN_TOUCH,
@@ -152,6 +153,11 @@ export function CalculatorSheet({
   const [awaitsNewNumber, setAwaitsNewNumber] = useState(false);
   /** The entry line scrolls sideways: keep its tail in view while typing. */
   const entryScrollRef = useRef<ScrollViewInstance>(null);
+  const attachEntryScroll = useWebScrollEnhancements('horizontal');
+  const setEntryScrollRef = useCallback((instance: ScrollViewInstance | null) => {
+    entryScrollRef.current = instance;
+    attachEntryScroll(instance);
+  }, [attachEntryScroll]);
 
   /**
    * Checklist of what can still be taken off the card balance: one row per
@@ -363,8 +369,9 @@ export function CalculatorSheet({
         <View style={styles.displayText}>
           {/* Active entry sits on top: digits never jump rows when an operator lands. */}
           <ScrollView
-            ref={entryScrollRef}
+            ref={setEntryScrollRef}
             horizontal
+            nestedScrollEnabled={true}
             showsHorizontalScrollIndicator={false}
             style={styles.entryScroll}
             contentContainerStyle={styles.entryContent}

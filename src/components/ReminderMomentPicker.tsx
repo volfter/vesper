@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { normalizeReminderTime } from '@/storage/settingsStore';
+import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
 import type { Theme } from '@/theme';
 import { sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
@@ -79,6 +80,16 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
 
   const hourRef = useRef<ScrollViewInstance>(null);
   const minuteRef = useRef<ScrollViewInstance>(null);
+  const attachHourScroll = useWebScrollEnhancements('vertical');
+  const attachMinuteScroll = useWebScrollEnhancements('vertical');
+  const setHourRef = useCallback((instance: ScrollViewInstance | null) => {
+    hourRef.current = instance;
+    attachHourScroll(instance);
+  }, [attachHourScroll]);
+  const setMinuteRef = useCallback((instance: ScrollViewInstance | null) => {
+    minuteRef.current = instance;
+    attachMinuteScroll(instance);
+  }, [attachMinuteScroll]);
   const hourTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const minuteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The mount value only seeds the first scroll; later renders read `clock`.
@@ -155,7 +166,7 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
 
   const renderColumn = (column: Column, options: readonly string[], activeIndex: number) => (
     <ScrollView
-      ref={refFor(column)}
+      ref={column === 'hour' ? setHourRef : setMinuteRef}
       style={styles.column}
       contentContainerStyle={styles.columnContent}
       showsVerticalScrollIndicator={false}

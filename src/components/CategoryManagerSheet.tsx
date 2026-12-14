@@ -1,7 +1,8 @@
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import type { Theme } from '@/theme';
 import { glassBackdropFilter, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
@@ -46,6 +47,7 @@ export function CategoryManagerSheet({
   const [editDraft, setEditDraft] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
 
   const submitAdd = () => {
     const failure = onAdd(draft);
@@ -146,10 +148,12 @@ export function CategoryManagerSheet({
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
             <ScrollView
+              ref={scrollRef}
               style={styles.list}
               contentContainerStyle={styles.listContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
             >
               {categories.length > 0 ? (
                 <View style={styles.listCard}>
@@ -178,6 +182,7 @@ export function CategoryManagerSheet({
                                   autoCorrect={false}
                                   returnKeyType="done"
                                   accessibilityLabel={`Новое название категории ${name}`}
+                                  onFocus={onInputFocus}
                                   style={styles.input}
                                 />
                               </View>
@@ -277,8 +282,13 @@ const createStyles = (theme: Theme) =>
     },
     keyboard: {
       maxHeight: '78%',
+      flexShrink: 1,
+      minHeight: 0,
     },
     card: {
+      flexShrink: 1,
+      maxHeight: '100%',
+      minHeight: 0,
       borderRadius:
         theme.variant === 'mono'
           ? theme.sheetRadius
