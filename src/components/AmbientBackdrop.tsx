@@ -1,5 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useId } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -11,23 +12,9 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
+import { CONTENT_MAX_WIDE } from '@/theme';
 import { withAlpha } from '@/theme/colors';
 import { useTheme } from '@/theme/ThemeProvider';
-
-/**
- * `react-native-svg` has no Gaussian filter, so every ribbon is painted as a
- * stack of vertically shifted taps — a cheap five-tap blur that feathers both
- * hems into the night. Weights sum to `1`, and each tap's alpha is derived as
- * `1 - (1 - opacity) ^ weight`: the overlapped core then reproduces exactly
- * the band's own opacity while the edges step down to nothing.
- */
-const RIBBON_TAPS = [
-  { dy: -24, weight: 0.1 },
-  { dy: -12, weight: 0.2 },
-  { dy: 0, weight: 0.4 },
-  { dy: 12, weight: 0.2 },
-  { dy: 24, weight: 0.1 },
-] as const;
 
 /**
  * Every decorative arc is painted three times: a wide bloom, a mid glow and one
@@ -43,22 +30,121 @@ const NEON_LAYERS = [
 /** Ramp stops of a neon layer, spread evenly over the arc box. */
 const NEON_OFFSETS = ['0%', '50%', '100%'] as const;
 
+/** Concave four-point Vesper star glyph (24 × 24 artwork box). */
+const SPARKLE_PATH =
+  'M12 2c.5 5 4.5 9 9.5 9.5-5 .5-9 4.5-9.5 9.5-.5-5-4.5-9-9.5-9.5C7.5 11 11.5 7 12 2Z';
+
+/** 9 × 7 micro-dot grid: 56px steps fading radially from the centre. */
+const DOT_GRID = { cols: 9, rows: 7, step: 56, radius: 2.2 } as const;
+
+const MICRO_DOTS = Array.from(
+  { length: DOT_GRID.cols * DOT_GRID.rows },
+  (_, index) => {
+    const col = index % DOT_GRID.cols;
+    const row = Math.floor(index / DOT_GRID.cols);
+    const nx = (col - (DOT_GRID.cols - 1) / 2) / ((DOT_GRID.cols - 1) / 2);
+    const ny = (row - (DOT_GRID.rows - 1) / 2) / ((DOT_GRID.rows - 1) / 2);
+    const fade = Math.max(0, 1 - Math.hypot(nx, ny));
+    return {
+      dx: (col - (DOT_GRID.cols - 1) / 2) * DOT_GRID.step,
+      dy: (row - (DOT_GRID.rows - 1) / 2) * DOT_GRID.step,
+      falloff: fade * fade * (3 - 2 * fade),
+    };
+  },
+);
+
+interface DotMatrixProps {
+  cx: number;
+  cy: number;
+  color: string;
+  peakOpacity: number;
+}
+
+function DotMatrix({ cx, cy, color, peakOpacity }: DotMatrixProps) {
+  return (
+    <>
+      {MICRO_DOTS.map((dot, index) => (
+        <Circle
+          key={index}
+          cx={cx + dot.dx}
+          cy={cy + dot.dy}
+          r={DOT_GRID.radius}
+          fill={color}
+          opacity={peakOpacity * dot.falloff}
+        />
+      ))}
+    </>
+  );
+}
+
+interface StarGlyphProps {
+  cx: number;
+  cy: number;
+  size: number;
+  stroke: string;
+  strokeOpacity: number;
+  strokeWidth: number;
+  fill: string;
+}
+
+function StarGlyph({
+  cx,
+  cy,
+  size,
+  stroke,
+  strokeOpacity,
+  strokeWidth,
+  fill,
+}: StarGlyphProps) {
+  const scale = size / 24;
+  return (
+    <Path
+      d={SPARKLE_PATH}
+      transform={`translate(${cx - 12 * scale} ${cy - 12 * scale}) scale(${scale})`}
+      fill={fill}
+      stroke={stroke}
+      strokeOpacity={strokeOpacity}
+      strokeWidth={strokeWidth / scale}
+      strokeLinejoin="round"
+    />
+  );
+}
+
 /**
  * Screen backdrop (#36, #44). Paint only: the layer is pinned to the screen box
  * and stays out of the layout flow, so it never adds height to the scrolling
  * content above it. Matte themes are one solid plate; the glass and brand
- * themes paint a scene of soft light orbs, a broad vector ribbon behind the
- * hero block and thin orbital arcs underneath, so the translucent cards and
- * frosted sheets above really show the colour through.
+ * themes paint a scene of soft light orbs, anchored orbital arcs and, for
+ * Vesper, subtle sparkle and dot-matrix accents in the opposite corners.
  */
 export function AmbientBackdrop() {
+  const uid = useId().replace(/:/g, '');
   const theme = useTheme();
+  const { width, height } = useWindowDimensions();
   const { colors, backdropGradient, backdropScene } = theme;
   /** The scene owns its own deepest plate; glass themes share it with the palette. */
   const base = backdropScene?.base ?? colors.background;
   /** Neon styling lives in the scene; without it the arcs stay hair-thin. */
   const neon = backdropScene?.neon ?? null;
-  const neonArcs = neon ? backdropScene?.arcs ?? [] : [];
+  const hasViewport = width > 0 && height > 0;
+  const columnWidth = Math.min(width, CONTENT_MAX_WIDE);
+  const contentLeft = (width - columnWidth) / 2;
+  const contentRight = contentLeft + columnWidth;
+  /** Two concentric arcs hug the viewport's top-right; one rises from its lower-left. */
+  const neonArcs = neon
+    ? [
+        { cx: width + 40, cy: -20, r: 220 },
+        { cx: width + 40, cy: -20, r: 300 },
+        { cx: -40, cy: height + 20, r: 240 },
+      ]
+    : [];
+  const viewBox = `0 0 ${width} ${height}`;
+  /** Upper-left and lower-right sparkle clusters mirror each other across the column. */
+  const upperCluster = { x: Math.max(120, contentLeft - 40), y: 220 };
+  const lowerCluster = {
+    x: Math.min(width - 120, contentRight + 40),
+    y: height - 240,
+  };
 
   return (
     <View
@@ -76,101 +162,23 @@ export function AmbientBackdrop() {
         />
       ) : null}
 
-      {/* Ribbons keep their own 390 × 844 canvas and cover it, so the S-band
-          holds its shape instead of stretching with the screen. */}
-      {backdropScene?.ribbons?.length ? (
-        <Svg
-          width="100%"
-          height="100%"
-          viewBox="0 0 390 844"
-          preserveAspectRatio="xMidYMin slice"
-          style={StyleSheet.absoluteFill}
-        >
-          <Defs>
-            {backdropScene.ribbons.map((ribbon, index) => (
-              <SvgLinearGradient
-                key={`ribbon-${index}`}
-                id={`ribbon-${index}`}
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="70%"
-              >
-                {ribbon.stops.map((stop) => (
-                  <Stop
-                    key={`${stop.offset}`}
-                    offset={`${stop.offset * 100}%`}
-                    stopColor={stop.color}
-                    stopOpacity={stop.opacity}
-                  />
-                ))}
-              </SvgLinearGradient>
-            ))}
-            {/* Contour ramps: the hairlines fade in and out along the band, so
-                no stroke ever ends on a visible cut. */}
-            {backdropScene.ribbons.map((ribbon, index) =>
-              (ribbon.contours ?? []).map((contour, contourIndex) => (
-                <SvgLinearGradient
-                  key={`contour-${index}-${contourIndex}`}
-                  id={`contour-${index}-${contourIndex}`}
-                  x1="0%"
-                  y1="0%"
-                  x2="100%"
-                  y2="0%"
-                >
-                  <Stop offset="0%" stopColor={contour.color} stopOpacity={0} />
-                  <Stop offset="20%" stopColor={contour.color} stopOpacity={contour.opacity} />
-                  <Stop offset="80%" stopColor={contour.color} stopOpacity={contour.opacity} />
-                  <Stop offset="100%" stopColor={contour.color} stopOpacity={0} />
-                </SvgLinearGradient>
-              )),
-            )}
-          </Defs>
-
-          {backdropScene.ribbons.map((ribbon, index) => (
-            <G key={`band-${index}`}>
-              {RIBBON_TAPS.map((tap) => (
-                <Path
-                  key={`tap-${tap.dy}`}
-                  d={ribbon.d}
-                  fill={`url(#ribbon-${index})`}
-                  opacity={1 - Math.pow(1 - ribbon.opacity, tap.weight)}
-                  transform={tap.dy === 0 ? undefined : `translate(0 ${tap.dy})`}
-                />
-              ))}
-              {/* Light hairlines over the edges: they sit above the fill
-                  opacity, so the crest still glints on the dark plate. */}
-              {ribbon.contours?.map((contour, contourIndex) => (
-                <Path
-                  key={`contour-${contourIndex}`}
-                  d={contour.d}
-                  fill="none"
-                  stroke={`url(#contour-${index}-${contourIndex})`}
-                  strokeWidth={contour.width}
-                  strokeLinecap="round"
-                />
-              ))}
-            </G>
-          ))}
-        </Svg>
-      ) : null}
-
       {/* Vesper: the decorative orbits glow. Each arc is drawn three times and
           the whole group carries a CSS drop-shadow where the browser can paint
-          one, so the lines read as neon rather than as grey threads. */}
-      {neon && neonArcs.length > 0 ? (
+          one, so the lines read as neon rather than as grey threads. The
+          viewport-sized viewBox anchors them to the reading column instead of
+          cropping a fixed canvas. */}
+      {neon && hasViewport && neonArcs.length > 0 ? (
         <Svg
           width="100%"
           height="100%"
-          viewBox="0 0 390 844"
-          preserveAspectRatio="xMidYMin slice"
+          viewBox={viewBox}
           style={StyleSheet.absoluteFill}
         >
           <Defs>
             {NEON_LAYERS.map((layer) => (
               <SvgLinearGradient
                 key={`arc-${layer.key}`}
-                id={`arc-${layer.key}`}
+                id={`${uid}-arc-${layer.key}`}
                 x1="0%"
                 y1="0%"
                 x2="100%"
@@ -199,7 +207,7 @@ export function AmbientBackdrop() {
                     cy={arc.cy}
                     r={arc.r}
                     fill="none"
-                    stroke={`url(#arc-${layer.key})`}
+                    stroke={`url(#${uid}-arc-${layer.key})`}
                     strokeWidth={layer.width}
                     strokeOpacity={layer.opacity}
                   />
@@ -223,7 +231,7 @@ export function AmbientBackdrop() {
         >
           <Defs>
             {backdropScene.orbs.map((orb, index) => (
-              <RadialGradient key={`orb-${index}`} id={`orb-${index}`} cx="50%" cy="50%" r="50%">
+              <RadialGradient key={`orb-${index}`} id={`${uid}-orb-${index}`} cx="50%" cy="50%" r="50%">
                 <Stop offset="0" stopColor={orb.color} stopOpacity={orb.opacity} />
                 <Stop
                   offset="0.55"
@@ -242,7 +250,7 @@ export function AmbientBackdrop() {
               cy={orb.cy * 100}
               rx={orb.rx * 100}
               ry={orb.ry * 100}
-              fill={`url(#orb-${index})`}
+              fill={`url(#${uid}-orb-${index})`}
             />
           ))}
 
@@ -279,6 +287,71 @@ export function AmbientBackdrop() {
               />
             </>
           )}
+        </Svg>
+      ) : null}
+
+      {/* Vesper corner accents: mirrored sparkle + dot-matrix clusters in the
+          upper-left and lower-right keep wide and phone corners balanced. */}
+      {neon && hasViewport ? (
+        <Svg
+          width="100%"
+          height="100%"
+          viewBox={viewBox}
+          style={StyleSheet.absoluteFill}
+        >
+          <G>
+            <DotMatrix
+              cx={upperCluster.x}
+              cy={upperCluster.y}
+              color="#F3F1ED"
+              peakOpacity={0.18}
+            />
+            <StarGlyph
+              cx={upperCluster.x}
+              cy={upperCluster.y}
+              size={380}
+              stroke="#FBBF24"
+              strokeOpacity={0.20}
+              strokeWidth={1.6}
+              fill="rgba(229, 169, 92, 0.035)"
+            />
+            <StarGlyph
+              cx={upperCluster.x + 170}
+              cy={upperCluster.y + 150}
+              size={150}
+              stroke="#8B98D8"
+              strokeOpacity={0.22}
+              strokeWidth={1.4}
+              fill="rgba(139, 152, 216, 0.035)"
+            />
+          </G>
+
+          <G>
+            <DotMatrix
+              cx={lowerCluster.x}
+              cy={lowerCluster.y}
+              color="#8B98D8"
+              peakOpacity={0.18}
+            />
+            <StarGlyph
+              cx={lowerCluster.x}
+              cy={lowerCluster.y}
+              size={420}
+              stroke="#8B98D8"
+              strokeOpacity={0.20}
+              strokeWidth={1.6}
+              fill="rgba(139, 152, 216, 0.035)"
+            />
+            <StarGlyph
+              cx={lowerCluster.x - 180}
+              cy={lowerCluster.y - 160}
+              size={170}
+              stroke="#FBBF24"
+              strokeOpacity={0.22}
+              strokeWidth={1.4}
+              fill="rgba(229, 169, 92, 0.035)"
+            />
+          </G>
         </Svg>
       ) : null}
 

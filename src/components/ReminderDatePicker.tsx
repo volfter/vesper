@@ -1,12 +1,12 @@
-import { X } from 'lucide-react-native';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { radius, spacing, typography } from '@/theme';
-import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import { spacing } from '@/theme';
+import { useThemedStyles } from '@/theme/ThemeProvider';
 
 import { AnimatedDialog } from './AnimatedSheet';
 import { DayGridPicker, type DayQuickPick } from './DayGridPicker';
+import { SheetHeader } from './SheetHeader';
 
 interface ReminderDatePickerProps {
   visible: boolean;
@@ -36,7 +36,6 @@ export function ReminderDatePicker(props: ReminderDatePickerProps) {
 function DateSheet({
   value, minimumDate, quickPicks, onQuickPick, activeQuickPick, onClose, onConfirm,
 }: ReminderDatePickerProps) {
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
   return (
@@ -49,18 +48,7 @@ function DateSheet({
           accessibilityLabel="Закрыть выбор даты"
         />
         <AnimatedDialog style={styles.card}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Дата напоминания</Text>
-            <Pressable
-              onPress={onClose}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Закрыть"
-              style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-            >
-              <X size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
-          </View>
+          <SheetHeader title="Дата напоминания" onClose={onClose} />
 
           <DayGridPicker
             value={value}
@@ -97,27 +85,5 @@ const createStyles = (theme: Theme) =>
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
       ...theme.shadows.card,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.xs,
-    },
-    title: {
-      flexShrink: 1,
-      ...typography.headline,
-      fontSize: 16,
-      color: theme.colors.textPrimary,
-    },
-    close: {
-      width: 32,
-      height: 32,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.sm,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });

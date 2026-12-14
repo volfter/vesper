@@ -1,14 +1,15 @@
-import { X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { normalizeReminderTime } from '@/storage/settingsStore';
 import type { Theme } from '@/theme';
-import { radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
-import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import { sheetFrame, spacing, typography, useResponsive } from '@/theme';
+import { useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
+import { ChoiceChip } from './ChoiceChip';
+import { SheetHeader } from './SheetHeader';
 
 interface ReminderMomentPickerProps {
   visible: boolean;
@@ -70,7 +71,6 @@ function scrollColumnTo(node: ScrollViewInstance | null, index: number, animated
 }
 
 function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProps) {
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
   const [clock, setClock] = useState(() => wheelClock(value));
@@ -199,42 +199,19 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
           accessibilityLabel="Закрыть выбор"
         />
         <AnimatedDialog style={[sheetFrame(responsive, 340), styles.card]}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Время напоминания</Text>
-            <Pressable
-              onPress={onCancel}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Закрыть"
-              style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-            >
-              <X size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
-          </View>
+          <SheetHeader title="Время напоминания" onClose={onCancel} />
 
           <View style={styles.presets}>
             {TIME_PRESETS.map((preset) => {
               const isActive = preset === `${clock.hour}:${clock.minute}`;
               return (
-                <Pressable
+                <ChoiceChip
                   key={preset}
-                  onPress={() => {
-                    hapticSelection();
-                    onConfirm(preset);
-                  }}
-                  accessibilityRole="button"
+                  label={preset}
+                  selected={isActive}
                   accessibilityLabel={preset}
-                  accessibilityState={{ selected: isActive }}
-                  style={({ pressed }) => [
-                    styles.chip,
-                    isActive && styles.chipActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
-                    {preset}
-                  </Text>
-                </Pressable>
+                  onPress={() => onConfirm(preset)}
+                />
               );
             })}
           </View>
@@ -288,52 +265,10 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
       ...theme.shadows.card,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.xs,
-    },
-    title: {
-      flexShrink: 1,
-      ...typography.headline,
-      fontSize: 16,
-      color: theme.colors.textPrimary,
-    },
-    close: {
-      width: 32,
-      height: 32,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.sm,
-    },
     presets: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 8,
-    },
-    chip: {
-      height: 36,
-      justifyContent: 'center',
-      paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
-    },
-    chipActive: {
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentSoft,
-    },
-    chipText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    chipTextActive: {
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.accent,
     },
     /** Fixed height, so the actions row never leaves the screen. */
     wheel: {

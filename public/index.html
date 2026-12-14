@@ -30,6 +30,23 @@
         flex: 1;
       }
     </style>
+    <style id="vesper-selection">
+      /* App chrome behaves like native UI: no accidental text selection or iOS callouts. */
+      html,
+      body,
+      #root {
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      /* Editable fields and RN Web `selectable` text stay copyable. */
+      input,
+      textarea,
+      [contenteditable="true"] {
+        user-select: text;
+        -webkit-user-select: text;
+      }
+    </style>
   </head>
 
   <body>

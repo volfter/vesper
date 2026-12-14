@@ -10,6 +10,7 @@ import {
   DEFAULT_CURRENCY,
   MONTHS_GENITIVE,
   MONTHS_PICKER,
+  MONTHS_SHORT,
   formatDayMonthLong,
   formatMoney,
   formatMonthTitle,
@@ -318,14 +319,90 @@ function yearStretch(start: string): ChartStretch {
   };
 }
 
+/** Payroll start day stays inside 1..28 so every month owns that date. */
+function normalizeCycleDay(day: number): number {
+  if (!Number.isFinite(day)) {
+    return 1;
+  }
+  return Math.min(28, Math.max(1, Math.trunc(day)));
+}
+
+/** First day of the payroll month that holds `iso`. */
+function cycleStartFor(iso: string, day: number): string {
+  const date = dayjs(iso);
+  const start =
+    date.date() >= day ? date.date(day) : date.subtract(1, 'month').date(day);
+  return toISODate(start.startOf('day'));
+}
+
+/** Day 1..28 is safe in every month, so month steps never clamp. */
+function addCycleMonths(start: string, months: number): string {
+  return toISODate(dayjs(start).add(months, 'month'));
+}
+
+/** Absolute month index of a payroll cycle start, for counting history. */
+function cycleOrdinal(start: string): number {
+  const date = dayjs(start);
+  return date.year() * 12 + date.month();
+}
+
+/** Payroll month: `15 дек — 14 янв`, captioned by the month it starts in. */
+function cycleMonthStretch(start: string): ChartStretch {
+  const end = shiftISODate(addCycleMonths(start, 1), -1);
+  const startDate = dayjs(start);
+  const endDate = dayjs(end);
+  return {
+    key: start,
+    start,
+    end,
+    label:
+      `${startDate.date()} ${MONTHS_SHORT[startDate.month()] ?? ''} — ` +
+      `${endDate.date()} ${MONTHS_SHORT[endDate.month()] ?? ''}`,
+    shortLabel: MONTHS_PICKER[startDate.month()] ?? '',
+  };
+}
+
+/** Which half of the payroll month holds `iso` (0 or 1). */
+function cycleHalfOf(iso: string, day: number): { start: string; half: 0 | 1 } {
+  const start = cycleStartFor(iso, day);
+  return { start, half: iso <= shiftISODate(start, 13) ? 0 : 1 };
+}
+
+/**
+ * Payroll half-period: the first half is always 14 days from the anchor, the
+ * second runs from day 15 to the eve of the next payroll month.
+ */
+function cycleHalfStretch(cycleStart: string, half: 0 | 1): ChartStretch {
+  if (half === 0) {
+    return dayRangeStretch(cycleStart, 14);
+  }
+  const start = shiftISODate(cycleStart, 14);
+  const end = shiftISODate(addCycleMonths(cycleStart, 1), -1);
+  return {
+    key: start,
+    start,
+    end,
+    label: dayRangeLabel(start, end),
+    shortLabel: dayRangeCaption(start, end),
+  };
+}
+
 /**
  * Stretches of the chosen scale, oldest first, the last one holding `today`:
  * calendar weeks (Пн–Вс), two-week blocks ending with the current week,
- * calendar months or calendar years. `count` is the number of columns.
+ * calendar months or calendar years. With `cycleStartDay > 1` the month and
+ * two-week scales follow the payroll month instead; weeks and years stay
+ * calendar-bound. `count` is the number of columns.
  */
-export function buildStretches(scale: StatsScale, today: string, count = 6): ChartStretch[] {
+export function buildStretches(
+  scale: StatsScale,
+  today: string,
+  count = 6,
+  cycleStartDay = 1,
+): ChartStretch[] {
   const limit = Math.max(1, Math.trunc(count));
   const ago = (index: number) => limit - 1 - index;
+  const cycleDay = normalizeCycleDay(cycleStartDay);
 
   if (scale === 'year') {
     const current = dayjs(today).startOf('year');
@@ -334,12 +411,28 @@ export function buildStretches(scale: StatsScale, today: string, count = 6): Cha
     );
   }
   if (scale === 'month') {
+    if (cycleDay > 1) {
+      const current = cycleStartFor(today, cycleDay);
+      return Array.from({ length: limit }, (_, index) =>
+        cycleMonthStretch(addCycleMonths(current, -ago(index))),
+      );
+    }
     const current = dayjs(today).startOf('month');
     return Array.from({ length: limit }, (_, index) =>
       monthStretch(toISODate(current.subtract(ago(index), 'month'))),
     );
   }
   if (scale === 'twoWeeks') {
+    if (cycleDay > 1) {
+      const current = cycleHalfOf(today, cycleDay);
+      return Array.from({ length: limit }, (_, index) => {
+        const stepsBack = ago(index);
+        const shift = current.half - stepsBack;
+        const delta = Math.floor(shift / 2);
+        const half = (((shift % 2) + 2) % 2) === 0 ? 0 : 1;
+        return cycleHalfStretch(addCycleMonths(current.start, delta), half);
+      });
+    }
     // The block ends with the current week, so it never reaches into the future.
     const anchor = shiftISODate(mondayOf(today), -7);
     return Array.from({ length: limit }, (_, index) =>
@@ -383,10 +476,24 @@ export function historyCount(
   scale: StatsScale,
   today: string,
   earliest: string | null,
+  cycleStartDay = 1,
 ): number {
   const floor = MIN_STRETCHES[scale];
   if (earliest === null || earliest >= today) {
     return floor;
+  }
+  const cycleDay = normalizeCycleDay(cycleStartDay);
+  if (cycleDay > 1 && scale === 'month') {
+    const current = cycleOrdinal(cycleStartFor(today, cycleDay));
+    const first = cycleOrdinal(cycleStartFor(earliest, cycleDay));
+    return Math.max(floor, current - first + 1);
+  }
+  if (cycleDay > 1 && scale === 'twoWeeks') {
+    const todayCycle = cycleHalfOf(today, cycleDay);
+    const earliestCycle = cycleHalfOf(earliest, cycleDay);
+    const current = cycleOrdinal(todayCycle.start) * 2 + todayCycle.half;
+    const first = cycleOrdinal(earliestCycle.start) * 2 + earliestCycle.half;
+    return Math.max(floor, current - first + 1);
   }
   const start = dayjs(earliest);
   const end = dayjs(today);

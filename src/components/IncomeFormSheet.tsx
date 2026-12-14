@@ -1,8 +1,7 @@
 import dayjs from 'dayjs';
-import { CalendarDays, ChevronLeft, Clock, Trash2, X } from 'lucide-react-native';
+import { CalendarDays, Clock, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
-  Animated,
   Keyboard,
   Linking,
   Modal,
@@ -41,16 +40,17 @@ import {
 } from '@/utils/reminders';
 
 import { AnimatedSheet } from './AnimatedSheet';
-import { AppSwitch } from './AppSwitch';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DateField } from './DateField';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHint } from './HintCard';
+import { SwitchRow } from './ListRow';
 import { ReminderDatePicker } from './ReminderDatePicker';
 import { ReminderMomentPicker } from './ReminderMomentPicker';
 import { RepeatStepFields, type RepeatUnit } from './RepeatStepFields';
+import { SelectTrigger } from './SelectTrigger';
 import { SlidingChoiceChips, useChoiceChipsAnimation } from './SegmentedControl';
-import { SheetTitle } from './SheetTitle';
+import { SheetHeader, SheetHelpButton } from './SheetHeader';
 
 const AMOUNT_INPUT_MIN_WIDTH = 56;
 const AMOUNT_CONTROL_GAP = 6;
@@ -440,33 +440,21 @@ export function IncomeFormSheet({
               radius={theme.sheetRadius}
               corners={responsive.isWide ? 'all' : 'top'}
             />
-            <View style={styles.header}>
-              <SheetTitle text={sheetTitleText} />
-              <View style={styles.headerActions}>
-                <Pressable
+            <SheetHeader
+              title={sheetTitleText}
+              onClose={requestClose}
+              style={styles.header}
+              actions={
+                <SheetHelpButton
                   onPress={() => {
                     hapticSelection();
                     setHelpOpen(true);
                   }}
-                  hitSlop={4}
-                  accessibilityRole="button"
                   accessibilityLabel="Справка по поступлению"
                   accessibilityHint="Коротко о том, как добавить поступление"
-                  style={({ pressed }) => [styles.helpButton, pressed && styles.pressed]}
-                >
-                  <Text style={styles.helpButtonText}>?</Text>
-                </Pressable>
-                <Pressable
-                  onPress={requestClose}
-                  hitSlop={4}
-                  accessibilityRole="button"
-                  accessibilityLabel="Закрыть"
-                  style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
-                >
-                  <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-                </Pressable>
-              </View>
-            </View>
+                />
+              }
+            />
 
             <ScrollView
               ref={scrollRef}
@@ -544,28 +532,18 @@ export function IncomeFormSheet({
                         setCurrencyOpen(false);
                       }}
                     />
-                    <Pressable
+                    <SelectTrigger
+                      label={currencySymbol(currency)}
                       onPress={() => {
                         hapticSelection();
                         setCurrencyOpen((open) => !open);
                       }}
-                      accessibilityRole="button"
+                      expanded={isCurrencyOpen}
                       accessibilityLabel="Валюта поступления"
                       onLayout={({ nativeEvent: { layout: { width } } }) =>
                         setCurrencyLayout((current) => ({ ...current, currency: width }))}
                       accessibilityValue={{ text: currency }}
-                      accessibilityState={{ expanded: isCurrencyOpen }}
-                      style={({ pressed }) => [styles.amountControlTouch, pressed && styles.pressed]}
-                    >
-                      <View style={styles.currencyPill}>
-                        <Text style={styles.currencyText}>{currencySymbol(currency)}</Text>
-                        <Animated.View style={{ transform: [{ rotate: currencyAnimation.interpolate({
-                          inputRange: [0, 1], outputRange: ['0deg', '180deg'],
-                        }) }] }}>
-                          <ChevronLeft size={12} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                        </Animated.View>
-                      </View>
-                    </Pressable>
+                    />
                     <Pressable
                       onPress={() => {
                         hapticSelection();
@@ -581,7 +559,7 @@ export function IncomeFormSheet({
                       accessibilityState={{ checked: isApproximate, expanded: isApproximate }}
                       style={({ pressed }) => [styles.amountControlTouch, pressed && styles.pressed]}
                     >
-                      <View style={[styles.currencyPill, styles.approxPill, isApproximate && styles.approxPillActive]}>
+                      <View style={[styles.approxPill, isApproximate && styles.approxPillActive]}>
                         <Text style={[styles.approxText, isApproximate && styles.approxTextActive]}>≈</Text>
                       </View>
                     </Pressable>
@@ -654,16 +632,12 @@ export function IncomeFormSheet({
               ) : null}
 
               <View style={styles.section}>
-                <View style={styles.switchRow}>
-                  <View style={styles.switchText}>
-                    <Text style={styles.switchTitle}>Напомнить о поступлении</Text>
-                  </View>
-                  <AppSwitch
-                    value={remindEnabled}
-                    onValueChange={(value) => void toggleReminders(value)}
-                    accessibilityLabel="Напомнить о поступлении"
-                  />
-                </View>
+                <SwitchRow
+                  title="Напомнить о поступлении"
+                  value={remindEnabled}
+                  onValueChange={(value) => void toggleReminders(value)}
+                  accessibilityLabel="Напомнить о поступлении"
+                />
 
                 {remindEnabled ? (
                   <>
@@ -671,41 +645,41 @@ export function IncomeFormSheet({
                     <View style={styles.remindPickers}>
                       <View style={styles.remindField}>
                         <Text style={styles.remindFieldLabel}>Дата</Text>
-                        <Pressable
+                        <SelectTrigger
+                          label={formatDateInput(remindDay)}
                           onPress={() => {
                             hapticSelection();
                             setDatePickerOpen(true);
                           }}
-                          accessibilityRole="button"
+                          expanded={isDatePickerOpen}
+                          leading={
+                            <CalendarDays
+                              size={14}
+                              color={theme.colors.textSecondary}
+                              strokeWidth={2.2}
+                            />
+                          }
                           accessibilityLabel={`Дата напоминания ${formatDateInput(remindDay)}. Изменить`}
-                          style={({ pressed }) => [styles.remindPill, pressed && styles.pressed]}
-                        >
-                          <CalendarDays
-                            size={14}
-                            color={theme.colors.textSecondary}
-                            strokeWidth={2.2}
-                          />
-                          <Text style={styles.remindPillText} numberOfLines={1}>
-                            {formatDateInput(remindDay)}
-                          </Text>
-                        </Pressable>
+                        />
                       </View>
                       <View style={styles.remindField}>
                         <Text style={styles.remindFieldLabel}>Время</Text>
-                        <Pressable
+                        <SelectTrigger
+                          label={remindTime}
                           onPress={() => {
                             hapticSelection();
                             setTimePickerOpen(true);
                           }}
-                          accessibilityRole="button"
+                          expanded={isTimePickerOpen}
+                          leading={
+                            <Clock
+                              size={14}
+                              color={theme.colors.textSecondary}
+                              strokeWidth={2.2}
+                            />
+                          }
                           accessibilityLabel={`Время напоминания ${remindTime}. Изменить`}
-                          style={({ pressed }) => [styles.remindPill, pressed && styles.pressed]}
-                        >
-                          <Clock size={14} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                          <Text style={styles.remindPillText} numberOfLines={1}>
-                            {remindTime}
-                          </Text>
-                        </Pressable>
+                        />
                       </View>
                     </View>
 
@@ -885,43 +859,10 @@ const createStyles = (theme: Theme) =>
       ...theme.shadows.card,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.sm,
       paddingHorizontal: 22,
       paddingTop: 20,
       paddingBottom: 0,
       marginBottom: 14,
-    },
-    headerActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    closeButton: {
-      width: 36,
-      height: 36,
-      borderRadius: theme.controlRadius,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    /** Round «?» next to the close plate: same 32×32, quiet chrome. */
-    helpButton: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
-    },
-    helpButtonText: {
-      fontSize: 13.5,
-      fontWeight: '800',
-      lineHeight: 16,
-      color: theme.colors.textSecondary,
     },
     scroll: {
       flex: 1,
@@ -987,28 +928,16 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    currencyPill: {
-      height: 28,
-      flexDirection: 'row',
+    approxPill: {
+      height: 36,
+      minWidth: 32,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: spacing.xxs,
-      paddingHorizontal: spacing.xs,
+      paddingHorizontal: 10,
       borderRadius: radius.pill,
       borderWidth: 1,
       borderColor: theme.colors.wellEdge,
       backgroundColor: theme.colors.wellFill,
-    },
-    currencyText: {
-      minWidth: spacing.md,
-      textAlign: 'center',
-      fontSize: typography.body.fontSize,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    approxPill: {
-      minWidth: 32,
-      paddingHorizontal: 10,
     },
     approxPillActive: {
       borderColor: theme.colors.accentBorder,
@@ -1072,25 +1001,10 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.danger,
     },
-    switchRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      minHeight: 40,
-    },
     typeRow: {
       gap: 2,
     },
     typeValue: {
-      ...typography.body,
-      fontSize: 14,
-      color: theme.colors.textPrimary,
-    },
-    switchText: {
-      flex: 1,
-      gap: 2,
-    },
-    switchTitle: {
       ...typography.body,
       fontSize: 14,
       color: theme.colors.textPrimary,
@@ -1108,23 +1022,6 @@ const createStyles = (theme: Theme) =>
       marginBottom: 6,
       fontSize: 12,
       color: theme.colors.textSecondary,
-    },
-    remindPill: {
-      height: 40,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 12,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceAlt,
-    },
-    remindPillText: {
-      flexShrink: 1,
-      fontSize: 13.5,
-      fontWeight: '600',
-      color: theme.colors.textPrimary,
     },
     remindNote: {
       ...typography.caption,

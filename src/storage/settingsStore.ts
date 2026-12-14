@@ -6,6 +6,10 @@ import { DEFAULT_THEME_ID, isThemeId, type ThemeId } from '@/theme/colors';
 export const MIN_REMIND_DAYS = 0;
 export const MAX_REMIND_DAYS = 30;
 
+/** Payroll month anchor: kept inside 1..28 so every month has the day. */
+export const MIN_CYCLE_START_DAY = 1;
+export const MAX_CYCLE_START_DAY = 28;
+
 export interface AppSettings {
   /** One of the nine palettes (#36); `vesper` until the user picks another. */
   themeId: ThemeId;
@@ -18,6 +22,8 @@ export interface AppSettings {
   reminderTime: string;
   /** Cloud sync toggle (#6/#7). */
   syncEnabled: boolean;
+  /** Day (1..28) the payroll month starts on, driving stats cycles. */
+  cycleStartDay: number;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -27,6 +33,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   remindDaysBefore: 3,
   reminderTime: '09:00',
   syncEnabled: true,
+  cycleStartDay: 1,
 };
 
 const KEY = 'vesper/settings/v1';
@@ -42,6 +49,13 @@ export function clampRemindDays(value: number): number {
     return DEFAULT_SETTINGS.remindDaysBefore;
   }
   return Math.min(MAX_REMIND_DAYS, Math.max(MIN_REMIND_DAYS, Math.trunc(value)));
+}
+
+export function clampCycleStartDay(value: number): number {
+  if (!Number.isFinite(value)) {
+    return DEFAULT_SETTINGS.cycleStartDay;
+  }
+  return Math.min(MAX_CYCLE_START_DAY, Math.max(MIN_CYCLE_START_DAY, Math.trunc(value)));
 }
 
 /** Accepts "9:5", "09:05", "9.05" and returns "09:05"; `null` when invalid. */
@@ -119,6 +133,10 @@ export async function loadSettings(): Promise<AppSettings> {
         typeof parsed.syncEnabled === 'boolean'
           ? parsed.syncEnabled
           : DEFAULT_SETTINGS.syncEnabled,
+      cycleStartDay:
+        typeof parsed.cycleStartDay === 'number'
+          ? clampCycleStartDay(parsed.cycleStartDay)
+          : DEFAULT_SETTINGS.cycleStartDay,
     };
     // A renamed palette rewrites the blob once, so the old key never comes back
     // and the chosen theme survives an upgrade.

@@ -22,6 +22,7 @@ import { formatDateInput, maskDateInput, validateDateInput } from '@/utils/forma
 import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
+import { ChoiceChip } from './ChoiceChip';
 import { DayGridPicker } from './DayGridPicker';
 
 interface DateFieldProps {
@@ -227,31 +228,15 @@ export function DateField({
           const isSelected = value === iso;
           const isDisabled = minimumDate !== null && iso < minimumDate;
           return (
-            <Pressable
+            <ChoiceChip
               key={pick.label}
-              onPress={() => applyOffset(pick.offset)}
+              label={pick.label}
+              selected={isSelected}
               disabled={isDisabled}
-              hitSlop={4}
-              accessibilityRole="button"
+              haptic={false}
               accessibilityLabel={pick.label}
-              accessibilityState={{ selected: isSelected, disabled: isDisabled }}
-              style={({ pressed }) => [
-                styles.quickChip,
-                isSelected && styles.quickChipSelected,
-                isDisabled && styles.quickChipDisabled,
-                pressed && !isDisabled && styles.pressed,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.quickText,
-                  isSelected && styles.quickTextSelected,
-                  isDisabled && styles.quickTextDisabled,
-                ]}
-              >
-                {pick.label}
-              </Text>
-            </Pressable>
+              onPress={() => applyOffset(pick.offset)}
+            />
           );
         })}
       </View>
@@ -396,37 +381,8 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: 8,
     },
-    quickChip: {
-      height: 36,
-      justifyContent: 'center',
-      paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
-    },
-    quickChipSelected: {
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentSoft,
-    },
-    quickChipDisabled: {
-      opacity: 0.45,
-    },
     pressed: {
       opacity: 0.7,
-    },
-    quickText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    quickTextSelected: {
-      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.accent,
-    },
-    quickTextDisabled: {
-      color: theme.colors.textMuted,
     },
     error: {
       ...typography.caption,

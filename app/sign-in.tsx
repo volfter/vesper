@@ -4,12 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AuthForm } from '@/components/AuthForm';
+import { GlassBackdrop } from '@/components/GlassSurface';
 import { KeyboardAwareView } from '@/components/KeyboardAwareView';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import type { Theme } from '@/theme';
-import { radius, spacing, typography, useResponsive } from '@/theme';
+import { cardSurface, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { goBackOrHome } from '@/utils/navigation';
 
@@ -43,6 +44,7 @@ export default function SignInScreen() {
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.hero}>
+              <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
               <Text style={styles.title}>
                 {user ? 'Вы уже вошли' : 'Войдите, чтобы синхронизировать'}
               </Text>
@@ -54,6 +56,7 @@ export default function SignInScreen() {
             </View>
 
             <View style={styles.card}>
+              <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
               <AuthForm onSignedIn={goBackOrHome} onInputFocus={onInputFocus} />
             </View>
 
@@ -90,10 +93,7 @@ const createStyles = (theme: Theme) =>
     hero: {
       gap: spacing.sm,
       padding: spacing.lg,
-      borderRadius: radius.xl,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.glass,
+      ...cardSurface(theme),
     },
     title: {
       ...typography.title,
@@ -107,10 +107,7 @@ const createStyles = (theme: Theme) =>
     },
     card: {
       padding: spacing.md,
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.glass,
+      ...cardSurface(theme),
     },
     note: {
       flexDirection: 'row',

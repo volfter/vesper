@@ -24,6 +24,26 @@ export default function Root({ children }: PropsWithChildren) {
         */}
         <ScrollViewStyleReset />
 
+        {/* Native-feeling web chrome: no accidental selection or iOS callouts,
+            while inputs and RN Web `selectable` text remain copyable. */}
+        <style id="vesper-selection">
+          {`
+            html,
+            body,
+            #root {
+              user-select: none;
+              -webkit-user-select: none;
+              -webkit-touch-callout: none;
+            }
+            input,
+            textarea,
+            [contenteditable="true"] {
+              user-select: text;
+              -webkit-user-select: text;
+            }
+          `}
+        </style>
+
         {headNodes}
       </head>
       <body {...bodyAttributes}>

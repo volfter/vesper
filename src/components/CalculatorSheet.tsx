@@ -1,8 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
-import { Check, ChevronDown, Copy, X } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy } from 'lucide-react-native';
+import { useMemo, useRef, useState } from 'react';
 import {
-  Animated,
   Modal,
   Pressable,
   ScrollView,
@@ -18,9 +17,6 @@ import type { NextIncome } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
 import {
   MIN_TOUCH,
-  MOTION_DURATION,
-  MOTION_EASING,
-  MOTION_SHIFT,
   SHORT_WINDOW_HEIGHT,
   glassBackdropFilter,
   radius,
@@ -41,8 +37,10 @@ import {
 import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDayMonth, formatMoney, roundMoney } from '@/utils/format';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 
+import { AccordionRow } from './AccordionRow';
 import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
+import { SheetHeader, SheetHelpButton } from './SheetHeader';
 import { SheetHint } from './HintCard';
 
 interface CalculatorSheetProps {
@@ -146,19 +144,6 @@ export function CalculatorSheet({
   const [expression, setExpression] = useState('');
   const [checked, setChecked] = useState<ReadonlySet<string>>(() => new Set());
   const [isListOpen, setIsListOpen] = useState(false);
-  /** The arrow and the block it opens share one reversible timeline. */
-  const [listProgress] = useState(() => new Animated.Value(0));
-
-  useEffect(() => {
-    const animation = Animated.timing(listProgress, {
-      toValue: isListOpen ? 1 : 0,
-      duration: MOTION_DURATION.reveal,
-      easing: MOTION_EASING,
-      useNativeDriver: true,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [isListOpen, listProgress]);
   const [isCopied, setIsCopied] = useState(false);
   /**
    * Set by "=" and the quick pills: the next digit starts a fresh number
@@ -370,19 +355,6 @@ export function CalculatorSheet({
 
   const checkedCount = checkedItems.length;
 
-  /** The revealed checklist comes in on the same timeline as its arrow. */
-  const listReveal = {
-    opacity: listProgress,
-    transform: [
-      {
-        translateY: listProgress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [MOTION_SHIFT.reveal, 0],
-        }),
-      },
-    ],
-  };
-
   /** Display and keypad: pinned under the scroll, or inside it on a short window. */
   const consoleBlock = (
     <View style={styles.console}>
@@ -528,33 +500,22 @@ export function CalculatorSheet({
           />
           <View style={styles.grabber} />
 
-          <View style={styles.header}>
-            <Text style={styles.title}>Калькулятор</Text>
-            <View style={styles.headerActions}>
-              <Pressable
+          <SheetHeader
+            title="Калькулятор"
+            onClose={onClose}
+            closeLabel="Закрыть калькулятор"
+            style={styles.header}
+            actions={
+              <SheetHelpButton
                 onPress={() => {
                   hapticSelection();
                   setHelpOpen(true);
                 }}
-                hitSlop={8}
-                accessibilityRole="button"
                 accessibilityLabel="Справка по калькулятору"
                 accessibilityHint="Коротко о кнопках калькулятора"
-                style={({ pressed }) => [styles.helpButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.helpButtonText}>?</Text>
-              </Pressable>
-              <Pressable
-                onPress={onClose}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Закрыть калькулятор"
-                style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
-              >
-                <X size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-              </Pressable>
-            </View>
-          </View>
+              />
+            }
+          />
 
           <ScrollView
             style={styles.scroll}
@@ -663,20 +624,59 @@ export function CalculatorSheet({
                 </View>
               ) : null}
 
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  setIsListOpen((current) => !current);
-                }}
+              <AccordionRow
+                open={isListOpen && hasItems}
+                onToggle={() => setIsListOpen((current) => !current)}
                 disabled={!hasItems}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: isListOpen && hasItems, disabled: !hasItems }}
+                showChevron={hasItems}
                 accessibilityLabel={`Платежи периода, ${items.length}`}
-                style={({ pressed }) => [
-                  styles.accordion,
-                  isMono ? styles.accordionMono : null,
-                  pressed && styles.pressed,
-                ]}
+                style={[styles.accordion, isMono ? styles.accordionMono : null]}
+                contentStyle={styles.accordionContent}
+                bodyStyle={styles.checklist}
+                body={
+                  items.length > 0 ? (
+                    items.map((item) => {
+                      const isOn = checked.has(item.id);
+                      return (
+                        <Pressable
+                          key={item.id}
+                          onPress={() => toggleItem(item)}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: isOn }}
+                          accessibilityLabel={`${item.title}, ${formatMoney(item.amount, currency)}`}
+                          style={({ pressed }) => [
+                            styles.checkRow,
+                            isMono ? styles.checkRowMono : null,
+                            isOn && styles.checkRowActive,
+                            isOn && isMono ? styles.checkRowActiveMono : null,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.checkBox,
+                              isMono ? styles.checkBoxMono : null,
+                              isOn && styles.checkBoxOn,
+                              isOn && isMono ? styles.checkBoxOnMono : null,
+                            ]}
+                          >
+                            {isOn ? (
+                              <Check size={12} color={theme.colors.textOnAccent} strokeWidth={3} />
+                            ) : null}
+                          </View>
+                          <Text style={styles.checkTitle} numberOfLines={1}>
+                            {item.title}
+                          </Text>
+                          <Text style={[styles.checkAmount, isOn && styles.checkAmountOn]}>
+                            {formatMoney(item.amount, currency)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })
+                  ) : (
+                    <Text style={styles.emptyHint}>Нет неоплаченных платежей с суммой</Text>
+                  )
+                }
               >
                 <Text style={[styles.accordionTitle, !hasItems && styles.accordionTitleMuted]}>
                   Платежи периода · {items.length}
@@ -686,71 +686,8 @@ export function CalculatorSheet({
                     <Text style={styles.countText}>{checkedCount}</Text>
                   </View>
                 ) : null}
-                {hasItems ? (
-                  <Animated.View
-                    style={{
-                      transform: [
-                        {
-                          rotate: listProgress.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: ['0deg', '180deg'],
-                          }),
-                        },
-                      ],
-                    }}
-                  >
-                    <ChevronDown size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-                  </Animated.View>
-                ) : null}
-              </Pressable>
+              </AccordionRow>
             </View>
-
-            {isListOpen && hasItems ? (
-              items.length > 0 ? (
-                <Animated.View style={[styles.checklist, listReveal]}>
-                  {items.map((item) => {
-                    const isOn = checked.has(item.id);
-                    return (
-                      <Pressable
-                        key={item.id}
-                        onPress={() => toggleItem(item)}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: isOn }}
-                        accessibilityLabel={`${item.title}, ${formatMoney(item.amount, currency)}`}
-                        style={({ pressed }) => [
-                          styles.checkRow,
-                          isMono ? styles.checkRowMono : null,
-                          isOn && styles.checkRowActive,
-                          isOn && isMono ? styles.checkRowActiveMono : null,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.checkBox,
-                            isMono ? styles.checkBoxMono : null,
-                            isOn && styles.checkBoxOn,
-                            isOn && isMono ? styles.checkBoxOnMono : null,
-                          ]}
-                        >
-                          {isOn ? (
-                            <Check size={12} color={theme.colors.textOnAccent} strokeWidth={3} />
-                          ) : null}
-                        </View>
-                        <Text style={styles.checkTitle} numberOfLines={1}>
-                          {item.title}
-                        </Text>
-                        <Text style={[styles.checkAmount, isOn && styles.checkAmountOn]}>
-                          {formatMoney(item.amount, currency)}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </Animated.View>
-              ) : (
-                <Text style={styles.emptyHint}>Нет неоплаченных платежей с суммой</Text>
-              )
-            ) : null}
             {isShort ? consoleBlock : null}
           </ScrollView>
 
@@ -802,45 +739,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.grabber,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
       paddingBottom: 4,
-    },
-    title: {
-      ...typography.label,
-      fontSize: 15,
-      color: theme.colors.textPrimary,
-    },
-    headerActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    closeButton: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.colors.wellFill,
-    },
-    /** Round «?» next to the close plate: same 32×32, quiet chrome. */
-    helpButton: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
-    },
-    helpButtonText: {
-      fontSize: 13.5,
-      fontWeight: '800',
-      lineHeight: 16,
-      color: theme.colors.textSecondary,
     },
     scroll: {
       flexShrink: 1,
@@ -978,9 +877,6 @@ const createStyles = (theme: Theme) =>
     },
     /** Tactile plate: the whole row reads as the accordion trigger. */
     accordion: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
       minHeight: 44,
       paddingHorizontal: 14,
       paddingVertical: 10,
@@ -988,6 +884,9 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.wellEdge,
       backgroundColor: theme.colors.wellFill,
+    },
+    accordionContent: {
+      gap: spacing.xs,
     },
     accordionTitle: {
       flex: 1,

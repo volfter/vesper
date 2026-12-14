@@ -11,6 +11,7 @@ import { AnimatedDialog } from './AnimatedSheet';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GlassBackdrop } from './GlassSurface';
 import { KeyboardAwareView } from './KeyboardAwareView';
+import { SheetHeader } from './SheetHeader';
 
 interface CategoryManagerSheetProps {
   categories: readonly string[];
@@ -98,23 +99,12 @@ export function CategoryManagerSheet({
         <KeyboardAwareView style={[sheetFrame(responsive, 420), styles.keyboard]}>
           <AnimatedDialog style={styles.card} accessibilityViewIsModal>
             <GlassBackdrop tone="sheet" radius={theme.cardRadius} corners="all" />
-            <View style={styles.header}>
-              <View style={styles.headerText}>
-                <Text style={styles.title}>Категории</Text>
-                <Text style={styles.subtitle}>
-                  Справочник категорий для платежей периода
-                </Text>
-              </View>
-              <Pressable
-                onPress={onClose}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Готово"
-                style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
-              >
-                <X size={15} color={theme.colors.textSecondary} strokeWidth={2.4} />
-              </Pressable>
-            </View>
+            <SheetHeader
+              title="Категории"
+              subtitle="Справочник категорий для платежей периода"
+              onClose={onClose}
+              closeLabel="Готово"
+            />
 
             <View style={styles.addRow}>
               <View style={[styles.inputShell, error ? styles.inputError : null]}>
@@ -314,32 +304,6 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: spacing.xs,
-    },
-    headerText: {
-      flex: 1,
-      gap: 2,
-    },
-    title: {
-      ...typography.label,
-      fontSize: 15,
-      color: theme.colors.textPrimary,
-    },
-    subtitle: {
-      ...typography.caption,
-      fontSize: 11.5,
-      color: theme.colors.textMuted,
-    },
-    closeButton: {
-      width: 36,
-      height: 36,
-      borderRadius: radius.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     addRow: {
       flexDirection: 'row',

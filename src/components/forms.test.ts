@@ -45,7 +45,7 @@ jest.mock('lucide-react-native', () => ({
   LogIn: 'LogIn', Cloud: 'Cloud', CloudOff: 'CloudOff',
   CalendarDays: 'CalendarDays', Calculator: 'Calculator', BarChart2: 'BarChart2',
   ChevronRight: 'ChevronRight', Plus: 'Plus',
-  ChevronDown: () => null, ChevronUp: () => null, Copy: () => null,
+  ChevronDown: 'ChevronDown', ChevronUp: () => null, Copy: () => null,
   Coins: () => null, Clock: () => null, Info: 'Info',
   MoreVertical: () => null,
 }));
@@ -257,8 +257,8 @@ describe('Vesper theme', () => {
     expect(theme).toMatchObject({
       variant: 'minimal', isDark: true, borderWidth: 1,
       cardRadius: 20, controlRadius: 14, checkSize: 22, checkRadius: 999,
-      /** Web glass: the vector ribbons are blurred under every translucent plate. */
-      cardBackdropBlur: 22, backdropSaturate: 165,
+      /** Web glass: the vector ribbons are blurred into a clean tint under every plate. */
+      cardBackdropBlur: 12, backdropSaturate: 165,
       cardHighlight: 'rgba(255, 255, 255, 0.22)',
       backdropGradient: null,
       /** The halo of the muted amber star and the coral-to-amber paid bar. */
@@ -269,7 +269,7 @@ describe('Vesper theme', () => {
         paid: ['#D4984A', '#D4984A'],
       },
       colors: {
-        background: '#0C101D', surface: 'rgba(14, 19, 34, 0.48)',
+        background: '#0C101D', surface: 'rgba(14, 19, 34, 0.38)',
         surfaceAlt: 'rgba(24, 33, 58, 0.56)',
         border: 'rgba(148, 175, 230, 0.14)', borderSubtle: 'rgba(148, 175, 230, 0.08)',
         textPrimary: '#F3F1ED', textSecondary: '#C2CADB', textMuted: '#98A4BE',
@@ -282,11 +282,11 @@ describe('Vesper theme', () => {
         switchThumbOn: '#111625', switchThumbOff: '#9AA6C4',
         headerPlate: 'rgba(14, 19, 34, 0.38)',
         headerPlateBorder: 'rgba(148, 175, 230, 0.14)',
-        sheetSurface: '#13192B', inputFill: '#182034',
-        overdueSurface: 'rgba(244, 63, 94, 0.14)',
-        overdueBadgeSurface: 'rgba(244, 63, 94, 0.16)',
-        overdueBorder: 'rgba(244, 63, 94, 0.36)',
-        overdueAccent: '#F43F5E', overdueText: '#FDA4AF',
+        sheetSurface: '#13192B', inputFill: 'rgba(24, 33, 58, 0.52)',
+        overdueSurface: 'rgba(224, 82, 99, 0.14)',
+        overdueBadgeSurface: 'rgba(224, 82, 99, 0.16)',
+        overdueBorder: 'rgba(224, 82, 99, 0.34)',
+        overdueAccent: '#E05263', overdueText: '#E05263',
       },
     });
   });
@@ -301,25 +301,14 @@ describe('Vesper theme', () => {
       orbs: [{ color: '#312E81', opacity: 0.14 }],
     });
     const ribbons = scene!.ribbons ?? [];
-    /** One tapered band and its lighter trail, nothing else. */
-    expect(ribbons).toHaveLength(2);
-    const main = ribbons[0]!;
-    expect(main).toMatchObject({ opacity: 0.72 });
-    expect(main.stops.slice(0, 4).map((stop) => stop.color)).toEqual([
-      '#C97A4A', '#8B4B6B', '#3730A3', '#312E81',
-    ]);
-    /** The tail fades to nothing: no band ever ends on a visible edge. */
-    expect(main.stops[main.stops.length - 1]).toMatchObject({ opacity: 0 });
-    expect(main.contours).toHaveLength(2);
-    expect(ribbons[1]).toMatchObject({ opacity: 0.45 });
-    /** Three orbits, all anchored off-canvas, so each one sweeps as an open arc. */
-    expect(scene!.arcs).toHaveLength(3);
-    /** Every arc takes the muted sunset ramp: bloom, glow and one lighter core. */
+    /** The ribbon sweep is gone: Vesper now relies on arcs and corner accents. */
+    expect(ribbons).toHaveLength(0);
+    /** Every arc takes the aurora ramp: bloom, glow and one lighter core. */
     expect(scene!.neon).toEqual({
-      halo: ['#C97A4A', '#8B4B6B', '#3730A3'],
-      glow: ['#C97A4A', '#8B4B6B', '#3730A3'],
-      core: ['#E0A46A', '#B0728F', '#5B54C4'],
-      shadow: 'drop-shadow(0 0 8px rgba(201, 122, 74, 0.25))',
+      halo: ['#F59E0B', '#F43F5E', '#4F46E5'],
+      glow: ['#F59E0B', '#F43F5E', '#4F46E5'],
+      core: ['#FBBF24', '#FB7185', '#818CF8'],
+      shadow: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.25))',
     });
     expect(buildTheme('dark-glass').backdropScene?.ribbons).toBeUndefined();
     /** Only the brand theme glows: the frosted scene stays orb-only. */
@@ -853,7 +842,7 @@ describe('period sheet stepping', () => {
     expect(root.container.queryAll((node) => node.props.children === 'ПЕРИОД')).toHaveLength(0);
     const title = root.container.queryAll((node) => node.props.children === 'Изменить период')[0]!;
     expect(StyleSheet.flatten(title.props.style)).toMatchObject({
-      fontSize: 20, fontWeight: '700',
+      fontSize: 18, fontWeight: '600',
     });
   });
 
@@ -1314,11 +1303,13 @@ describe('amount row layout', () => {
     expect(StyleSheet.flatten(controls.props.style)).toMatchObject({
       flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minWidth: 0,
     });
-    for (const label of [currencyLabel, 'Примерная сумма']) {
-      expect(StyleSheet.flatten(byLabel(label).props.style({ pressed: false }))).toMatchObject({
-        flexShrink: 0, minWidth: 44, minHeight: 44,
-      });
-    }
+    expect(StyleSheet.flatten(byLabel(currencyLabel).props.style({ pressed: false }))).toMatchObject({
+      flexShrink: 0, height: 36, paddingHorizontal: 12, borderRadius: 999,
+    });
+    expect(byLabel(currencyLabel).props.hitSlop).toBe(4);
+    expect(StyleSheet.flatten(byLabel('Примерная сумма').props.style({ pressed: false }))).toMatchObject({
+      flexShrink: 0, minWidth: 44, minHeight: 44,
+    });
     for (const preset of CURRENCY_PRESETS) {
       await selectCurrency(currencyLabel, preset.value);
       expect(byLabel(amountLabel).props.value).toBe('999\u00A0999\u00A0999');
@@ -1331,7 +1322,7 @@ describe('amount row layout', () => {
 
   it.each([
     ['expense', 360], ['expense', 390], ['income', 360], ['income', 390],
-  ] as const)('animates %s currency chips and arrow together at %spx', async (kind, screenWidth) => {
+  ] as const)('animates %s currency strip at %spx', async (kind, screenWidth) => {
     jest.useFakeTimers();
     const timing = jest.spyOn(Animated, 'timing');
     try {
@@ -1344,9 +1335,12 @@ describe('amount row layout', () => {
       const stripLabel = kind === 'expense' ? 'Варианты валюты платежа' : 'Варианты валюты поступления';
       const strip = () => root.container.queryAll((node) => node.props.importantForAccessibility !== undefined)[0]!;
       const stripStyle = () => StyleSheet.flatten(strip().props.style);
-      const arrowRotation = () => {
-        const arrow = byLabel(currencyLabel).queryAll((node) => node.type === 'ChevronLeft')[0]!;
-        return parseFloat(StyleSheet.flatten(arrow.parent!.props.style).transform[0].rotate);
+      const chevronRotated = () => {
+        const arrow = byLabel(currencyLabel).queryAll((node) => node.type === 'ChevronDown')[0]!;
+        const style = StyleSheet.flatten(arrow.parent!.props.style) as {
+          transform?: readonly { rotate?: string }[];
+        };
+        return style.transform?.[0]?.rotate === '180deg';
       };
       const controls = byLabel(currencyLabel).parent!;
       const row = controls.parent!;
@@ -1355,7 +1349,6 @@ describe('amount row layout', () => {
       const assertSynchronized = () => {
         const progress = stripStyle().width / expandedWidth;
         expect(stripStyle().height / 44).toBeCloseTo(progress, 6);
-        expect(arrowRotation() / 180).toBeCloseTo(progress, 6);
       };
       await act(() => {
         row.props.onLayout({ nativeEvent: { layout: { width: rowWidth } } });
@@ -1375,9 +1368,10 @@ describe('amount row layout', () => {
       await act(() => byLabel(stripLabel).props.onContentSizeChange(222, 44));
       expect(stripStyle()).toMatchObject({ width: 0, height: 0, flexShrink: 1, minWidth: 0, overflow: 'hidden' });
       expect(StyleSheet.flatten(byLabel(stripLabel).props.style)).toMatchObject({ height: 44, flexShrink: 0 });
-      expect(arrowRotation()).toBe(0);
+      expect(chevronRotated()).toBe(false);
       expect(strip().props).toMatchObject({ pointerEvents: 'none', accessibilityElementsHidden: true });
       await act(() => byLabel(currencyLabel).props.onPress());
+      expect(chevronRotated()).toBe(true);
       expect(timing).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
         toValue: 1, duration: 190, useNativeDriver: false,
       }));
@@ -1387,7 +1381,7 @@ describe('amount row layout', () => {
       assertSynchronized();
       await act(() => jest.advanceTimersByTime(160));
       expect(stripStyle()).toMatchObject({ width: expandedWidth, height: 44 });
-      expect(arrowRotation()).toBe(180);
+      expect(chevronRotated()).toBe(true);
       expect(expandedWidth).toBeLessThan(222);
       expect(expandedWidth + 50 + 44 + 56 + 8 + 12).toBe(rowWidth);
       expect(strip().props).toMatchObject({ pointerEvents: 'auto', accessibilityElementsHidden: false });
@@ -1395,17 +1389,20 @@ describe('amount row layout', () => {
       const theme = buildTheme('dark-minimal');
       for (const preset of CURRENCY_PRESETS) {
         const option = byLabel(preset.label);
-        const chip = option.queryAll((node) => StyleSheet.flatten(node.props.style)?.height === 30)[0]!;
-        expect(StyleSheet.flatten(chip.props.style)).toMatchObject({
-          paddingHorizontal: 10, borderRadius: 999,
-          backgroundColor: preset.value === 'USD' ? theme.colors.chipActiveSurface : theme.colors.chipSurface,
+        const isSelected = preset.value === 'USD';
+        expect(StyleSheet.flatten(option.props.style({ pressed: false }))).toMatchObject({
+          height: 30, paddingHorizontal: 10, borderRadius: 999,
+          backgroundColor: isSelected ? theme.colors.chipActiveSurface : theme.colors.chipSurface,
         });
-        const label = chip.queryAll((node) => node.props.children === preset.value)[0]!;
-        expect(StyleSheet.flatten(label.props.style)).toMatchObject({ fontSize: 12, fontWeight: '600' });
+        const label = option.queryAll((node) => node.props.children === preset.value)[0]!;
+        expect(StyleSheet.flatten(label.props.style)).toMatchObject({
+          fontSize: 12.5, fontWeight: isSelected ? '700' : '600',
+        });
       }
       await act(() => byLabel('KZT ₸').props.onPress());
       expect(byLabel(currencyLabel).props.accessibilityValue.text).toBe('KZT');
       expect(byLabel(currencyLabel).props.accessibilityState.expanded).toBe(false);
+      expect(chevronRotated()).toBe(false);
       expect(timing).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
         toValue: 0, duration: 190, useNativeDriver: false,
       }));
@@ -1416,7 +1413,7 @@ describe('amount row layout', () => {
       assertSynchronized();
       await act(() => jest.advanceTimersByTime(160));
       expect(stripStyle()).toMatchObject({ width: 0, height: 0 });
-      expect(arrowRotation()).toBe(0);
+      expect(chevronRotated()).toBe(false);
       expect(strip().props.importantForAccessibility).toBe('no-hide-descendants');
       await act(() => byLabel(currencyLabel).props.onPress());
       await act(() => jest.advanceTimersByTime(80));
@@ -1432,7 +1429,7 @@ describe('amount row layout', () => {
       assertSynchronized();
       await act(() => jest.advanceTimersByTime(240));
       expect(stripStyle()).toMatchObject({ width: expandedWidth, height: 44 });
-      expect(arrowRotation()).toBe(180);
+      expect(chevronRotated()).toBe(true);
     } finally {
       await act(() => root.unmount());
       timing.mockRestore();

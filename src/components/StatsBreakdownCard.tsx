@@ -1,8 +1,6 @@
-import { ChevronRight } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -11,19 +9,17 @@ import {
 
 import type { Theme } from '@/theme';
 import {
-  MIN_TOUCH,
   MOTION_DURATION,
   MOTION_EASING,
   MOTION_SHIFT,
+  cardSurface,
   radius,
   spacing,
-  surfaceChrome,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Currency } from '@/types';
 import type { ScheduledPayment } from '@/utils/dateEngine';
 import { formatDayMonth, formatMoney } from '@/utils/format';
-import { hapticSelection } from '@/utils/haptics';
 import {
   buildStats,
   categoryTotals,
@@ -33,7 +29,9 @@ import {
   type FlowKind,
 } from '@/utils/stats';
 
+import { AccordionRow } from './AccordionRow';
 import { CategoryDonut } from './CategoryDonut';
+import { GlassBackdrop } from './GlassSurface';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 
 /** Three readings of the stretch: planned charges, settled ones or receipts. */
@@ -101,9 +99,7 @@ interface FlowCategoryRowProps {
  * opacity and a short lift only, never by geometry.
  */
 function FlowCategoryRow({ slice, flow, today, color, isOpen, onToggle }: FlowCategoryRowProps) {
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [reveal] = useState(() => new Animated.Value(0));
   const percent = Math.round(slice.share * 100);
   const isSettled = slice.total > 0 && slice.remainingAmount === 0;
   const payNote =
@@ -125,102 +121,67 @@ function FlowCategoryRow({ slice, flow, today, color, isOpen, onToggle }: FlowCa
             )}`
           : `ожидается ${formatMoney(slice.remainingAmount, slice.currency)}`;
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    const animation = Animated.timing(reveal, {
-      toValue: 1,
-      duration: MOTION_DURATION.reveal,
-      easing: MOTION_EASING,
-      useNativeDriver: true,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [isOpen, reveal]);
-
-  const chevron = reveal.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '90deg'] });
-  const lift = reveal.interpolate({
-    inputRange: [0, 1],
-    outputRange: [MOTION_SHIFT.reveal, 0],
-  });
-
   return (
-    <View>
-      <Pressable
-        onPress={() => {
-          hapticSelection();
-          onToggle();
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={`${slice.category}, ${formatMoney(slice.total, slice.currency)}, ${percent}%, ${payNote}`}
-        accessibilityHint={isOpen ? 'Свернуть платежи категории' : 'Показать платежи категории'}
-        accessibilityState={{ expanded: isOpen }}
-        style={({ pressed }) => [styles.categoryHead, pressed && styles.pressed]}
-      >
-        <Animated.View style={{ transform: [{ rotate: chevron }] }}>
-          <ChevronRight size={13} color={theme.colors.textMuted} strokeWidth={2.6} />
-        </Animated.View>
-        <View style={[styles.categoryDot, { backgroundColor: color }]} />
-        <Text style={styles.categoryTitle} numberOfLines={1}>
-          {slice.category}
-        </Text>
-        <Text style={styles.categoryFigures} numberOfLines={1}>
-          {`${formatMoney(slice.total, slice.currency)} · ${percent}%`}
-        </Text>
-      </Pressable>
-
-      <Text
-        style={[styles.categoryPayNote, isSettled ? styles.categoryPayNoteSettled : null]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.85}
-      >
-        {payNote}
-      </Text>
-
-      {isOpen ? (
-        <Animated.View
-          style={[styles.categoryBody, { opacity: reveal, transform: [{ translateY: lift }] }]}
+    <AccordionRow
+      open={isOpen}
+      onToggle={onToggle}
+      accessibilityLabel={`${slice.category}, ${formatMoney(slice.total, slice.currency)}, ${percent}%, ${payNote}`}
+      accessibilityHint={isOpen ? 'Свернуть платежи категории' : 'Показать платежи категории'}
+      below={
+        <Text
+          style={[styles.categoryPayNote, isSettled ? styles.categoryPayNoteSettled : null]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
         >
-          {slice.rows.map((row, index) => {
-            const amount = row.occurrence.actualAmount ?? row.payment.amount;
-            const status = occurrenceStatus(row, today, flow);
-            return (
-              <View key={row.occurrence.id}>
-                {index > 0 ? <View style={styles.paySeparator} /> : null}
-                <View style={styles.payRow}>
-                  <Text style={styles.payDate} numberOfLines={1}>
-                    {formatDayMonth(row.occurrence.dueDate)}
-                  </Text>
-                  <Text style={styles.payTitle} numberOfLines={1}>
-                    {row.payment.title}
-                  </Text>
-                  <View style={styles.payTrailing}>
-                    <Text style={styles.payAmount} numberOfLines={1}>
-                      {amount === null ? '—' : formatMoney(amount, slice.currency)}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.payStatus,
-                        row.occurrence.isPaid
-                          ? styles.payStatusPaid
-                          : flow === 'expense' && row.occurrence.dueDate < today
-                            ? styles.payStatusOverdue
-                            : null,
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {status}
-                    </Text>
-                  </View>
-                </View>
+          {payNote}
+        </Text>
+      }
+      bodyStyle={styles.categoryBody}
+      body={slice.rows.map((row, index) => {
+        const amount = row.occurrence.actualAmount ?? row.payment.amount;
+        const status = occurrenceStatus(row, today, flow);
+        return (
+          <View key={row.occurrence.id}>
+            {index > 0 ? <View style={styles.paySeparator} /> : null}
+            <View style={styles.payRow}>
+              <Text style={styles.payDate} numberOfLines={1}>
+                {formatDayMonth(row.occurrence.dueDate)}
+              </Text>
+              <Text style={styles.payTitle} numberOfLines={1}>
+                {row.payment.title}
+              </Text>
+              <View style={styles.payTrailing}>
+                <Text style={styles.payAmount} numberOfLines={1}>
+                  {amount === null ? '—' : formatMoney(amount, slice.currency)}
+                </Text>
+                <Text
+                  style={[
+                    styles.payStatus,
+                    row.occurrence.isPaid
+                      ? styles.payStatusPaid
+                      : flow === 'expense' && row.occurrence.dueDate < today
+                        ? styles.payStatusOverdue
+                        : null,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {status}
+                </Text>
               </View>
-            );
-          })}
-        </Animated.View>
-      ) : null}
-    </View>
+            </View>
+          </View>
+        );
+      })}
+    >
+      <View style={[styles.categoryDot, { backgroundColor: color }]} />
+      <Text style={styles.categoryTitle} numberOfLines={1}>
+        {slice.category}
+      </Text>
+      <Text style={styles.categoryFigures} numberOfLines={1}>
+        {`${formatMoney(slice.total, slice.currency)} · ${percent}%`}
+      </Text>
+    </AccordionRow>
   );
 }
 
@@ -234,74 +195,39 @@ interface UnpricedNoteProps {
  * travels by opacity and a short lift only, never by geometry.
  */
 function UnpricedNote({ rows }: UnpricedNoteProps) {
-  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
-  const [reveal] = useState(() => new Animated.Value(0));
-
-  useEffect(() => {
-    const animation = Animated.timing(reveal, {
-      toValue: open ? 1 : 0,
-      duration: MOTION_DURATION.reveal,
-      easing: MOTION_EASING,
-      useNativeDriver: true,
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [open, reveal]);
 
   const titles = [...new Set(rows.map((row) => row.payment.title))];
   const head = titles.slice(0, 2).join(', ');
   const rest = rows.length - 2;
   const label = rest > 0 ? `Без суммы: ${head} и ещё ${rest}` : `Без суммы: ${head}`;
 
-  const chevron = reveal.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '90deg'] });
-  const lift = reveal.interpolate({
-    inputRange: [0, 1],
-    outputRange: [MOTION_SHIFT.reveal, 0],
-  });
-
   return (
-    <View>
-      <Pressable
-        onPress={() => {
-          hapticSelection();
-          setOpen((current) => !current);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityHint={open ? 'Свернуть записи без суммы' : 'Показать записи без суммы'}
-        accessibilityState={{ expanded: open }}
-        style={({ pressed }) => [styles.unpricedHead, pressed && styles.pressed]}
-      >
-        <Animated.View style={{ transform: [{ rotate: chevron }] }}>
-          <ChevronRight size={12} color={theme.colors.textMuted} strokeWidth={2.6} />
-        </Animated.View>
-        <Text style={styles.unpricedLabel} numberOfLines={2}>
-          {label}
-        </Text>
-      </Pressable>
-
-      {open ? (
-        <Animated.View
-          style={[styles.categoryBody, { opacity: reveal, transform: [{ translateY: lift }] }]}
-        >
-          {rows.map((row, index) => (
-            <View key={row.occurrence.id}>
-              {index > 0 ? <View style={styles.paySeparator} /> : null}
-              <View style={styles.payRow}>
-                <Text style={styles.payDate} numberOfLines={1}>
-                  {formatDayMonth(row.occurrence.dueDate)}
-                </Text>
-                <Text style={styles.payTitle} numberOfLines={1}>
-                  {row.payment.title}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </Animated.View>
-      ) : null}
-    </View>
+    <AccordionRow
+      open={open}
+      onToggle={() => setOpen((current) => !current)}
+      accessibilityLabel={label}
+      accessibilityHint={open ? 'Свернуть записи без суммы' : 'Показать записи без суммы'}
+      bodyStyle={styles.categoryBody}
+      body={rows.map((row, index) => (
+        <View key={row.occurrence.id}>
+          {index > 0 ? <View style={styles.paySeparator} /> : null}
+          <View style={styles.payRow}>
+            <Text style={styles.payDate} numberOfLines={1}>
+              {formatDayMonth(row.occurrence.dueDate)}
+            </Text>
+            <Text style={styles.payTitle} numberOfLines={1}>
+              {row.payment.title}
+            </Text>
+          </View>
+        </View>
+      ))}
+    >
+      <Text style={styles.unpricedLabel} numberOfLines={2}>
+        {label}
+      </Text>
+    </AccordionRow>
   );
 }
 
@@ -368,6 +294,7 @@ export function StatsBreakdownCard({
     <Animated.View
       style={[styles.card, { opacity: reveal, transform: [{ translateY: lift }] }]}
     >
+      <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
       <View style={styles.cardHeadRow}>
         <Text style={styles.cardTitle}>Структура отрезка</Text>
         <Text style={styles.cardCaption} numberOfLines={1}>
@@ -468,8 +395,7 @@ const createStyles = (theme: Theme) => {
     card: {
       gap: spacing.xs,
       padding: spacing.md,
-      ...surfaceChrome(theme),
-      backgroundColor: theme.colors.surface,
+      ...cardSurface(theme),
     },
     cardHeadRow: {
       flexDirection: 'row',
@@ -556,13 +482,6 @@ const createStyles = (theme: Theme) => {
       height: 1,
       backgroundColor: theme.colors.border,
     },
-    categoryHead: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      minHeight: MIN_TOUCH,
-      paddingVertical: spacing.xxs,
-    },
     categoryDot: {
       width: 8,
       height: 8,
@@ -643,12 +562,6 @@ const createStyles = (theme: Theme) => {
       backgroundColor: theme.colors.border,
     },
     /** Amountless occurrences: one quiet line that unfolds its titles and dates. */
-    unpricedHead: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      minHeight: MIN_TOUCH,
-    },
     unpricedLabel: {
       flex: 1,
       minWidth: 0,
@@ -662,9 +575,6 @@ const createStyles = (theme: Theme) => {
       fontWeight: '500',
       lineHeight: 14,
       color: theme.colors.textMuted,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });
 };

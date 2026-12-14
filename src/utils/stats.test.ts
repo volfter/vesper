@@ -316,6 +316,109 @@ describe('buildStretches', () => {
   });
 });
 
+describe('payroll cycle stretches', () => {
+  it('walks payroll months from the anchor with compact range labels', () => {
+    const months = buildStretches('month', TODAY, 6, 15);
+
+    expect(months.map((month) => month.start)).toEqual([
+      '2026-07-15',
+      '2026-08-15',
+      '2026-09-15',
+      '2026-10-15',
+      '2026-11-15',
+      '2026-12-15',
+    ]);
+    expect(months[5]).toMatchObject({
+      end: '2027-01-14',
+      label: '15 дек — 14 янв',
+      shortLabel: 'Дек',
+    });
+    expect(months[0]).toMatchObject({
+      end: '2026-08-14',
+      label: '15 июл — 14 авг',
+    });
+  });
+
+  it('crosses February cleanly for a payroll anchor', () => {
+    const months = buildStretches('month', '2027-03-02', 4, 15);
+
+    expect(months.map((month) => [month.start, month.end])).toEqual([
+      ['2026-11-15', '2026-12-14'],
+      ['2026-12-15', '2027-01-14'],
+      ['2027-01-15', '2027-02-14'],
+      ['2027-02-15', '2027-03-14'],
+    ]);
+
+    const late = buildStretches('month', '2027-03-05', 4, 28);
+    expect(late.map((month) => [month.start, month.end])).toEqual([
+      ['2026-11-28', '2026-12-27'],
+      ['2026-12-28', '2027-01-27'],
+      ['2027-01-28', '2027-02-27'],
+      ['2027-02-28', '2027-03-27'],
+    ]);
+  });
+
+  it('splits each payroll month into a 14-day first half and the remainder', () => {
+    const halves = buildStretches('twoWeeks', TODAY, 4, 15);
+
+    expect(halves.map((half) => [half.start, half.end])).toEqual([
+      ['2026-10-29', '2026-11-14'],
+      ['2026-11-15', '2026-11-28'],
+      ['2026-11-29', '2026-12-14'],
+      ['2026-12-15', '2026-12-28'],
+    ]);
+    expect(halves[3]).toMatchObject({
+      label: '15 — 28 декабря',
+      shortLabel: '15–28',
+    });
+    expect(halves[2]).toMatchObject({
+      label: '29\u00A0ноября — 14\u00A0декабря',
+      shortLabel: '29.11',
+    });
+  });
+
+  it('starts the second payroll half on the 29th of the anchor month', () => {
+    const halves = buildStretches('twoWeeks', '2026-12-29', 2, 15);
+
+    expect(halves[0]).toMatchObject({ start: '2026-12-15', end: '2026-12-28' });
+    expect(halves[1]).toMatchObject({
+      start: '2026-12-29',
+      end: '2027-01-14',
+      label: '29\u00A0декабря — 14\u00A0января',
+      shortLabel: '29.12',
+    });
+  });
+
+  it('crosses Feb 28 in the first payroll half without drifting', () => {
+    const halves = buildStretches('twoWeeks', '2027-03-02', 2, 15);
+
+    expect(halves.map((half) => [half.start, half.end])).toEqual([
+      ['2027-02-15', '2027-02-28'],
+      ['2027-03-01', '2027-03-14'],
+    ]);
+    expect(halves[0]?.label).toBe('15 — 28 февраля');
+  });
+
+  it('keeps weeks and years on the plain calendar grid', () => {
+    expect(buildStretches('week', TODAY, 4, 15)).toEqual(buildStretches('week', TODAY, 4));
+    expect(buildStretches('year', TODAY, 3, 15)).toEqual(buildStretches('year', TODAY, 3));
+  });
+
+  it('counts payroll months and halves of history up to today', () => {
+    // Dec 2024 cycle through Dec 2026 cycle: 25 payroll months.
+    expect(historyCount('month', TODAY, '2025-01-10', 15)).toBe(25);
+    // May 29 half through Dec 15 half: 14 payroll half-periods.
+    expect(historyCount('twoWeeks', TODAY, '2026-06-01', 15)).toBe(14);
+    expect(historyCount('twoWeeks', TODAY, '2026-12-01', 15)).toBe(MIN_STRETCHES.twoWeeks);
+
+    const count = historyCount('month', TODAY, '2025-03-15', 15);
+    const months = buildStretches('month', TODAY, count, 15);
+    expect(months).toHaveLength(22);
+    expect(months[0]?.start).toBe('2025-03-15');
+    expect(months[21]?.end).toBe('2027-01-14');
+  });
+});
+
 describe('history of stretches', () => {
   it('reaches back to the start of the oldest active record', () => {
     const active = makeRow({ title: 'Аренда', amount: 1000, dueDate: '2026-02-10' }).payment;

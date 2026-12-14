@@ -1,5 +1,5 @@
 import dayjs, { type Dayjs } from 'dayjs';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -29,6 +29,7 @@ import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
+import { SheetHeader, SheetHelpButton } from './SheetHeader';
 import { SheetHint } from './HintCard';
 import { ChoiceChips, type SegmentOption } from './SegmentedControl';
 
@@ -399,33 +400,21 @@ export function PeriodSheet({
             radius={theme.sheetRadius}
             corners={responsive.isWide ? 'all' : 'top'}
           />
-          <View style={styles.header}>
-            <View style={styles.headerText}>
-              <Text style={styles.title}>Изменить период</Text>
-            </View>
-            <Pressable
-              onPress={() => {
-                hapticSelection();
-                setHelpOpen(true);
-              }}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Справка по периоду"
-              accessibilityHint="Коротко о том, как выбрать период"
-              style={({ pressed }) => [styles.helpButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.helpButtonText}>?</Text>
-            </Pressable>
-            <Pressable
-              onPress={onClose}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Закрыть"
-              style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-            >
-              <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
-          </View>
+          <SheetHeader
+            title="Изменить период"
+            onClose={onClose}
+            style={styles.header}
+            actions={
+              <SheetHelpButton
+                onPress={() => {
+                  hapticSelection();
+                  setHelpOpen(true);
+                }}
+                accessibilityLabel="Справка по периоду"
+                accessibilityHint="Коротко о том, как выбрать период"
+              />
+            }
+          />
 
           <ScrollView
             contentContainerStyle={styles.scrollContent}
@@ -653,45 +642,9 @@ const createStyles = (theme: Theme) =>
       ...theme.shadows.card,
     },
     header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.md,
       paddingBottom: spacing.xs,
-    },
-    headerText: {
-      flex: 1,
-    },
-    title: {
-      ...typography.title,
-      fontSize: 20,
-      lineHeight: 26,
-      color: theme.colors.textPrimary,
-    },
-    close: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.xs,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    /** Round «?» next to the close plate: same 32×32, quiet chrome. */
-    helpButton: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
-    },
-    helpButtonText: {
-      fontSize: 13.5,
-      fontWeight: '800',
-      lineHeight: 16,
-      color: theme.colors.textSecondary,
     },
     scrollContent: {
       gap: spacing.sm,

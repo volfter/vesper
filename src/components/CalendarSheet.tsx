@@ -1,5 +1,5 @@
 import dayjs, { type Dayjs } from 'dayjs';
-import { ChevronDown, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,6 +32,8 @@ import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHint } from './HintCard';
 import { PeriodCalendar } from './PeriodCalendar';
+import { SelectTrigger } from './SelectTrigger';
+import { SheetHeader, SheetHelpButton } from './SheetHeader';
 
 interface CalendarSheetProps {
   today: string;
@@ -307,47 +309,31 @@ export function CalendarSheet({
             radius={theme.sheetRadius}
             corners={responsive.isWide ? 'all' : 'top'}
           />
-          <View style={styles.header}>
-            <Text style={styles.title}>Календарь</Text>
-            <View style={styles.headerActions}>
-              <Pressable
-                onPress={goToday}
-                disabled={isOnToday}
-                hitSlop={{ top: 4, bottom: 4 }}
-                accessibilityRole="button"
-                accessibilityLabel="Сегодня"
-                accessibilityHint="Открыть текущий месяц и сегодняшний день"
-                accessibilityState={{ disabled: isOnToday }}
-                style={({ pressed }) => [
-                  styles.todayButton,
-                  isOnToday && styles.todayButtonIdle,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.todayButtonText}>Сегодня</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  setHelpOpen(true);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Справка по календарю"
-                accessibilityHint="Коротко о том, как читать календарь"
-                style={({ pressed }) => [styles.helpButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.helpButtonText}>?</Text>
-              </Pressable>
-              <Pressable
-                onPress={onClose}
-                accessibilityRole="button"
-                accessibilityLabel="Закрыть"
-                style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-              >
-                <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-              </Pressable>
-            </View>
-          </View>
+          <SheetHeader
+            title="Календарь"
+            onClose={onClose}
+            actions={
+              <>
+                <SelectTrigger
+                  label="Сегодня"
+                  onPress={goToday}
+                  disabled={isOnToday}
+                  showChevron={false}
+                  accessibilityLabel="Сегодня"
+                  accessibilityHint="Открыть текущий месяц и сегодняшний день"
+                  accessibilityState={{ disabled: isOnToday }}
+                />
+                <SheetHelpButton
+                  onPress={() => {
+                    hapticSelection();
+                    setHelpOpen(true);
+                  }}
+                  accessibilityLabel="Справка по календарю"
+                  accessibilityHint="Коротко о том, как читать календарь"
+                />
+              </>
+            }
+          />
 
           {/* Calendar first, day list under it: on a short landscape screen the
               whole column scrolls instead of squeezing the grid. */}
@@ -589,70 +575,6 @@ const createStyles = (theme: Theme) =>
     },
     bodyContent: {
       gap: spacing.sm,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-    },
-    title: {
-      flex: 1,
-      fontSize: 18,
-      fontWeight: '600',
-      letterSpacing: -0.2,
-      color: theme.colors.textPrimary,
-    },
-    headerActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    /** Compact «Сегодня» pill left of the close button. */
-    todayButton: {
-      height: 36,
-      paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceAlt,
-    },
-    /** Already on today: the pill stays as a quiet anchor, not a second action. */
-    todayButtonIdle: {
-      opacity: 0.45,
-    },
-    todayButtonText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: theme.colors.textPrimary,
-    },
-    close: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-    },
-    /** Round «?» next to the close plate: same plate, a literal «?» glyph. */
-    helpButton: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-    },
-    helpButtonText: {
-      fontSize: 13.5,
-      fontWeight: '800',
-      lineHeight: 16,
-      color: theme.colors.textSecondary,
     },
     /** Month navigation centred as one group, far from the close button. */
     monthRow: {

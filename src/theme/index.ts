@@ -91,8 +91,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     checkSize: 22,
     checkRadius: 999,
     overdueBorderWidth: 1,
-    /** Web: the vector ribbons are blurred right behind every glass plate. */
-    cardBackdropBlur: 22,
+    /** Web: the vector ribbons are blurred into a clean glass tint behind every plate. */
+    cardBackdropBlur: 12,
     /** Sheets hold a denser pane, so the ribbons never glare through a form. */
     sheetBackdropBlur: 28,
     /** Moon-white sheen along the top edge of every glass plate. */
@@ -344,6 +344,19 @@ export function surfaceChrome(theme: Theme): ViewStyle {
     borderColor: theme.colors.border,
     ...(theme.cardHighlight !== null ? { borderTopColor: theme.cardHighlight } : {}),
     ...glassBackdropFilter(theme, theme.cardBackdropBlur),
+  };
+}
+
+/**
+ * Canonical surface of a card on every screen: the active theme's card fill
+ * plus the shared card chrome (radius, hairline, top sheen, web backdrop blur).
+ * Pair it with `GlassBackdrop tone="card"` inside the card so native glass
+ * themes get the same frosted pane as the main feed.
+ */
+export function cardSurface(theme: Theme): ViewStyle {
+  return {
+    backgroundColor: theme.colors.surface,
+    ...surfaceChrome(theme),
   };
 }
 

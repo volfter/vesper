@@ -1,5 +1,4 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   Keyboard,
@@ -24,6 +23,7 @@ import { hapticImpactLight } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
 import { ConfirmDialog } from './ConfirmDialog';
+import { SheetHeader } from './SheetHeader';
 
 interface OccurrenceAmountModalProps {
   payment: Payment;
@@ -111,22 +111,7 @@ export function OccurrenceAmountModal({
               { marginBottom: insets.bottom },
             ]}
           >
-            <View style={styles.header}>
-              <View style={styles.headerText}>
-                <Text style={styles.overline}>СУММА ОПЛАТЫ</Text>
-                <Text style={styles.title} numberOfLines={2}>
-                  {payment.title}
-                </Text>
-              </View>
-              <Pressable
-                onPress={onClose}
-                accessibilityRole="button"
-                accessibilityLabel="Закрыть"
-                style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-              >
-                <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-              </Pressable>
-            </View>
+            <SheetHeader title={payment.title} overline="СУММА ОПЛАТЫ" onClose={onClose} />
 
             <View style={styles.inputShell}>
               <TextInput
@@ -234,40 +219,6 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.cardRadius,
       borderColor: theme.colors.monoInputBorder,
       backgroundColor: theme.colors.monoSheet,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: spacing.sm,
-    },
-    headerText: {
-      flex: 1,
-      gap: 2,
-    },
-    overline: {
-      ...typography.overline,
-      fontSize: 10,
-      letterSpacing: 1.2,
-      color: theme.colors.textMuted,
-    },
-    title: {
-      ...typography.headline,
-      fontSize: 18,
-      color: theme.colors.textPrimary,
-    },
-    close: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      marginTop: -spacing.xs,
-      marginRight: -spacing.xs,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
     },
     inputShell: {
       minHeight: MIN_TOUCH + 4,

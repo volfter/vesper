@@ -20,6 +20,8 @@ import {
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
+import { ChoiceChip } from './ChoiceChip';
+
 export interface SegmentOption<T extends string> {
   value: T;
   label: string;
@@ -166,31 +168,16 @@ export function ChoiceChips<T extends string>({ options, value, onChange }: Choi
 
   return (
     <View style={styles.chips}>
-      {options.map((option) => {
-        const isActive = option.value === value;
-        return (
-          <Pressable
-            key={option.value}
-            onPress={() => {
-              hapticSelection();
-              onChange(option.value);
-            }}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
-            style={({ pressed }) => [
-              styles.chip,
-              option.dot === true && styles.chipWithDot,
-              isActive && styles.chipActive,
-              pressed && styles.pressed,
-            ]}
-          >
-            {option.dot === true ? <View style={styles.chipDot} /> : null}
-            <Text style={[styles.chipLabel, isActive && styles.chipLabelActive]}>
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {options.map((option) => (
+        <ChoiceChip
+          key={option.value}
+          label={option.label}
+          selected={option.value === value}
+          dot={option.dot === true}
+          accessibilityLabel={option.accessibilityLabel}
+          onPress={() => onChange(option.value)}
+        />
+      ))}
     </View>
   );
 }
@@ -249,29 +236,17 @@ export function SlidingChoiceChips<T extends string>({
         contentContainerStyle={styles.slidingChips}
         onContentSizeChange={(width) => setContentWidth(width)}
       >
-        {options.map((option) => {
-          const isActive = option.value === value;
-          return (
-            <Pressable
-              key={option.value}
-              accessibilityRole="button"
-              accessibilityLabel={option.accessibilityLabel ?? option.label}
-              accessibilityState={{ selected: isActive }}
-              disabled={!open}
-              onPress={() => {
-                hapticSelection();
-                onChange(option.value);
-              }}
-              style={({ pressed }) => [styles.slidingChipTouch, pressed && styles.pressed]}
-            >
-              <View style={[styles.slidingChip, isActive && styles.chipActive]}>
-                <Text style={[styles.slidingChipLabel, isActive && styles.slidingChipLabelActive]}>
-                  {option.label}
-                </Text>
-              </View>
-            </Pressable>
-          );
-        })}
+        {options.map((option) => (
+          <ChoiceChip
+            key={option.value}
+            size="sm"
+            label={option.label}
+            selected={option.value === value}
+            disabled={!open}
+            accessibilityLabel={option.accessibilityLabel ?? option.label}
+            onPress={() => onChange(option.value)}
+          />
+        ))}
       </ScrollView>
     </Animated.View>
   );
@@ -294,30 +269,8 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-    },
-    slidingChipTouch: {
-      minWidth: MIN_TOUCH,
-      height: MIN_TOUCH,
-      flexShrink: 0,
-      justifyContent: 'center',
-    },
-    slidingChip: {
-      height: 30,
-      paddingHorizontal: 10,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.chipBorder,
-      backgroundColor: theme.colors.chipSurface,
-    },
-    slidingChipLabel: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: theme.colors.chipText,
-    },
-    slidingChipLabelActive: {
-      color: theme.colors.chipActiveText,
+      /** 30 px chips sit centred inside the 44 px strip and keep a 44 px touch target. */
+      paddingVertical: 7,
     },
     track: {
       /** Full-width bar: the three segments share one row on every screen. */
@@ -339,7 +292,6 @@ const createStyles = (theme: Theme) =>
     trackEqual: {
       height: 38,
       padding: 3,
-      borderWidth: 0,
       backgroundColor: theme.colors.surfaceAlt,
     },
     /** Hosts the plate next to the segments, with no padding of its own. */
@@ -447,49 +399,9 @@ const createStyles = (theme: Theme) =>
     segmentLabelCompact: {
       fontSize: 12,
     },
-    pressed: {
-      opacity: 0.7,
-    },
     chips: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: spacing.xs,
-    },
-    chip: {
-      minHeight: 34,
-      justifyContent: 'center',
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.fieldEdge,
-      backgroundColor: theme.colors.fieldFill,
-    },
-    chipActive: {
-      borderColor: theme.colors.chipActiveBorder,
-      backgroundColor: theme.colors.chipActiveSurface,
-      /* Amber halo of the selected chip. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    /** Receipt-driven preset: the dot marks the money-in shortcut. */
-    chipWithDot: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    chipDot: {
-      width: 6,
-      height: 6,
-      borderRadius: radius.pill,
-      backgroundColor: theme.colors.emerald,
-    },
-    chipLabel: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    chipLabelActive: {
-      color: theme.colors.chipActiveText,
-      fontWeight: '700',
     },
   });

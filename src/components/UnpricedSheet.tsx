@@ -1,12 +1,9 @@
-import { X } from 'lucide-react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
 import {
-  MIN_TOUCH,
   glassBackdropFilter,
-  radius,
   sheetShell,
   spacing,
   typography,
@@ -24,6 +21,7 @@ import {
 
 import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
+import { SheetHeader } from './SheetHeader';
 
 interface UnpricedSheetProps {
   /** Unpaid occurrences without an amount, already sorted by due date. */
@@ -74,24 +72,11 @@ export function UnpricedSheet({ items, onClose }: UnpricedSheetProps) {
             corners={responsive.isWide ? 'all' : 'top'}
           />
 
-          <View style={styles.header}>
-            <View style={styles.headerText}>
-              <Text style={styles.title} numberOfLines={1}>
-                {UNPRICED_TITLE}
-              </Text>
-              <Text style={styles.count} numberOfLines={1}>
-                {unpricedCountLabel(items.length)}
-              </Text>
-            </View>
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Закрыть"
-              style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-            >
-              <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
-          </View>
+          <SheetHeader
+            title={UNPRICED_TITLE}
+            subtitle={unpricedCountLabel(items.length)}
+            onClose={onClose}
+          />
 
           <View style={styles.divider} />
 
@@ -163,36 +148,6 @@ const createStyles = (theme: Theme) =>
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-    },
-    headerText: {
-      flex: 1,
-      gap: 2,
-    },
-    title: {
-      fontSize: 18,
-      fontWeight: '600',
-      letterSpacing: -0.2,
-      color: theme.colors.textPrimary,
-    },
-    count: {
-      fontSize: 12,
-      fontWeight: '500',
-      color: theme.colors.textSecondary,
-    },
-    close: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-    },
     /** Hairline that keeps the heading away from the scrolling rows. */
     divider: {
       height: 1,
@@ -247,8 +202,5 @@ const createStyles = (theme: Theme) =>
       paddingVertical: spacing.md,
       fontSize: 12,
       color: theme.colors.textMuted,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });

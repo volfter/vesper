@@ -23,6 +23,7 @@ import { AddEntryFab, type AddEntryChoice } from '@/components/AddEntryFab';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CurrencyFilterButton } from '@/components/CurrencyFilterButton';
+import { GlassBackdrop } from '@/components/GlassSurface';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -31,7 +32,7 @@ import { UndoSnackbar } from '@/components/UndoSnackbar';
 import { useCategories } from '@/hooks/useCategories';
 import { usePeriodPayments, type PaymentDeletionSnapshot } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography, useResponsive } from '@/theme';
+import { MIN_TOUCH, cardSurface, radius, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Currency, Payment, PaymentFormValues, PaymentKind, RepeatMode } from '@/types';
 import {
@@ -265,12 +266,14 @@ function CompactPaymentCard({
   onTogglePause,
   onRequestDelete,
 }: CompactCardProps) {
+  const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isPaused = !payment.isActive;
   const isIncome = payment.kind === 'income';
 
   return (
     <View style={[styles.cardBase, styles.cardCompact]}>
+      <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
       <Pressable
         onPress={onOpen}
         onLongPress={onOpen}
@@ -521,6 +524,7 @@ export default function AllPaymentsScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.summary}>
+            <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
             <View style={styles.summaryIcon}>
               <Wallet size={18} color={theme.colors.accent} strokeWidth={2.2} />
             </View>
@@ -615,6 +619,7 @@ export default function AllPaymentsScreen() {
                 const isIncome = payment.kind === 'income';
                 return (
                   <View key={payment.id} style={[styles.cardBase, styles.cardWide]}>
+                    <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
                     <Pressable
                       onPress={() => {
                         hapticSelection();
@@ -875,10 +880,7 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       gap: spacing.sm,
       paddingHorizontal: spacing.md,
-      borderRadius: radius.card,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.glass,
+      ...cardSurface(theme),
     },
     summaryIcon: {
       width: 40,
@@ -941,10 +943,7 @@ const createStyles = (theme: Theme) =>
     },
     /** The plate both layouts share: surface, hairline, rounding and padding. */
     cardBase: {
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
+      ...cardSurface(theme),
       paddingHorizontal: 14,
       paddingVertical: spacing.sm,
     },

@@ -875,15 +875,13 @@ const createStyles = (theme: Theme) =>
     accentGlowOverdue: {
       ...(Platform.OS === 'web'
         ? {
-            boxShadow:
-              `0 0 5px ${withAlpha(theme.colors.overdueAccentBright, 0.9)}, ` +
-              `0 0 14px ${withAlpha(theme.colors.overdueAccent, 0.75)}`,
+            boxShadow: `0 0 8px ${withAlpha(theme.colors.overdueAccentBright, 0.65)}`,
           }
         : {
-            shadowColor: theme.colors.overdueAccent,
+            shadowColor: theme.colors.overdueAccentBright,
             shadowOffset: { width: 0, height: 0 },
-            shadowOpacity: 0.95,
-            shadowRadius: 8,
+            shadowOpacity: 0.65,
+            shadowRadius: 6,
           }),
     },
     /** Monochrome themes thicken the bar: contrast replaces the red hue. */

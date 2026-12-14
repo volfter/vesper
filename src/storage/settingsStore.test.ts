@@ -79,4 +79,21 @@ describe('settings load', () => {
     expect(settings.themeId).toBe(DEFAULT_THEME_ID);
     expect(stored().themeId).toBe(DEFAULT_THEME_ID);
   });
+
+  it('keeps a payroll start day inside 1..28 and falls back to the 1st', async () => {
+    storage.__seed(JSON.stringify({ cycleStartDay: 15 }));
+    expect((await loadSettings()).cycleStartDay).toBe(15);
+
+    storage.__seed(JSON.stringify({ cycleStartDay: 99 }));
+    expect((await loadSettings()).cycleStartDay).toBe(28);
+
+    storage.__seed(JSON.stringify({ cycleStartDay: 0 }));
+    expect((await loadSettings()).cycleStartDay).toBe(1);
+
+    storage.__seed(JSON.stringify({ cycleStartDay: '15' }));
+    expect((await loadSettings()).cycleStartDay).toBe(1);
+
+    storage.__seed(JSON.stringify({}));
+    expect((await loadSettings()).cycleStartDay).toBe(1);
+  });
 });

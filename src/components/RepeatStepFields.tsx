@@ -1,10 +1,11 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { InputFocusHandler } from '@/hooks/useKeyboardScroll';
 import type { Theme } from '@/theme';
 import { radius, spacing, typography, webInputReset } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import { hapticSelection } from '@/utils/haptics';
+
+import { ChoiceChip } from './ChoiceChip';
 
 /** Step size of an `interval` schedule, mirrored by the payment form. */
 export type RepeatUnit = 'month' | 'week' | 'day' | 'year';
@@ -43,31 +44,16 @@ export function RepeatStepFields({
 }: RepeatStepFieldsProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const unitChips = UNIT_OPTIONS.map((option) => {
-    const isActive = option.value === unit;
-    return (
-      <Pressable
-        key={option.value}
-        onPress={() => {
-          hapticSelection();
-          onUnitChange(option.value);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={option.label}
-        accessibilityState={{ selected: isActive }}
-        hitSlop={4}
-        style={({ pressed }) => [
-          styles.chip,
-          isActive && styles.chipActive,
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text style={[styles.chipLabel, isActive && styles.chipLabelActive]}>
-          {option.label}
-        </Text>
-      </Pressable>
-    );
-  });
+  const unitChips = UNIT_OPTIONS.map((option) => (
+    <ChoiceChip
+      key={option.value}
+      size="sm"
+      label={option.label}
+      selected={option.value === unit}
+      accessibilityLabel={option.label}
+      onPress={() => onUnitChange(option.value)}
+    />
+  ));
 
   return (
     <View style={styles.root}>
@@ -130,38 +116,10 @@ const createStyles = (theme: Theme) =>
     inputError: {
       borderColor: theme.colors.danger,
     },
-    /** Compact chip: keeps the whole schedule on one baseline. */
-    chip: {
-      height: 30,
-      justifyContent: 'center',
-      paddingHorizontal: 10,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.chipBorder,
-      backgroundColor: theme.colors.chipSurface,
-    },
-    chipActive: {
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
-    },
-    chipLabel: {
-      fontSize: 12.5,
-      fontWeight: '600',
-      color: theme.colors.chipText,
-    },
-    chipLabelActive: {
-      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText,
-      fontWeight: '700',
-    },
     error: {
       ...typography.caption,
       fontSize: 11.5,
       fontWeight: '600',
       color: theme.colors.danger,
-    },
-    pressed: {
-      opacity: 0.75,
     },
   });

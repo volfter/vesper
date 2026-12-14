@@ -228,9 +228,9 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xxs,
       minHeight: MIN_TOUCH,
       paddingHorizontal: spacing.sm,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
+      borderRadius: theme.controlRadius,
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.fieldEdge,
       backgroundColor: theme.colors.inputFill,
     },
     inputWrapError: {

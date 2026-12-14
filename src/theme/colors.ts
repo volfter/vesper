@@ -175,8 +175,6 @@ interface PaletteSpec {
   /** Wells on the Settings / Account screens and the auth segment track. */
   fieldFill?: string;
   fieldEdge?: string;
-  /** Card fill of the Settings / Account screens. */
-  cardGlass?: string;
   divider: string;
   grabber: string;
 }
@@ -195,10 +193,10 @@ const SPECS: readonly PaletteSpec[] = [
     background: '#0C101D',
     backgroundElevated: '#0E1322',
     /**
-     * Evening glass: the plate sits denser than before, so the vector ribbons
-     * still read through it while the ink inside the cards stays crisp.
+     * Evening glass: the plate stays light enough for the vector ribbons to
+     * read through it while the ink inside the cards stays crisp.
      */
-    surface: 'rgba(14, 19, 34, 0.48)',
+    surface: 'rgba(14, 19, 34, 0.38)',
     surfaceStrong: '#202B45',
     surfaceAlt: 'rgba(24, 33, 58, 0.56)',
     border: 'rgba(148, 175, 230, 0.14)',
@@ -241,15 +239,15 @@ const SPECS: readonly PaletteSpec[] = [
     incomeAccentBright: '#FCD34D',
     incomeAccentDeep: '#F59E0B',
     rowSettledAccent: '#5BB5A2',
-    danger: '#F43F5E',
-    /** Ruby-magenta is the evening debt cue: deep, clean, never salmon. */
-    overdueSurface: 'rgba(244, 63, 94, 0.14)',
-    overdueBorder: 'rgba(244, 63, 94, 0.36)',
-    overdueBadgeSurface: 'rgba(244, 63, 94, 0.16)',
-    overdueAccent: '#F43F5E',
-    /** The late rail glows in the coral of the sunset ribbon, not in ruby. */
-    overdueAccentBright: '#FB7185',
-    overdueText: '#FDA4AF',
+    danger: '#E05263',
+    /** Evening crimson is the debt cue: matte, balanced, never pastel or neon. */
+    overdueSurface: 'rgba(224, 82, 99, 0.14)',
+    overdueBorder: 'rgba(224, 82, 99, 0.34)',
+    overdueBadgeSurface: 'rgba(224, 82, 99, 0.16)',
+    overdueAccent: '#E05263',
+    /** The late rail glows in the same evening crimson, without a neon core. */
+    overdueAccentBright: '#E05263',
+    overdueText: '#E05263',
     checkboxBorder: '#647294',
     checkFill: '#D4984A',
     checkInk: '#111625',
@@ -259,7 +257,8 @@ const SPECS: readonly PaletteSpec[] = [
     switchThumbOn: '#111625',
     switchThumbOff: '#9AA6C4',
     sheetSurface: '#13192B',
-    inputFill: '#182034',
+    /** Translucent well fill: inputs over glass cards never become opaque boxes. */
+    inputFill: 'rgba(24, 33, 58, 0.52)',
     /** Evening glass of the sheets: a dusk pane instead of a solid plate. */
     sheetGlass: 'rgba(14, 20, 36, 0.64)',
     sheetGlassBorder: 'rgba(148, 175, 230, 0.18)',
@@ -268,8 +267,6 @@ const SPECS: readonly PaletteSpec[] = [
     wellEdge: 'rgba(148, 175, 230, 0.16)',
     fieldFill: 'rgba(24, 33, 58, 0.52)',
     fieldEdge: 'rgba(148, 175, 230, 0.16)',
-    /** Settings / Account cards: the same glass as the main feed cards. */
-    cardGlass: 'rgba(14, 19, 34, 0.42)',
     divider: 'rgba(148, 175, 230, 0.08)',
     grabber: 'rgba(148, 175, 230, 0.24)',
   },
@@ -745,17 +742,10 @@ export interface BackdropRibbon {
   contours?: readonly BackdropRibbonContour[];
 }
 
-/** One decorative orbital arc of the brand scene, in the ribbon canvas. */
-export interface BackdropArc {
-  cx: number;
-  cy: number;
-  r: number;
-}
-
 /**
  * Neon treatment of the decorative arcs: every line is painted as three stacked
- * strokes on the same sunset ramp as the paid bar — a wide bloom, a mid glow
- * and one bright core — so the arcs read as light instead of grey threads.
+ * strokes on the aurora ramp — a wide bloom, a mid glow and one bright core —
+ * so the arcs read as light instead of grey threads.
  */
 export interface BackdropNeon {
   /** Wide, barely there bloom (`strokeWidth: 14`). */
@@ -774,40 +764,28 @@ export interface BackdropScene {
   orbs: readonly BackdropOrb[];
   /** Stroke of the thin orbital arcs, drawn at `opacity: 0.08`. */
   arc: string;
-  /** Vector ribbons behind the hero block; glass scenes stay orb-only. */
+  /** Vector ribbons behind the content; Vesper and glass scenes stay empty. */
   ribbons?: readonly BackdropRibbon[] | null;
-  /** Arc geometry of the neon scene, in the ribbon canvas (390 × 844). */
-  arcs?: readonly BackdropArc[] | null;
   /** Neon styling of the arcs; `null` keeps the faint hairline circles. */
   neon?: BackdropNeon | null;
 }
 
 const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
   /**
-   * Vesper: a sunset-to-sapphire vector ribbon sweeps behind the hero block,
-   * with a second, softer light trail under it. The payment list below keeps
-   * nothing but one whisper of indigo, so its rows stay the quietest part of
-   * the screen.
+   * Vesper: balanced corner composition — two concentric neon arcs at the
+   * upper-right of the content column, one rising from its lower-left, and
+   * subtle sparkle/dot accents in the opposite corners. No ribbon sweep, so
+   * the scene stays predictable across screen aspect ratios. The payment list
+   * keeps one whisper of indigo.
    */
   'vesper': {
     base: '#0C101D',
     arc: 'rgba(243, 241, 237, 0.4)',
-    /** Orbits anchored off-canvas, so each line sweeps as an open arc. */
-    arcs: [
-      { cx: 400, cy: -60, r: 230 },
-      { cx: 400, cy: -60, r: 320 },
-      { cx: -60, cy: 880, r: 240 },
-    ],
-    /**
-     * The arcs follow the muted sunset of the ribbon: terracotta into dusty plum
-     * into deep twilight indigo, with a slightly lifted core so the thin line
-     * still reads as light instead of a grey thread.
-     */
     neon: {
-      halo: ['#C97A4A', '#8B4B6B', '#3730A3'],
-      glow: ['#C97A4A', '#8B4B6B', '#3730A3'],
-      core: ['#E0A46A', '#B0728F', '#5B54C4'],
-      shadow: 'drop-shadow(0 0 8px rgba(201, 122, 74, 0.25))',
+      halo: ['#F59E0B', '#F43F5E', '#4F46E5'],
+      glow: ['#F59E0B', '#F43F5E', '#4F46E5'],
+      core: ['#FBBF24', '#FB7185', '#818CF8'],
+      shadow: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.25))',
     },
     orbs: [
       // One whisper of indigo rising from the bottom edge: a reflection of the
@@ -815,59 +793,7 @@ const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
       // no electric blue ever lands under the period card.
       { color: '#312E81', glow: '#1E1B4B', opacity: 0.14, cx: 0.5, cy: 1.02, rx: 0.95, ry: 0.34 },
     ],
-    ribbons: [
-      {
-        /**
-         * Main S-band: enters off-screen at the top-left, dips across the hero
-         * and tapers to a tail before the right edge — a comet, never a slab
-         * cut by the screen. The tail leaves the plum for a dusk indigo that
-         * sinks into night: muted ribbon, no electric blue. The two
-         * contours below trace its hems.
-         */
-        d:
-          'M-30 120 C70 60 160 90 215 180 C260 255 300 285 400 300 ' +
-          'C310 330 250 330 195 250 C140 170 70 165 -30 230 Z',
-        stops: [
-          { offset: 0, color: '#C97A4A', opacity: 0.85 },
-          { offset: 0.3, color: '#8B4B6B', opacity: 1 },
-          { offset: 0.64, color: '#3730A3', opacity: 0.75 },
-          { offset: 0.86, color: '#312E81', opacity: 0.6 },
-          /** The tail dies out instead of ending on the screen edge. */
-          { offset: 1, color: '#1E1B4B', opacity: 0 },
-        ],
-        opacity: 0.72,
-        contours: [
-          /** Crest: the amber hairline that catches the light. */
-          {
-            d: 'M-30 120 C70 60 160 90 215 180 C260 255 300 285 400 300',
-            color: '#FDE68A',
-            width: 1.6,
-            opacity: 0.34,
-          },
-          /** Trough: the cool hairline that closes the band. */
-          {
-            d: 'M-30 230 C70 165 140 170 195 250 C250 330 310 330 400 300',
-            color: '#C7D2FE',
-            width: 1.4,
-            opacity: 0.28,
-          },
-        ],
-      },
-      {
-        /** Second trail: the same sweep, lower, thinner and just as tapering. */
-        d:
-          'M-10 200 C90 145 180 175 235 265 C275 330 320 355 420 378 ' +
-          'C330 402 280 402 220 330 C170 260 95 255 -10 260 Z',
-        stops: [
-          { offset: 0, color: '#C97A4A', opacity: 0.7 },
-          { offset: 0.34, color: '#8B4B6B', opacity: 0.8 },
-          { offset: 0.68, color: '#3730A3', opacity: 0.62 },
-          { offset: 0.88, color: '#312E81', opacity: 0.5 },
-          { offset: 1, color: '#1E1B4B', opacity: 0 },
-        ],
-        opacity: 0.45,
-      },
-    ],
+    ribbons: [],
   },
   'dark-glass': {
     base: '#060913',
@@ -1126,8 +1052,6 @@ function buildPalette(spec: PaletteSpec) {
     /** Wells of the Settings / Account screens and the auth segment track. */
     fieldFill: spec.fieldFill ?? spec.inputFill,
     fieldEdge: spec.fieldEdge ?? spec.border,
-    /** Card fill of the Settings / Account screens. */
-    cardGlass: spec.cardGlass ?? spec.surface,
     /** Fill for text inputs and quiet buttons. */
     inputFill: spec.inputFill,
     grabber: spec.grabber,

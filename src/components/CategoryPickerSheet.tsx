@@ -1,13 +1,14 @@
-import { Check, X } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { glassBackdropFilter, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
+import { glassBackdropFilter, radius, sheetFrame, spacing, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
+import { SheetHeader } from './SheetHeader';
 
 interface CategoryPickerSheetProps {
   /** Categories offered in the grid, presets plus already used ones. */
@@ -58,18 +59,7 @@ export function CategoryPickerSheet({
           accessibilityViewIsModal
         >
           <GlassBackdrop tone="sheet" radius={theme.cardRadius} corners="all" />
-          <View style={styles.header}>
-            <Text style={styles.title}>Категория</Text>
-            <Pressable
-              onPress={onClose}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Закрыть"
-              style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
-            >
-              <X size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
-          </View>
+          <SheetHeader title="Категория" onClose={onClose} />
 
           <ScrollView
             style={styles.list}
@@ -154,24 +144,6 @@ const createStyles = (theme: Theme) =>
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
-    },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: spacing.xs,
-    },
-    title: {
-      ...typography.label,
-      fontSize: 15,
-      color: theme.colors.textPrimary,
-    },
-    closeButton: {
-      width: 36,
-      height: 36,
-      borderRadius: radius.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     list: {
       flexShrink: 1,

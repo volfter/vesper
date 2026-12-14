@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
@@ -12,11 +12,14 @@ import {
 } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, surfaceChrome } from '@/theme';
+import { MIN_TOUCH, cardSurface, radius, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Currency } from '@/types';
 import { MONTHS_PICKER, formatMoney } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
+import { GlassBackdrop } from './GlassSurface';
+import { ChoiceChip } from './ChoiceChip';
+import { SelectTrigger } from './SelectTrigger';
 import {
   compareExpenseLabel,
   signedMoney,
@@ -36,6 +39,8 @@ const COLUMN_MIN = 44;
 const COLUMN_GAP = 6;
 /** Below this width the summary figures step down, so no sum meets an ellipsis. */
 const NARROW_CARD = 420;
+/** Below this window width the payroll pill drops «числа» to keep one line. */
+const COMPACT_CYCLE_WIDTH = 380;
 
 interface StatsBarChartProps {
   /** Visible stretches, oldest first: the last one holds today. */
@@ -46,6 +51,11 @@ interface StatsBarChartProps {
   onSelect: (key: string) => void;
   /** Quiet line under the chart: other currencies or the empty state. */
   note: string | null;
+  /** Payroll pill shows only on payroll-aware scales (month / two weeks). */
+  showCycleControl: boolean;
+  /** Saved payroll start day (1..28) shown inside the pill. */
+  cycleStartDay: number;
+  onCyclePress: () => void;
 }
 
 /** A column never reads as zero: an empty stretch keeps a 2 px stub. */
@@ -72,6 +82,9 @@ export function StatsBarChart({
   selectedKey,
   onSelect,
   note,
+  showCycleControl,
+  cycleStartDay,
+  onCyclePress,
 }: StatsBarChartProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -81,8 +94,13 @@ export function StatsBarChart({
   /** Measured width of the whole strip: its right edge is derived from it. */
   const [stripWidth, setStripWidth] = useState(0);
   const isMono = theme.variant === 'mono';
+  const windowWidth = useWindowDimensions().width;
   /** Phones step the summary figures down: 20 px three-up clips a long sum. */
-  const isNarrow = useWindowDimensions().width < NARROW_CARD;
+  const isNarrow = windowWidth < NARROW_CARD;
+  const isCompactCycle = windowWidth < COMPACT_CYCLE_WIDTH;
+  const cycleLabel = isCompactCycle
+    ? `С ${cycleStartDay}-го`
+    : `С ${cycleStartDay}-го числа`;
 
   const selected =
     series.find((entry) => entry.stretch.key === selectedKey) ??
@@ -253,20 +271,36 @@ export function StatsBarChart({
 
   return (
     <View style={styles.card}>
+      <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
       <View style={styles.cardHeadRow}>
-        <Text style={styles.cardTitle}>Динамика</Text>
-        {isPastPick ? (
-          <Pressable
-            onPress={goToday}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Сегодня"
-            accessibilityHint="Вернуть выбор на текущий отрезок"
-            style={({ pressed }) => [styles.todayPill, pressed && styles.pressed]}
-          >
-            <Text style={styles.todayPillText}>Сегодня</Text>
-          </Pressable>
-        ) : null}
+        <Text style={styles.cardTitle} numberOfLines={1}>
+          Динамика
+        </Text>
+        <View style={styles.cardHeadActions}>
+          {isPastPick ? (
+            <ChoiceChip
+              label="Сегодня"
+              size="md"
+              haptic={false}
+              onPress={goToday}
+              accessibilityLabel="Сегодня"
+              accessibilityHint="Вернуть выбор на текущий отрезок"
+            />
+          ) : null}
+          {showCycleControl ? (
+            <SelectTrigger
+              label={cycleLabel}
+              onPress={onCyclePress}
+              leading={
+                <CalendarDays size={13} color={theme.colors.textSecondary} strokeWidth={2.2} />
+              }
+              accessibilityLabel={`Начало расчётного месяца: ${cycleLabel}`}
+              accessibilityHint="Открыть выбор дня начала расчётного месяца"
+              style={styles.cyclePill}
+              labelStyle={isCompactCycle ? styles.cyclePillTextCompact : undefined}
+            />
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.headNav}>
@@ -559,38 +593,39 @@ const createStyles = (theme: Theme) => {
     card: {
       gap: spacing.xs,
       padding: spacing.md,
-      ...surfaceChrome(theme),
-      backgroundColor: theme.colors.surface,
+      ...cardSurface(theme),
     },
     cardHeadRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.xs,
-      /** The «Сегодня» pill comes and goes without moving the nav row below. */
-      minHeight: 28,
+      /** Pills fit without moving the nav row below. */
+      minHeight: 32,
     },
     cardTitle: {
+      flexShrink: 1,
+      minWidth: 0,
       fontSize: 13,
       fontWeight: '600',
       letterSpacing: 0.1,
       color: theme.colors.textSecondary,
     },
-    /** Compact return to the present, shown once the pick leaves the newest stretch. */
-    todayPill: {
-      height: 28,
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.pill,
+    /** Right-aligned actions keep their intrinsic width, pinned to the edge. */
+    cardHeadActions: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceAlt,
+      justifyContent: 'flex-end',
+      gap: 6,
+      flexShrink: 0,
     },
-    todayPillText: {
+    /** Payroll anchor pill keeps its intrinsic width beside the chart title. */
+    cyclePill: {
+      flexShrink: 0,
+    },
+    /** On phones the payroll label steps down so the compact caption never clips. */
+    cyclePillTextCompact: {
       fontSize: 11.5,
-      fontWeight: '600',
-      color: theme.colors.textPrimary,
     },
     /** Date of the picked stretch framed by the two history arrows. */
     headNav: {

@@ -29,7 +29,9 @@ import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AppSwitch } from '@/components/AppSwitch';
 import { AuthForm } from '@/components/AuthForm';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { GlassBackdrop } from '@/components/GlassSurface';
 import { KeyboardAwareView } from '@/components/KeyboardAwareView';
+import { LinkRow } from '@/components/ListRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
@@ -40,7 +42,7 @@ import { useSessionDraft } from '@/hooks/useSessionDraft';
 import { useTelegramChannel } from '@/hooks/useTelegramChannel';
 import { loadSyncMeta, type SyncMeta } from '@/storage/syncStore';
 import type { Theme } from '@/theme';
-import { radius, spacing, surfaceChrome, typography, useResponsive } from '@/theme';
+import { cardSurface, radius, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { notifyAction } from '@/utils/confirm';
 import { formatDayMonth, pluralRu } from '@/utils/format';
@@ -237,6 +239,7 @@ export default function AccountScreen() {
           {user === null ? (
             <>
               <View style={styles.card}>
+                <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
                 <View style={styles.profileRow}>
                   <View style={styles.avatar}>
                     <UserRound
@@ -256,14 +259,16 @@ export default function AccountScreen() {
               <Pressable
                 onPress={goBackOrHome}
                 accessibilityRole="button"
-                style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.continueCard, pressed && styles.pressed]}
               >
+                <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
                 <Text style={styles.ghostText}>Продолжить без аккаунта</Text>
               </Pressable>
             </>
           ) : (
             <>
               <View style={styles.card}>
+                <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
                 <View style={styles.profileRow}>
                   <View style={styles.avatar}>
                     <Text style={styles.avatarText}>{accountInitial || '•'}</Text>
@@ -272,23 +277,23 @@ export default function AccountScreen() {
                     <Text style={styles.profileName} numberOfLines={1}>
                       {user.name}
                     </Text>
-                    <Text style={styles.profileMeta} numberOfLines={1}>
+                    <Text style={styles.profileMeta} numberOfLines={1} selectable>
                       {user.email}
                     </Text>
                   </View>
                 </View>
                 <View style={styles.separator} />
-                <Pressable
+                <LinkRow
+                  title="Выйти"
+                  icon={<LogOut size={16} color={theme.colors.danger} strokeWidth={2} />}
+                  danger
+                  showChevron={false}
                   onPress={handleSignOut}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
-                >
-                  <LogOut size={16} color={theme.colors.danger} strokeWidth={2} />
-                  <Text style={[styles.actionRowText, styles.dangerText]}>Выйти</Text>
-                </Pressable>
+                />
               </View>
 
               <View style={styles.card}>
+                <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
                 <View style={styles.cardTitleRow}>
                   <Text style={styles.cardTitle}>Синхронизация</Text>
                   <AppSwitch
@@ -379,6 +384,7 @@ export default function AccountScreen() {
               </View>
 
               <View style={styles.card}>
+                <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
                 <View style={styles.cardTitleRow}>
                   <Text style={styles.cardTitle}>Совместный доступ</Text>
                   {sync.role ? (
@@ -453,6 +459,7 @@ export default function AccountScreen() {
               </View>
 
               <View style={styles.card}>
+                <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
                 <View style={styles.cardTitleRow}>
                   <Text style={styles.cardTitle}>Уведомления в Telegram</Text>
                   {telegram.isLinked ? <Text style={styles.roleBadge}>Подключён</Text> : null}
@@ -667,8 +674,15 @@ const createStyles = (theme: Theme) =>
     card: {
       gap: spacing.sm,
       padding: spacing.md,
-      ...surfaceChrome(theme),
-      backgroundColor: theme.colors.cardGlass,
+      ...cardSurface(theme),
+    },
+    /** Standalone "continue as guest" plate: the same card surface as the sections. */
+    continueCard: {
+      minHeight: 48,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.md,
+      ...cardSurface(theme),
     },
     cardTitleRow: {
       flexDirection: 'row',
@@ -718,20 +732,6 @@ const createStyles = (theme: Theme) =>
       ...typography.caption,
       fontSize: 12,
       color: theme.colors.textSecondary,
-    },
-    actionRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-      minHeight: 48,
-    },
-    actionRowText: {
-      ...typography.body,
-      fontSize: 14,
-      color: theme.colors.textPrimary,
-    },
-    rowPressed: {
-      opacity: 0.65,
     },
     statusLine: {
       flexDirection: 'row',
@@ -810,9 +810,9 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       paddingHorizontal: spacing.md,
       borderRadius: theme.controlRadius,
-      borderWidth: 1,
+      borderWidth: theme.borderWidth,
       borderColor: theme.colors.fieldEdge,
-      backgroundColor: 'transparent',
+      backgroundColor: theme.colors.fieldFill,
     },
     ghostText: {
       ...typography.label,
@@ -836,6 +836,8 @@ const createStyles = (theme: Theme) =>
       paddingLeft: spacing.sm,
       paddingRight: spacing.xxs,
       borderRadius: theme.controlRadius,
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.fieldEdge,
       backgroundColor: theme.colors.fieldFill,
     },
     codeText: {

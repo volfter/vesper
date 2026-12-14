@@ -11,6 +11,8 @@ import { toISODate } from '@/utils/dateEngine';
 import { formatMonthTitle, WEEKDAYS_SHORT } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { ChoiceChip } from './ChoiceChip';
+
 /** A one-tap day below the grid; the caller resolves the offsets it wants. */
 export interface DayQuickPick {
   label: string;
@@ -165,37 +167,20 @@ export function DayGridPicker({
               : activeQuickPick === pick.date;
             const isDisabled = pick.disabled === true;
             return (
-              <Pressable
+              <ChoiceChip
                 key={pick.label}
+                label={pick.label}
+                selected={isSelected}
+                disabled={isDisabled}
+                accessibilityLabel={pick.label}
                 onPress={() => {
-                  hapticSelection();
                   if (onQuickPick) {
                     onQuickPick(pick.date);
                   } else {
                     onSelect(pick.date);
                   }
                 }}
-                disabled={isDisabled}
-                accessibilityRole="button"
-                accessibilityLabel={pick.label}
-                accessibilityState={{ selected: isSelected, disabled: isDisabled }}
-                style={({ pressed }) => [
-                  styles.quickChip,
-                  isSelected && styles.quickChipSelected,
-                  isDisabled && styles.quickChipDisabled,
-                  pressed && !isDisabled && styles.pressed,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.quickText,
-                    isSelected && styles.quickTextSelected,
-                    isDisabled && styles.quickTextDisabled,
-                  ]}
-                >
-                  {pick.label}
-                </Text>
-              </Pressable>
+              />
             );
           })}
         </View>
@@ -218,35 +203,6 @@ const createStyles = (theme: Theme) =>
       flexWrap: 'wrap',
       gap: 8,
       marginTop: spacing.sm,
-    },
-    quickChip: {
-      height: 34,
-      justifyContent: 'center',
-      paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
-    },
-    quickChipSelected: {
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentSoft,
-    },
-    quickChipDisabled: {
-      opacity: 0.45,
-    },
-    quickText: {
-      fontSize: 12.5,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    quickTextSelected: {
-      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.accent,
-    },
-    quickTextDisabled: {
-      color: theme.colors.textMuted,
     },
     monthButton: {
       width: MIN_TOUCH,

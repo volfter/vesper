@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Coins } from 'lucide-react-native';
+import { Check, Coins } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   Modal,
@@ -11,11 +11,12 @@ import {
 } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing } from '@/theme';
+import { MIN_TOUCH, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Currency } from '@/types';
 import { currencySymbol } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
+import { SelectTrigger } from './SelectTrigger';
 
 /** Smallest comfortable width of the dropdown card. */
 const MENU_MIN_WIDTH = 150;
@@ -94,24 +95,20 @@ export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilte
 
   return (
     <>
-      <Pressable
+      <SelectTrigger
         ref={trigger}
+        label={label}
         onPress={openMenu}
-        accessibilityRole="button"
+        expanded={anchor !== null}
+        leading={
+          /* Idle state names the control: the page has no other currency cue. */
+          value === null ? (
+            <Coins size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
+          ) : undefined
+        }
         accessibilityLabel="Фильтр по валюте"
         accessibilityValue={{ text: value === null ? 'Все валюты' : value }}
-        accessibilityState={{ expanded: anchor !== null }}
-        style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
-      >
-        {/* Idle state names the control: the page has no other currency cue. */}
-        {value === null ? (
-          <Coins size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
-        ) : null}
-        <Text style={styles.triggerLabel} numberOfLines={1}>
-          {label}
-        </Text>
-        <ChevronDown size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
-      </Pressable>
+      />
 
       <Modal
         visible={anchor !== null}
@@ -165,24 +162,6 @@ export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilte
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    /** Same plate, height and rounding as the search field beside it. */
-    trigger: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xxs,
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
-    },
-    triggerLabel: {
-      flexShrink: 1,
-      fontSize: 14,
-      fontWeight: '600',
-      color: theme.colors.textPrimary,
-    },
     /** Same dense dim as every sheet: the feed never glares through the menu. */
     scrim: {
       position: 'absolute',
@@ -230,8 +209,5 @@ const createStyles = (theme: Theme) =>
     },
     menuItemLabelSelected: {
       fontWeight: '700',
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });

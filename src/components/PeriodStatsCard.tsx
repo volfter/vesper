@@ -8,9 +8,9 @@ import type { Theme } from '@/theme';
 import {
   MOTION_DURATION,
   MOTION_EASING_PROGRESS,
+  cardSurface,
   radius,
   spacing,
-  surfaceChrome,
   typography,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
@@ -190,7 +190,7 @@ export function PeriodStatsCard({
       {/* Card 1: the editable period and the money it sums up. The evening
           colour lives in the backdrop scene and reads through this glass. */}
       <View style={styles.card}>
-        <GlassBackdrop tone="card" radius={radius.card} corners="all" />
+        <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
         <PeriodSummaryBar
           startDate={startDate}
           endDate={endDate}
@@ -304,7 +304,7 @@ export function PeriodStatsCard({
           accessible={!hasUnpriced}
           accessibilityLabel={hasUnpriced ? undefined : remainingSpoken}
         >
-          <GlassBackdrop tone="card" radius={radius.card} corners="all" />
+          <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
           <View
             style={styles.miniHead}
             accessible={hasUnpriced}
@@ -411,7 +411,7 @@ export function PeriodStatsCard({
           accessibilityHint="Открыть список поступлений"
           style={({ pressed }) => [styles.miniCard, pressed && styles.pressed]}
         >
-          <GlassBackdrop tone="card" radius={radius.card} corners="all" />
+          <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
           <View style={styles.miniHead}>
             <View style={styles.incomeHeader}>
               <View style={styles.dotLabelRow}>
@@ -483,12 +483,7 @@ export function PeriodStatsCard({
 
 const createStyles = (theme: Theme) => {
   /** One fill, hairline and glass optics shared by all three plates. */
-  const plateChrome = {
-    backgroundColor: theme.colors.surface,
-    ...surfaceChrome(theme),
-    /** Bento content plates: the 24 px card radius of the app. */
-    borderRadius: radius.card,
-  };
+  const plateChrome = cardSurface(theme);
 
   return StyleSheet.create({
     /** Card 1, then the two plates of the lower row as its siblings. */

@@ -1,19 +1,21 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { CycleStartSheet } from '@/components/CycleStartSheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { StatsBarChart } from '@/components/StatsBarChart';
 import { StatsBreakdownCard } from '@/components/StatsBreakdownCard';
 import { usePeriodPayments } from '@/hooks/usePeriodPayments';
+import { useSettings } from '@/hooks/useSettings';
 import type { Theme } from '@/theme';
-import { radius, spacing, useResponsive } from '@/theme';
+import { spacing, useResponsive } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import type { Currency } from '@/types';
 import { schedulePayments } from '@/utils/dateEngine';
 import { DEFAULT_CURRENCY, currencySymbol } from '@/utils/format';
-import { hapticSelection } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
 import {
   buildStats,
@@ -26,8 +28,8 @@ import {
 } from '@/utils/stats';
 
 /**
- * Calendar scales of the chart. Four equal tabs of one plain row: no measured
- * track, no moving plate — a native layout that cannot collapse a label.
+ * Calendar scales of the chart. Four equal segments of one shared control:
+ * no measured track of its own, so every label keeps its seat.
  */
 const SCALE_OPTIONS: readonly { value: StatsScale; label: string }[] = [
   { value: 'week', label: 'Неделя' },
@@ -51,21 +53,38 @@ export default function StatsScreen() {
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
   const { today, payments, withOverrides } = usePeriodPayments();
+  const { settings, updateSettings } = useSettings();
+  const cycleStartDay = settings.cycleStartDay;
 
   const [scale, setScale] = useState<StatsScale>('month');
   /** Manual column of the chart; `null` keeps the stretch holding today. */
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [cycleSheetOpen, setCycleSheetOpen] = useState(false);
+  /** Payroll month shifts only the month and two-week scales. */
+  const usesCycle = scale === 'month' || scale === 'twoWeeks';
 
   /** Oldest active record: the chart reaches as far back as the book itself. */
   const earliest = useMemo(() => earliestActiveDate(payments), [payments]);
   const series = useMemo(
     () =>
-      buildStretches(scale, today, historyCount(scale, today, earliest)).map((stretch) => ({
+      buildStretches(
+        scale,
+        today,
+        historyCount(scale, today, earliest, cycleStartDay),
+        cycleStartDay,
+      ).map((stretch) => ({
         stretch,
         stats: buildStats(schedulePayments(payments, stretch).map(withOverrides)),
       })),
-    [scale, today, earliest, payments, withOverrides],
+    [scale, today, earliest, payments, withOverrides, cycleStartDay],
   );
+
+  /** Saving a new payroll anchor recalculates the chart and closes the sheet. */
+  const handleCycleSelect = (day: number) => {
+    updateSettings({ cycleStartDay: day });
+    setSelectedKey(null);
+    setCycleSheetOpen(false);
+  };
 
   const lastKey = series[series.length - 1]?.stretch.key ?? null;
   const activeKey =
@@ -124,42 +143,16 @@ export default function StatsScreen() {
           ]}
           showsVerticalScrollIndicator={false}
         >
-          <View
-            style={styles.scaleRow}
-            accessibilityRole="tablist"
+          <SegmentedControl
+            equal
             accessibilityLabel="Масштаб статистики"
-          >
-            {SCALE_OPTIONS.map((option) => {
-              const isActive = option.value === scale;
-              return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => {
-                    hapticSelection();
-                    setScale(option.value);
-                    setSelectedKey(null);
-                  }}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: isActive }}
-                  aria-selected={isActive}
-                  style={({ pressed }) => [
-                    styles.scaleTab,
-                    isActive && styles.scaleTabActive,
-                    pressed && styles.scalePressed,
-                  ]}
-                >
-                  <Text
-                    style={[styles.scaleLabel, isActive && styles.scaleLabelActive]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.82}
-                  >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+            options={SCALE_OPTIONS}
+            value={scale}
+            onChange={(value) => {
+              setScale(value);
+              setSelectedKey(null);
+            }}
+          />
 
           <StatsBarChart
             series={series}
@@ -167,6 +160,9 @@ export default function StatsScreen() {
             selectedKey={activeKey}
             onSelect={setSelectedKey}
             note={chartNote}
+            showCycleControl={usesCycle}
+            cycleStartDay={cycleStartDay}
+            onCyclePress={() => setCycleSheetOpen(true)}
           />
 
           {active !== null ? (
@@ -183,6 +179,13 @@ export default function StatsScreen() {
           ) : null}
         </ScrollView>
       </SafeAreaView>
+
+      <CycleStartSheet
+        visible={cycleSheetOpen}
+        value={cycleStartDay}
+        onSelect={handleCycleSelect}
+        onClose={() => setCycleSheetOpen(false)}
+      />
     </View>
   );
 }
@@ -200,37 +203,5 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
       paddingTop: spacing.xxs,
       paddingBottom: spacing.xxxl,
-    },
-    /** Four equal tabs of one 36 px capsule: every label keeps its seat. */
-    scaleRow: {
-      flexDirection: 'row',
-      width: '100%',
-      height: 36,
-      borderRadius: radius.pill,
-      backgroundColor: theme.colors.surfaceAlt,
-      overflow: 'hidden',
-    },
-    scaleTab: {
-      flex: 1,
-      minWidth: 0,
-      height: 36,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 4,
-    },
-    scaleTabActive: {
-      backgroundColor: theme.colors.accent,
-    },
-    scaleLabel: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    scaleLabelActive: {
-      color: theme.colors.textOnAccent,
-    },
-    scalePressed: {
-      opacity: 0.7,
     },
   });
