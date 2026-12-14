@@ -153,6 +153,7 @@ export function CategoryManagerSheet({
               contentContainerStyle={styles.listContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              showsHorizontalScrollIndicator={false}
               automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
             >
               {categories.length > 0 ? (

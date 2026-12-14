@@ -420,6 +420,7 @@ export function PeriodSheet({
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
           >
             <ChoiceChips options={presetOptions} value={null} onChange={applyPreset} />
 

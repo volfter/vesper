@@ -47,6 +47,18 @@
         -webkit-user-select: text;
       }
     </style>
+    <style id="vesper-scrollbars">
+      /* Hide system scrollbars everywhere; wheel, trackpad and touch still scroll. */
+      * {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      *::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+      }
+    </style>
   </head>
 
   <body>

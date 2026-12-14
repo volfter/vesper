@@ -30,7 +30,7 @@ import { hapticSelection } from '@/utils/haptics';
 import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHint } from './HintCard';
-import { PeriodCalendar } from './PeriodCalendar';
+import { PeriodCalendar, CalendarMarkGlyph, type MarkTone } from './PeriodCalendar';
 import { SelectTrigger } from './SelectTrigger';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
 
@@ -56,6 +56,13 @@ interface DayRowProps {
   today: string;
   onOpen: (payment: Payment) => void;
 }
+
+const LEGEND_ITEMS: readonly { tone: MarkTone; label: string }[] = [
+  { tone: 'overdue', label: 'Просрочено' },
+  { tone: 'pending', label: 'К оплате' },
+  { tone: 'paid', label: 'Оплачено' },
+  { tone: 'income', label: 'Поступление' },
+];
 
 /** One occurrence of the opened day as a compact tactile row. */
 function DayRow({ row, today, onOpen }: DayRowProps) {
@@ -188,6 +195,7 @@ export function CalendarSheet({
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
   const insets = useSafeAreaInsets();
+  const isBw = theme.id === 'dark-mono';
 
   /** Help of the «?» plate in the header: the same dense card of the mode. */
   const [isHelpOpen, setHelpOpen] = useState(false);
@@ -334,6 +342,7 @@ export function CalendarSheet({
             style={styles.body}
             contentContainerStyle={styles.bodyContent}
             showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
             nestedScrollEnabled
             keyboardShouldPersistTaps="handled"
           >
@@ -444,22 +453,24 @@ export function CalendarSheet({
               />
 
               <View style={styles.legend}>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, styles.legendOverdue]} />
-                  <Text style={styles.legendText}>Просрочено</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, styles.legendCharge]} />
-                  <Text style={styles.legendText}>К оплате</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, styles.legendPaid]} />
-                  <Text style={styles.legendText}>Оплачено</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, styles.legendIncome]} />
-                  <Text style={styles.legendText}>Поступление</Text>
-                </View>
+                {LEGEND_ITEMS.map(({ tone, label }) => (
+                  <View key={tone} style={styles.legendItem}>
+                    {isBw ? (
+                      <CalendarMarkGlyph tone={tone} theme={theme} />
+                    ) : (
+                      <View
+                        style={[
+                          styles.legendDot,
+                          tone === 'overdue' ? styles.legendOverdue : null,
+                          tone === 'pending' ? styles.legendCharge : null,
+                          tone === 'paid' ? styles.legendPaid : null,
+                          tone === 'income' ? styles.legendIncome : null,
+                        ]}
+                      />
+                    )}
+                    <Text style={styles.legendText}>{label}</Text>
+                  </View>
+                ))}
               </View>
             </>
           )}
@@ -512,6 +523,7 @@ export function CalendarSheet({
                 style={styles.dayScroll}
                 contentContainerStyle={styles.dayList}
                 showsVerticalScrollIndicator={false}
+                showsHorizontalScrollIndicator={false}
                 nestedScrollEnabled
               >
                 {dayRows.map((row) => (

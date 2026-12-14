@@ -497,6 +497,7 @@ export function IncomeFormSheet({
               style={styles.scroll}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              showsHorizontalScrollIndicator={false}
             >
               <View ref={formContentRef} collapsable={false} style={styles.scrollContent}>
               {/* Two open lines: the name and the sum share one underline (#45). */}
