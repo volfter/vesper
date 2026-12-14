@@ -125,7 +125,7 @@ export async function ensureWorkspace(userId: string, preferredWorkspaceId?: str
   // creation path is the SECURITY DEFINER function above. Without it a fresh
   // account has no budget, which means the SQL was never applied.
   throw new Error(
-    'Не удалось создать бюджет: примените supabase/schema.sql в проекте Supabase',
+    'Не удалось создать бюджет: примени supabase/schema.sql в проекте Supabase',
   );
 }
 
@@ -142,7 +142,7 @@ export async function joinWorkspaceByCode(code: string): Promise<WorkspaceInfo> 
 
   const row = Array.isArray(data) ? data[0] : data;
   if (!row || typeof row.workspace_id !== 'string') {
-    throw new Error('Код приглашения не найден. Проверьте его у партнёра.');
+    throw new Error('Код приглашения не найден. Проверь его у партнёра.');
   }
 
   return {

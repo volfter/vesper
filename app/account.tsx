@@ -117,7 +117,7 @@ export default function AccountScreen() {
   const confirmSignOut = async () => {
     setPendingAction(null);
     await signOut();
-    notifyAction('Вы вышли', 'Данные остались на устройстве.');
+    notifyAction('Ты вышел из аккаунта', 'Данные остались на устройстве.');
   };
 
   const handleCopyCode = async () => {
@@ -149,7 +149,7 @@ export default function AccountScreen() {
     hapticImpactLight();
     const sent = await telegram.sendTest();
     if (sent) {
-      notifyAction('Тест отправлен', 'Проверьте чат с ботом Vesper.');
+      notifyAction('Тест отправлен', 'Проверь чат с ботом Vesper.');
     }
   };
 
@@ -183,7 +183,7 @@ export default function AccountScreen() {
       await sync.joinWorkspace(code);
       hapticSuccess();
       clearJoinCode();
-      notifyAction('Вы в общем бюджете', 'Платежи партнёра уже подтягиваются.');
+      notifyAction('Ты в общем бюджете', 'Платежи партнёра уже подтягиваются.');
     } catch (caught) {
       setJoinError(caught instanceof Error ? caught.message : 'Не удалось присоединиться');
     } finally {
@@ -196,7 +196,7 @@ export default function AccountScreen() {
   const dialog = pendingAction === 'migrate'
     ? {
       title: 'Перенести платежи в облако?',
-      message: 'Демо-данные станут вашим реальным бюджетом и уйдут в аккаунт.',
+      message: 'Демо-данные станут твоим реальным бюджетом и уйдут в аккаунт.',
       cancelLabel: 'Отмена',
       confirmLabel: 'Перенести',
     }
@@ -343,7 +343,7 @@ export default function AccountScreen() {
                 <View style={styles.metaRow}>
                   <Text style={styles.metaLabel}>Ждут отправки</Text>
                   <Text style={styles.metaValue}>
-                    {pending} {pending === 1 ? 'изменение' : 'изменений'}
+                    {pending} {pluralRu(pending, ['изменение', 'изменения', 'изменений'])}
                   </Text>
                 </View>
 
@@ -549,7 +549,7 @@ export default function AccountScreen() {
                 ) : telegram.linkCode !== null ? (
                   <>
                     <Text style={styles.hint}>
-                      Отправьте боту команду ниже — подтверждение придёт в Telegram, и карточка
+                      Отправь боту команду ниже — подтверждение придёт в Telegram, и карточка
                       обновится сама.
                     </Text>
                     <View style={styles.codeRow}>
@@ -621,7 +621,7 @@ export default function AccountScreen() {
                     </Pressable>
                     {telegram.botUsername === '' ? (
                       <Text style={styles.hint}>
-                        Бот не настроен: задайте EXPO_PUBLIC_TELEGRAM_BOT_USERNAME.
+                        Бот не настроен: задай EXPO_PUBLIC_TELEGRAM_BOT_USERNAME.
                       </Text>
                     ) : null}
                   </>

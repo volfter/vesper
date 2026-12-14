@@ -386,7 +386,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     async (code: string) => {
       const current = optionsRef.current;
       if (current.userId === null) {
-        throw new Error('Сначала войдите в аккаунт');
+        throw new Error('Сначала войди в аккаунт');
       }
       const selectionVersion = ++selectionVersionRef.current;
       selectingRef.current = true;

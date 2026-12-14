@@ -248,7 +248,7 @@ export async function sendTelegramTest(): Promise<void> {
       ? payload.error
       : null;
   if (detail === 'not_linked') {
-    throw new Error('Чат не подключён: привяжите Telegram заново.');
+    throw new Error('Чат не подключён: привяжи Telegram заново.');
   }
   if (detail !== null) {
     throw new Error(`Telegram не ответил: ${detail}`);

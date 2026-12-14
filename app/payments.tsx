@@ -33,7 +33,7 @@ import { UndoSnackbar } from '@/components/UndoSnackbar';
 import { useCategories } from '@/hooks/useCategories';
 import { usePeriodPayments, type PaymentDeletionSnapshot } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, cardSurface, radius, spacing, typography, useResponsive } from '@/theme';
+import { MIN_TOUCH, cardSurface, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Currency, Payment, PaymentFormValues, PaymentKind, RepeatMode } from '@/types';
 import {
@@ -152,6 +152,7 @@ function RowActionsMenu({
 }: RowActionsMenuProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const insets = useSafeAreaInsets();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -199,7 +200,7 @@ function RowActionsMenu({
               style={[styles.menuDock, { paddingBottom: spacing.md + insets.bottom }]}
               pointerEvents="box-none"
             >
-              <View style={styles.menu} accessibilityViewIsModal>
+              <View style={[sheetFrame(responsive, 420), styles.menu]} accessibilityViewIsModal>
                 <Text style={styles.menuTitle} numberOfLines={1}>
                   {title}
                 </Text>
@@ -592,8 +593,8 @@ export default function AllPaymentsScreen() {
               </Text>
               <Text style={styles.emptyText}>
                 {entries.length === 0
-                  ? 'Добавьте платёж или поступление кнопкой «+» в правом нижнем углу'
-                  : 'Измените фильтр или название, либо добавьте запись кнопкой «+»'}
+                  ? 'Добавь платёж или поступление кнопкой «+» в правом нижнем углу.'
+                  : 'Измени фильтр или название, либо добавь запись кнопкой «+».'}
               </Text>
             </View>
           ) : (
@@ -828,8 +829,6 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.md,
     },
     menu: {
-      width: '100%',
-      maxWidth: 420,
       padding: spacing.xxs,
       borderRadius: theme.controlRadius,
       borderWidth: 1,

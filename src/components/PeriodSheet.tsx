@@ -59,7 +59,7 @@ const PRESETS: readonly { value: Preset; label: string }[] = [
   { value: '14', label: '14 дней' },
   { value: '30', label: '30 дней' },
   { value: 'month', label: 'Этот месяц' },
-  { value: 'today', label: 'С сегодня' },
+  { value: 'today', label: 'От сегодня' },
 ];
 
 const CELL_WIDTH = `${100 / 7}%` as `${number}%`;
@@ -134,7 +134,7 @@ export function PeriodSheet({
     if (nextIncomeDate !== null && nextIncomeDate > today) {
       smart.push({
         value: 'next-income',
-        label: `До след. поступления (${formatDayMonth(nextIncomeDate)})`,
+        label: `До следующего поступления (${formatDayMonth(nextIncomeDate)})`,
         dot: true,
       });
     }
@@ -316,7 +316,7 @@ export function PeriodSheet({
       setVisibleMonth(dayjs(nextIncomeDate).startOf('month'));
       return;
     }
-    // "С сегодня" keeps the current duration and only moves the window.
+    // "От сегодня" keeps the current duration and only moves the window.
     const span = preset === 'today' ? (days ?? 1) : Number(preset);
     setDraftStart(today);
     setDraftEnd(periodEnd(today, span));
@@ -610,7 +610,7 @@ export function PeriodSheet({
         {isHelpOpen ? (
           <SheetHint
             title="Как выбрать период"
-            text="Период — это просто отрезок дат, в который Vesper укладывает все счета. Верхние кнопки закрывают его одним нажатием: «До след. поступления» тянет окно до ближайшей получки, «Между поступлениями» — от неё до следующей. Быстрые отрезки (7, 14, 30 дней, месяц) ставят обе границы сразу. Нижние переключатели «с …» и «до …» сдвигают начало и конец по отдельности: щёлкнул по «до …», нажал на день в сетке — и конец переехал, а начало осталось на месте. «Применить» сохраняет выбранный отрезок."
+            text="Период — это просто отрезок дат, в который Vesper укладывает все счета. Верхние кнопки закрывают его одним нажатием: «До следующего поступления» тянет окно до ближайшей получки, «Между поступлениями» — от неё до следующей. Быстрые отрезки (7, 14, 30 дней, месяц) ставят обе границы сразу. Нижние переключатели «с …» и «до …» сдвигают начало и конец по отдельности: щёлкнул по «до …», нажал на день в сетке — и конец переехал, а начало осталось на месте. «Применить» сохраняет выбранный отрезок."
             onClose={() => setHelpOpen(false)}
           />
         ) : null}
@@ -815,14 +815,17 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
     },
     statusChip: {
-      height: 32,
+      height: 36,
       paddingHorizontal: 14,
       borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surfaceAlt,
     },
     statusChipActive: {
+      borderColor: theme.colors.accent,
       backgroundColor: theme.colors.chipActiveSurface,
       /* Amber halo of the selected status chip. */
       ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),

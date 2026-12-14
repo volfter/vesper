@@ -285,9 +285,9 @@ export function sameDayReminderClock(at: Date | null, now: Date = new Date()): s
 function reminderTitle(kind: Payment['kind'], dueDate: string, at: Date): string {
   const onDueDay = toISODate(at) === dueDate;
   if (kind === 'income') {
-    return onDueDay ? 'Сегодня поступление' : 'Скоро поступление';
+    return onDueDay ? 'Поступление сегодня' : 'Скоро поступление';
   }
-  return onDueDay ? 'Сегодня платёж' : 'Скоро платёж';
+  return onDueDay ? 'Платёж сегодня' : 'Скоро платёж';
 }
 
 /**

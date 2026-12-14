@@ -6,6 +6,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,7 +15,7 @@ import {
 
 import type { InputFocusHandler } from '@/hooks/useKeyboardScroll';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography, webInputReset } from '@/theme';
+import { MIN_TOUCH, radius, sheetFrame, spacing, typography, useResponsive, webInputReset } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { shiftISODate, toISODate } from '@/utils/dateEngine';
 import type { DateInputError } from '@/utils/format';
@@ -89,6 +90,7 @@ export function DateField({
 }: DateFieldProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const [localText, setText] = useState(() => (value ? formatDateInput(value) : ''));
   const text = draftValue ?? localText;
   const [dateError, setDateError] = useState<DateInputError | null>(() => {
@@ -163,9 +165,9 @@ export function DateField({
 
   const localMessage =
     dateError === 'calendar'
-      ? 'Такой даты нет — проверьте день и месяц'
+      ? 'Такой даты нет — проверь день и месяц'
       : dateError === 'format'
-        ? 'Введите дату как ДД.ММ.ГГГГ'
+        ? 'Введи дату в формате ДД.ММ.ГГГГ'
         : null;
   // A concrete input problem is more useful than the form's generic message.
   const message = localMessage ?? error ?? null;
@@ -268,7 +270,13 @@ export function DateField({
               accessibilityRole="button"
               accessibilityLabel="Закрыть календарь"
             />
-            <AnimatedDialog style={styles.pickerCard}>
+            <AnimatedDialog
+              style={[
+                sheetFrame(responsive, 400),
+                styles.pickerCard,
+                { maxHeight: responsive.sheetMaxHeight },
+              ]}
+            >
               <View style={styles.pickerHeader}>
                 <Text style={styles.pickerTitle}>{label}</Text>
                 <Pressable
@@ -281,26 +289,32 @@ export function DateField({
                   <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
                 </Pressable>
               </View>
-              <DayGridPicker
-                value={pickerValue}
-                minimumDate={minimumDate}
-                quickPicks={quickPicks?.map((pick) => {
-                  const iso = shiftISODate(todayIso, pick.offset);
-                  return {
-                    label: pick.label,
-                    date: iso,
-                    disabled: minimumDate !== null && iso < minimumDate,
-                  };
-                })}
-                onQuickPick={(iso) => {
-                  commitDate(dayjs(iso).toDate());
-                  setPickerOpen(false);
-                }}
-                onSelect={(iso) => {
-                  commitDate(dayjs(iso).toDate());
-                  setPickerOpen(false);
-                }}
-              />
+              <ScrollView
+                style={styles.pickerBody}
+                showsVerticalScrollIndicator={false}
+                nestedScrollEnabled
+              >
+                <DayGridPicker
+                  value={pickerValue}
+                  minimumDate={minimumDate}
+                  quickPicks={quickPicks?.map((pick) => {
+                    const iso = shiftISODate(todayIso, pick.offset);
+                    return {
+                      label: pick.label,
+                      date: iso,
+                      disabled: minimumDate !== null && iso < minimumDate,
+                    };
+                  })}
+                  onQuickPick={(iso) => {
+                    commitDate(dayjs(iso).toDate());
+                    setPickerOpen(false);
+                  }}
+                  onSelect={(iso) => {
+                    commitDate(dayjs(iso).toDate());
+                    setPickerOpen(false);
+                  }}
+                />
+              </ScrollView>
               <Pressable
                 onPress={() => setPickerOpen(false)}
                 accessibilityRole="button"
@@ -338,14 +352,15 @@ const createStyles = (theme: Theme) =>
     field: {
       flexDirection: 'row',
       alignItems: 'center',
+      height: 36,
       minHeight: 36,
       alignSelf: 'flex-start',
       flexShrink: 0,
       paddingHorizontal: 14,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
     },
     fieldInvalid: {
       borderColor: theme.colors.danger,
@@ -403,6 +418,7 @@ const createStyles = (theme: Theme) =>
     },
     pickerCard: {
       gap: spacing.sm,
+      minHeight: 0,
       padding: spacing.md,
       borderRadius: theme.variant === 'mono' ? theme.cardRadius : radius.xl,
       borderWidth: 1,
@@ -428,6 +444,10 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: radius.sm,
+    },
+    pickerBody: {
+      flexShrink: 1,
+      minHeight: 0,
     },
     pickerDone: {
       minHeight: MIN_TOUCH,

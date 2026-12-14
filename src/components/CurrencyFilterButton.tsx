@@ -3,12 +3,14 @@ import { useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
   type PressableInstance,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
 import { MIN_TOUCH, spacing } from '@/theme';
@@ -34,6 +36,7 @@ interface MenuAnchor {
   top: number;
   right: number;
   minWidth: number;
+  maxHeight: number;
 }
 
 interface MenuItem {
@@ -52,7 +55,8 @@ interface MenuItem {
 export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilterButtonProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const trigger = useRef<PressableInstance>(null);
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
 
@@ -77,10 +81,19 @@ export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilte
     // Measure before opening: the card has to land on the button, and the
     // records below it must stay exactly where they are.
     node.measureInWindow((x, y, width, height) => {
+      const menuHeight = (options.length + 1) * MIN_TOUCH + 2 * spacing.xxs;
+      const topFloor = Math.max(insets.top, spacing.sm);
+      const bottomGuard = Math.max(insets.bottom, spacing.sm);
+      const belowTop = y + height + spacing.xxs;
+      const spaceBelow = windowHeight - belowTop - bottomGuard;
+      const maxTop = Math.max(topFloor, windowHeight - menuHeight - bottomGuard);
+      const rawTop = spaceBelow < menuHeight ? y - menuHeight - spacing.xxs : belowTop;
+      const top = Math.min(Math.max(rawTop, topFloor), maxTop);
       setAnchor({
-        top: y + height + spacing.xxs,
+        top,
         right: Math.max(spacing.sm, windowWidth - (x + width)),
         minWidth: Math.max(MENU_MIN_WIDTH, width),
+        maxHeight: Math.max(MIN_TOUCH, windowHeight - top - bottomGuard),
       });
     });
   };
@@ -125,34 +138,48 @@ export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilte
         />
         {anchor ? (
           <View
-            style={[styles.menu, { top: anchor.top, right: anchor.right, minWidth: anchor.minWidth }]}
+            style={[
+              styles.menu,
+              {
+                top: anchor.top,
+                right: anchor.right,
+                minWidth: anchor.minWidth,
+                maxHeight: anchor.maxHeight,
+              },
+            ]}
             accessibilityViewIsModal
           >
-            {items.map((item, index) => (
-              <Pressable
-                key={item.key}
-                onPress={() => select(item.value)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: item.selected }}
-                accessibilityLabel={item.value === null ? item.label : `Только ${item.label}`}
-                style={({ pressed }) => [
-                  styles.menuItem,
-                  index === 1 ? styles.menuItemFirstGroup : null,
-                  item.selected ? styles.menuItemSelected : null,
-                  pressed ? styles.menuItemPressed : null,
-                ]}
-              >
-                <Text
-                  style={[styles.menuItemLabel, item.selected ? styles.menuItemLabelSelected : null]}
-                  numberOfLines={1}
+            <ScrollView
+              style={styles.menuScroll}
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled
+            >
+              {items.map((item, index) => (
+                <Pressable
+                  key={item.key}
+                  onPress={() => select(item.value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: item.selected }}
+                  accessibilityLabel={item.value === null ? item.label : `Только ${item.label}`}
+                  style={({ pressed }) => [
+                    styles.menuItem,
+                    index === 1 ? styles.menuItemFirstGroup : null,
+                    item.selected ? styles.menuItemSelected : null,
+                    pressed ? styles.menuItemPressed : null,
+                  ]}
                 >
-                  {item.label}
-                </Text>
-                {item.selected ? (
-                  <Check size={15} color={theme.colors.accent} strokeWidth={2.6} />
-                ) : null}
-              </Pressable>
-            ))}
+                  <Text
+                    style={[styles.menuItemLabel, item.selected ? styles.menuItemLabelSelected : null]}
+                    numberOfLines={1}
+                  >
+                    {item.label}
+                  </Text>
+                  {item.selected ? (
+                    <Check size={15} color={theme.colors.accent} strokeWidth={2.6} />
+                  ) : null}
+                </Pressable>
+              ))}
+            </ScrollView>
           </View>
         ) : null}
       </Modal>
@@ -180,6 +207,9 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
       ...theme.shadows.card,
+    },
+    menuScroll: {
+      flexShrink: 1,
     },
     menuItem: {
       flexDirection: 'row',

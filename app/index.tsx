@@ -98,6 +98,7 @@ type UndoEntry =
   | {
       kind: 'paid';
       occurrenceId: string;
+      paymentKind: PaymentKind;
       previous: PaidOverride | null;
       wasPaid: boolean;
     }
@@ -371,6 +372,7 @@ export default function HomeScreen() {
       setUndo({
         kind: 'paid',
         occurrenceId,
+        paymentKind: row?.payment.kind ?? 'expense',
         previous: wasPaid
           ? { isPaid: true, paidAt: row?.occurrence.paidAt ?? null }
           : null,
@@ -533,9 +535,13 @@ export default function HomeScreen() {
     undo === null
       ? ''
       : undo.kind === 'paid'
-        ? undo.wasPaid
-          ? 'Отметка об оплате снята'
-          : 'Оплачено'
+        ? undo.paymentKind === 'income'
+          ? undo.wasPaid
+            ? 'Отметка о получении снята'
+            : 'Отмечено как полученное'
+          : undo.wasPaid
+            ? 'Отметка об оплате снята'
+            : 'Отмечено как оплаченное'
         : undo.snapshot.payment.kind === 'income'
           ? 'Поступление удалено'
           : 'Платёж удалён';

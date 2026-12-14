@@ -331,7 +331,7 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     id: 'dark-mono',
-    name: 'OLED Монохром',
+    name: 'OLED монохром',
     group: 'Тёмные',
     achromatic: true,
     /**
@@ -976,11 +976,9 @@ function buildPalette(spec: PaletteSpec) {
     fabBorder: spec.borderStrong,
 
     /** Compact chips: schedule units and other quiet toggles. */
-    chipSurface:
-      spec.glass === true ? (spec.controlFill ?? spec.surfaceAlt) : spec.surfaceStrong,
-    /** Glass chips carry a light hairline; matte chips stay borderless. */
-    chipBorder: spec.chipBorder ??
-      (spec.glass === true ? (spec.controlEdge ?? spec.border) : 'transparent'),
+    chipSurface: spec.wellFill ?? spec.controlFill ?? spec.inputFill,
+    /** Crisp hairline of a quiet chip, matching the surrounding well triggers. */
+    chipBorder: spec.chipBorder ?? spec.wellEdge ?? spec.controlEdge ?? spec.border,
     chipText: textSecondary,
     /** Active chip: accent plate with a bright hairline. */
     chipActiveSurface: withAlpha(accent, isDark ? 0.16 : 0.1),

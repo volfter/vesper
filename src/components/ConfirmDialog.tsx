@@ -5,6 +5,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -12,7 +13,7 @@ import {
 } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
@@ -54,6 +55,7 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
   const safeAction = useRef<PressableInstance>(null);
 
   useEffect(() => {
@@ -83,14 +85,19 @@ export function ConfirmDialog({
           style={StyleSheet.absoluteFill}
           onPress={onCancel}
           accessibilityRole="button"
-          accessibilityLabel="Продолжить редактирование"
+          accessibilityLabel="Закрыть окно"
         />
-        <AnimatedDialog style={styles.card} accessibilityViewIsModal>
+        <AnimatedDialog
+          style={[sheetFrame(responsive, 420), styles.card, { maxHeight: responsive.sheetMaxHeight }]}
+          accessibilityViewIsModal
+        >
           <Text style={styles.title}>{title}</Text>
           {message ? (
-            <Text style={styles.message} accessibilityLiveRegion="polite">
-              {message}
-            </Text>
+            <ScrollView style={styles.messageScroll} showsVerticalScrollIndicator={false}>
+              <Text style={styles.message} accessibilityLiveRegion="polite">
+                {message}
+              </Text>
+            </ScrollView>
           ) : null}
 
           <Pressable
@@ -139,6 +146,7 @@ const createStyles = (theme: Theme) =>
     /** Mono: the dialog is a matte plate with hairlines, never a lit card. */
     card: {
       gap: spacing.sm,
+      minHeight: 0,
       padding: spacing.lg,
       borderRadius: theme.variant === 'mono' ? theme.cardRadius : radius.xl,
       borderWidth: 1,
@@ -146,6 +154,10 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorderStrong,
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
       ...theme.shadows.card,
+    },
+    messageScroll: {
+      flexShrink: 1,
+      minHeight: 0,
     },
     title: {
       ...typography.headline,

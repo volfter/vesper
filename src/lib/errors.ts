@@ -1,4 +1,5 @@
 import { isSupabaseConfigured } from '@/lib/supabase';
+import { MIN_PASSWORD_LENGTH } from '@/utils/password';
 
 function rawMessage(error: unknown): string {
   if (typeof error === 'string') {
@@ -44,31 +45,31 @@ export function describeError(error: unknown): string {
   const code = errorCode(error);
 
   if (code === '42P17' || /infinite recursion/i.test(message)) {
-    return 'Политики доступа Supabase настроены неверно: примените supabase/schema.sql в SQL Editor.';
+    return 'Политики доступа Supabase настроены неверно: примени supabase/schema.sql в SQL Editor.';
   }
   if (code === '42702' || /is ambiguous/i.test(message)) {
-    return 'Схема Supabase устарела: выполните supabase/schema.sql в SQL Editor и повторите синхронизацию.';
+    return 'Схема Supabase устарела: выполни supabase/schema.sql в SQL Editor и повтори синхронизацию.';
   }
   if (code === 'P0002') {
-    return 'Код приглашения не найден. Проверьте его у партнёра.';
+    return 'Код приглашения не найден. Проверь его у партнёра.';
   }
   if (code === '42501' || /row-level security/i.test(message)) {
-    return 'Нет доступа к этому бюджету. Войдите заново.';
+    return 'Нет доступа к этому бюджету. Войди заново.';
   }
   if (/Invalid login credentials/i.test(message)) {
     return 'Неверный e-mail или пароль';
   }
   if (/Email not confirmed/i.test(message)) {
-    return 'Подтвердите e-mail: мы отправили письмо при регистрации';
+    return 'Подтверди e-mail: мы отправили письмо при регистрации';
   }
   if (/User already registered/i.test(message)) {
-    return 'Этот e-mail уже зарегистрирован — войдите вместо регистрации';
+    return 'Этот e-mail уже зарегистрирован — войди вместо регистрации';
   }
   if (/Password should be at least|password.*too short/i.test(message)) {
-    return 'Пароль должен быть не короче 6 символов';
+    return `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов`;
   }
   if (/Unable to validate email address|invalid email/i.test(message)) {
-    return 'Проверьте формат e-mail';
+    return 'Проверь формат e-mail';
   }
   if (/signups? (not allowed|disabled)/i.test(message)) {
     return 'Регистрация отключена в настройках Supabase';
@@ -77,7 +78,7 @@ export function describeError(error: unknown): string {
     return 'Нет подключения к интернету';
   }
   if (!isSupabaseConfigured) {
-    return 'Облако не настроено: добавьте ключи Supabase в .env';
+    return 'Облако не настроено: добавь ключи Supabase в .env';
   }
   return message;
 }

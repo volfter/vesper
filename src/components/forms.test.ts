@@ -43,7 +43,7 @@ jest.mock('lucide-react-native', () => ({
   Lock: () => null, Mail: () => null, ChevronLeft: 'ChevronLeft', Pause: () => null,
   Play: () => null, Search: () => null, Wallet: () => null, Check: 'Check',
   LogIn: 'LogIn', Cloud: 'Cloud', CloudOff: 'CloudOff',
-  CalendarDays: 'CalendarDays', Calculator: 'Calculator', BarChart2: 'BarChart2',
+  Calendar: 'Calendar', CalendarDays: 'CalendarDays', Calculator: 'Calculator', BarChart2: 'BarChart2',
   ChevronRight: 'ChevronRight', Plus: 'Plus',
   ChevronDown: 'ChevronDown', ChevronUp: () => null, Copy: () => null,
   Coins: () => null, Clock: () => null, Info: 'Info',
@@ -238,7 +238,7 @@ describe('Vesper theme', () => {
   it('registers the brand palette first among the dark themes and as the default', () => {
     expect(THEME_META[0]?.id).toBe('vesper');
     expect(THEME_META.filter((meta) => meta.group === 'Тёмные').map((meta) => meta.name)).toEqual([
-      'Vesper', 'Обсидиан', 'Ночное стекло', 'OLED Монохром', 'BWR',
+      'Vesper', 'Обсидиан', 'Ночное стекло', 'OLED монохром', 'BWR',
     ]);
     expect(THEME_META.find((meta) => meta.id === 'vesper')).toMatchObject({
       name: 'Vesper', group: 'Тёмные', isDark: true,
@@ -814,7 +814,7 @@ describe('period sheet stepping', () => {
       startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-09',
       upcomingIncomeDates: ['2026-12-15', '2026-12-30'], onApply, onClose: jest.fn(),
     })));
-    await pressChip(`До след. поступления (${formatDayMonth('2026-12-15')})`);
+    await pressChip(`До следующего поступления (${formatDayMonth('2026-12-15')})`);
     await act(() => applyControl().props.onPress());
     expect(onApply).toHaveBeenLastCalledWith('2026-12-09', '2026-12-15');
 
@@ -831,7 +831,7 @@ describe('period sheet stepping', () => {
       startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-09',
       upcomingIncomeDates: ['2026-12-15'], onApply: jest.fn(), onClose: jest.fn(),
     })));
-    expect(hasChip(`До след. поступления (${formatDayMonth('2026-12-15')})`)).toBe(true);
+    expect(hasChip(`До следующего поступления (${formatDayMonth('2026-12-15')})`)).toBe(true);
     expect(hasChip(
       `Между поступлениями (${formatDayMonth('2026-12-15')} — ${formatDayMonth('2026-12-30')})`,
     )).toBe(false);
@@ -851,10 +851,10 @@ describe('period sheet stepping', () => {
     const chip = (node: any) => StyleSheet.flatten(node.props.style({ pressed: false }));
     // Both bounds are content-sized pills, not halves of a wide plate.
     expect(chip(startChip('2026-12-01'))).toMatchObject({
-      height: 32, paddingHorizontal: 14, borderRadius: 999,
+      height: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1,
     });
     expect(chip(endChip('2026-12-31'))).toMatchObject({
-      height: 32, paddingHorizontal: 14, borderRadius: 999,
+      height: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1,
     });
     expect(root.container.queryAll((node) => node.props.children === '· 31\u00A0дн.')).toHaveLength(1);
 

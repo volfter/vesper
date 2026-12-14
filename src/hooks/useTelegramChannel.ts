@@ -110,7 +110,7 @@ export function useTelegramChannel(): TelegramChannelState {
     }
     const bot = telegramBotUsername();
     if (bot === '') {
-      setError('Бот не настроен: задайте EXPO_PUBLIC_TELEGRAM_BOT_USERNAME.');
+      setError('Бот не настроен: задай EXPO_PUBLIC_TELEGRAM_BOT_USERNAME.');
       return false;
     }
     setAction('link');
@@ -122,7 +122,7 @@ export function useTelegramChannel(): TelegramChannelState {
       if (!opened) {
         // No Telegram app: the link goes to the clipboard as a fallback.
         await Clipboard.setStringAsync(url);
-        setError('Telegram не открылся: ссылка скопирована — отправьте её боту.');
+        setError('Telegram не открылся: ссылка скопирована — отправь её боту.');
       }
       return true;
     } catch (caught) {
