@@ -112,7 +112,7 @@ export function paymentScheduleValues(
 export function validatePaymentDraft(draft: PaymentDraft): PaymentFormErrors {
   const errors: PaymentFormErrors = {};
   const { amount, variance } = paymentAmountValues(draft);
-  if (!draft.title.trim()) errors.title = 'Введите название платежа';
+  if (!draft.title.trim()) errors.title = 'Введи название платежа';
   if (draft.amountText.trim() && (amount === null || amount <= 0)) {
     errors.amount = 'Сумма должна быть больше нуля';
   }
@@ -126,19 +126,19 @@ export function validatePaymentDraft(draft: PaymentDraft): PaymentFormErrors {
   }
   if (draft.repeat === 'recurring') {
     const step = Number(draft.stepText);
-    if (!Number.isInteger(step) || step < 1) errors.step = 'Интервал должен быть не меньше 1';
+    if (!Number.isInteger(step) || step < 1) errors.step = 'Шаг должен быть не меньше 1';
     if (draft.unit === 'month' && step === 1 && draft.dayOfMonthText !== '') {
       const day = Number(draft.dayOfMonthText);
       if (!Number.isInteger(day) || day < 1 || day > 31)
-        errors.dayOfMonth = 'Введите день от 1 до 31';
+        errors.dayOfMonth = 'Введи день от 1 до 31';
     }
   }
   const start = validateDateInput(draft.startDateText);
-  if (!start.ok) errors.startDate = 'Введите корректную дату ДД.ММ.ГГГГ';
+  if (!start.ok) errors.startDate = 'Введи дату в формате ДД.ММ.ГГГГ';
   if (draft.repeat === 'recurring' && draft.hasEndDate) {
     const end = validateDateInput(draft.endDateText);
-    if (!end.ok) errors.endDate = 'Введите корректную дату ДД.ММ.ГГГГ';
-    else if (start.ok && end.iso < start.iso) errors.endDate = 'Дата окончания раньше начала';
+    if (!end.ok) errors.endDate = 'Введи дату в формате ДД.ММ.ГГГГ';
+    else if (start.ok && end.iso < start.iso) errors.endDate = 'Дата начала не может быть позже даты окончания';
   }
   return errors;
 }

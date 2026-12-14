@@ -172,6 +172,7 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
       showsVerticalScrollIndicator={false}
       snapToInterval={ROW_HEIGHT}
       decelerationRate="fast"
+      nestedScrollEnabled
       scrollEventThrottle={16}
       onContentSizeChange={() => centerColumn(column)}
       onScroll={(event) => scheduleSettle(column, event.nativeEvent.contentOffset.y)}
@@ -209,30 +210,43 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
           accessibilityRole="button"
           accessibilityLabel="Закрыть выбор"
         />
-        <AnimatedDialog style={[sheetFrame(responsive, 340), styles.card]}>
+        <AnimatedDialog
+          style={[
+            sheetFrame(responsive, 340),
+            styles.card,
+            { maxHeight: responsive.sheetMaxHeight },
+          ]}
+        >
           <SheetHeader title="Время напоминания" onClose={onCancel} />
 
-          <View style={styles.presets}>
-            {TIME_PRESETS.map((preset) => {
-              const isActive = preset === `${clock.hour}:${clock.minute}`;
-              return (
-                <ChoiceChip
-                  key={preset}
-                  label={preset}
-                  selected={isActive}
-                  accessibilityLabel={preset}
-                  onPress={() => onConfirm(preset)}
-                />
-              );
-            })}
-          </View>
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+          >
+            <View style={styles.presets}>
+              {TIME_PRESETS.map((preset) => {
+                const isActive = preset === `${clock.hour}:${clock.minute}`;
+                return (
+                  <ChoiceChip
+                    key={preset}
+                    label={preset}
+                    selected={isActive}
+                    accessibilityLabel={preset}
+                    onPress={() => onConfirm(preset)}
+                  />
+                );
+              })}
+            </View>
 
-          <View style={styles.wheel}>
-            <View pointerEvents="none" style={styles.band} />
-            {renderColumn('hour', HOURS, hourIndex)}
-            <Text style={styles.colon}>:</Text>
-            {renderColumn('minute', MINUTES, minuteIndex)}
-          </View>
+            <View style={styles.wheel}>
+              <View pointerEvents="none" style={styles.band} />
+              {renderColumn('hour', HOURS, hourIndex)}
+              <Text style={styles.colon}>:</Text>
+              {renderColumn('minute', MINUTES, minuteIndex)}
+            </View>
+          </ScrollView>
 
           <View style={styles.actions}>
             <Pressable
@@ -267,6 +281,7 @@ const createStyles = (theme: Theme) =>
     },
     card: {
       gap: spacing.sm,
+      minHeight: 0,
       padding: spacing.md,
       borderRadius: theme.cardRadius,
       borderWidth: 1,
@@ -275,6 +290,13 @@ const createStyles = (theme: Theme) =>
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
       ...theme.shadows.card,
+    },
+    body: {
+      flexShrink: 1,
+      minHeight: 0,
+    },
+    bodyContent: {
+      gap: spacing.sm,
     },
     presets: {
       flexDirection: 'row',

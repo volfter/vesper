@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { CalendarDays, Clock, Settings, Trash2 } from 'lucide-react-native';
+import { Settings, Trash2 } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
@@ -68,6 +68,7 @@ import { SwitchRow } from './ListRow';
 import { RepeatStepFields, type RepeatUnit } from './RepeatStepFields';
 import { ReminderDatePicker } from './ReminderDatePicker';
 import { ReminderMomentPicker } from './ReminderMomentPicker';
+import { ReminderScheduleRow } from './ReminderScheduleRow';
 import { SelectTrigger } from './SelectTrigger';
 import { SlidingChoiceChips, useChoiceChipsAnimation } from './SegmentedControl';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
@@ -501,7 +502,7 @@ export function PaymentFormSheet({
     }
     const name = normalizeCategoryName(raw);
     if (name === null) {
-      return 'Введите название категории';
+      return 'Введи название категории';
     }
     const failure = onAddCategory(name);
     if (failure === null) {
@@ -869,58 +870,24 @@ export function PaymentFormSheet({
 
                   {remindEnabled ? (
                     <>
-                      {/* One row, two equal fields: the day and the clock. */}
-                      <View style={styles.remindPickers}>
-                        <View style={styles.remindField}>
-                          <Text style={styles.remindFieldLabel}>Дата</Text>
-                          <SelectTrigger
-                            label={formatDateInput(remindDay)}
-                            onPress={() => {
-                              hapticSelection();
-                              setDatePickerOpen(true);
-                            }}
-                            expanded={isDatePickerOpen}
-                            leading={
-                              <CalendarDays
-                                size={14}
-                                color={theme.colors.textSecondary}
-                                strokeWidth={2.2}
-                              />
-                            }
-                            accessibilityLabel={`Дата напоминания ${formatDateInput(remindDay)}. Изменить`}
-                          />
-                        </View>
-                        <View style={styles.remindField}>
-                          <Text style={styles.remindFieldLabel}>Время</Text>
-                          <SelectTrigger
-                            label={remindTime}
-                            onPress={() => {
-                              hapticSelection();
-                              setTimePickerOpen(true);
-                            }}
-                            expanded={isTimePickerOpen}
-                            leading={
-                              <Clock
-                                size={14}
-                                color={theme.colors.textSecondary}
-                                strokeWidth={2.2}
-                              />
-                            }
-                            accessibilityLabel={`Время напоминания ${remindTime}. Изменить`}
-                          />
-                        </View>
-                      </View>
-
-                      {remindSummary ? (
-                        <Text
-                          style={[
-                            styles.remindNote,
-                            remindSummary.warn && styles.remindWarn,
-                          ]}
-                        >
-                          {remindSummary.text}
-                        </Text>
-                      ) : null}
+                      <ReminderScheduleRow
+                        leftLabel="Дата"
+                        leftValue={formatDateInput(remindDay)}
+                        onPressLeft={() => {
+                          hapticSelection();
+                          setDatePickerOpen(true);
+                        }}
+                        leftAccessibilityLabel={`Дата напоминания ${formatDateInput(remindDay)}. Изменить`}
+                        rightLabel="Время"
+                        rightValue={remindTime}
+                        onPressRight={() => {
+                          hapticSelection();
+                          setTimePickerOpen(true);
+                        }}
+                        rightAccessibilityLabel={`Время напоминания ${remindTime}. Изменить`}
+                        summaryText={remindSummary?.text}
+                        isWarning={remindSummary?.warn === true}
+                      />
                       {reminderNotice ? (
                         <View style={styles.permissionRow}>
                           <Text
@@ -982,10 +949,10 @@ export function PaymentFormSheet({
               <Pressable
                 onPress={handleSave}
                 accessibilityRole="button"
-                accessibilityLabel={isEditing ? 'Сохранить платёж' : 'Создать платёж'}
+                accessibilityLabel={isEditing ? 'Сохранить платёж' : 'Добавить платёж'}
                 style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}
               >
-                <Text style={styles.saveText}>{isEditing ? 'Сохранить' : 'Создать платёж'}</Text>
+                <Text style={styles.saveText}>{isEditing ? 'Сохранить' : 'Добавить платёж'}</Text>
               </Pressable>
 
               {onDelete ? (
@@ -1288,7 +1255,7 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
     },
     varianceShell: {
-      minHeight: 40,
+      minHeight: MIN_TOUCH,
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: spacing.sm,
@@ -1376,19 +1343,6 @@ const createStyles = (theme: Theme) =>
       fontSize: 12.5,
       fontWeight: '600',
       color: theme.colors.danger,
-    },
-    /** Two equal columns: the day and the clock share one pill style. */
-    remindPickers: {
-      flexDirection: 'row',
-      gap: 12,
-    },
-    remindField: {
-      flex: 1,
-    },
-    remindFieldLabel: {
-      marginBottom: 6,
-      fontSize: 12,
-      color: theme.colors.textSecondary,
     },
     remindNote: {
       ...typography.caption,

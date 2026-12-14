@@ -46,7 +46,7 @@ export default function SignInScreen() {
             <View style={styles.hero}>
               <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
               <Text style={styles.title}>
-                {user ? 'Вы уже вошли' : 'Войдите, чтобы синхронизировать'}
+                {user ? 'Ты уже вошёл' : 'Войди, чтобы синхронизировать'}
               </Text>
               <Text style={styles.text}>
                 {user

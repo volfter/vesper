@@ -366,7 +366,7 @@ describe('rescheduleReminders', () => {
     );
 
     const [first, second] = scheduleNotification.mock.calls.map(([request]) => request.content);
-    expect(first?.title).toBe('Сегодня поступление');
+    expect(first?.title).toBe('Поступление сегодня');
     expect(first?.body).toBe(
       `pay_salary — ${formatDayMonth(shiftISODate(today, 5))} · +${formatMoney(1000)}`,
     );

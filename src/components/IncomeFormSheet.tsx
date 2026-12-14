@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { CalendarDays, Clock, Trash2 } from 'lucide-react-native';
+import { Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   Keyboard,
@@ -48,6 +48,7 @@ import { SheetHint } from './HintCard';
 import { SwitchRow } from './ListRow';
 import { ReminderDatePicker } from './ReminderDatePicker';
 import { ReminderMomentPicker } from './ReminderMomentPicker';
+import { ReminderScheduleRow } from './ReminderScheduleRow';
 import { RepeatStepFields, type RepeatUnit } from './RepeatStepFields';
 import { SelectTrigger } from './SelectTrigger';
 import { SlidingChoiceChips, useChoiceChipsAnimation } from './SegmentedControl';
@@ -184,6 +185,10 @@ export function IncomeFormSheet({
   const [remindLead, setRemindLead] = useState<0 | 1>(
     wasReminding && initialIncome?.remindOnDate === false ? 1 : 0,
   );
+  const [remindDaysBefore, setRemindDaysBefore] = useState<number>(() => {
+    const lead = wasReminding && initialIncome?.remindOnDate === false ? 1 : 0;
+    return lead === 1 ? 1 : initialIncome?.remindDaysBefore ?? 1;
+  });
   /** Own clock; older records have none and keep the settings time. */
   const [remindTime, setRemindTime] = useState(
     initialIncome?.remindTime ?? settings.reminderTime,
@@ -225,14 +230,13 @@ export function IncomeFormSheet({
     : AMOUNT_FONT_MAX;
   const step = Number(stepText);
   const remindOnDate = remindLead === 0;
-  const remindDaysBefore = remindLead === 1 ? 1 : initialIncome?.remindDaysBefore ?? 1;
   // Preserve a clamped 29–31 anchor only while the original date is unchanged.
   const dayOfMonthText =
     date === initialIncome?.startDate && initialIncome.dayOfMonth != null
       ? String(initialIncome.dayOfMonth)
       : '';
 
-  const draft = { title, currency, amountText: amount.value, varianceText: variance.value, isApproximate, repeat, unit, stepText, dateText, remindEnabled, remindLead, remindTime, remindAt };
+  const draft = { title, currency, amountText: amount.value, varianceText: variance.value, isApproximate, repeat, unit, stepText, dateText, remindEnabled, remindLead, remindDaysBefore, remindTime, remindAt };
 
   const buildValues = (): PaymentFormValues => {
     return {
@@ -270,10 +274,10 @@ export function IncomeFormSheet({
     }
     const parsedDate = validateDateInput(dateText);
     if (!parsedDate.ok) {
-      next.date = 'Введите дату в формате ДД.ММ.ГГГГ';
+      next.date = 'Введи дату в формате ДД.ММ.ГГГГ';
     } else if (repeat === 'recurring' && initialIncome?.endDate &&
       parsedDate.iso > initialIncome.endDate) {
-      next.date = 'Дата начала позже даты окончания';
+      next.date = 'Дата начала не может быть позже даты окончания';
     }
     if (repeat === 'recurring' && (!Number.isInteger(step) || step < 1)) {
       next.step = 'Шаг должен быть не меньше 1';
@@ -371,7 +375,9 @@ export function IncomeFormSheet({
     setDatePickerOpen(false);
     setRemindAt(`${iso}T${remindTime}`);
     // Later repeats keep the nearest preset the picked day implies.
-    setRemindLead(dueDate !== null && dayjs(dueDate).isAfter(dayjs(iso), 'day') ? 1 : 0);
+    const lead = dueDate !== null && dayjs(dueDate).isAfter(dayjs(iso), 'day') ? 1 : 0;
+    setRemindLead(lead);
+    setRemindDaysBefore(lead);
   };
 
   /** A lead chip stores the relative day, so later repeats keep the same lead. */
@@ -379,7 +385,9 @@ export function IncomeFormSheet({
     setDatePickerOpen(false);
     setRemindAt(null);
     // A receipt nudge only knows «on the day» and «a day earlier».
-    setRemindLead(dueDate !== null && dayjs(dueDate).isAfter(dayjs(iso), 'day') ? 1 : 0);
+    const lead = dueDate !== null && dayjs(dueDate).isAfter(dayjs(iso), 'day') ? 1 : 0;
+    setRemindLead(lead);
+    setRemindDaysBefore(lead);
   };
 
   /**
@@ -672,55 +680,24 @@ export function IncomeFormSheet({
 
                 {remindEnabled ? (
                   <>
-                    {/* One row, two equal fields: the day and the clock. */}
-                    <View style={styles.remindPickers}>
-                      <View style={styles.remindField}>
-                        <Text style={styles.remindFieldLabel}>Дата</Text>
-                        <SelectTrigger
-                          label={formatDateInput(remindDay)}
-                          onPress={() => {
-                            hapticSelection();
-                            setDatePickerOpen(true);
-                          }}
-                          expanded={isDatePickerOpen}
-                          leading={
-                            <CalendarDays
-                              size={14}
-                              color={theme.colors.textSecondary}
-                              strokeWidth={2.2}
-                            />
-                          }
-                          accessibilityLabel={`Дата напоминания ${formatDateInput(remindDay)}. Изменить`}
-                        />
-                      </View>
-                      <View style={styles.remindField}>
-                        <Text style={styles.remindFieldLabel}>Время</Text>
-                        <SelectTrigger
-                          label={remindTime}
-                          onPress={() => {
-                            hapticSelection();
-                            setTimePickerOpen(true);
-                          }}
-                          expanded={isTimePickerOpen}
-                          leading={
-                            <Clock
-                              size={14}
-                              color={theme.colors.textSecondary}
-                              strokeWidth={2.2}
-                            />
-                          }
-                          accessibilityLabel={`Время напоминания ${remindTime}. Изменить`}
-                        />
-                      </View>
-                    </View>
-
-                    {remindSummary ? (
-                      <Text
-                        style={[styles.remindNote, remindSummary.warn && styles.remindWarn]}
-                      >
-                        {remindSummary.text}
-                      </Text>
-                    ) : null}
+                    <ReminderScheduleRow
+                      leftLabel="Дата"
+                      leftValue={formatDateInput(remindDay)}
+                      onPressLeft={() => {
+                        hapticSelection();
+                        setDatePickerOpen(true);
+                      }}
+                      leftAccessibilityLabel={`Дата напоминания ${formatDateInput(remindDay)}. Изменить`}
+                      rightLabel="Время"
+                      rightValue={remindTime}
+                      onPressRight={() => {
+                        hapticSelection();
+                        setTimePickerOpen(true);
+                      }}
+                      rightAccessibilityLabel={`Время напоминания ${remindTime}. Изменить`}
+                      summaryText={remindSummary?.text}
+                      isWarning={remindSummary?.warn === true}
+                    />
                     {reminderNotice ? (
                       <View style={styles.permissionRow}>
                         <Text
@@ -847,7 +824,7 @@ export function IncomeFormSheet({
         {isHelpOpen ? (
           <SheetHint
             title="Как добавить поступление"
-            text="Поступление — это деньги, которые приходят тебе: зарплата, аванс, возврат. Достаточно названия и даты: сумму можно оставить пустой или включить «≈», если она пока примерная, — Vesper всё равно поставит доход в период. Переключатель «Разово» / «Повторять» делает из него одну запись или регулярный приход, а напоминание в день зачисления приходит в выбранное время, чтобы не пропустить перевод."
+            text="Поступление — это деньги, которые приходят тебе: зарплата, аванс, возврат. Достаточно названия и даты: сумму можно оставить пустой или включить «≈», если она пока примерная, — Vesper всё равно поставит доход в период. Переключатель «Разовое» / «Повторяющееся» делает из него одну запись или регулярный приход, а напоминание в день зачисления приходит в выбранное время, чтобы не пропустить перевод."
             onClose={() => setHelpOpen(false)}
           />
         ) : null}
@@ -1042,19 +1019,6 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
     },
     /* ---------- Receipt reminder ---------- */
-    /** Two equal columns: the day and the clock share one pill style. */
-    remindPickers: {
-      flexDirection: 'row',
-      gap: 12,
-    },
-    remindField: {
-      flex: 1,
-    },
-    remindFieldLabel: {
-      marginBottom: 6,
-      fontSize: 12,
-      color: theme.colors.textSecondary,
-    },
     remindNote: {
       ...typography.caption,
       fontSize: 11.5,

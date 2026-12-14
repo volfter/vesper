@@ -47,7 +47,7 @@ export function RepeatStepFields({
   const unitChips = UNIT_OPTIONS.map((option) => (
     <ChoiceChip
       key={option.value}
-      size="sm"
+      size="md"
       label={option.label}
       selected={option.value === unit}
       accessibilityLabel={option.label}
@@ -101,12 +101,13 @@ const createStyles = (theme: Theme) =>
       width: 48,
     },
     stepInput: {
-      minHeight: 34,
+      height: 36,
+      minHeight: 36,
       paddingVertical: 4,
-      borderRadius: radius.sm,
+      borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.controlEdge,
-      backgroundColor: theme.colors.controlFill,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
       color: theme.colors.textPrimary,
       fontSize: 14,
       fontWeight: '600',

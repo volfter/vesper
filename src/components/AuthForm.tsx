@@ -78,7 +78,7 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
         hapticSuccess();
         if (result.needsConfirmation) {
           setDraft((draft) => ({ ...draft, password: '' }));
-          setNotice('Аккаунт создан. Подтвердите e-mail по ссылке из письма и войдите.');
+          setNotice('Аккаунт создан. Подтверди e-mail по ссылке из письма и войди.');
         } else {
           clearDraft();
           onSignedIn?.();
@@ -200,9 +200,9 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
       <Text style={styles.hint}>
         {isConfigured
           ? mode === 'signIn'
-            ? 'Пароль передаётся только Supabase Auth. Платежи хранятся на устройстве и синхронизируются с вашим бюджетом.'
+            ? 'Пароль передаётся только Supabase Auth. Платежи хранятся на устройстве и синхронизируются с твоим бюджетом.'
             : 'После регистрации для аккаунта создаётся личный бюджет, а локальные платежи можно перенести в облако.'
-          : 'Облако не настроено: добавьте EXPO_PUBLIC_SUPABASE_URL и EXPO_PUBLIC_SUPABASE_ANON_KEY в .env.'}
+          : 'Облако не настроено: добавь EXPO_PUBLIC_SUPABASE_URL и EXPO_PUBLIC_SUPABASE_ANON_KEY в .env.'}
       </Text>
     </View>
   );

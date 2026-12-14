@@ -58,7 +58,7 @@ export default {
           '✨ Это тестовое сообщение Vesper.',
           `Напоминания придут за ${days}\u00A0${unit} до срока, в ${clock} (${channel?.timezone ?? 'UTC'}).`,
         ].join('\n')
-        : '✨ Это тестовое сообщение Vesper.\nНапоминания сейчас выключены — включите их в Настройках.';
+        : '✨ Это тестовое сообщение Vesper.\nНапоминания сейчас выключены — включи их в Настройках.';
 
       const result = await sendTelegramMessage(BOT_TOKEN, chatId, text);
       if (!result.ok) {

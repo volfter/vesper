@@ -18,11 +18,11 @@ const LINK_CODE_PATTERN = /^[A-Z0-9]{4,32}$/;
 const LINKED_TEXT =
   '✨ Vesper подключён! Напоминания о платежах и поступлениях теперь будут приходить сюда.';
 const UNLINKED_TEXT =
-  'Vesper отключён. Напоминания в Telegram больше не придут.\nВернуть: «Аккаунт» → «Подключить Telegram».';
+  'Vesper отключён. Напоминания в Telegram больше не придут.\nВернуть: «Аккаунт» → «Уведомления в Telegram» → «Подключить».';
 const HELP_TEXT = [
   'Vesper присылает сюда напоминания о платежах и поступлениях.',
   '',
-  'Подключить: в приложении «Аккаунт» → «Уведомления в Telegram» → скопируйте код и отправьте',
+  'Подключить: «Аккаунт» → «Уведомления в Telegram» → скопируй код и отправь',
   '/start <код>',
   '',
   'Отключить: /stop',
@@ -87,7 +87,7 @@ export default {
         await sendTelegramMessage(
           BOT_TOKEN,
           chatId,
-          'Не получилось проверить код. Попробуйте ещё раз через минуту.',
+          'Не получилось проверить код. Попробуй ещё раз через минуту.',
         );
         return new Response('ok');
       }
@@ -95,7 +95,7 @@ export default {
         await sendTelegramMessage(
           BOT_TOKEN,
           chatId,
-          'Код не найден или устарел. Откройте «Аккаунт» → «Уведомления в Telegram» и сгенерируйте новый.',
+          'Код не найден или устарел. Открой «Аккаунт» → «Уведомления в Telegram» и сгенерируй новый.',
         );
         return new Response('ok');
       }
@@ -118,7 +118,7 @@ export default {
         .eq('user_id', channel.user_id);
       if (linkError !== null) {
         console.error('link update failed', linkError.message);
-        await sendTelegramMessage(BOT_TOKEN, chatId, 'Не удалось подключить чат. Попробуйте ещё раз.');
+        await sendTelegramMessage(BOT_TOKEN, chatId, 'Не удалось подключить чат. Попробуй ещё раз.');
         return new Response('ok');
       }
       await sendTelegramMessage(BOT_TOKEN, chatId, LINKED_TEXT);
@@ -133,7 +133,7 @@ export default {
         .select('user_id');
       if (error !== null) {
         console.error('unlink failed', error.message);
-        await sendTelegramMessage(BOT_TOKEN, chatId, 'Не удалось отключить чат. Попробуйте ещё раз.');
+        await sendTelegramMessage(BOT_TOKEN, chatId, 'Не удалось отключить чат. Попробуй ещё раз.');
         return new Response('ok');
       }
       const removed = detached?.length ?? 0;

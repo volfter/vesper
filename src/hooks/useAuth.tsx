@@ -43,7 +43,7 @@ interface AuthContextValue {
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const CONFIG_ERROR = 'Облако не настроено: добавьте ключи Supabase в .env';
+const CONFIG_ERROR = 'Облако не настроено: добавь ключи Supabase в .env';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -63,10 +63,10 @@ function validateCredentials(
   mode: 'signIn' | 'signUp',
 ): void {
   if (!EMAIL_PATTERN.test(email)) {
-    throw new Error('Введите e-mail в формате name@example.com');
+    throw new Error('Введи e-mail в формате name@example.com');
   }
   if (password.length === 0) {
-    throw new Error('Введите пароль');
+    throw new Error('Введи пароль');
   }
   // The rules only guard new passwords (#20): an old account may hold a
   // shorter or a leaked one, and rejecting it would lock the owner out.

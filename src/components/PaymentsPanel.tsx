@@ -416,8 +416,8 @@ export function PaymentsPanel({
               </Text>
               <Text style={styles.emptyHint}>
                 {selectedDate
-                  ? 'Нажмите на дату ещё раз, чтобы вернуться ко всему периоду'
-                  : 'Добавьте платёж или отметьте поступление этого периода'}
+                  ? 'Нажми на дату ещё раз, чтобы вернуться ко всему периоду.'
+                  : 'Добавь платёж или отметь поступление этого периода.'}
               </Text>
               <View style={styles.emptyActions}>
                 <Pressable
@@ -437,7 +437,7 @@ export function PaymentsPanel({
                 <Pressable
                   onPress={onAddIncome}
                   accessibilityRole="button"
-                  accessibilityLabel="Указать поступление"
+                  accessibilityLabel="Добавить поступление"
                   style={({ pressed }) => [
                     styles.emptyAction,
                     styles.emptyActionQuiet,
@@ -446,7 +446,7 @@ export function PaymentsPanel({
                 >
                   <Plus size={14} color={theme.colors.paid} strokeWidth={2.8} />
                   <Text style={[styles.emptyActionText, styles.emptyActionTextQuiet]}>
-                    Указать поступление
+                    Добавить поступление
                   </Text>
                 </Pressable>
               </View>

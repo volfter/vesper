@@ -1,11 +1,9 @@
 import { router } from 'expo-router';
 import {
-  Bell,
   Check,
   Download,
   FileText,
   HelpCircle,
-  Pencil,
   Trash2,
   Upload,
   UserRound,
@@ -13,7 +11,6 @@ import {
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -34,6 +31,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GlassBackdrop } from '@/components/GlassSurface';
 import { LinkRow, SwitchRow } from '@/components/ListRow';
 import { ReminderMomentPicker } from '@/components/ReminderMomentPicker';
+import { ReminderScheduleRow } from '@/components/ReminderScheduleRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useCategories } from '@/hooks/useCategories';
@@ -43,7 +41,6 @@ import { useSettings } from '@/hooks/useSettings';
 import { clearAllData, parseImportBundle, type ExportBundle } from '@/storage/localStore';
 import {
   MAX_REMIND_DAYS,
-  MIN_REMIND_DAYS,
   clampRemindDays,
   type AppSettings,
 } from '@/storage/settingsStore';
@@ -54,6 +51,8 @@ import {
   cardSurface,
   glassBackdropFilter,
   radius,
+  sheetFrame,
+  sheetShell,
   spacing,
   typography,
   useResponsive,
@@ -71,21 +70,28 @@ import {
 import { shareExportBundle } from '@/utils/shareExport';
 
 const REMIND_PRESETS: readonly { days: number; label: string }[] = [
-  { days: 1, label: 'за 1 день' },
-  { days: 3, label: 'за 3 дня' },
-  { days: 7, label: 'за 7 дней' },
+  { days: 1, label: 'За 1 день' },
+  { days: 3, label: 'За 3 дня' },
+  { days: 7, label: 'За 7 дней' },
 ];
 
-const TIME_PRESETS: readonly string[] = ['09:00', '12:00', '18:00'];
+const MIN_SETTINGS_REMIND_DAYS = 1;
 
 /** One push transition of the home screen, then the hint mode turns on. */
 const TOUR_HANDOFF_DELAY = 350;
 
 const THEME_GROUPS = ['Тёмные', 'Светлые'] as const;
 
-/** "за 5 дн." / "за 1 день" — short label of the custom days chip. */
-function daysChipLabel(days: number): string {
-  return days === 0 ? 'в день' : `за ${days} дн.`;
+/** "За 3 дня" / "За 5 дн." — compact label of the default reminder lead. */
+function reminderDaysLabel(days: number): string {
+  const preset = REMIND_PRESETS.find((item) => item.days === days);
+  if (preset) {
+    return preset.label;
+  }
+  if (days === 0) {
+    return 'В день платежа';
+  }
+  return `За ${days} дн.`;
 }
 
 export default function SettingsScreen() {
@@ -99,7 +105,6 @@ export default function SettingsScreen() {
   const { categories, addCategory, renameCategory, removeCategory } = useCategories();
   const { startHints } = useOnboarding();
 
-  const [reminderStatus, setReminderStatus] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [isImportOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
@@ -108,7 +113,7 @@ export default function SettingsScreen() {
   const [pendingImport, setPendingImport] = useState<ExportBundle | null>(null);
   const [isClearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [isCategoriesOpen, setCategoriesOpen] = useState(false);
-  /** The custom lead time is a small numeric prompt; the clock has its own sheet. */
+  /** The default lead opens a compact card with presets and a custom input. */
   const [daysPrompt, setDaysPrompt] = useState<string | null>(null);
   const [promptError, setPromptError] = useState<string | null>(null);
   const [isTimePickerOpen, setTimePickerOpen] = useState(false);
@@ -122,28 +127,14 @@ export default function SettingsScreen() {
     const next: AppSettings = { ...settings, ...patch };
     setPermissionDenied(false);
     applySettings(patch);
-    let granted = true;
     if (next.remindersEnabled) {
       // Asked here, on the explicit switch, not on app launch (#15).
-      granted = await requestNotificationPermission();
-      // The switch keeps the user's choice; the status line below explains what
+      const granted = await requestNotificationPermission();
+      // The switch keeps the user's choice; the warning below explains what
       // the system or the browser still blocks.
       setPermissionDenied(!granted);
     }
-    const count = await rescheduleReminders(payments, next);
-    if (!next.remindersEnabled) {
-      setReminderStatus('Напоминания выключены');
-    } else if (!granted) {
-      setReminderStatus(
-        Platform.OS === 'web'
-          ? 'Браузер не дал разрешение на уведомления'
-          : 'Нет разрешения на уведомления',
-      );
-    } else if (count > 0) {
-      setReminderStatus(`Запланировано: ${count}`);
-    } else {
-      setReminderStatus('Нет подходящих платежей для напоминания');
-    }
+    await rescheduleReminders(payments, next);
   };
 
   const openPrompt = () => {
@@ -168,8 +159,8 @@ export default function SettingsScreen() {
       return;
     }
     const days = Number(daysPrompt.trim());
-    if (!Number.isInteger(days) || days < MIN_REMIND_DAYS || days > MAX_REMIND_DAYS) {
-      setPromptError(`Введите число от ${MIN_REMIND_DAYS} до ${MAX_REMIND_DAYS}`);
+    if (!Number.isInteger(days) || days < MIN_SETTINGS_REMIND_DAYS || days > MAX_REMIND_DAYS) {
+      setPromptError(`Введи число от ${MIN_SETTINGS_REMIND_DAYS} до ${MAX_REMIND_DAYS}`);
       return;
     }
     closePrompt();
@@ -184,7 +175,7 @@ export default function SettingsScreen() {
   const handleImport = () => {
     const bundle = parseImportBundle(importText);
     if (bundle === null) {
-      setImportError('Это не похоже на экспорт Vesper. Проверьте JSON.');
+      setImportError('Это не похоже на экспорт Vesper. Проверь JSON.');
       return;
     }
     // Replacing everything is irreversible, so the sheet hands over to a dialog.
@@ -241,9 +232,13 @@ export default function SettingsScreen() {
     0,
   );
 
-  const isCustomDays = !REMIND_PRESETS.some((preset) => preset.days === settings.remindDaysBefore);
-  const isCustomTime = !TIME_PRESETS.includes(settings.reminderTime);
   const accountInitial = user ? user.name.charAt(0).toUpperCase() : null;
+  const defaultDaysLabel = reminderDaysLabel(settings.remindDaysBefore);
+  const permissionWarning = permissionDenied
+    ? Platform.OS === 'web'
+      ? 'Разреши уведомления для этого сайта в настройках браузера.'
+      : 'Нет разрешения на уведомления'
+    : null;
 
   const renderThemeCard = (meta: ThemeMeta) => {
     const isActive = settings.themeId === meta.id;
@@ -351,105 +346,21 @@ export default function SettingsScreen() {
             </View>
 
             <Text style={styles.hint}>
-              О приходе денег — чтобы вовремя раскидать по счетам. Напоминания по конкретным
-              платежам настраиваются в их карточках.
+              О приходе денег — чтобы вовремя раскидать по счетам
             </Text>
 
-            <Text style={styles.subLabel}>Срок по умолчанию</Text>
-            <View style={styles.pills}>
-              {REMIND_PRESETS.map((preset) => {
-                const isActive = settings.remindDaysBefore === preset.days;
-                return (
-                  <ChoiceChip
-                    key={preset.days}
-                    label={preset.label}
-                    selected={isActive}
-                    haptic={false}
-                    onPress={() => void handleReminders({ remindDaysBefore: preset.days })}
-                  />
-                );
-              })}
-              <ChoiceChip
-                label={isCustomDays ? daysChipLabel(settings.remindDaysBefore) : 'Своё'}
-                selected={isCustomDays}
-                haptic={false}
-                accessibilityLabel="Своё количество дней"
-                trailing={
-                  <Pencil
-                    size={11}
-                    color={
-                      isCustomDays
-                        ? (isMono ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText)
-                        : theme.colors.textMuted
-                    }
-                    strokeWidth={2.4}
-                  />
-                }
-                onPress={openPrompt}
-              />
-            </View>
-
-            <Text style={styles.subLabel}>Время</Text>
-            <View style={styles.pills}>
-              {TIME_PRESETS.map((value) => {
-                const isActive = settings.reminderTime === value;
-                return (
-                  <ChoiceChip
-                    key={value}
-                    label={value}
-                    selected={isActive}
-                    haptic={false}
-                    onPress={() => void handleReminders({ reminderTime: value })}
-                  />
-                );
-              })}
-              <ChoiceChip
-                label={isCustomTime ? settings.reminderTime : 'Своё'}
-                selected={isCustomTime}
-                haptic={false}
-                accessibilityLabel="Своё время напоминания"
-                trailing={
-                  <Pencil
-                    size={11}
-                    color={
-                      isCustomTime
-                        ? (isMono ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText)
-                        : theme.colors.textMuted
-                    }
-                    strokeWidth={2.4}
-                  />
-                }
-                onPress={openTimePicker}
-              />
-            </View>
-
-            <View style={styles.statusLine}>
-              <Bell size={13} color={theme.colors.textMuted} strokeWidth={2.2} />
-              <Text style={styles.hint}>
-                {reminderStatus ?? 'Разрешение спрашивается при включении'}
-              </Text>
-            </View>
-            {Platform.OS === 'web' ? (
-              <Text style={styles.hint}>
-                В браузере напомним, пока открыта вкладка. На телефоне — в любое время.
-              </Text>
-            ) : null}
-            {permissionDenied ? (
-              Platform.OS === 'web' ? (
-                <Text style={styles.hint}>
-                  Разрешите уведомления для этого сайта в настройках браузера.
-                </Text>
-              ) : (
-                <Pressable
-                  onPress={() => void Linking.openSettings()}
-                  accessibilityRole="button"
-                  accessibilityLabel="Открыть настройки системы"
-                  style={({ pressed }) => [styles.permissionButton, pressed && styles.pressed]}
-                >
-                  <Text style={styles.permissionButtonText}>Открыть настройки системы</Text>
-                </Pressable>
-              )
-            ) : null}
+            <ReminderScheduleRow
+              leftLabel="Срок"
+              leftValue={defaultDaysLabel}
+              onPressLeft={openPrompt}
+              leftAccessibilityLabel={`Срок напоминания ${defaultDaysLabel}. Изменить`}
+              rightLabel="Время"
+              rightValue={settings.reminderTime}
+              onPressRight={openTimePicker}
+              rightAccessibilityLabel={`Время напоминания ${settings.reminderTime}. Изменить`}
+              summaryText={permissionWarning}
+              isWarning={permissionDenied}
+            />
           </View>
 
           <View style={styles.card}>
@@ -471,11 +382,11 @@ export default function SettingsScreen() {
             <Text style={styles.cardTitle}>Помощь</Text>
             <LinkRow
               title="Подсказки по интерфейсу"
-              subtitle="Нажмите на любой «?» на экране"
+              subtitle="Нажми на любой «?» на экране."
               icon={<HelpCircle size={16} color={theme.colors.textSecondary} strokeWidth={2} />}
               onPress={handleTour}
               accessibilityLabel="Подсказки по интерфейсу"
-              accessibilityHint="Нажмите на любой «?» на экране"
+              accessibilityHint="Нажми на любой «?» на экране."
             />
           </View>
 
@@ -533,22 +444,34 @@ export default function SettingsScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.importOverlay}
         >
-          <AnimatedDialog style={styles.importCard}>
-            <Text style={styles.importTitle}>Импорт JSON</Text>
-            <Text style={styles.hint}>Вставьте текст экспорта. Текущие платежи будут заменены.</Text>
-            <TextInput
-              value={importText}
-              onChangeText={(text) => {
-                setImportText(text);
-                setImportError(null);
-              }}
-              multiline
-              placeholder='{"version":1,...}'
-              placeholderTextColor={theme.colors.textMuted}
-              accessibilityLabel="JSON экспорта"
-              style={styles.importInput}
+          <AnimatedDialog style={[sheetShell(theme, responsive), styles.importCard]}>
+            <GlassBackdrop
+              tone="sheet"
+              radius={theme.sheetRadius}
+              corners={responsive.isWide ? 'all' : 'top'}
             />
-            {importError ? <Text style={styles.error}>{importError}</Text> : null}
+            <Text style={styles.importTitle}>Импорт JSON</Text>
+            <ScrollView
+              style={styles.importBody}
+              contentContainerStyle={styles.importBodyContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={styles.hint}>Вставь текст экспорта. Текущие платежи будут заменены.</Text>
+              <TextInput
+                value={importText}
+                onChangeText={(text) => {
+                  setImportText(text);
+                  setImportError(null);
+                }}
+                multiline
+                placeholder='{"version":1,...}'
+                placeholderTextColor={theme.colors.textMuted}
+                accessibilityLabel="JSON экспорта"
+                style={styles.importInput}
+              />
+              {importError ? <Text style={styles.error}>{importError}</Text> : null}
+            </ScrollView>
             <View style={styles.promptActions}>
               <Pressable
                 onPress={() => setImportOpen(false)}
@@ -585,20 +508,35 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Закрыть"
           />
-          <AnimatedDialog style={styles.promptCard}>
-            <Text style={styles.promptTitle}>Своё количество дней</Text>
+          <AnimatedDialog style={[sheetFrame(responsive, 360), styles.promptCard]}>
+            <Text style={styles.promptTitle}>Срок напоминания</Text>
+            <View style={styles.pills}>
+              {REMIND_PRESETS.map((preset) => (
+                <ChoiceChip
+                  key={preset.days}
+                  label={preset.label}
+                  selected={daysPrompt !== null && Number(daysPrompt.trim()) === preset.days}
+                  haptic={false}
+                  onPress={() => {
+                    closePrompt();
+                    void handleReminders({ remindDaysBefore: preset.days });
+                  }}
+                />
+              ))}
+            </View>
+            <Text style={styles.subLabel}>Свои дни</Text>
             <TextInput
               value={daysPrompt ?? ''}
               onChangeText={(text) => {
                 setDaysPrompt(text);
                 setPromptError(null);
               }}
-              autoFocus
               placeholder="1–30"
               placeholderTextColor={theme.colors.textMuted}
               keyboardType="number-pad"
               maxLength={2}
               accessibilityLabel="Количество дней"
+              accessibilityHint="Своё количество дней от 1 до 30"
               onSubmitEditing={submitPrompt}
               style={styles.promptInput}
             />
@@ -651,7 +589,7 @@ export default function SettingsScreen() {
             ? 'Данные будут удалены с устройства. Облачная копия вернётся при следующей синхронизации.'
             : 'Платежи, отметки об оплате и суммы будут удалены с этого устройства.'
         }
-        cancelLabel="Отмена"
+        cancelLabel="Оставить"
         confirmLabel="Очистить"
         onCancel={() => setClearConfirmOpen(false)}
         onConfirm={() => void confirmClearData()}
@@ -793,34 +731,11 @@ const createStyles = (theme: Theme) =>
       color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.textPrimary,
       fontWeight: '700',
     },
-    /* ---------- Reminder pills ---------- */
+    /* ---------- Reminder controls ---------- */
     pills: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 8,
-    },
-    statusLine: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    /** Refused permission: turns the status line into an actionable row. */
-    permissionButton: {
-      alignSelf: 'flex-start',
-      minHeight: 34,
-      justifyContent: 'center',
-      paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
-      /* Amber halo of the actionable accent row. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    permissionButtonText: {
-      fontSize: 12.5,
-      fontWeight: '600',
-      color: theme.colors.accent,
     },
     /* ---------- Rows and data list ---------- */
     dataList: {
@@ -857,17 +772,28 @@ const createStyles = (theme: Theme) =>
     },
     importCard: {
       gap: spacing.sm,
+      minHeight: 0,
       padding: spacing.lg,
-      borderTopLeftRadius: radius.lg,
-      borderTopRightRadius: radius.lg,
       borderWidth: 1,
       borderColor:
         theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
       backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetGlass,
+        theme.variant === 'mono'
+          ? theme.colors.monoSheet
+          : theme.variant === 'glass'
+            ? 'transparent'
+            : theme.colors.sheetGlass,
       /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
+      overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
+    },
+    importBody: {
+      flexShrink: 1,
+      minHeight: 0,
+    },
+    importBodyContent: {
+      gap: spacing.sm,
     },
     importTitle: {
       ...typography.headline,
@@ -903,8 +829,6 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.overlay,
     },
     promptCard: {
-      width: '100%',
-      maxWidth: 360,
       gap: spacing.sm,
       padding: spacing.md,
       borderRadius: theme.cardRadius,

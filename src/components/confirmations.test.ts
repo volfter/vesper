@@ -262,7 +262,7 @@ describe('settings confirmations (#57)', () => {
     expect(byText('Данные будут удалены с устройства. Облачная копия вернётся при следующей синхронизации.'))
       .toHaveLength(1);
 
-    await act(() => byLabel('Отмена').props.onPress());
+    await act(() => byLabel('Оставить').props.onPress());
     expect(byText('Очистить локальные данные?')).toHaveLength(0);
     expect(clearAllData).not.toHaveBeenCalled();
     expect(resetSyncMeta).not.toHaveBeenCalled();
@@ -320,7 +320,7 @@ describe('settings confirmations (#57)', () => {
     await pressText('Импортировать');
     expect(mockApplyBundle).not.toHaveBeenCalled();
     expect(byText('Импортировать JSON?')).toHaveLength(0);
-    expect(byText('Это не похоже на экспорт Vesper. Проверьте JSON.')).toHaveLength(1);
+    expect(byText('Это не похоже на экспорт Vesper. Проверь JSON.')).toHaveLength(1);
   });
 });
 
@@ -344,7 +344,7 @@ describe('account confirmations (#57)', () => {
     await pressText('Выйти');
     await act(() => byLabel('Выйти').props.onPress());
     expect(mockSignOut).toHaveBeenCalledTimes(1);
-    expect(notifyAction).toHaveBeenCalledWith('Вы вышли', 'Данные остались на устройстве.');
+    expect(notifyAction).toHaveBeenCalledWith('Ты вышел из аккаунта', 'Данные остались на устройстве.');
   });
 
   it('asks before the local records move to the cloud and keeps them on cancel', async () => {

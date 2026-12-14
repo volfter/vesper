@@ -232,7 +232,7 @@ export function assessPassword(password: string, email = ''): PasswordAssessment
       isValid: false,
       score,
       problem: 'common',
-      hint: 'Такой пароль есть в списках утечек — придумайте фразу из 3–4 слов',
+      hint: 'Такой пароль есть в списках утечек — придумай фразу из 3–4 слов',
     };
   }
 

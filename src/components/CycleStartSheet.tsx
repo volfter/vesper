@@ -91,7 +91,7 @@ export function CycleStartSheet({ visible, value, onSelect, onClose }: CycleStar
 
           <SheetHeader
             title="Начало расчётного месяца"
-            subtitle="Сдвигает границы для вкладок „Месяц“ и „2 недели“"
+            subtitle="Сдвигает границы для вкладок «Месяц» и «2 недели»"
             onClose={onClose}
           />
 

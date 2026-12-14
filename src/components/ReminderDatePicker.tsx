@@ -1,7 +1,7 @@
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { spacing } from '@/theme';
+import { sheetFrame, spacing, useResponsive } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 
 import { AnimatedDialog } from './AnimatedSheet';
@@ -37,6 +37,7 @@ function DateSheet({
   value, minimumDate, quickPicks, onQuickPick, activeQuickPick, onClose, onConfirm,
 }: ReminderDatePickerProps) {
   const styles = useThemedStyles(createStyles);
+  const responsive = useResponsive();
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
@@ -47,17 +48,29 @@ function DateSheet({
           accessibilityRole="button"
           accessibilityLabel="Закрыть выбор даты"
         />
-        <AnimatedDialog style={styles.card}>
+        <AnimatedDialog
+          style={[
+            sheetFrame(responsive, 340),
+            styles.card,
+            { maxHeight: responsive.sheetMaxHeight },
+          ]}
+        >
           <SheetHeader title="Дата напоминания" onClose={onClose} />
 
-          <DayGridPicker
-            value={value}
-            minimumDate={minimumDate}
-            quickPicks={quickPicks}
-            onQuickPick={onQuickPick}
-            activeQuickPick={activeQuickPick}
-            onSelect={onConfirm}
-          />
+          <ScrollView
+            style={styles.body}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+          >
+            <DayGridPicker
+              value={value}
+              minimumDate={minimumDate}
+              quickPicks={quickPicks}
+              onQuickPick={onQuickPick}
+              activeQuickPick={activeQuickPick}
+              onSelect={onConfirm}
+            />
+          </ScrollView>
         </AnimatedDialog>
       </View>
     </Modal>
@@ -74,9 +87,8 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.overlay,
     },
     card: {
-      width: '100%',
-      maxWidth: 340,
       gap: spacing.sm,
+      minHeight: 0,
       padding: spacing.md,
       borderRadius: theme.cardRadius,
       borderWidth: 1,
@@ -85,5 +97,9 @@ const createStyles = (theme: Theme) =>
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
       ...theme.shadows.card,
+    },
+    body: {
+      flexShrink: 1,
+      minHeight: 0,
     },
   });

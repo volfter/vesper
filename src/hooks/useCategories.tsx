@@ -98,7 +98,7 @@ export function CategoriesProvider({ children }: { children: ReactNode }) {
       const error = validateCategoryName(raw, listRef.current);
       const name = normalizeCategoryName(raw);
       if (error !== null || name === null) {
-        return error ?? 'Введите название категории';
+        return error ?? 'Введи название категории';
       }
       commit([...listRef.current, name]);
       return null;
@@ -116,7 +116,7 @@ export function CategoriesProvider({ children }: { children: ReactNode }) {
       const error = validateCategoryName(to, others);
       const name = normalizeCategoryName(to);
       if (error !== null || name === null) {
-        return error ?? 'Введите название категории';
+        return error ?? 'Введи название категории';
       }
       if (name === from) {
         return null;

@@ -50,13 +50,13 @@ function groupIntegerDigits(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, THIN_SPACE);
 }
 
-/** Short genitive months of a day range: "9–15 дек". */
+/** Short months of a day range: "9–15 дек". */
 export const MONTHS_SHORT = [
   'янв',
   'фев',
   'мар',
   'апр',
-  'мая',
+  'май',
   'июн',
   'июл',
   'авг',

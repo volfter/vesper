@@ -24,7 +24,7 @@ export function normalizeCategoryName(raw: string): string | null {
 export function validateCategoryName(raw: string, existing: readonly string[]): string | null {
   const name = normalizeCategoryName(raw);
   if (name === null) {
-    return 'Введите название категории';
+    return 'Введи название категории';
   }
   const lower = name.toLocaleLowerCase('ru');
   return existing.some((item) => item.toLocaleLowerCase('ru') === lower)

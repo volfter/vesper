@@ -40,6 +40,7 @@ import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/hapti
 
 import { AccordionRow } from './AccordionRow';
 import { AnimatedSheet } from './AnimatedSheet';
+import { ChoiceChip } from './ChoiceChip';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
 import { SheetHint } from './HintCard';
@@ -537,30 +538,21 @@ export function CalculatorSheet({
               {CURRENCY_PRESETS.map((preset) => {
                 const isActive = preset.value === currency;
                 return (
-                  <Pressable
+                  <ChoiceChip
                     key={preset.value}
+                    size="md"
+                    label={preset.symbol}
+                    selected={isActive}
+                    accessibilityRole="tab"
+                    accessibilityLabel={`Валюта ${preset.label}`}
                     onPress={() => {
-                      hapticSelection();
                       setCurrency(preset.value);
                       setExpression('');
                       setChecked(new Set());
                       setIsCopied(false);
                       setAwaitsNewNumber(false);
                     }}
-                    hitSlop={6}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: isActive }}
-                    accessibilityLabel={`Валюта ${preset.label}`}
-                    style={({ pressed }) => [
-                      styles.currencyPill,
-                      isActive && styles.currencyPillActive,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={[styles.currencyText, isActive && styles.currencyTextActive]}>
-                      {preset.symbol}
-                    </Text>
-                  </Pressable>
+                  />
                 );
               })}
             </View>
@@ -841,28 +833,6 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignSelf: 'flex-start',
       gap: spacing.xs,
-    },
-    currencyPill: {
-      minWidth: MIN_TOUCH,
-      height: 32,
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.colors.surfaceAlt,
-    },
-    currencyPillActive: {
-      backgroundColor: theme.colors.accent,
-      /* Amber halo of the chosen currency. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    currencyText: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: theme.colors.textSecondary,
-    },
-    currencyTextActive: {
-      color: theme.colors.textOnAccent,
     },
     pill: {
       minHeight: 34,

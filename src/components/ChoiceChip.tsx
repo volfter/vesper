@@ -21,6 +21,7 @@ interface ChoiceChipProps {
   trailing?: ReactNode;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  accessibilityRole?: 'button' | 'tab' | 'radio';
   style?: StyleProp<ViewStyle>;
   /** Disable the built-in selection tick when the host already fires one. */
   haptic?: boolean;
@@ -42,6 +43,7 @@ export function ChoiceChip({
   trailing,
   accessibilityLabel,
   accessibilityHint,
+  accessibilityRole = 'button',
   style,
   haptic = true,
 }: ChoiceChipProps) {
@@ -60,7 +62,7 @@ export function ChoiceChip({
       }}
       disabled={disabled}
       hitSlop={hitSlop}
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={disabled ? { selected, disabled: true } : { selected }}
