@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   Check,
   Download,
@@ -8,8 +8,9 @@ import {
   Upload,
   UserRound,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -19,6 +20,8 @@ import {
   Text,
   TextInput,
   View,
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -47,6 +50,7 @@ import {
 import { resetSyncMeta } from '@/storage/syncStore';
 import type { Theme, ThemeMeta } from '@/theme';
 import {
+  MOTION_EASING,
   THEME_META,
   cardSurface,
   glassBackdropFilter,
@@ -80,6 +84,13 @@ const MIN_SETTINGS_REMIND_DAYS = 1;
 /** One push transition of the home screen, then the hint mode turns on. */
 const TOUR_HANDOFF_DELAY = 350;
 
+/** One calm breath of the reminder halo, both ways. */
+const REMINDER_HALO_DURATION = 1400;
+const REMINDER_HALO_LOW = 0.25;
+const REMINDER_HALO_HIGH = 0.9;
+/** A little air above the card when the receipt form hands the screen over. */
+const REMINDER_SCROLL_MARGIN = 16;
+
 const THEME_GROUPS = ['Тёмные', 'Светлые'] as const;
 
 /** "За 3 дня" / "За 5 дн." — compact label of the default reminder lead. */
@@ -104,6 +115,7 @@ export default function SettingsScreen() {
   const { payments, applyBundle, reloadFromStorage } = usePeriodPayments();
   const { categories, addCategory, renameCategory, removeCategory } = useCategories();
   const { startHints } = useOnboarding();
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
 
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [isImportOpen, setImportOpen] = useState(false);
@@ -117,12 +129,71 @@ export default function SettingsScreen() {
   const [daysPrompt, setDaysPrompt] = useState<string | null>(null);
   const [promptError, setPromptError] = useState<string | null>(null);
   const [isTimePickerOpen, setTimePickerOpen] = useState(false);
+  /** The receipt form can hand the screen over with the reminders card in focus. */
+  const [highlightReminders, setHighlightReminders] = useState(focus === 'reminders');
+  const [reminderHalo] = useState(() => new Animated.Value(REMINDER_HALO_LOW));
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const hasScrolledToReminders = useRef(false);
+
+  const dismissReminderHighlight = useCallback(() => {
+    setHighlightReminders(false);
+  }, []);
+
+  /** Leaving the screen ends the invitation; coming back does not replay it. */
+  useFocusEffect(
+    useCallback(() => {
+      return () => dismissReminderHighlight();
+    }, [dismissReminderHighlight]),
+  );
+
+  useEffect(() => {
+    if (!highlightReminders) {
+      reminderHalo.stopAnimation();
+      reminderHalo.setValue(REMINDER_HALO_LOW);
+      return;
+    }
+
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(reminderHalo, {
+          toValue: REMINDER_HALO_HIGH,
+          duration: REMINDER_HALO_DURATION,
+          easing: MOTION_EASING,
+          useNativeDriver: true,
+        }),
+        Animated.timing(reminderHalo, {
+          toValue: REMINDER_HALO_LOW,
+          duration: REMINDER_HALO_DURATION,
+          easing: MOTION_EASING,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    pulse.start();
+
+    return () => pulse.stop();
+  }, [highlightReminders, reminderHalo]);
+
+  const handleRemindersLayout = (event: LayoutChangeEvent) => {
+    if (focus !== 'reminders' || hasScrolledToReminders.current) {
+      return;
+    }
+    hasScrolledToReminders.current = true;
+    const cardY = event.nativeEvent.layout.y;
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, cardY - REMINDER_SCROLL_MARGIN),
+        animated: true,
+      });
+    });
+  };
 
   const applySettings = (patch: Partial<AppSettings>) => {
     updateSettings(patch);
   };
 
   const handleReminders = async (patch: Partial<AppSettings>) => {
+    dismissReminderHighlight();
     hapticSelection();
     const next: AppSettings = { ...settings, ...patch };
     setPermissionDenied(false);
@@ -138,6 +209,7 @@ export default function SettingsScreen() {
   };
 
   const openPrompt = () => {
+    dismissReminderHighlight();
     hapticSelection();
     setPromptError(null);
     setDaysPrompt(String(settings.remindDaysBefore));
@@ -145,6 +217,7 @@ export default function SettingsScreen() {
 
   /** One compact wheel on every platform instead of three different clocks. */
   const openTimePicker = () => {
+    dismissReminderHighlight();
     hapticSelection();
     setTimePickerOpen(true);
   };
@@ -298,6 +371,7 @@ export default function SettingsScreen() {
         />
 
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={[
             styles.content,
             responsive.screen,
@@ -334,14 +408,20 @@ export default function SettingsScreen() {
             />
           </View>
 
-          <View style={styles.card}>
+          <View
+            style={styles.card}
+            onLayout={handleRemindersLayout}
+            onTouchStart={dismissReminderHighlight}
+          >
             <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
             <View style={styles.cardTitleRow}>
-              <Text style={[styles.cardTitle, styles.cardTitleInRow]}>Напоминания</Text>
+              <Text style={[styles.cardTitle, styles.cardTitleInRow]}>
+                Напоминания по умолчанию
+              </Text>
               <AppSwitch
                 value={settings.remindersEnabled}
                 onValueChange={(value) => void handleReminders({ remindersEnabled: value })}
-                accessibilityLabel="Напоминания"
+                accessibilityLabel="Напоминания по умолчанию"
               />
             </View>
 
@@ -361,6 +441,13 @@ export default function SettingsScreen() {
               summaryText={permissionWarning}
               isWarning={permissionDenied}
             />
+
+            {highlightReminders ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.reminderHalo, { opacity: reminderHalo }]}
+              />
+            ) : null}
           </View>
 
           <View style={styles.card}>
@@ -634,6 +721,17 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
       padding: spacing.md,
       ...cardSurface(theme),
+    },
+    /** A breathing edge that points the receipt form's hand-off to this card. */
+    reminderHalo: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: theme.cardRadius,
+      borderWidth: 1.5,
+      borderColor: theme.colors.accent,
     },
     cardTitleRow: {
       flexDirection: 'row',

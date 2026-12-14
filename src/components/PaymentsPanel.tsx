@@ -69,7 +69,7 @@ interface PaymentsPanelProps {
   onClearSelection: () => void;
   onOpenAllPayments: () => void;
   /** Empty state: opens the payment form for the active period. */
-  onAddPayment: () => void;
+  onAddPayment: (category?: string) => void;
   /** Empty state: opens the receipt form for the active period. */
   onAddIncome: () => void;
   onClearDemo: () => void;
@@ -279,6 +279,18 @@ export function PaymentsPanel({
       ? `Осталось ${categoryLabels.remainingLabel} из ${categoryLabels.totalLabel}`
       : `Оплачено ${categorySummary.summary.paidCount} из ${categorySummary.summary.totalCount}`
     : null;
+  /** A narrowed feed gets its own empty copy and skips the receipt action. */
+  const isCategoryFeed = categorySummary !== null;
+  const emptyTitle = selectedDate
+    ? 'На эту дату платежей нет'
+    : isCategoryFeed
+      ? 'В этой категории пока нет платежей'
+      : 'Платежей в этом периоде нет';
+  const emptyHint = selectedDate
+    ? 'Нажми на дату ещё раз, чтобы вернуться ко всему периоду.'
+    : isCategoryFeed
+      ? 'Добавь первый счёт в эту категорию или переключись на «Все»'
+      : 'Добавь ближайший платёж или укажи дату следующего поступления';
 
   return (
     <View style={styles.root}>
@@ -411,17 +423,11 @@ export function PaymentsPanel({
           <Animated.View style={[styles.empty, feedMotion]}>
             {isMono ? <EmptyField arcs={isBwr} /> : null}
             <View style={styles.emptyBody}>
-              <Text style={styles.emptyTitle}>
-                {selectedDate ? 'На эту дату платежей нет' : 'Платежей в этом периоде нет'}
-              </Text>
-              <Text style={styles.emptyHint}>
-                {selectedDate
-                  ? 'Нажми на дату ещё раз, чтобы вернуться ко всему периоду.'
-                  : 'Добавь платёж или отметь поступление этого периода.'}
-              </Text>
+              <Text style={styles.emptyTitle}>{emptyTitle}</Text>
+              <Text style={styles.emptyHint}>{emptyHint}</Text>
               <View style={styles.emptyActions}>
                 <Pressable
-                  onPress={onAddPayment}
+                  onPress={() => onAddPayment(categorySummary?.category)}
                   accessibilityRole="button"
                   accessibilityLabel="Добавить платёж"
                   style={({ pressed }) => [
@@ -434,21 +440,23 @@ export function PaymentsPanel({
                     Добавить платёж
                   </Text>
                 </Pressable>
-                <Pressable
-                  onPress={onAddIncome}
-                  accessibilityRole="button"
-                  accessibilityLabel="Добавить поступление"
-                  style={({ pressed }) => [
-                    styles.emptyAction,
-                    styles.emptyActionQuiet,
-                    pressed && styles.emptyActionPressed,
-                  ]}
-                >
-                  <Plus size={14} color={theme.colors.paid} strokeWidth={2.8} />
-                  <Text style={[styles.emptyActionText, styles.emptyActionTextQuiet]}>
-                    Добавить поступление
-                  </Text>
-                </Pressable>
+                {isCategoryFeed ? null : (
+                  <Pressable
+                    onPress={onAddIncome}
+                    accessibilityRole="button"
+                    accessibilityLabel="Добавить поступление"
+                    style={({ pressed }) => [
+                      styles.emptyAction,
+                      styles.emptyActionQuiet,
+                      pressed && styles.emptyActionPressed,
+                    ]}
+                  >
+                    <Plus size={14} color={theme.colors.paid} strokeWidth={2.8} />
+                    <Text style={[styles.emptyActionText, styles.emptyActionTextQuiet]}>
+                      Добавить поступление
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             </View>
           </Animated.View>

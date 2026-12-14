@@ -98,6 +98,8 @@ interface PaymentFormSheetProps {
   defaultDate: string;
   /** Starting schedule for new payments; the add menu sends `recurring`. */
   initialRepeat?: RepeatMode;
+  /** Category pre-selected when the form opens from a narrowed feed. */
+  initialCategory?: string;
   /** Categories offered in the chip row (presets plus already used ones). */
   categories?: readonly string[];
   /** Category editor hooks; the gear appears only when all three are given. */
@@ -132,6 +134,7 @@ export function PaymentFormSheet({
   initialPayment,
   defaultDate,
   initialRepeat = 'once',
+  initialCategory,
   categories = CATEGORY_PRESETS,
   onAddCategory,
   onRenameCategory,
@@ -162,7 +165,9 @@ export function PaymentFormSheet({
   const [amountWidth, setAmountWidth] = useState(0);
   const { fontScale } = useWindowDimensions();
   const [title, setTitle] = useState(initialPayment?.title ?? '');
-  const [category, setCategory] = useState<string | null>(initialPayment?.category ?? null);
+  const [category, setCategory] = useState<string | null>(
+    initialPayment?.category ?? initialCategory ?? null,
+  );
   const amount = useMoneyInput(
     initialPayment?.amount !== null && initialPayment?.amount !== undefined
       ? formatMoneyInput(initialPayment.amount)
@@ -344,13 +349,13 @@ export function PaymentFormSheet({
     onSubmit(buildValues());
   };
 
-  /** The edited record may carry a legacy category the store does not know. */
+  /** The edited record or a narrowed feed may carry a legacy category. */
   const categoryNames = useMemo(() => {
-    const own = initialPayment?.category?.trim();
+    const own = (initialPayment?.category ?? initialCategory)?.trim();
     return own !== undefined && own !== '' && !categories.includes(own)
       ? [...categories, own]
       : [...categories];
-  }, [categories, initialPayment]);
+  }, [categories, initialCategory, initialPayment]);
 
   const canManageCategories =
     onAddCategory !== undefined && onRenameCategory !== undefined && onRemoveCategory !== undefined;
@@ -1047,8 +1052,13 @@ export function PaymentFormSheet({
 
         {isHelpOpen ? (
           <SheetHint
-            title="Как заполнить платёж"
-            text="Сумму можно оставить пустой — счёт без цены Vesper напомнит вовремя и соберёт в отдельный список «без суммы». Значок валюты рядом с суммой переключает ₽, $, € и ₸, а кнопка «≈» включает вилку «±»: укажи примерный коридор, если точной цифры пока нет. Быстрые кнопки дат («Сегодня», «Завтра», «+7 дн.») ставят число одним нажатием. Платёж 29–31 числа не потеряется: в коротком месяце он сам ляжет на последний день. Внизу включается напоминание — там же выбирается, за сколько дней и в какое время его присылать."
+            title="Возможности карточки платежа"
+            text={
+              '• **Счёт без суммы:** поле суммы можно оставить пустым — платёж попадёт в список «без суммы» на главном экране, а фактическую цифру легко вписать позже.\n' +
+              '• **Валюта и вилка «≈»:** значок валюты переключает ₽, $, € и ₸, а кнопка «≈» добавляет примерный диапазон «±», если точная сумма пока неизвестна.\n' +
+              '• **Короткие месяцы:** платёж на 29–31 число не потеряется — в феврале или апреле он автоматически встанет на последний день месяца.\n' +
+              '• **Напоминание:** переключатель внизу присылает уведомление за выбранное число дней и в нужное время.'
+            }
             onClose={() => setHelpOpen(false)}
           />
         ) : null}
