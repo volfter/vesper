@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { router } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
@@ -737,6 +738,20 @@ export function IncomeFormSheet({
                     ) : null}
                   </>
                 ) : null}
+
+                <Pressable
+                  onPress={() => {
+                    hapticSelection();
+                    Keyboard.dismiss();
+                    onClose();
+                    router.push({ pathname: '/settings', params: { focus: 'reminders' } });
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Настроить напоминания по умолчанию"
+                  style={({ pressed }) => [styles.reminderLink, pressed && styles.pressed]}
+                >
+                  <Text style={styles.reminderLinkText}>Настроить по умолчанию ›</Text>
+                </Pressable>
               </View>
               </View>
             </ScrollView>
@@ -823,8 +838,12 @@ export function IncomeFormSheet({
 
         {isHelpOpen ? (
           <SheetHint
-            title="Как добавить поступление"
-            text="Поступление — это деньги, которые приходят тебе: зарплата, аванс, возврат. Достаточно названия и даты: сумму можно оставить пустой или включить «≈», если она пока примерная, — Vesper всё равно поставит доход в период. Переключатель «Разовое» / «Повторяющееся» делает из него одну запись или регулярный приход, а напоминание в день зачисления приходит в выбранное время, чтобы не пропустить перевод."
+            title="Возможности карточки поступления"
+            text={
+              '• **Минимум обязательного:** достаточно указать дату — название можно не писать (подставится «Зачисление»), а сумму оставить пустой или включить вилку «≈».\n' +
+              '• **Валюта и регулярность:** значок валюты переключает ₽, $, € и ₸, а разовое или повторяющееся зачисление выбирается в меню «+».\n' +
+              '• **Напоминание:** переключатель внизу присылает уведомление в выбранные дату и время для этой записи (общие правила по умолчанию задаются в Настройках).'
+            }
             onClose={() => setHelpOpen(false)}
           />
         ) : null}

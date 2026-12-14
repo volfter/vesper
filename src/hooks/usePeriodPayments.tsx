@@ -121,8 +121,6 @@ export interface PeriodState {
   /** Inclusive day count of the period (#11). */
   remainingDays: number;
   isHydrated: boolean;
-  /** First launch: the user must choose demo vs empty start (#13). */
-  awaitingChoice: boolean;
   /** Stored list is still the seeded demo workspace (#13). */
   isDemoData: boolean;
   hints: OnboardingFlags;
@@ -144,8 +142,6 @@ export interface PeriodState {
   clearCategory: (name: string) => void;
   deletePayment: (paymentId: string) => PaymentDeletionSnapshot | null;
   restorePayment: (snapshot: PaymentDeletionSnapshot) => void;
-  seedDemo: () => void;
-  startEmpty: () => void;
   clearDemo: () => void;
   markHintShown: (hint: keyof OnboardingFlags) => void;
   /** Replace everything from an import/sync bundle and mark it for push. */
@@ -163,7 +159,6 @@ interface DataState {
   range: DateRange;
   paid: PaidRegistry;
   amounts: AmountRegistry;
-  awaitingChoice: boolean;
   isDemoData: boolean;
 }
 
@@ -222,7 +217,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     range: { start: todayISO(), end: defaultRangeEnd(todayISO()) },
     paid: {},
     amounts: {},
-    awaitingChoice: false,
     isDemoData: false,
   }));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -298,7 +292,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         range,
         paid: normalized.paid,
         amounts: normalized.amounts,
-        awaitingChoice: snapshot.payments === null,
         isDemoData: snapshot.demoFlag,
       });
       setHints(snapshot.hints);
@@ -362,8 +355,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         paid: rekeyed.paid,
         amounts: rekeyed.amounts,
       };
-      dataRef.current = { ...current, ...stamped, awaitingChoice: false };
-      setData((state) => ({ ...state, ...stamped, awaitingChoice: false }));
+      dataRef.current = { ...current, ...stamped };
+      setData((state) => ({ ...state, ...stamped }));
       return stamped;
     },
     [],
@@ -376,7 +369,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       payments: next.payments,
       paid: next.paid,
       amounts: next.amounts,
-      awaitingChoice: false,
       isDemoData: false,
     }));
   }, []);
@@ -426,10 +418,10 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, [refreshToday]);
 
   useEffect(() => {
-    if (isHydrated && !data.awaitingChoice) {
+    if (isHydrated) {
       void savePayments(data.payments);
     }
-  }, [data.payments, data.awaitingChoice, isHydrated]);
+  }, [data.payments, isHydrated]);
 
   useEffect(() => {
     if (isHydrated) {
@@ -674,27 +666,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const seedDemo = useCallback(() => {
-    void saveDemoFlag(true);
-    // Demo fixtures are never uploaded, so they never enter the pending queue.
-    setData((current) => ({
-      ...current,
-      payments: [...DEMO_PAYMENTS],
-      awaitingChoice: false,
-      isDemoData: true,
-    }));
-  }, []);
-
-  const startEmpty = useCallback(() => {
-    void saveDemoFlag(false);
-    setData((current) => ({
-      ...current,
-      payments: [],
-      awaitingChoice: false,
-      isDemoData: false,
-    }));
-  }, []);
-
   const clearDemo = useCallback(() => {
     void saveDemoFlag(false);
     for (const id of DEMO_IDS) {
@@ -755,7 +726,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       paid: rekeyed.paid,
       amounts: rekeyed.amounts,
       range: bundle.period ?? current.range,
-      awaitingChoice: false,
       isDemoData: false,
     };
     dataRef.current = next;
@@ -922,7 +892,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       summary,
       remainingDays: inclusiveDays(data.range.start, data.range.end),
       isHydrated,
-      awaitingChoice: data.awaitingChoice,
       isDemoData: data.isDemoData,
       hints,
       selectDate,
@@ -938,8 +907,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       clearCategory,
       deletePayment,
       restorePayment,
-      seedDemo,
-      startEmpty,
       clearDemo,
       markHintShown,
       applyBundle,
@@ -973,8 +940,6 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       clearCategory,
       deletePayment,
       restorePayment,
-      seedDemo,
-      startEmpty,
       clearDemo,
       markHintShown,
       applyBundle,

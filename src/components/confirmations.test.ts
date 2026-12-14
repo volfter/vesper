@@ -39,6 +39,7 @@ jest.mock('@/theme/ThemeProvider', () => {
 });
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), setParams: jest.fn() },
+  useFocusEffect: () => undefined,
   useLocalSearchParams: () => ({}),
 }));
 jest.mock('expo-notifications', () => ({

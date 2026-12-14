@@ -24,7 +24,6 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { NewPeriodBanner } from '@/components/NewPeriodBanner';
 import { OccurrenceAmountModal } from '@/components/OccurrenceAmountModal';
-import { OnboardingSheet } from '@/components/OnboardingSheet';
 import {
   HintOverlay,
   OnboardingWelcome,
@@ -87,6 +86,8 @@ interface EditorTarget {
   repeat: RepeatMode;
   /** Day the create form opens on; `undefined` keeps the feed filter or today. */
   date?: string;
+  /** Category handed over by a narrowed feed's empty state. */
+  category?: string;
 }
 
 interface AmountTarget {
@@ -119,7 +120,6 @@ export default function HomeScreen() {
     upcomingIncomes,
     periodIncome,
     isHydrated,
-    awaitingChoice,
     isDemoData,
     hints,
     remainingDays,
@@ -132,8 +132,6 @@ export default function HomeScreen() {
     savePayment,
     deletePayment,
     restorePayment,
-    seedDemo,
-    startEmpty,
     clearDemo,
     markHintShown,
     sync,
@@ -338,15 +336,15 @@ export default function HomeScreen() {
     closeOpenSwipeRow();
   }, []);
 
-  // A fresh install meets the invitation once. The choice between demo and an
-  // empty list comes first, so the two dialogs never stack on top of each other.
+  // A fresh install meets the invitation once. The hint mode itself dresses
+  // the empty feed with sample rows, so no choice screen stands in front of it.
   useEffect(() => {
-    if (!areHintsReady || hasSeenTour || awaitingChoice || hintPhase !== 'idle') {
+    if (!areHintsReady || hasSeenTour || hintPhase !== 'idle') {
       return;
     }
     const timer = setTimeout(requestWelcome, WELCOME_DELAY);
     return () => clearTimeout(timer);
-  }, [areHintsReady, awaitingChoice, hasSeenTour, hintPhase, requestWelcome]);
+  }, [areHintsReady, hasSeenTour, hintPhase, requestWelcome]);
 
   // Tapping a reminder opens the app on that charge's day (#15).
   useEffect(() => {
@@ -489,8 +487,8 @@ export default function HomeScreen() {
       repeat: payment.scheduleType === 'once' ? 'once' : 'recurring',
     });
 
-  const startCreating = (choice: AddEntryChoice) =>
-    setEditor({ payment: null, ...choice });
+  const startCreating = (choice: AddEntryChoice, category?: string) =>
+    setEditor({ payment: null, ...choice, category });
 
   /** Calendar row tap: the sheet folds and the record opens for editing. */
   const editFromCalendar = (payment: Payment) => {
@@ -572,7 +570,9 @@ export default function HomeScreen() {
       onPeekEditHintShown={markRowEditHintShown}
       onClearSelection={clearSelectedDate}
       onOpenAllPayments={() => router.push('/payments')}
-      onAddPayment={() => startCreating({ kind: 'expense', repeat: 'once' })}
+      onAddPayment={(category) =>
+        startCreating({ kind: 'expense', repeat: 'once' }, category)
+      }
       onAddIncome={startCreatingIncome}
       onClearDemo={clearDemo}
       footer={quoteBlock}
@@ -710,6 +710,7 @@ export default function HomeScreen() {
         <PaymentFormSheet
           initialPayment={editor.payment}
           initialRepeat={editor.repeat}
+          initialCategory={editor.category}
           categories={categories}
           onAddCategory={addCategory}
           onRenameCategory={renameCategory}
@@ -782,10 +783,6 @@ export default function HomeScreen() {
           onAction={handleUndo}
           onDismiss={dismissUndo}
         />
-      ) : null}
-
-      {awaitingChoice ? (
-        <OnboardingSheet onChooseDemo={seedDemo} onChooseEmpty={startEmpty} />
       ) : null}
 
       {hintPhase === 'welcome' ? (

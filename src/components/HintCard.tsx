@@ -70,6 +70,23 @@ export function HintCard({
     setOpen((current) => !current);
   };
 
+  const lines = text.split('\n');
+
+  /** One line of copy: `**lead:**` becomes a primary-coloured bold lead-in. */
+  const renderLine = (line: string) => {
+    const match = line.match(/^(.*?)\*\*(.+?)\*\*(.*)$/);
+    if (!match) {
+      return line;
+    }
+    return (
+      <>
+        {match[1]}
+        <Text style={styles.strong}>{match[2]}</Text>
+        {match[3]}
+      </>
+    );
+  };
+
   return (
     <View
       onLayout={
@@ -92,7 +109,31 @@ export function HintCard({
         nestedScrollEnabled
       >
         <Text style={styles.title}>{title}</Text>
-        <Text style={styles.text}>{text}</Text>
+        {lines.length === 1 ? (
+          <Text style={styles.text}>{renderLine(lines[0] ?? '')}</Text>
+        ) : (
+          <View>
+            {lines.map((line, index) => {
+              const gap = index === lines.length - 1 ? null : styles.lineGap;
+              const key = `${index}-${line.slice(0, 24)}`;
+              if (line.startsWith('• ')) {
+                return (
+                  <View key={key} style={[styles.bulletRow, gap]}>
+                    <Text style={styles.bullet}>•</Text>
+                    <Text style={[styles.text, styles.bulletText]}>
+                      {renderLine(line.slice(2))}
+                    </Text>
+                  </View>
+                );
+              }
+              return (
+                <Text key={key} style={[styles.text, gap]}>
+                  {renderLine(line)}
+                </Text>
+              );
+            })}
+          </View>
+        )}
 
         {hasExamples ? (
           <>
@@ -251,6 +292,28 @@ const createStyles = (theme: Theme) =>
       lineHeight: 19,
       fontWeight: '500',
       color: theme.colors.textSecondary,
+    },
+    strong: {
+      fontWeight: '700',
+      color: theme.colors.textPrimary,
+    },
+    lineGap: {
+      marginBottom: 8,
+    },
+    bulletRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+    },
+    bullet: {
+      ...typography.body,
+      fontSize: 13.5,
+      lineHeight: 19,
+      fontWeight: '500',
+      color: theme.colors.accent,
+    },
+    bulletText: {
+      flex: 1,
     },
     /** Folded scenes of the feature: a quiet accent line, no plate. */
     link: {
