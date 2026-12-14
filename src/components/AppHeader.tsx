@@ -46,8 +46,8 @@ export function AppHeader({
   const isMono = theme.variant === 'mono';
   /** BWR: the plates sink into the void, leaving a quiet contour only. */
   const isBwr = theme.id === 'bwr';
-  /** Vesper: matte sapphire discs under a thin twilight hairline. */
-  const isVesper = theme.id === 'vesper';
+  /** Vesper and Obsidian: round discs that read the dedicated plate tokens. */
+  const hasPlateChrome = theme.id === 'vesper' || theme.id === 'dark-minimal';
 
   // The wordmark stays still; a tap only starts one short wink of the stars.
   const [isWinking, setWinking] = useState(false);
@@ -104,7 +104,7 @@ export function AppHeader({
           styles.side,
           isMono && styles.plateMono,
           isBwr && styles.plateBwr,
-          isVesper && styles.plateVesper,
+          hasPlateChrome && styles.plateFramed,
           pressed && styles.pressed,
         ]}
       >
@@ -133,7 +133,7 @@ export function AppHeader({
           styles.side,
           isMono && styles.plateMono,
           isBwr && styles.plateBwr,
-          isVesper && styles.plateVesper,
+          hasPlateChrome && styles.plateFramed,
           pressed && styles.pressed,
         ]}
       >
@@ -175,8 +175,8 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.borderSubtle,
       backgroundColor: theme.colors.background,
     },
-    /** Vesper: evening glass with the moon-milk sheen along the top edge. */
-    plateVesper: {
+    /** Vesper and Obsidian: dedicated plate fill with its crisp hairline. */
+    plateFramed: {
       borderColor: theme.colors.headerPlateBorder,
       borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
       backgroundColor: theme.colors.headerPlate,

@@ -339,6 +339,7 @@ describe('Vesper theme', () => {
   });
 
   it('keeps other palettes on a flat bar and a solid page plate', async () => {
+    mockThemeId = 'light-minimal';
     root = createRoot();
     await act(() => root.render(createElement(PeriodStatsCard, {
       ...periodHeader,
@@ -348,6 +349,87 @@ describe('Vesper theme', () => {
       onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced: jest.fn(),
     })));
     expect(root.container.queryAll((node) => node.type === 'LinearGradient')).toHaveLength(0);
+  });
+
+  it('gives Obsidian an icy logo star, bevelled plates and a cold card wash', async () => {
+    const theme = buildTheme('dark-minimal');
+    expect(theme).toMatchObject({
+      cardGlow: ['rgba(56, 189, 248, 0.08)', 'rgba(20, 21, 23, 0)'],
+      controlGlow: null,
+      colors: {
+        sparkle: '#38BDF8', sparkleSoft: '#7DD3FC',
+        headerPlate: '#111214', headerPlateBorder: '#3A3E45',
+        cardTopHighlight: 'rgba(255, 255, 255, 0.10)',
+        wellFill: '#1B1E24', wellEdge: '#313540',
+        fieldFill: '#1B1E24', fieldEdge: '#313540',
+        chipSurface: '#1B1E24', chipBorder: '#313540',
+        chipActiveSurface: 'rgba(56, 189, 248, 0.12)',
+        chipActiveBorder: '#38BDF8',
+        chipActiveText: '#7DD3FC',
+      },
+    });
+    root = createRoot();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences([], '2026-12-09'),
+      periodIncome: { totals: {} },
+      nextIncome: null, lastIncome: null,
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced: jest.fn(),
+    })));
+    const glows = root.container.queryAll((node) => node.type === 'LinearGradient');
+    expect(glows).toHaveLength(3);
+    for (const glow of glows) {
+      expect(glow.props.colors).toEqual(['rgba(56, 189, 248, 0.08)', 'rgba(20, 21, 23, 0)']);
+    }
+    const bevelled = root.container.queryAll((node) => {
+      const style = typeof node.props.style === 'function'
+        ? node.props.style({ pressed: false })
+        : node.props.style;
+      return StyleSheet.flatten(style)?.borderTopColor === 'rgba(255, 255, 255, 0.10)';
+    });
+    expect(bevelled).toHaveLength(3);
+  });
+
+  it('draws the Obsidian progress rail as a recessed instrument scale', async () => {
+    const entry = { ...payment, kind: 'expense' as const, amount: 100, currency: 'RUB' as const, isActive: true };
+    const row = (id: string, isPaid: boolean) => ({
+      payment: entry,
+      occurrence: {
+        id, paymentId: entry.id, dueDate: '2026-12-09', actualAmount: null,
+        isPaid, paidAt: isPaid ? '2026-12-09T10:00:00.000Z' : null,
+      },
+    });
+    root = createRoot();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences([row('paid', true), row('open', false)], '2026-12-09'),
+      periodIncome: { totals: {} },
+      nextIncome: null, lastIncome: null,
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced: jest.fn(),
+    })));
+    const track = root.container.queryAll((node) => {
+      const style = StyleSheet.flatten(node.props.style);
+      return style?.height === 6 && style?.borderRadius === 3 && style?.backgroundColor === '#1B1E24';
+    })[0]!;
+    const trackStyle = StyleSheet.flatten(track.props.style);
+    expect(trackStyle).toMatchObject({
+      height: 6, borderRadius: 3, borderWidth: 1, borderColor: '#313540', backgroundColor: '#1B1E24',
+    });
+    expect(trackStyle.boxShadow).toBeUndefined();
+    expect(trackStyle.shadowColor).toBeUndefined();
+    const marks = root.container.queryAll((node) => {
+      const style = StyleSheet.flatten(node.props.style);
+      return style?.width === 1 && style?.height === '100%' && style?.backgroundColor === '#313540';
+    });
+    expect(marks.map((node) => StyleSheet.flatten(node.props.style).left)).toEqual([
+      '25%', '50%', '75%',
+    ]);
+    const cursors = root.container.queryAll((node) => {
+      const style = StyleSheet.flatten(node.props.style);
+      return style?.width === 2 && style?.height === '100%' && style?.backgroundColor === '#7DD3FC';
+    });
+    expect(cursors).toHaveLength(1);
+    expect(StyleSheet.flatten(cursors[0]!.props.style).left).toBe('50%');
   });
 });
 

@@ -43,8 +43,9 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
   const styles = useThemedStyles(createStyles);
   const colorFor = (category: string) =>
     category === OTHER_SLICE ? theme.colors.textMuted : getCategoryChartColor(category, theme);
-  /** The halo belongs to the coloured palettes; mono stays flat and quiet. */
-  const showGlow = theme.variant !== 'mono';
+  /** The halo belongs to the coloured palettes; mono and Obsidian stay matte. */
+  const isDarkMinimal = theme.id === 'dark-minimal';
+  const showGlow = theme.variant !== 'mono' && !isDarkMinimal;
 
   /** A lone sector closes the whole ring, so it gets no gap and no split. */
   const gapCount = slices.length > 1 ? slices.length : 0;
@@ -78,7 +79,7 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
           cx={CENTER}
           cy={CENTER}
           r={RING}
-          stroke={theme.colors.borderSubtle}
+          stroke={isDarkMinimal ? theme.colors.wellFill : theme.colors.borderSubtle}
           strokeWidth={ORBIT_STROKE}
           fill="none"
         />

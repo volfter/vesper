@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { Calendar, RotateCcw, X } from 'lucide-react-native';
+import { Calendar, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
@@ -20,7 +20,6 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { shiftISODate, toISODate } from '@/utils/dateEngine';
 import type { DateInputError } from '@/utils/format';
 import { formatDateInput, maskDateInput, validateDateInput } from '@/utils/format';
-import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
 import { ChoiceChip } from './ChoiceChip';
@@ -44,15 +43,15 @@ interface DateFieldProps {
   withPicker?: boolean;
   /** Earliest selectable day, ISO date. */
   minimumDate?: string | null;
-  /** ISO date the reset action restores; today when omitted. */
+  /** ISO date the picker opens on when the field is empty; today when omitted. */
   defaultValue?: string;
-  /** Overrides reset visibility, e.g. an optional end date that clears. */
+  /** @deprecated The date capsule no longer renders an inline reset action. */
   canReset?: boolean;
-  /** Custom reset action; by default the field returns to `defaultValue`. */
+  /** @deprecated The date capsule no longer renders an inline reset action. */
   onReset?: () => void;
-  /** Accessible name for the reset action. */
+  /** @deprecated The date capsule no longer renders an inline reset action. */
   resetLabel?: string;
-  /** "clear" reads as removing the value, "restore" as returning to default. */
+  /** @deprecated The date capsule no longer renders an inline reset action. */
   resetIcon?: 'restore' | 'clear';
   /** Scrolls the host form to this input when it takes focus (#32). */
   onInputFocus?: InputFocusHandler;
@@ -81,10 +80,6 @@ export function DateField({
   withPicker = true,
   minimumDate = null,
   defaultValue,
-  canReset,
-  onReset,
-  resetLabel,
-  resetIcon = 'restore',
   onInputFocus,
   compact = false,
 }: DateFieldProps) {
@@ -140,20 +135,10 @@ export function DateField({
     commitDate(dayjs(shiftISODate(todayIso, offset)).toDate());
   };
 
-  // Reset returns to the day the form opened with, not necessarily today (#43).
+  // Picker opens on the default day when no valid date has been entered yet (#43).
   const todayIso = toISODate(dayjs().toDate());
   const defaultIso = defaultValue ?? todayIso;
   const pickerValue = dayjs(value).isValid() ? value : defaultIso;
-  const showReset = canReset ?? (dateError !== null || value !== defaultIso);
-  const resetLabelText = resetLabel ?? 'Вернуть дату по умолчанию';
-  const reset = () => {
-    hapticSelection();
-    if (onReset) {
-      onReset();
-      return;
-    }
-    commitDate(dayjs(defaultIso).toDate());
-  };
 
   const openPicker = () => {
     // A visible keyboard would cover the picker modal (#32).
@@ -188,26 +173,6 @@ export function DateField({
         onFocus={onInputFocus}
         style={[styles.input, compact ? styles.compactInput : null]}
       />
-      {showReset ? (
-        <Pressable
-          onPress={reset}
-          hitSlop={4}
-          accessibilityRole="button"
-          accessibilityLabel={resetLabelText}
-          accessibilityHint={
-            resetIcon === 'clear'
-              ? 'Дата окончания будет убрана'
-              : `Вернёт ${formatDateInput(defaultIso)}`
-          }
-          style={({ pressed }) => [styles.inlineIcon, pressed && styles.pressed]}
-        >
-          {resetIcon === 'clear' ? (
-            <X size={16} color={theme.colors.textMuted} strokeWidth={2} />
-          ) : (
-            <RotateCcw size={16} color={theme.colors.textMuted} strokeWidth={2} />
-          )}
-        </Pressable>
-      ) : null}
       {withPicker ? (
         <Pressable
           onPress={openPicker}

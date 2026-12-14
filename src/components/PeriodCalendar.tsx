@@ -241,7 +241,7 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     weekdays: {
       flexDirection: 'row',
-      marginBottom: spacing.xxs,
+      marginBottom: 10,
     },
     weekdayLabel: {
       width: CELL_WIDTH,
@@ -259,7 +259,8 @@ const createStyles = (theme: Theme) =>
     },
     /** Colour themes: the grid rests on a matte plate instead of the bare sheet. */
     gridPlate: {
-      paddingVertical: spacing.xxs,
+      paddingTop: 10,
+      paddingBottom: spacing.xxs,
       borderWidth: 1,
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surfaceAlt,
