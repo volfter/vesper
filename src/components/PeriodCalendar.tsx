@@ -33,27 +33,31 @@ const EMPTY_WEEK = Array.from({ length: 7 }, () => null);
 const DOT_STEP = 12;
 const DOT_RADIUS = 1;
 
-/** Indicator tones of one day: overdue debt, upcoming charge, money in. */
-type MarkTone = 'overdue' | 'pending' | 'settled';
+/** Indicator tones of one day: overdue debt, upcoming charge, paid charge, money in. */
+type MarkTone = 'overdue' | 'pending' | 'paid' | 'income';
 
 function toMonth(iso: string): Dayjs {
   return dayjs(iso).startOf('month');
 }
 
 /**
- * Up to three compact dots under a day: red for a debt, cyan for a charge
- * still ahead, green for money in or for a fully settled day.
+ * Up to four compact dots under a day: red for a debt, accent for a charge
+ * still ahead, muted for a paid charge, emerald (hollow ring on mono) for
+ * money in. Every kind of record present on the day gets its own dot.
  */
 function markTones(mark: DateMark): MarkTone[] {
   const tones: MarkTone[] = [];
   if (mark.overdue > 0) {
     tones.push('overdue');
   }
-  if (mark.paid + mark.overdue < mark.total) {
+  if (mark.total - mark.paid - mark.overdue > 0) {
     tones.push('pending');
   }
-  if (mark.income > 0 || (mark.total > 0 && mark.paid === mark.total)) {
-    tones.push('settled');
+  if (mark.paid > 0) {
+    tones.push('paid');
+  }
+  if (mark.income > 0) {
+    tones.push('income');
   }
   return tones;
 }
@@ -65,8 +69,17 @@ function dayAccessibilityLabel(iso: string, mark: DateMark | undefined): string 
     parts.push(`${mark.total} ${pluralRu(mark.total, ['платёж', 'платежа', 'платежей'])}`);
     if (mark.paid === mark.total) {
       parts.push('Всё оплачено');
-    } else if (mark.overdue > 0) {
-      parts.push(`Просрочено ${mark.overdue}`);
+    } else {
+      if (mark.overdue > 0) {
+        parts.push(`Просрочено ${mark.overdue}`);
+      }
+      const pending = mark.total - mark.paid - mark.overdue;
+      if (pending > 0) {
+        parts.push(`К оплате ${pending}`);
+      }
+      if (mark.paid > 0) {
+        parts.push(`Оплачено ${mark.paid}`);
+      }
     }
   }
   if (mark && mark.income > 0) {
@@ -81,7 +94,8 @@ function dayAccessibilityLabel(iso: string, mark: DateMark | undefined): string 
  * Month overview behind the calendar button. The window belongs to
  * `PeriodSheet`, so this grid only answers "what happens on which day": one
  * quiet ring marks today, a contrast ring marks the opened day, and compact
- * dots under the numbers carry every event — debt, upcoming charge, money in.
+ * dots under the numbers carry every event — debt, upcoming charge, paid
+ * charge, money in.
  */
 export function PeriodCalendar({
   anchor,
@@ -153,7 +167,8 @@ export function PeriodCalendar({
                   styles.dot,
                   tone === 'overdue' ? styles.dotOverdue : null,
                   tone === 'pending' ? styles.dotPending : null,
-                  tone === 'settled' ? styles.dotSettled : null,
+                  tone === 'paid' ? styles.dotPaid : null,
+                  tone === 'income' ? styles.dotIncome : null,
                 ]}
               />
             ))}
@@ -322,11 +337,15 @@ const createStyles = (theme: Theme) =>
     dotPending: {
       backgroundColor: theme.variant === 'mono' ? theme.colors.rowAccent : theme.colors.accent,
     },
+    /** Paid charge: a quiet neutral cue that reads even in a mixed day. */
+    dotPaid: {
+      backgroundColor: theme.colors.textMuted,
+    },
     /**
-     * Money in or a fully settled day: mono keeps the hollow ring of the
-     * receipt cue, colour themes keep the solid paid dot.
+     * Money in: mono keeps the hollow ring of the receipt cue, colour themes
+     * keep the solid paid dot.
      */
-    dotSettled:
+    dotIncome:
       theme.variant === 'mono'
         ? {
             borderWidth: 1.5,

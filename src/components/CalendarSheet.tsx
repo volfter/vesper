@@ -14,7 +14,6 @@ import {
   overdueDays,
   schedulePayments,
   toISODate,
-  type DateRange,
   type ScheduledPayment,
 } from '@/utils/dateEngine';
 import { sortFeedRows } from '@/utils/feed';
@@ -37,8 +36,6 @@ import { SheetHeader, SheetHelpButton } from './SheetHeader';
 
 interface CalendarSheetProps {
   today: string;
-  /** Active period of the home screen; the day filter never leaves it. */
-  range: DateRange;
   /** Every record: the schedule is regenerated for the opened month. */
   payments: readonly Payment[];
   /** Applies stored paid flags and confirmed sums to a scheduled row. */
@@ -179,7 +176,6 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
  */
 export function CalendarSheet({
   today,
-  range,
   payments,
   withOverrides,
   selectedDate,
@@ -271,9 +267,6 @@ export function CalendarSheet({
     visibleMonth.format('YYYY-MM') === todayMonth.format('YYYY-MM');
 
   const selectDay = (iso: string) => setDay(iso);
-
-  /** The feed can only narrow to a day it actually shows. */
-  const canFilterDay = day >= range.start && day <= range.end;
 
   const countLabel =
     dayRows.length === 0
@@ -460,6 +453,10 @@ export function CalendarSheet({
                   <Text style={styles.legendText}>К оплате</Text>
                 </View>
                 <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, styles.legendPaid]} />
+                  <Text style={styles.legendText}>Оплачено</Text>
+                </View>
+                <View style={styles.legendItem}>
                   <View style={[styles.legendDot, styles.legendIncome]} />
                   <Text style={styles.legendText}>Поступление</Text>
                 </View>
@@ -474,7 +471,7 @@ export function CalendarSheet({
               <Text style={styles.dayTitle} numberOfLines={1}>
                 {formatDayMonthLong(day)} · <Text style={styles.dayCount}>{countLabel}</Text>
               </Text>
-              {dayRows.length > 0 && canFilterDay ? (
+              {dayRows.length > 0 ? (
                 <Pressable
                   onPress={() => {
                     hapticSelection();
@@ -698,6 +695,10 @@ const createStyles = (theme: Theme) =>
     /** Charge ahead keeps the open-row ink, never the debt red. */
     legendCharge: {
       backgroundColor: theme.variant === 'mono' ? theme.colors.rowAccent : theme.colors.accent,
+    },
+    /** Paid charge: the same quiet neutral dot as under the day number. */
+    legendPaid: {
+      backgroundColor: theme.colors.textMuted,
     },
     /** Money in: mono draws the hollow receipt ring, colour themes the paid dot. */
     legendIncome:
