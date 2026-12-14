@@ -1,7 +1,7 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, Pattern, Polygon, Rect } from 'react-native-svg';
 
 import type { Theme } from '@/theme';
 import { radius, spacing } from '@/theme';
@@ -34,7 +34,71 @@ const DOT_STEP = 12;
 const DOT_RADIUS = 1;
 
 /** Indicator tones of one day: overdue debt, upcoming charge, paid charge, money in. */
-type MarkTone = 'overdue' | 'pending' | 'paid' | 'income';
+export type MarkTone = 'overdue' | 'pending' | 'paid' | 'income';
+
+interface CalendarMarkGlyphProps {
+  tone: MarkTone;
+  theme: Theme;
+}
+
+/**
+ * B&W calendar marks: the four event kinds read by shape alone, painted in
+ * the achromatic palette of the theme. A triangle for a debt, a rounded
+ * square for a charge ahead, a hollow ring for a settled charge and a plus
+ * for money in.
+ */
+export function CalendarMarkGlyph({ tone, theme }: CalendarMarkGlyphProps) {
+  if (tone === 'overdue') {
+    return (
+      <Svg width={5} height={5} viewBox="0 0 5 5">
+        <Polygon points="2.5,0.33 5,4.67 0,4.67" fill={theme.colors.textPrimary} />
+      </Svg>
+    );
+  }
+  if (tone === 'pending') {
+    return (
+      <Svg width={5} height={5} viewBox="0 0 5 5">
+        <Rect x={0.25} y={0.25} width={4.5} height={4.5} rx={1} fill={theme.colors.textPrimary} />
+      </Svg>
+    );
+  }
+  if (tone === 'paid') {
+    return (
+      <Svg width={5} height={5} viewBox="0 0 5 5">
+        <Circle
+          cx={2.5}
+          cy={2.5}
+          r={1.9}
+          stroke={theme.colors.textSecondary}
+          strokeWidth={1.2}
+          fill="none"
+        />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={6} height={6} viewBox="0 0 6 6">
+      <Line
+        x1={3}
+        y1={1}
+        x2={3}
+        y2={5}
+        stroke={theme.colors.textPrimary}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+      <Line
+        x1={1}
+        y1={3}
+        x2={5}
+        y2={3}
+        stroke={theme.colors.textPrimary}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
 
 function toMonth(iso: string): Dayjs {
   return dayjs(iso).startOf('month');
@@ -107,6 +171,7 @@ export function PeriodCalendar({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
+  const isBw = theme.id === 'dark-mono';
 
   const weeks = useMemo(() => {
     const built: (CalendarDay | null)[][] = buildMonthWeeks(toMonth(anchor)).map((week) => [
@@ -160,18 +225,22 @@ export function PeriodCalendar({
 
         {tones.length > 0 ? (
           <View style={styles.dots} pointerEvents="none">
-            {tones.map((tone) => (
-              <View
-                key={tone}
-                style={[
-                  styles.dot,
-                  tone === 'overdue' ? styles.dotOverdue : null,
-                  tone === 'pending' ? styles.dotPending : null,
-                  tone === 'paid' ? styles.dotPaid : null,
-                  tone === 'income' ? styles.dotIncome : null,
-                ]}
-              />
-            ))}
+            {tones.map((tone) =>
+              isBw ? (
+                <CalendarMarkGlyph key={tone} tone={tone} theme={theme} />
+              ) : (
+                <View
+                  key={tone}
+                  style={[
+                    styles.dot,
+                    tone === 'overdue' ? styles.dotOverdue : null,
+                    tone === 'pending' ? styles.dotPending : null,
+                    tone === 'paid' ? styles.dotPaid : null,
+                    tone === 'income' ? styles.dotIncome : null,
+                  ]}
+                />
+              ),
+            )}
           </View>
         ) : null}
       </Pressable>

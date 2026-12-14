@@ -23,11 +23,12 @@ import {
   radius,
   sheetShell,
   spacing,
+  surfaceChrome,
   typography,
   useResponsive,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import type { OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
+import { todayISO, type OccurrenceSummary, type ScheduledPayment } from '@/utils/dateEngine';
 import {
   backspaceExpression,
   composeCheckedGroup,
@@ -62,6 +63,7 @@ interface ChecklistItem {
   id: string;
   title: string;
   amount: number;
+  isOverdue: boolean;
 }
 
 /** 4×5 grid: the row of functions, three digit rows, the wide zero block. */
@@ -169,6 +171,7 @@ export function CalculatorSheet({
    */
   const items = useMemo<ChecklistItem[]>(() => {
     const list: ChecklistItem[] = [];
+    const today = todayISO();
     for (const row of rows) {
       if (row.occurrence.isPaid || !row.payment.isActive || row.payment.kind === 'income' ||
         normalizeCurrency(row.payment.currency) !== currency) {
@@ -182,6 +185,7 @@ export function CalculatorSheet({
         id: row.occurrence.id,
         title: `${row.payment.title} · ${formatDayMonth(row.occurrence.dueDate)}`,
         amount,
+        isOverdue: row.occurrence.dueDate < today,
       });
     }
     return list;
@@ -374,6 +378,7 @@ export function CalculatorSheet({
             horizontal
             nestedScrollEnabled={true}
             showsHorizontalScrollIndicator={false}
+            showsVerticalScrollIndicator={false}
             style={styles.entryScroll}
             contentContainerStyle={styles.entryContent}
             onContentSizeChange={() =>
@@ -528,6 +533,8 @@ export function CalculatorSheet({
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
             <View
@@ -623,69 +630,77 @@ export function CalculatorSheet({
                 </View>
               ) : null}
 
-              <AccordionRow
-                open={isListOpen && hasItems}
-                onToggle={() => setIsListOpen((current) => !current)}
-                disabled={!hasItems}
-                showChevron={hasItems}
-                accessibilityLabel={`Платежи периода, ${items.length}`}
-                style={[styles.accordion, isMono ? styles.accordionMono : null]}
-                contentStyle={styles.accordionContent}
-                bodyStyle={styles.checklist}
-                body={
-                  items.length > 0 ? (
-                    items.map((item) => {
-                      const isOn = checked.has(item.id);
-                      return (
-                        <Pressable
-                          key={item.id}
-                          onPress={() => toggleItem(item)}
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: isOn }}
-                          accessibilityLabel={`${item.title}, ${formatMoney(item.amount, currency)}`}
-                          style={({ pressed }) => [
-                            styles.checkRow,
-                            isMono ? styles.checkRowMono : null,
-                            isOn && styles.checkRowActive,
-                            isOn && isMono ? styles.checkRowActiveMono : null,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <View
-                            style={[
-                              styles.checkBox,
-                              isMono ? styles.checkBoxMono : null,
-                              isOn && styles.checkBoxOn,
-                              isOn && isMono ? styles.checkBoxOnMono : null,
-                            ]}
-                          >
-                            {isOn ? (
-                              <Check size={12} color={theme.colors.textOnAccent} strokeWidth={3} />
+              <View style={styles.checklistCard}>
+                <AccordionRow
+                  open={isListOpen && hasItems}
+                  onToggle={() => setIsListOpen((current) => !current)}
+                  disabled={!hasItems}
+                  showChevron={hasItems}
+                  accessibilityLabel={`Платежи периода, ${items.length}`}
+                  style={styles.accordion}
+                  contentStyle={styles.accordionContent}
+                  bodyStyle={styles.checklist}
+                  body={
+                    items.length > 0 ? (
+                      items.map((item, index) => {
+                        const isOn = checked.has(item.id);
+                        const startsGroup =
+                          index === 0 || items[index - 1]?.isOverdue !== item.isOverdue;
+                        return (
+                          <View key={item.id}>
+                            {startsGroup ? (
+                              <Text style={styles.checkGroup}>
+                                {item.isOverdue ? 'Просроченные' : 'Предстоящие'}
+                              </Text>
                             ) : null}
+                            <Pressable
+                              onPress={() => toggleItem(item)}
+                              accessibilityRole="checkbox"
+                              accessibilityState={{ checked: isOn }}
+                              accessibilityLabel={`${item.title}, ${formatMoney(item.amount, currency)}`}
+                              style={({ pressed }) => [
+                                styles.checkRow,
+                                index < items.length - 1 && styles.checkRowDivider,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <View
+                                style={[
+                                  styles.checkBox,
+                                  isMono ? styles.checkBoxMono : null,
+                                  isOn && styles.checkBoxOn,
+                                  isOn && isMono ? styles.checkBoxOnMono : null,
+                                ]}
+                              >
+                                {isOn ? (
+                                  <Check size={12} color={theme.colors.textOnAccent} strokeWidth={3} />
+                                ) : null}
+                              </View>
+                              <Text style={styles.checkTitle} numberOfLines={1}>
+                                {item.title}
+                              </Text>
+                              <Text style={[styles.checkAmount, isOn && styles.checkAmountOn]}>
+                                {formatMoney(item.amount, currency)}
+                              </Text>
+                            </Pressable>
                           </View>
-                          <Text style={styles.checkTitle} numberOfLines={1}>
-                            {item.title}
-                          </Text>
-                          <Text style={[styles.checkAmount, isOn && styles.checkAmountOn]}>
-                            {formatMoney(item.amount, currency)}
-                          </Text>
-                        </Pressable>
-                      );
-                    })
-                  ) : (
-                    <Text style={styles.emptyHint}>Нет неоплаченных платежей с суммой</Text>
-                  )
-                }
-              >
-                <Text style={[styles.accordionTitle, !hasItems && styles.accordionTitleMuted]}>
-                  Платежи периода · {items.length}
-                </Text>
-                {checkedCount > 0 ? (
-                  <View style={styles.countPill}>
-                    <Text style={styles.countText}>{checkedCount}</Text>
-                  </View>
-                ) : null}
-              </AccordionRow>
+                        );
+                      })
+                    ) : (
+                      <Text style={styles.emptyHint}>Нет неоплаченных платежей с суммой</Text>
+                    )
+                  }
+                >
+                  <Text style={[styles.accordionTitle, !hasItems && styles.accordionTitleMuted]}>
+                    Платежи периода · {items.length}
+                  </Text>
+                  {checkedCount > 0 ? (
+                    <View style={styles.countPill}>
+                      <Text style={styles.countText}>{checkedCount}</Text>
+                    </View>
+                  ) : null}
+                </AccordionRow>
+              </View>
             </View>
             {isShort ? consoleBlock : null}
           </ScrollView>
@@ -855,15 +870,18 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.textSecondary,
     },
-    /** Tactile plate: the whole row reads as the accordion trigger. */
+    /** One shared card holds the trigger and its unfolded checklist. */
+    checklistCard: {
+      ...surfaceChrome(theme),
+      borderRadius: 16,
+      overflow: 'hidden',
+      backgroundColor: theme.colors.surface,
+    },
+    /** Trigger inside the shared card: no frame or fill of its own. */
     accordion: {
-      minHeight: 44,
+      minHeight: MIN_TOUCH,
       paddingHorizontal: 14,
       paddingVertical: 10,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
     },
     accordionContent: {
       gap: spacing.xs,
@@ -876,10 +894,6 @@ const createStyles = (theme: Theme) =>
     },
     accordionTitleMuted: {
       color: theme.colors.textMuted,
-    },
-    accordionMono: {
-      borderColor: theme.colors.monoInputBorder,
-      backgroundColor: theme.colors.monoInput,
     },
     countPill: {
       minWidth: 22,
@@ -896,32 +910,32 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
     },
     checklist: {
-      gap: spacing.xxs,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.borderSubtle,
+    },
+    checkGroup: {
+      paddingHorizontal: 14,
+      paddingTop: 8,
+      paddingBottom: 2,
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.colors.textMuted,
     },
     checkRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.colors.chipBorder,
-      backgroundColor: theme.colors.wellFill,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+      borderWidth: 0,
+      borderRadius: 0,
+      marginBottom: 0,
+      backgroundColor: 'transparent',
     },
-    checkRowActive: {
-      borderColor: theme.colors.chipActiveBorder,
-      backgroundColor: theme.colors.chipActiveSurface,
-      /* Amber halo of the ticked line. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    checkRowMono: {
-      borderColor: theme.colors.monoInputBorder,
-      backgroundColor: theme.colors.monoInput,
-    },
-    checkRowActiveMono: {
-      borderColor: theme.colors.monoCheckFill,
-      backgroundColor: theme.colors.monoInput,
+    /** Neighbouring rows are split by a hairline instead of their own cards. */
+    checkRowDivider: {
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
     },
     checkBox: {
       width: 20,

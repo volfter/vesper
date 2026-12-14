@@ -358,7 +358,7 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     id: 'dark-mono',
-    name: 'OLED монохром',
+    name: 'B&W',
     group: 'Тёмные',
     achromatic: true,
     /**

@@ -44,6 +44,21 @@ export default function Root({ children }: PropsWithChildren) {
           `}
         </style>
 
+        {/* Native-like chrome: no system scrollbars over the dark glass UI. */}
+        <style id="vesper-scrollbars">
+          {`
+            * {
+              scrollbar-width: none;
+              -ms-overflow-style: none;
+            }
+            *::-webkit-scrollbar {
+              display: none;
+              width: 0;
+              height: 0;
+            }
+          `}
+        </style>
+
         {headNodes}
       </head>
       <body {...bodyAttributes}>
