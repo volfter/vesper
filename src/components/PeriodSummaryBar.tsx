@@ -61,8 +61,8 @@ export function PeriodSummaryBar({
   const isMono = theme.variant === 'mono';
   /** BWR keeps every round control of the plate actually round. */
   const isBwr = theme.id === 'bwr';
-  /** Vesper: the icon plates read as the same sapphire discs as the header. */
-  const isVesper = theme.id === 'vesper';
+  /** Vesper and Obsidian: the icon plates read the dedicated header plate tokens. */
+  const hasPlateChrome = theme.id === 'vesper' || theme.id === 'dark-minimal';
   const plateIcon = theme.colors.headerIcon;
   const activeIcon = isMono ? theme.colors.monoPlateIcon : theme.colors.accent;
   /** Three plates next to the date: a 360 px phone needs the tighter step. */
@@ -133,7 +133,7 @@ export function PeriodSummaryBar({
             isMono && styles.iconButtonMono,
             isBwr && styles.iconButtonRound,
             isBwr && styles.iconButtonBwr,
-            isVesper && styles.iconButtonVesper,
+            hasPlateChrome && styles.iconButtonFramed,
             pressed && styles.iconButtonPressed,
           ]}
         >
@@ -155,7 +155,7 @@ export function PeriodSummaryBar({
             isMono && styles.iconButtonMono,
             isBwr && styles.iconButtonRound,
             isBwr && styles.iconButtonBwr,
-            isVesper && styles.iconButtonVesper,
+            hasPlateChrome && styles.iconButtonFramed,
             pressed && styles.iconButtonPressed,
           ]}
         >
@@ -179,7 +179,7 @@ export function PeriodSummaryBar({
             isMono && styles.iconButtonMono,
             isBwr && styles.iconButtonRound,
             isBwr && styles.iconButtonBwr,
-            isVesper && styles.iconButtonVesper,
+            hasPlateChrome && styles.iconButtonFramed,
             isDayFiltered &&
               (isBwr
                 ? styles.iconButtonBwrActive
@@ -302,8 +302,8 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.borderSubtle,
       backgroundColor: theme.colors.surface,
     },
-    /** Vesper: the same sapphire disc as the header, on a twilight hairline. */
-    iconButtonVesper: {
+    /** Vesper and Obsidian: dedicated plate fill on a crisp hairline. */
+    iconButtonFramed: {
       borderColor: theme.colors.headerPlateBorder,
       borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
       backgroundColor: theme.colors.headerPlate,

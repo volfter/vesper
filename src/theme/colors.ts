@@ -92,6 +92,10 @@ interface PaletteSpec {
   /** Optional matte chrome and secondary cues for editorial palettes. */
   borderSubtle?: string;
   chipBorder?: string;
+  /** Active chip overrides for palettes that avoid a lifted accent plate. */
+  chipActiveSurface?: string;
+  chipActiveBorder?: string;
+  chipActiveText?: string;
   headerIcon?: string;
   warning?: string;
   sparkle?: string;
@@ -135,6 +139,8 @@ interface PaletteSpec {
   /** 40×40 header and summary plates when they differ from the card fill. */
   headerPlate?: string;
   headerPlateBorder?: string;
+  /** Matte top bevel of a card: catches light like a cut stone edge. */
+  cardTopHighlight?: string;
   /** Paid-share bar of the period card: rail and its fill. */
   progressTrack?: string;
   progressFill?: string;
@@ -271,9 +277,17 @@ const SPECS: readonly PaletteSpec[] = [
     grabber: 'rgba(148, 175, 230, 0.24)',
   },
   {
+    /**
+     * Obsidian: a matte graphite page with a cold icy accent, bevelled card
+     * edges and a quiet instrument-panel chrome. The icy sparkle brings the
+     * logo accent back while the header plates and wells stay deep graphite.
+     */
     id: 'dark-minimal',
     name: 'Обсидиан',
     group: 'Тёмные',
+    headerPlate: '#111214',
+    headerPlateBorder: '#3A3E45',
+    cardTopHighlight: 'rgba(255, 255, 255, 0.10)',
     background: '#0B0C0E',
     backgroundElevated: '#111214',
     surface: '#141517',
@@ -286,6 +300,10 @@ const SPECS: readonly PaletteSpec[] = [
     textMuted: '#6E7580',
     textOnAccent: '#062A3D',
     accent: '#38BDF8',
+    /** Icy star pair of the wordmark: the cut of the V and the big star. */
+    sparkle: '#38BDF8',
+    /** Small logo spark: a lighter frost blue over the obsidian page. */
+    sparkleSoft: '#7DD3FC',
     paid: '#34D399',
     danger: '#F87171',
     /**
@@ -295,6 +313,15 @@ const SPECS: readonly PaletteSpec[] = [
     chart: ['#E5A95C', '#8B98D8', '#4BB596', '#E06658', '#60A5FA', '#C084FC', '#FBBF24'],
     sheetSurface: '#121316',
     inputFill: '#1A1C21',
+    /** Recessed wells, chips and inputs of the instrument panel. */
+    wellFill: '#1B1E24',
+    wellEdge: '#313540',
+    fieldFill: '#1B1E24',
+    fieldEdge: '#313540',
+    /** Active chip: cold graphite wash, accent hairline and icy label. */
+    chipActiveSurface: 'rgba(56, 189, 248, 0.12)',
+    chipActiveBorder: '#38BDF8',
+    chipActiveText: '#7DD3FC',
     divider: '#22252B',
     grabber: '#3A3D42',
   },
@@ -964,6 +991,8 @@ function buildPalette(spec: PaletteSpec) {
     /** 40×40 header discs; the matte themes read the card fill by default. */
     headerPlate: spec.headerPlate ?? spec.surface,
     headerPlateBorder: spec.headerPlateBorder ?? spec.border,
+    /** Top bevel of matte cards; other themes fall back to the plain hairline. */
+    cardTopHighlight: spec.cardTopHighlight ?? spec.border,
     buttonPrimary: accent,
     buttonPrimaryText: spec.textOnAccent,
     buttonSecondarySurface: spec.surfaceAlt,
@@ -981,9 +1010,9 @@ function buildPalette(spec: PaletteSpec) {
     chipBorder: spec.chipBorder ?? spec.wellEdge ?? spec.controlEdge ?? spec.border,
     chipText: textSecondary,
     /** Active chip: accent plate with a bright hairline. */
-    chipActiveSurface: withAlpha(accent, isDark ? 0.16 : 0.1),
-    chipActiveBorder: accent,
-    chipActiveText: accentLift,
+    chipActiveSurface: spec.chipActiveSurface ?? withAlpha(accent, isDark ? 0.16 : 0.1),
+    chipActiveBorder: spec.chipActiveBorder ?? accent,
+    chipActiveText: spec.chipActiveText ?? accentLift,
     /** 40×40 icon plates sitting beside the period title. */
     controlSurface: spec.glass === true ? (spec.controlFill ?? spec.surfaceAlt) : spec.surfaceStrong,
     controlBorder: spec.glass === true ? (spec.controlEdge ?? spec.border) : spec.borderStrong,

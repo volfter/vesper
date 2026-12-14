@@ -246,6 +246,8 @@ export function PaymentRow({
   const isBwr = theme.id === 'bwr';
   /** Vesper: one calm sapphire plate, an indigo marker and muted settled ink. */
   const isVesper = theme.id === 'vesper';
+  /** Obsidian: the flat plates keep a cut top edge that catches the light. */
+  const isDarkMinimal = theme.id === 'dark-minimal';
   /**
    * BWR drops the slim bar for three round dots: a late charge burns all three
    * red, an open one keeps a red head over two matte-silver dots, and a settled
@@ -524,6 +526,7 @@ export function PaymentRow({
                 : styles.rowOverdue
               : null,
             isOverdue ? { borderWidth: theme.overdueBorderWidth } : null,
+            isDarkMinimal ? styles.rowDarkMinimal : null,
             rowFade,
           ]}
         >
@@ -719,6 +722,10 @@ const createStyles = (theme: Theme) =>
     rowUnpaid: {
       borderColor: theme.colors.pendingBorder,
       backgroundColor: theme.colors.pendingSurface,
+    },
+    /** Obsidian: the top hairline catches light like a bevelled stone edge. */
+    rowDarkMinimal: {
+      borderTopColor: theme.colors.cardTopHighlight,
     },
     rowPaid: {
       borderColor: theme.colors.paidBorder,

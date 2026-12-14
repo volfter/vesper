@@ -41,6 +41,22 @@ function dotColumnsFor(width: number): number {
   return Math.max(DOT_MIN_COLUMNS, Math.floor((width + DOT_GAP) / (DOT_SIZE + DOT_GAP)));
 }
 
+/**
+ * Cold top wash of the polished stone plates. Rendered only when the theme
+ * defines `cardGlow`, so every other palette keeps its flat card fill.
+ */
+function CardGlow({ colors, radius }: { colors: readonly [string, string]; radius: number }) {
+  return (
+    <LinearGradient
+      colors={colors}
+      start={{ x: 0.5, y: 0 }}
+      end={{ x: 0.5, y: 1 }}
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+    />
+  );
+}
+
 interface PeriodStatsCardProps {
   startDate: string;
   endDate: string;
@@ -109,6 +125,8 @@ export function PeriodStatsCard({
   const isMono = theme.variant === 'mono';
   /** BWR swaps the solid paid bar for its dot-matrix scale. */
   const isBwr = theme.id === 'bwr';
+  /** Obsidian: the flat progress rail reads as a recessed instrument scale. */
+  const isDarkMinimal = theme.id === 'dark-minimal';
   const labels = describePeriodSummary(summary);
   const isMixed = summary.byCurrency.length > 1;
 
@@ -191,6 +209,9 @@ export function PeriodStatsCard({
           colour lives in the backdrop scene and reads through this glass. */}
       <View style={styles.card}>
         <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
+        {theme.cardGlow ? (
+          <CardGlow colors={theme.cardGlow} radius={theme.cardRadius} />
+        ) : null}
         <PeriodSummaryBar
           startDate={startDate}
           endDate={endDate}
@@ -261,6 +282,7 @@ export function PeriodStatsCard({
             <View
               style={[
                 styles.progressTrack,
+                isDarkMinimal && styles.progressTrackObsidian,
                 theme.progressRamp !== null ? styles.progressTrackVesper : null,
               ]}
               accessibilityElementsHidden
@@ -269,6 +291,7 @@ export function PeriodStatsCard({
               <Animated.View
                 style={[
                   styles.progressFill,
+                  isDarkMinimal && styles.progressFillObsidian,
                   theme.progressRamp !== null ? styles.progressFillGlow : null,
                   { transform: [{ scaleX: paidBar }] },
                 ]}
@@ -283,6 +306,24 @@ export function PeriodStatsCard({
                   />
                 ) : null}
               </Animated.View>
+              {isDarkMinimal ? (
+                <>
+                  {[25, 50, 75].map((mark) => (
+                    <View
+                      key={`progress-mark-${mark}`}
+                      pointerEvents="none"
+                      style={[styles.progressMark, { left: `${mark}%` }]}
+                    />
+                  ))}
+                  <View pointerEvents="none" style={styles.progressTrackEdge} />
+                  {paidShare > 0 && paidShare < 100 ? (
+                    <View
+                      pointerEvents="none"
+                      style={[styles.progressCursor, { left: `${paidShare}%` }]}
+                    />
+                  ) : null}
+                </>
+              ) : null}
             </View>
           )}
           <Text
@@ -305,6 +346,9 @@ export function PeriodStatsCard({
           accessibilityLabel={hasUnpriced ? undefined : remainingSpoken}
         >
           <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
+          {theme.cardGlow ? (
+            <CardGlow colors={theme.cardGlow} radius={theme.cardRadius} />
+          ) : null}
           <View
             style={styles.miniHead}
             accessible={hasUnpriced}
@@ -412,6 +456,9 @@ export function PeriodStatsCard({
           style={({ pressed }) => [styles.miniCard, pressed && styles.pressed]}
         >
           <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
+          {theme.cardGlow ? (
+            <CardGlow colors={theme.cardGlow} radius={theme.cardRadius} />
+          ) : null}
           <View style={styles.miniHead}>
             <View style={styles.incomeHeader}>
               <View style={styles.dotLabelRow}>
@@ -482,8 +529,13 @@ export function PeriodStatsCard({
 }
 
 const createStyles = (theme: Theme) => {
-  /** One fill, hairline and glass optics shared by all three plates. */
-  const plateChrome = cardSurface(theme);
+  /** One fill, hairline, top bevel and glass optics shared by all three plates. */
+  const plateChrome = {
+    ...cardSurface(theme),
+    ...(theme.id === 'dark-minimal'
+      ? { borderTopColor: theme.colors.cardTopHighlight }
+      : {}),
+  };
 
   return StyleSheet.create({
     /** Card 1, then the two plates of the lower row as its siblings. */
@@ -536,6 +588,14 @@ const createStyles = (theme: Theme) => {
       overflow: 'hidden',
       backgroundColor: theme.colors.progressTrack,
     },
+    /** Obsidian: a 6 px recessed rail with a crisp cool hairline and no glow. */
+    progressTrackObsidian: {
+      height: 6,
+      borderRadius: 3,
+      borderWidth: 1,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
+    },
     progressFill: {
       /** Full width at rest: the paid share only scales it from the left edge. */
       width: '100%',
@@ -543,6 +603,40 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.pill,
       backgroundColor: theme.colors.progressFill,
       transformOrigin: 'left center',
+    },
+    progressFillObsidian: {
+      borderRadius: 2,
+      backgroundColor: theme.colors.accent,
+    },
+    /** Quarter marks of the obsidian rail: quiet etched divisions over the fill. */
+    progressMark: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      width: 1,
+      height: '100%',
+      backgroundColor: theme.colors.wellEdge,
+      opacity: 0.75,
+    },
+    /** Subtle inner highlight along the bottom lip of the recessed track. */
+    progressTrackEdge: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 1,
+      backgroundColor: theme.colors.wellEdge,
+      opacity: 0.45,
+    },
+    /** Right-edge indicator of partial progress: frost-blue instrument notch. */
+    progressCursor: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      width: 2,
+      height: '100%',
+      marginLeft: -1,
+      backgroundColor: theme.colors.sparkleSoft,
     },
     /**
      * Brand bar: the halo of the amber star has to spill past the 4 px rail,

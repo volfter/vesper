@@ -52,12 +52,17 @@ interface Structure {
   /** Lighter top edge of glass cards; `null` on matte and mono themes. */
   cardHighlight: string | null;
   /**
+   * Cold light spill of a polished matte card: a two-stop gradient from the
+   * top sheen into clear surface. `null` keeps the plate flat.
+   */
+  cardGlow?: readonly [string, string] | null;
+  /**
    * Lighter top edge of the modal sheets. Only the brand palette lifts it, so
    * the attribute stays absent on every other theme.
    */
   sheetHighlight?: string;
   /** Web halo (`boxShadow`) around the active chip and the primary button. */
-  controlGlow?: string;
+  controlGlow?: string | null;
   /** Screen wash; `null` keeps the backdrop a single solid plate. */
   backdropGradient: readonly string[] | null;
   /** Light-spot composition painted under the glass cards (#44). */
@@ -120,6 +125,10 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
     cardHighlight: null,
+    /** Icy wash falling from the top edge of the obsidian plates. */
+    cardGlow: ['rgba(56, 189, 248, 0.08)', 'rgba(20, 21, 23, 0)'],
+    /** Obsidian controls stay matte: no halo, only the crisp chip hairline. */
+    controlGlow: null,
     backdropGradient: null,
     backdropScene: null,
     progressRamp: null,
