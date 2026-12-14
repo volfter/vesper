@@ -1,7 +1,17 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddEntryFab, type AddEntryChoice } from '@/components/AddEntryFab';
@@ -15,15 +25,22 @@ import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { NewPeriodBanner } from '@/components/NewPeriodBanner';
 import { OccurrenceAmountModal } from '@/components/OccurrenceAmountModal';
 import { OnboardingSheet } from '@/components/OnboardingSheet';
+import {
+  HintOverlay,
+  OnboardingWelcome,
+  type HintTargets,
+} from '@/components/OnboardingTour';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { PaymentsPanel } from '@/components/PaymentsPanel';
 import { PeriodSheet } from '@/components/PeriodSheet';
 import { PeriodStatsCard } from '@/components/PeriodStatsCard';
 import { UndoSnackbar } from '@/components/UndoSnackbar';
 import { UnpricedSheet } from '@/components/UnpricedSheet';
+import { buildHintDemo } from '@/data/hintDemo';
 import { quoteForDate } from '@/data/quotes';
 import { useAuth } from '@/hooks/useAuth';
 import { useCategories } from '@/hooks/useCategories';
+import { useOnboarding } from '@/hooks/useOnboarding';
 import {
   usePeriodPayments,
   type PaymentDeletionSnapshot,
@@ -54,6 +71,12 @@ import { resolveNewPeriodPlan, type NewPeriodPlan } from '@/utils/periodTransiti
 
 /** Air under the feed, wide enough for the floating add button. */
 const FEED_BOTTOM_PAD = 96;
+
+/**
+ * One beat after the first frame of a fresh install, so the feed is already in
+ * place behind the invitation of the hint mode.
+ */
+const WELCOME_DELAY = 450;
 
 interface EditorTarget {
   /** `null` when creating a new entry. */
@@ -122,8 +145,49 @@ export default function HomeScreen() {
     removeCategory,
   } = useCategories();
   const { settings } = useSettings();
+  const {
+    isReady: areHintsReady,
+    hasSeenTour,
+    phase: hintPhase,
+    requestWelcome,
+    startHints,
+    dismissWelcome,
+  } = useOnboarding();
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
+
+  /** The feed itself: the badges follow it when the list scrolls. */
+  const feedScrollRef = useRef<ScrollViewInstance>(null);
+  /** Live offset of that feed, kept for the badge measurements. */
+  const feedOffsetRef = useRef(0);
+  /** Spots of the hints: every plate a «?» badge lands on. */
+  const periodTargetRef = useRef<ViewInstance>(null);
+  const summaryTargetRef = useRef<ViewInstance>(null);
+  const statsTargetRef = useRef<ViewInstance>(null);
+  const calculatorTargetRef = useRef<ViewInstance>(null);
+  const calendarTargetRef = useRef<ViewInstance>(null);
+  const categoriesTargetRef = useRef<ViewInstance>(null);
+  const allPaymentsTargetRef = useRef<ViewInstance>(null);
+  const rowTargetRef = useRef<ViewInstance>(null);
+  const addTargetRef = useRef<ViewInstance>(null);
+  const accountTargetRef = useRef<ViewInstance>(null);
+  const settingsTargetRef = useRef<ViewInstance>(null);
+  const hintTargets = useMemo<HintTargets>(
+    () => ({
+      period: periodTargetRef,
+      summary: summaryTargetRef,
+      stats: statsTargetRef,
+      calculator: calculatorTargetRef,
+      calendar: calendarTargetRef,
+      categories: categoriesTargetRef,
+      allPayments: allPaymentsTargetRef,
+      row: rowTargetRef,
+      add: addTargetRef,
+      account: accountTargetRef,
+      settings: settingsTargetRef,
+    }),
+    [],
+  );
 
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [isCalendarOpen, setCalendarOpen] = useState(false);
@@ -191,10 +255,31 @@ export default function HomeScreen() {
   /** Any press outside an opened swipe panel folds the row back (#31). */
   const onRootTouchStart = useSwipeRowOutsideClose();
 
+  /**
+   * Badge mode on an empty account: the hints need plates to point at, so the
+   * screen is dressed with a read-only period for as long as the mode is on.
+   * Not a single record of it reaches the storage of the user — the feed goes
+   * back to its real (empty) state with the last tap of «Готово».
+   */
+  const hintDemo = useMemo(
+    () =>
+      hintPhase !== 'hints' || (payments.length > 0 && rows.length > 0)
+        ? null
+        : buildHintDemo(range, today),
+    [hintPhase, payments.length, range, rows.length, today],
+  );
+
+  /** What the screen draws: the demo period of the mode, or the real records. */
+  const displayRows = hintDemo === null ? rows : hintDemo.rows;
+  const displayVisibleRows = hintDemo === null ? visibleRows : hintDemo.rows;
+  const displaySummary = hintDemo === null ? summary : hintDemo.summary;
+  /** True while the mode is on over an empty account: the rows are a sample. */
+  const isSample = hintDemo !== null;
+
   /** Only categories with at least one charge in the active period (#47). */
   const periodCategories = useMemo(
-    () => collectCategories(rows.map((row) => row.payment)),
-    [rows],
+    () => collectCategories(displayRows.map((row) => row.payment)),
+    [displayRows],
   );
 
   const tabs = useMemo<FeedTab[]>(
@@ -225,26 +310,42 @@ export default function HomeScreen() {
 
   const feedRows = useMemo(() => {
     if (filteredTab === ALL_CATEGORY_TAB) {
-      return visibleRows;
+      return displayVisibleRows;
     }
-    return visibleRows.filter((row) => paymentCategory(row.payment) === filteredTab);
-  }, [filteredTab, visibleRows]);
+    return displayVisibleRows.filter((row) => paymentCategory(row.payment) === filteredTab);
+  }, [filteredTab, displayVisibleRows]);
 
   /** Local totals of the selected tab, so the panel answers "what is left here". */
   const categorySummary = useMemo(() => {
     if (filteredTab === ALL_CATEGORY_TAB) {
       return null;
     }
-    const categoryRows = rows.filter(
+    const categoryRows = displayRows.filter(
       (row) => row.payment.kind !== 'income' && paymentCategory(row.payment) === filteredTab,
     );
     return {
       category: filteredTab,
       summary: summarizeOccurrences(categoryRows, today),
     };
-  }, [filteredTab, rows, today]);
+  }, [filteredTab, displayRows, today]);
 
   const dismissUndo = useCallback(() => setUndo(null), []);
+
+  /** The feed's own scroll listener: the hint badges read the live offset from it. */
+  const handleFeedScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    feedOffsetRef.current = event.nativeEvent.contentOffset.y;
+    closeOpenSwipeRow();
+  }, []);
+
+  // A fresh install meets the invitation once. The choice between demo and an
+  // empty list comes first, so the two dialogs never stack on top of each other.
+  useEffect(() => {
+    if (!areHintsReady || hasSeenTour || awaitingChoice || hintPhase !== 'idle') {
+      return;
+    }
+    const timer = setTimeout(requestWelcome, WELCOME_DELAY);
+    return () => clearTimeout(timer);
+  }, [areHintsReady, awaitingChoice, hasSeenTour, hintPhase, requestWelcome]);
 
   // Tapping a reminder opens the app on that charge's day (#15).
   useEffect(() => {
@@ -452,7 +553,8 @@ export default function HomeScreen() {
       rows={feedRows}
       periodStart={range.start}
       today={today}
-      selectedDate={selectedDate}
+      /* The sample of the hint mode is a whole period, never a filtered day. */
+      selectedDate={isSample ? null : selectedDate}
       categorySummary={categorySummary}
       isDemoData={isDemoData}
       onToggle={handleToggle}
@@ -468,6 +570,8 @@ export default function HomeScreen() {
       onAddIncome={startCreatingIncome}
       onClearDemo={clearDemo}
       footer={quoteBlock}
+      firstRowRef={rowTargetRef}
+      allPaymentsRef={allPaymentsTargetRef}
     />
   );
 
@@ -506,6 +610,7 @@ export default function HomeScreen() {
       <AmbientBackdrop />
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView
+          ref={feedScrollRef}
           contentContainerStyle={[
             styles.content,
             responsive.screen,
@@ -515,29 +620,36 @@ export default function HomeScreen() {
           keyboardShouldPersistTaps="handled"
           /* A scrolled feed folds the open swipe strip (#31). */
           onScrollBeginDrag={closeOpenSwipeRow}
-          onScroll={closeOpenSwipeRow}
+          onScroll={handleFeedScroll}
         >
           <AppHeader
             isSignedIn={user !== null}
             syncStatus={sync.status}
             onOpenAccount={() => router.push('/account')}
             onOpenSettings={() => router.push('/settings')}
+            accountRef={accountTargetRef}
+            settingsRef={settingsTargetRef}
           />
 
           {/* One tab means nothing to switch: the row hides until a second
               category appears in the period (#47). */}
           {tabs.length > 1 ? (
-            <CategoryTabs tabs={tabs} value={currentTab} onChange={selectTab} />
+            <CategoryTabs
+              tabs={tabs}
+              value={currentTab}
+              onChange={selectTab}
+              tabsRef={categoriesTargetRef}
+            />
           ) : null}
 
           <PeriodStatsCard
             startDate={range.start}
             endDate={range.end}
             days={remainingDays}
-            summary={summary}
-            periodIncome={periodIncome}
-            nextIncome={nextIncome}
-            lastIncome={lastIncome}
+            summary={displaySummary}
+            periodIncome={hintDemo === null ? periodIncome : hintDemo.periodIncome}
+            nextIncome={hintDemo === null ? nextIncome : hintDemo.nextIncome}
+            lastIncome={hintDemo === null ? lastIncome : null}
             onEditPeriod={() => setPeriodOpen(true)}
             onOpenCalendar={() => setCalendarOpen(true)}
             onOpenCalculator={() => setCalculatorOpen(true)}
@@ -545,7 +657,12 @@ export default function HomeScreen() {
             onAddIncome={startCreatingIncome}
             onViewIncomes={() => router.push({ pathname: '/payments', params: { kind: 'income' } })}
             onOpenUnpriced={() => setUnpricedOpen(true)}
-            isDayFiltered={selectedDate !== null}
+            isDayFiltered={!isSample && selectedDate !== null}
+            periodRef={periodTargetRef}
+            statsRef={statsTargetRef}
+            calculatorRef={calculatorTargetRef}
+            calendarRef={calendarTargetRef}
+            summaryRef={summaryTargetRef}
           />
 
           {newPeriod ? (
@@ -556,7 +673,7 @@ export default function HomeScreen() {
         </ScrollView>
       </SafeAreaView>
 
-      <AddEntryFab onSelect={startCreating} />
+      <AddEntryFab onSelect={startCreating} fabRef={addTargetRef} />
 
       {isCalendarOpen ? (
         <CalendarSheet
@@ -663,6 +780,14 @@ export default function HomeScreen() {
 
       {awaitingChoice ? (
         <OnboardingSheet onChooseDemo={seedDemo} onChooseEmpty={startEmpty} />
+      ) : null}
+
+      {hintPhase === 'welcome' ? (
+        <OnboardingWelcome onStart={startHints} onDismiss={dismissWelcome} />
+      ) : null}
+
+      {hintPhase === 'hints' ? (
+        <HintOverlay targets={hintTargets} scrollOffsetRef={feedOffsetRef} />
       ) : null}
     </View>
   );

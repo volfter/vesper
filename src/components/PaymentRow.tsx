@@ -48,6 +48,7 @@ import { formatDayMonth, formatDaysShort, formatMoney } from '@/utils/format';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
 import { PaidCheckbox } from './PaidCheckbox';
+import type { HintTarget } from './OnboardingTour';
 
 /** Revealed width of the «Изменить» panel: the pill plus its 8 px air. */
 const LEFT_ACTION_WIDTH = 104;
@@ -194,6 +195,8 @@ interface PaymentRowProps {
   peekEdit?: boolean;
   /** Fires as the peek starts, so the hint is never replayed (#31). */
   onPeekEditShown?: () => void;
+  /** Spot of the tour: the strip of the first row of the feed. */
+  spotlightRef?: HintTarget;
 }
 
 /**
@@ -219,6 +222,7 @@ export function PaymentRow({
   onDelete,
   peekEdit = false,
   onPeekEditShown,
+  spotlightRef,
 }: PaymentRowProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -499,7 +503,7 @@ export function PaymentRow({
       )}
     >
       {/* The hint moves the strip only, so the plate behind it shows through. */}
-      <Animated.View style={hintPeek}>
+      <Animated.View ref={spotlightRef} style={hintPeek}>
         <Animated.View
           style={[
             styles.row,

@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/hooks/useAuth';
 import { CategoriesProvider } from '@/hooks/useCategories';
 import { useNotificationChannelSync } from '@/hooks/useNotificationChannelSync';
+import { OnboardingProvider } from '@/hooks/useOnboarding';
 import { PaymentsProvider, usePeriodPayments } from '@/hooks/usePeriodPayments';
 import { SettingsProvider, useSettings } from '@/hooks/useSettings';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -66,17 +67,19 @@ export default function RootLayout() {
     /** Swipeable feed rows need one shared gesture host (#31). */
     <GestureHandlerRootView style={gestureRoot}>
       <SafeAreaProvider>
-        <SettingsProvider>
-          <ThemeProvider>
-            <AuthProvider>
-              <PaymentsProvider>
-                <CategoriesProvider>
-                  <AppShell />
-                </CategoriesProvider>
-              </PaymentsProvider>
-            </AuthProvider>
-          </ThemeProvider>
-        </SettingsProvider>
+        <OnboardingProvider>
+          <SettingsProvider>
+            <ThemeProvider>
+              <AuthProvider>
+                <PaymentsProvider>
+                  <CategoriesProvider>
+                    <AppShell />
+                  </CategoriesProvider>
+                </PaymentsProvider>
+              </AuthProvider>
+            </ThemeProvider>
+          </SettingsProvider>
+        </OnboardingProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

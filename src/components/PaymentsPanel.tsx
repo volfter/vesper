@@ -23,6 +23,7 @@ import { formatDayMonth } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
 import { ConfirmDialog } from './ConfirmDialog';
+import type { HintTarget } from './OnboardingTour';
 import { PaymentRow } from './PaymentRow';
 
 /** Dot-matrix backdrop of the monochrome empty state. */
@@ -74,6 +75,10 @@ interface PaymentsPanelProps {
   onClearDemo: () => void;
   /** Closing line under the feed: the phrase of the day, when enabled. */
   footer?: ReactNode;
+  /** Spot of the tour: the first strip of the feed, or the empty block. */
+  firstRowRef?: HintTarget;
+  /** Spot of the tour: the «Все записи» link above the feed. */
+  allPaymentsRef?: HintTarget;
 }
 
 /**
@@ -193,6 +198,8 @@ export function PaymentsPanel({
   onAddIncome,
   onClearDemo,
   footer,
+  firstRowRef,
+  allPaymentsRef,
 }: PaymentsPanelProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -333,6 +340,7 @@ export function PaymentsPanel({
 
         <View style={styles.headerActions}>
           <Pressable
+            ref={allPaymentsRef}
             onPress={onOpenAllPayments}
             accessibilityRole="button"
             accessibilityLabel="Все записи"
@@ -399,6 +407,7 @@ export function PaymentsPanel({
 
       {periodRows.length === 0 ? (
         <>
+          {/* The empty plate carries no «?» badge: the hint of a row needs a row. */}
           <Animated.View style={[styles.empty, feedMotion]}>
             {isMono ? <EmptyField arcs={isBwr} /> : null}
             <View style={styles.emptyBody}>
@@ -461,6 +470,7 @@ export function PaymentsPanel({
               /* The hint lives on the first strip of the feed, once (#31). */
               peekEdit={index === 0 && peekEditHint}
               onPeekEditShown={onPeekEditHintShown}
+              spotlightRef={index === 0 ? firstRowRef : undefined}
             />
           ))}
           {footer}

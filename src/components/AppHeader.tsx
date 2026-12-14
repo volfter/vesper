@@ -2,6 +2,7 @@ import { Cloud, CloudOff, LogIn, Settings } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import type { HintTarget } from '@/components/OnboardingTour';
 import { VesperLogo } from '@/components/VesperLogo';
 import type { SyncStatus } from '@/hooks/usePaymentSync';
 import type { Theme } from '@/theme';
@@ -20,6 +21,10 @@ interface AppHeaderProps {
   onOpenAccount: () => void;
   /** Opens the app settings screen: themes, reminders, data (#40). */
   onOpenSettings: () => void;
+  /** Spot of the hints: the account plate on the left. */
+  accountRef?: HintTarget;
+  /** Spot of the hints: the settings gear on the right. */
+  settingsRef?: HintTarget;
 }
 
 /**
@@ -33,6 +38,8 @@ export function AppHeader({
   syncStatus,
   onOpenAccount,
   onOpenSettings,
+  accountRef,
+  settingsRef,
 }: AppHeaderProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -89,6 +96,7 @@ export function AppHeader({
   return (
     <View style={styles.root}>
       <Pressable
+        ref={accountRef}
         onPress={onOpenAccount}
         accessibilityRole="button"
         accessibilityLabel={isSignedIn ? 'Аккаунт и синхронизация' : 'Войти в аккаунт'}
@@ -117,6 +125,7 @@ export function AppHeader({
       </Pressable>
 
       <Pressable
+        ref={settingsRef}
         onPress={onOpenSettings}
         accessibilityRole="button"
         accessibilityLabel="Настройки"

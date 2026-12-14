@@ -24,6 +24,7 @@ import {
 } from '@/utils/periodSummary';
 
 import { GlassBackdrop } from './GlassSurface';
+import type { HintTarget } from './OnboardingTour';
 import { PeriodSummaryBar } from './PeriodSummaryBar';
 
 /** Paid-share matrix of the BWR theme: three rows of 5 px dots. */
@@ -66,6 +67,12 @@ interface PeriodStatsCardProps {
   onViewIncomes: () => void;
   /** Opens `UnpricedSheet`: every unpaid occurrence without an amount (#52). */
   onOpenUnpriced: () => void;
+  /** Spots of the hint badges: the date capsule, the icon plates, the summary. */
+  periodRef?: HintTarget;
+  statsRef?: HintTarget;
+  calculatorRef?: HintTarget;
+  calendarRef?: HintTarget;
+  summaryRef?: HintTarget;
 }
 
 /**
@@ -91,6 +98,11 @@ export function PeriodStatsCard({
   onAddIncome,
   onViewIncomes,
   onOpenUnpriced,
+  periodRef,
+  statsRef,
+  calculatorRef,
+  calendarRef,
+  summaryRef,
 }: PeriodStatsCardProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -188,6 +200,10 @@ export function PeriodStatsCard({
           onOpenCalendar={onOpenCalendar}
           onOpenCalculator={onOpenCalculator}
           onOpenStats={onOpenStats}
+          periodRef={periodRef}
+          statsRef={statsRef}
+          calculatorRef={calculatorRef}
+          calendarRef={calendarRef}
         />
 
         <View style={styles.rule} />
@@ -281,7 +297,7 @@ export function PeriodStatsCard({
       </View>
 
       {/* Two standalone plates under it: charge facts left, money in right. */}
-      <View style={styles.miniRow}>
+      <View ref={summaryRef} style={styles.miniRow}>
         <View
           style={styles.miniCard}
           /* The opener below is its own button: a merged plate would swallow it. */

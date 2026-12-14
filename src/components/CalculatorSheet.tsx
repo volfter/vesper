@@ -43,6 +43,7 @@ import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/hapti
 
 import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
+import { SheetHint } from './HintCard';
 
 interface CalculatorSheetProps {
   summary: OccurrenceSummary;
@@ -117,7 +118,12 @@ function formatTotalAmount(value: number): string {
  * rest. Evaluation goes through the safe parser in `utils/expression` — never
  * `eval`.
  */
-export function CalculatorSheet({ summary, nextIncome, rows, onClose }: CalculatorSheetProps) {
+export function CalculatorSheet({
+  summary,
+  nextIncome,
+  rows,
+  onClose,
+}: CalculatorSheetProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
@@ -127,6 +133,9 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
   const insets = useSafeAreaInsets();
   /** A landscape phone cannot hold the pinned keypad: let it scroll with the sheet. */
   const isShort = useWindowDimensions().height < SHORT_WINDOW_HEIGHT;
+
+  /** Help of the «?» plate in the header: the same dense card of the mode. */
+  const [isHelpOpen, setHelpOpen] = useState(false);
 
   const [currency, setCurrency] = useState(() =>
     normalizeCurrency(summary.byCurrency[0]?.currency ?? nextIncome?.currency),
@@ -521,15 +530,30 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
 
           <View style={styles.header}>
             <Text style={styles.title}>Калькулятор</Text>
-            <Pressable
-              onPress={onClose}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Закрыть калькулятор"
-              style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
-            >
-              <X size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={() => {
+                  hapticSelection();
+                  setHelpOpen(true);
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Справка по калькулятору"
+                accessibilityHint="Коротко о кнопках калькулятора"
+                style={({ pressed }) => [styles.helpButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.helpButtonText}>?</Text>
+              </Pressable>
+              <Pressable
+                onPress={onClose}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Закрыть калькулятор"
+                style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
+              >
+                <X size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
+              </Pressable>
+            </View>
           </View>
 
           <ScrollView
@@ -572,112 +596,114 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
                 );
               })}
             </View>
-            {hasQuickPills ? (
-              <View style={styles.pills}>
-                {remainingTotal > 0 ? (
-                  <Pressable
-                    onPress={() => insertAmount(remainingTotal)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Осталось, ${formatMoney(remainingTotal, currency)}`}
-                    style={({ pressed }) => [
-                      styles.pill,
-                      isMono ? styles.pillMono : null,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.pillText}>Осталось ({formatMoney(remainingTotal, currency)})</Text>
-                  </Pressable>
-                ) : null}
+            <View style={styles.tools}>
+              {hasQuickPills ? (
+                <View style={styles.pills}>
+                  {remainingTotal > 0 ? (
+                    <Pressable
+                      onPress={() => insertAmount(remainingTotal)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Осталось, ${formatMoney(remainingTotal, currency)}`}
+                      style={({ pressed }) => [
+                        styles.pill,
+                        isMono ? styles.pillMono : null,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.pillText}>Осталось ({formatMoney(remainingTotal, currency)})</Text>
+                    </Pressable>
+                  ) : null}
 
-                {totalSum > 0 ? (
-                  <Pressable
-                    onPress={() => insertAmount(totalSum)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Всего, ${formatMoney(totalSum, currency)}`}
-                    style={({ pressed }) => [
-                      styles.pill,
-                      isMono ? styles.pillMono : null,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.pillText}>Всего ({formatMoney(totalSum, currency)})</Text>
-                  </Pressable>
-                ) : null}
+                  {totalSum > 0 ? (
+                    <Pressable
+                      onPress={() => insertAmount(totalSum)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Всего, ${formatMoney(totalSum, currency)}`}
+                      style={({ pressed }) => [
+                        styles.pill,
+                        isMono ? styles.pillMono : null,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.pillText}>Всего ({formatMoney(totalSum, currency)})</Text>
+                    </Pressable>
+                  ) : null}
 
-                {paidTotal > 0 ? (
-                  <Pressable
-                    onPress={() => insertAmount(paidTotal)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Оплачено, ${formatMoney(paidTotal, currency)}`}
-                    style={({ pressed }) => [
-                      styles.pill,
-                      isMono ? styles.pillMono : null,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.pillText}>Оплачено ({formatMoney(paidTotal, currency)})</Text>
-                  </Pressable>
-                ) : null}
+                  {paidTotal > 0 ? (
+                    <Pressable
+                      onPress={() => insertAmount(paidTotal)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Оплачено, ${formatMoney(paidTotal, currency)}`}
+                      style={({ pressed }) => [
+                        styles.pill,
+                        isMono ? styles.pillMono : null,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.pillText}>Оплачено ({formatMoney(paidTotal, currency)})</Text>
+                    </Pressable>
+                  ) : null}
 
-                {incomeAmount !== null ? (
-                  <Pressable
-                    onPress={() => insertAmount(incomeAmount)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Поступление, ${formatMoney(incomeAmount, currency)}`}
-                    style={({ pressed }) => [
-                      styles.pill,
-                      isMono ? styles.pillMono : null,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.pillText}>
-                      Поступление ({formatMoney(incomeAmount, currency)})
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : null}
-
-            <Pressable
-              onPress={() => {
-                hapticSelection();
-                setIsListOpen((current) => !current);
-              }}
-              disabled={!hasItems}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: isListOpen && hasItems, disabled: !hasItems }}
-              accessibilityLabel={`Платежи периода, ${items.length}`}
-              style={({ pressed }) => [
-                styles.accordion,
-                isMono ? styles.accordionMono : null,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.accordionTitle, !hasItems && styles.accordionTitleMuted]}>
-                Платежи периода · {items.length}
-              </Text>
-              {checkedCount > 0 ? (
-                <View style={styles.countPill}>
-                  <Text style={styles.countText}>{checkedCount}</Text>
+                  {incomeAmount !== null ? (
+                    <Pressable
+                      onPress={() => insertAmount(incomeAmount)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Поступление, ${formatMoney(incomeAmount, currency)}`}
+                      style={({ pressed }) => [
+                        styles.pill,
+                        isMono ? styles.pillMono : null,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.pillText}>
+                        Поступление ({formatMoney(incomeAmount, currency)})
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               ) : null}
-              {hasItems ? (
-                <Animated.View
-                  style={{
-                    transform: [
-                      {
-                        rotate: listProgress.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: ['0deg', '180deg'],
-                        }),
-                      },
-                    ],
-                  }}
-                >
-                  <ChevronDown size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-                </Animated.View>
-              ) : null}
-            </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  hapticSelection();
+                  setIsListOpen((current) => !current);
+                }}
+                disabled={!hasItems}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isListOpen && hasItems, disabled: !hasItems }}
+                accessibilityLabel={`Платежи периода, ${items.length}`}
+                style={({ pressed }) => [
+                  styles.accordion,
+                  isMono ? styles.accordionMono : null,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.accordionTitle, !hasItems && styles.accordionTitleMuted]}>
+                  Платежи периода · {items.length}
+                </Text>
+                {checkedCount > 0 ? (
+                  <View style={styles.countPill}>
+                    <Text style={styles.countText}>{checkedCount}</Text>
+                  </View>
+                ) : null}
+                {hasItems ? (
+                  <Animated.View
+                    style={{
+                      transform: [
+                        {
+                          rotate: listProgress.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: ['0deg', '180deg'],
+                          }),
+                        },
+                      ],
+                    }}
+                  >
+                    <ChevronDown size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
+                  </Animated.View>
+                ) : null}
+              </Pressable>
+            </View>
 
             {isListOpen && hasItems ? (
               items.length > 0 ? (
@@ -730,6 +756,14 @@ export function CalculatorSheet({ summary, nextIncome, rows, onClose }: Calculat
 
           {isShort ? null : consoleBlock}
         </AnimatedSheet>
+
+        {isHelpOpen ? (
+          <SheetHint
+            title="Как считать в калькуляторе"
+            text="Калькулятор уже знает цифры твоего периода. Пилюли подстановки над клавиатурой вставляют готовую сумму одним нажатием: «Осталось» — сколько ещё осталось отложить, «Всего» — весь период, «Оплачено» — уже закрытые счета, «Поступление» — ближайшее зачисление. Список «Платежи периода» раскрывается по нажатию: отметь галочками нужные счета, и они сложатся в скобках, чтобы вычесть конкретно их. Дальше обычная клавиатура: «C» чистит строку, «⌫» стирает последний знак."
+            onClose={() => setHelpOpen(false)}
+          />
+        ) : null}
       </View>
     </Modal>
   );
@@ -778,6 +812,11 @@ const createStyles = (theme: Theme) =>
       fontSize: 15,
       color: theme.colors.textPrimary,
     },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
     closeButton: {
       width: 32,
       height: 32,
@@ -786,12 +825,33 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       backgroundColor: theme.colors.wellFill,
     },
+    /** Round «?» next to the close plate: same 32×32, quiet chrome. */
+    helpButton: {
+      width: 32,
+      height: 32,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+    },
+    helpButtonText: {
+      fontSize: 13.5,
+      fontWeight: '800',
+      lineHeight: 16,
+      color: theme.colors.textSecondary,
+    },
     scroll: {
       flexShrink: 1,
     },
     scrollContent: {
       gap: spacing.sm,
       paddingBottom: spacing.xs,
+    },
+    /** Amount pills and the checklist opener share one block. */
+    tools: {
+      gap: spacing.sm,
     },
     /** Pinned console: the display and the keys never scroll out of reach. */
     console: {

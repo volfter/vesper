@@ -29,6 +29,7 @@ import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
+import { SheetHint } from './HintCard';
 import { ChoiceChips, type SegmentOption } from './SegmentedControl';
 
 /** Which edge the next tap on the grid edits. */
@@ -98,6 +99,9 @@ export function PeriodSheet({
   const responsive = useResponsive();
   const insets = useSafeAreaInsets();
   const isMono = theme.variant === 'mono';
+
+  /** Help of the «?» plate in the header: the same dense card of the mode. */
+  const [isHelpOpen, setHelpOpen] = useState(false);
 
   const [draftStart, setDraftStart] = useState(startDate);
   const [draftEnd, setDraftEnd] = useState<string | null>(endDate);
@@ -400,6 +404,19 @@ export function PeriodSheet({
               <Text style={styles.title}>Изменить период</Text>
             </View>
             <Pressable
+              onPress={() => {
+                hapticSelection();
+                setHelpOpen(true);
+              }}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Справка по периоду"
+              accessibilityHint="Коротко о том, как выбрать период"
+              style={({ pressed }) => [styles.helpButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.helpButtonText}>?</Text>
+            </Pressable>
+            <Pressable
               onPress={onClose}
               hitSlop={6}
               accessibilityRole="button"
@@ -599,6 +616,14 @@ export function PeriodSheet({
             </View>
           </View>
         </AnimatedSheet>
+
+        {isHelpOpen ? (
+          <SheetHint
+            title="Как выбрать период"
+            text="Период — это просто отрезок дат, в который Vesper укладывает все счета. Верхние кнопки закрывают его одним нажатием: «До след. поступления» тянет окно до ближайшей получки, «Между поступлениями» — от неё до следующей. Быстрые отрезки (7, 14, 30 дней, месяц) ставят обе границы сразу. Нижние переключатели «с …» и «до …» сдвигают начало и конец по отдельности: щёлкнул по «до …», нажал на день в сетке — и конец переехал, а начало осталось на месте. «Применить» сохраняет выбранный отрезок."
+            onClose={() => setHelpOpen(false)}
+          />
+        ) : null}
       </View>
     </Modal>
   );
@@ -650,6 +675,23 @@ const createStyles = (theme: Theme) =>
       borderRadius: radius.xs,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    /** Round «?» next to the close plate: same 32×32, quiet chrome. */
+    helpButton: {
+      width: 32,
+      height: 32,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+    },
+    helpButtonText: {
+      fontSize: 13.5,
+      fontWeight: '800',
+      lineHeight: 16,
+      color: theme.colors.textSecondary,
     },
     scrollContent: {
       gap: spacing.sm,

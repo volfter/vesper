@@ -15,6 +15,8 @@ import {
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
+import type { HintTarget } from './OnboardingTour';
+
 export interface FeedTab {
   /** Category name, or `all` for the unfiltered tab. */
   key: string;
@@ -25,6 +27,8 @@ interface CategoryTabsProps {
   tabs: readonly FeedTab[];
   value: string;
   onChange: (key: string) => void;
+  /** Spot of the hints: the whole row, its outer plate where the theme has one. */
+  tabsRef?: HintTarget;
 }
 
 /**
@@ -36,7 +40,7 @@ interface CategoryTabsProps {
  * the filled pill for a quiet outline switch with a carmine dot beside it.
  * Vesper keeps the pills but seats the whole row in one glass capsule.
  */
-export function CategoryTabs({ tabs, value, onChange }: CategoryTabsProps) {
+export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsProps) {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const isMono = theme.variant === 'mono';
@@ -74,9 +78,14 @@ export function CategoryTabs({ tabs, value, onChange }: CategoryTabsProps) {
   );
 
   if (!isVesper) {
-    return row;
+    /* The plain variants have no plate of their own: the row itself is the plate. */
+    return <View ref={tabsRef}>{row}</View>;
   }
-  return <View style={styles.capsule}>{row}</View>;
+  return (
+    <View ref={tabsRef} style={styles.capsule}>
+      {row}
+    </View>
+  );
 }
 
 interface TabChipProps {

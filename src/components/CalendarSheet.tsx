@@ -30,6 +30,7 @@ import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedSheet } from './AnimatedSheet';
 import { GlassBackdrop } from './GlassSurface';
+import { SheetHint } from './HintCard';
 import { PeriodCalendar } from './PeriodCalendar';
 
 interface CalendarSheetProps {
@@ -190,6 +191,9 @@ export function CalendarSheet({
   const responsive = useResponsive();
   const insets = useSafeAreaInsets();
 
+  /** Help of the «?» plate in the header: the same dense card of the mode. */
+  const [isHelpOpen, setHelpOpen] = useState(false);
+
   const [day, setDay] = useState(() => selectedDate ?? today);
   const [visibleMonth, setVisibleMonth] = useState<Dayjs>(() =>
     dayjs(selectedDate ?? today).startOf('month'),
@@ -321,6 +325,18 @@ export function CalendarSheet({
                 ]}
               >
                 <Text style={styles.todayButtonText}>Сегодня</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  hapticSelection();
+                  setHelpOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Справка по календарю"
+                accessibilityHint="Коротко о том, как читать календарь"
+                style={({ pressed }) => [styles.helpButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.helpButtonText}>?</Text>
               </Pressable>
               <Pressable
                 onPress={onClose}
@@ -528,6 +544,14 @@ export function CalendarSheet({
           </View>
           </ScrollView>
         </AnimatedSheet>
+
+        {isHelpOpen ? (
+          <SheetHint
+            title="Как читать календарь"
+            text="Сетка показывает месяц твоего периода. Цветные точки под датой — это записи: просрочка, будущие платежи и поступления. Нажатие на день открывает его список под сеткой — листай дни, не закрывая календарь. Если день пуст, там же лежит «Добавить на этот день». Заголовок месяца нажимается: из него выбирается любой другой месяц. «Показать в списке» закрывает календарь и фильтрует главный экран под выбранный день."
+            onClose={() => setHelpOpen(false)}
+          />
+        ) : null}
       </View>
     </Modal>
   );
@@ -612,6 +636,23 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.wellEdge,
       backgroundColor: theme.colors.wellFill,
+    },
+    /** Round «?» next to the close plate: same plate, a literal «?» glyph. */
+    helpButton: {
+      width: 32,
+      height: 32,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
+    },
+    helpButtonText: {
+      fontSize: 13.5,
+      fontWeight: '800',
+      lineHeight: 16,
+      color: theme.colors.textSecondary,
     },
     /** Month navigation centred as one group, far from the close button. */
     monthRow: {

@@ -97,6 +97,18 @@ jest.mock('@/hooks/useAuth', () => ({
 jest.mock('@/hooks/useSettings', () => ({
   useSettings: () => ({ settings: mockSettings, updateSettings: mockUpdateSettings }),
 }));
+/** The settings screen only offers the hint mode; its badges live on home. */
+jest.mock('@/hooks/useOnboarding', () => ({
+  useOnboarding: () => ({
+    isReady: true,
+    hasSeenTour: true,
+    phase: 'idle',
+    requestWelcome: jest.fn(),
+    startHints: mockStartHints,
+    dismissWelcome: jest.fn(),
+    finishHints: jest.fn(),
+  }),
+}));
 jest.mock('@/hooks/usePeriodPayments', () => ({ usePeriodPayments: () => mockPeriod }));
 jest.mock('@/hooks/useCategories', () => ({
   useCategories: () => ({
@@ -109,6 +121,7 @@ let mockUser: { id: string; email: string; name: string } | null = {
   id: 'user', email: 'horo@vesper.app', name: 'Horo',
 };
 const mockSignOut = jest.fn(async () => undefined);
+const mockStartHints = jest.fn();
 const mockUpdateSettings = jest.fn();
 const mockSettings = {
   themeId: 'dark-minimal' as ThemeId, quotesEnabled: true, remindersEnabled: false,

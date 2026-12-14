@@ -45,6 +45,7 @@ import { AppSwitch } from './AppSwitch';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DateField } from './DateField';
 import { GlassBackdrop } from './GlassSurface';
+import { SheetHint } from './HintCard';
 import { ReminderDatePicker } from './ReminderDatePicker';
 import { ReminderMomentPicker } from './ReminderMomentPicker';
 import { RepeatStepFields, type RepeatUnit } from './RepeatStepFields';
@@ -132,6 +133,9 @@ export function IncomeFormSheet({
   const insets = useSafeAreaInsets();
   const { settings, updateSettings } = useSettings();
   const isEditing = initialIncome !== null;
+
+  /** Help of the «?» plate in the header: the same dense card of the mode. */
+  const [isHelpOpen, setHelpOpen] = useState(false);
 
   const [currency, setCurrency] = useState(() => normalizeCurrency(initialIncome?.currency));
   const [isCurrencyOpen, setCurrencyOpen] = useState(false);
@@ -438,15 +442,30 @@ export function IncomeFormSheet({
             />
             <View style={styles.header}>
               <SheetTitle text={sheetTitleText} />
-              <Pressable
-                onPress={requestClose}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel="Закрыть"
-                style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
-              >
-                <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-              </Pressable>
+              <View style={styles.headerActions}>
+                <Pressable
+                  onPress={() => {
+                    hapticSelection();
+                    setHelpOpen(true);
+                  }}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel="Справка по поступлению"
+                  accessibilityHint="Коротко о том, как добавить поступление"
+                  style={({ pressed }) => [styles.helpButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.helpButtonText}>?</Text>
+                </Pressable>
+                <Pressable
+                  onPress={requestClose}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel="Закрыть"
+                  style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}
+                >
+                  <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
+                </Pressable>
+              </View>
             </View>
 
             <ScrollView
@@ -818,6 +837,14 @@ export function IncomeFormSheet({
           onClose={() => setDatePickerOpen(false)}
           onConfirm={applyRemindDate}
         />
+
+        {isHelpOpen ? (
+          <SheetHint
+            title="Как добавить поступление"
+            text="Поступление — это деньги, которые приходят тебе: зарплата, аванс, возврат. Достаточно названия и даты: сумму можно оставить пустой или включить «≈», если она пока примерная, — Vesper всё равно поставит доход в период. Переключатель «Разово» / «Повторять» делает из него одну запись или регулярный приход, а напоминание в день зачисления приходит в выбранное время, чтобы не пропустить перевод."
+            onClose={() => setHelpOpen(false)}
+          />
+        ) : null}
       </View>
     </Modal>
   );
@@ -867,12 +894,34 @@ const createStyles = (theme: Theme) =>
       paddingBottom: 0,
       marginBottom: 14,
     },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
     closeButton: {
       width: 36,
       height: 36,
       borderRadius: theme.controlRadius,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    /** Round «?» next to the close plate: same 32×32, quiet chrome. */
+    helpButton: {
+      width: 32,
+      height: 32,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.glassBorder,
+      backgroundColor: theme.colors.inputFill,
+    },
+    helpButtonText: {
+      fontSize: 13.5,
+      fontWeight: '800',
+      lineHeight: 16,
+      color: theme.colors.textSecondary,
     },
     scroll: {
       flex: 1,

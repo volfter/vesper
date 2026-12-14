@@ -7,6 +7,8 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { formatDayMonth, formatDaysShort } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import type { HintTarget } from './OnboardingTour';
+
 /**
  * From this window width on the three icon plates keep their 8 px step. A
  * narrower phone tightens it to 6 px, so the date line keeps its room.
@@ -28,6 +30,11 @@ interface PeriodSummaryBarProps {
   onOpenStats: () => void;
   /** A day filter is active, so the calendar button reads as pressed. */
   isDayFiltered: boolean;
+  /** Spots of the hint badges: the date capsule and the three icon plates. */
+  periodRef?: HintTarget;
+  statsRef?: HintTarget;
+  calculatorRef?: HintTarget;
+  calendarRef?: HintTarget;
 }
 
 /**
@@ -44,6 +51,10 @@ export function PeriodSummaryBar({
   onOpenCalculator,
   onOpenStats,
   isDayFiltered,
+  periodRef,
+  statsRef,
+  calculatorRef,
+  calendarRef,
 }: PeriodSummaryBarProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -69,6 +80,7 @@ export function PeriodSummaryBar({
         {/* Only the text block is tappable: the press area ends with the
             subtitle instead of stretching over the empty space on the right. */}
         <Pressable
+          ref={periodRef}
           onPress={() => {
             hapticSelection();
             onEditPeriod();
@@ -107,6 +119,7 @@ export function PeriodSummaryBar({
 
       <View style={[styles.actions, isNarrow && styles.actionsNarrow]}>
         <Pressable
+          ref={statsRef}
           onPress={() => {
             hapticSelection();
             onOpenStats();
@@ -128,6 +141,7 @@ export function PeriodSummaryBar({
         </Pressable>
 
         <Pressable
+          ref={calculatorRef}
           onPress={() => {
             hapticSelection();
             onOpenCalculator();
@@ -149,6 +163,7 @@ export function PeriodSummaryBar({
         </Pressable>
 
         <Pressable
+          ref={calendarRef}
           onPress={() => {
             hapticSelection();
             onOpenCalendar();

@@ -9,6 +9,8 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { PaymentKind, RepeatMode } from '@/types';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
+import type { HintTarget } from './OnboardingTour';
+
 /** What the dial picked: the form and its starting schedule. */
 export interface AddEntryChoice {
   kind: PaymentKind;
@@ -31,6 +33,8 @@ const OPTIONS: readonly EntryOption[] = [
 
 interface AddEntryFabProps {
   onSelect: (choice: AddEntryChoice) => void;
+  /** Spot of the «?» badge: the floating «+» disc itself. */
+  fabRef?: HintTarget;
 }
 
 /**
@@ -39,7 +43,7 @@ interface AddEntryFabProps {
  * The same dense scrim as every sheet dims the screen — tapping it or any
  * option folds the dial.
  */
-export function AddEntryFab({ onSelect }: AddEntryFabProps) {
+export function AddEntryFab({ onSelect, fabRef }: AddEntryFabProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -177,6 +181,7 @@ export function AddEntryFab({ onSelect }: AddEntryFabProps) {
 
         <Animated.View style={{ transform: [{ rotate: rotation }] }}>
           <Pressable
+            ref={fabRef}
             onPress={toggle}
             accessibilityRole="button"
             accessibilityState={{ expanded: isOpen }}

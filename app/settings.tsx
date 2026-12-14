@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Download,
   FileText,
+  HelpCircle,
   Pencil,
   Trash2,
   Upload,
@@ -34,6 +35,7 @@ import { ReminderMomentPicker } from '@/components/ReminderMomentPicker';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/hooks/useAuth';
 import { useCategories } from '@/hooks/useCategories';
+import { useOnboarding } from '@/hooks/useOnboarding';
 import { usePeriodPayments } from '@/hooks/usePeriodPayments';
 import { useSettings } from '@/hooks/useSettings';
 import { clearAllData, parseImportBundle, type ExportBundle } from '@/storage/localStore';
@@ -75,6 +77,9 @@ const REMIND_PRESETS: readonly { days: number; label: string }[] = [
 
 const TIME_PRESETS: readonly string[] = ['09:00', '12:00', '18:00'];
 
+/** One push transition of the home screen, then the hint mode turns on. */
+const TOUR_HANDOFF_DELAY = 350;
+
 const THEME_GROUPS = ['Тёмные', 'Светлые'] as const;
 
 /** "за 5 дн." / "за 1 день" — short label of the custom days chip. */
@@ -91,6 +96,7 @@ export default function SettingsScreen() {
   const { user } = useAuth();
   const { payments, applyBundle, reloadFromStorage } = usePeriodPayments();
   const { categories, addCategory, renameCategory, removeCategory } = useCategories();
+  const { startHints } = useOnboarding();
 
   const [reminderStatus, setReminderStatus] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
@@ -201,6 +207,16 @@ export default function SettingsScreen() {
 
   const handleClearData = () => {
     setClearConfirmOpen(true);
+  };
+
+  /**
+   * The hint mode lives on the home screen: come back first, then turn the
+   * badges on once the push has painted, so nothing is measured off screen.
+   */
+  const handleTour = () => {
+    hapticSelection();
+    router.replace('/');
+    setTimeout(startHints, TOUR_HANDOFF_DELAY);
   };
 
   const confirmClearData = async () => {
@@ -462,6 +478,24 @@ export default function SettingsScreen() {
                 <Text style={styles.hint}>
                   {categories.length} {pluralRu(categories.length, ['категория', 'категории', 'категорий'])}
                 </Text>
+              </View>
+              <ChevronRight size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
+            </Pressable>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Помощь</Text>
+            <Pressable
+              onPress={handleTour}
+              accessibilityRole="button"
+              accessibilityLabel="Подсказки по интерфейсу"
+              accessibilityHint="Нажмите на любой «?» на экране"
+              style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
+            >
+              <HelpCircle size={17} color={theme.colors.textSecondary} strokeWidth={2} />
+              <View style={styles.linkText}>
+                <Text style={styles.switchTitle}>Подсказки по интерфейсу</Text>
+                <Text style={styles.hint}>Нажмите на любой «?» на экране</Text>
               </View>
               <ChevronRight size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
             </Pressable>
