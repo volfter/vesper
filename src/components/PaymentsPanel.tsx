@@ -174,9 +174,10 @@ function EmptyField({ arcs = false }: { arcs?: boolean }) {
  * active tab.
  *
  * The feed holds two different lists: the charges of the window itself and the
- * carried-over debts dated before `periodStart`. Only the first one is the
- * period feed — its counter ignores the tail — while the debts fold into one
- * compact block above it, so dates of different windows never mix.
+ * carried-over debts dated before `periodStart`. On the «Все» tab the debts
+ * fold into one compact block above the period feed and the counter ignores
+ * the tail. A narrowed category tab shows its overdue debts inline on top as
+ * full cards, and both the counter and the category line include them.
  */
 export function PaymentsPanel({
   rows,
@@ -253,19 +254,24 @@ export function PaymentsPanel({
   }, [feedFade, feedKey]);
 
   const sorted = useMemo(() => sortFeedRows(rows), [rows]);
-  /** Charges inside the window: the only rows the period counter speaks about. */
+  /** Carried-over debts dated before the window. */
+  const priorRows = useMemo(
+    () => sorted.filter((row) => row.occurrence.dueDate < periodStart),
+    [sorted, periodStart],
+  );
+  /** Charges inside the window, right below the overdue debts. */
   const periodRows = useMemo(
     () => sorted.filter((row) => row.occurrence.dueDate >= periodStart),
     [sorted, periodStart],
   );
-  /** Unpaid debts dated before the window, folded into one compact block. */
-  const priorRows = useMemo(
-    () =>
-      sorted.filter(
-        (row) => row.occurrence.dueDate < periodStart && !row.occurrence.isPaid,
-      ),
-    [sorted, periodStart],
-  );
+  /** A narrowed feed gets its own empty copy and skips the receipt action. */
+  const isCategoryFeed = categorySummary !== null;
+  /**
+   * «Все» keeps the overdue debts behind a fold and speaks about the window
+   * only; a category tab shows them inline as full cards, so its counter and
+   * local summary match the visible list.
+   */
+  const listRows = isCategoryFeed ? [...priorRows, ...periodRows] : periodRows;
 
   const togglePrior = () => {
     hapticSelection();
@@ -279,8 +285,6 @@ export function PaymentsPanel({
       ? `Осталось ${categoryLabels.remainingLabel} из ${categoryLabels.totalLabel}`
       : `Оплачено ${categorySummary.summary.paidCount} из ${categorySummary.summary.totalCount}`
     : null;
-  /** A narrowed feed gets its own empty copy and skips the receipt action. */
-  const isCategoryFeed = categorySummary !== null;
   const emptyTitle = selectedDate
     ? 'На эту дату платежей нет'
     : isCategoryFeed
@@ -320,7 +324,7 @@ export function PaymentsPanel({
             </Text>
             <View style={[styles.countPill, isBwr && styles.countPillBwr]}>
               <Text style={[styles.countText, isBwr && styles.countTextBwr]}>
-                {periodRows.length}
+                {listRows.length}
               </Text>
             </View>
           </View>
@@ -366,9 +370,9 @@ export function PaymentsPanel({
         </View>
       </View>
 
-      {/* Carried-over debts of the previous dates: one compact fold above the
-          period feed, so they never sit mixed into the current window. */}
-      {priorRows.length > 0 ? (
+      {/* «Все»: carried-over debts of the previous dates fold into one compact
+          plate above the period feed, so dates of different windows never mix. */}
+      {!isCategoryFeed && priorRows.length > 0 ? (
         <View
           style={[
             styles.priorBlock,
@@ -417,7 +421,7 @@ export function PaymentsPanel({
         </View>
       ) : null}
 
-      {periodRows.length === 0 ? (
+      {listRows.length === 0 ? (
         <>
           {/* The empty plate carries no «?» badge: the hint of a row needs a row. */}
           <Animated.View style={[styles.empty, feedMotion]}>
@@ -464,7 +468,7 @@ export function PaymentsPanel({
         </>
       ) : (
         <Animated.View style={[styles.list, feedMotion]}>
-          {periodRows.map((row, index) => (
+          {listRows.map((row, index) => (
             <PaymentRow
               key={row.occurrence.id}
               payment={row.payment}
