@@ -502,7 +502,10 @@ export default function HomeScreen() {
     setEditor({ payment: null, kind: 'expense', repeat: 'once', date: iso });
   };
 
-  /** «Показать в списке»: the feed narrows to the day, the sheet folds. */
+  /**
+   * «Показать в списке»: the feed narrows to the day, the sheet folds. A day
+   * outside the stored period widens the visible window via `selectedDate`.
+   */
   const filterByDay = (iso: string) => {
     if (selectedDate !== iso) {
       selectDate(iso);
@@ -684,7 +687,6 @@ export default function HomeScreen() {
       {isCalendarOpen ? (
         <CalendarSheet
           today={today}
-          range={range}
           payments={payments}
           withOverrides={withOverrides}
           selectedDate={selectedDate}

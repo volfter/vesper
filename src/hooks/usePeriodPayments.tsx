@@ -220,6 +220,23 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     isDemoData: false,
   }));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  /**
+   * Visible window of the home screen: a day picked outside the stored period
+   * widens it only for as long as the day filter stays on, so the feed never
+   * opens on an empty window and clearing the chip returns the original period.
+   */
+  const range = useMemo<DateRange>(() => {
+    if (selectedDate === null) {
+      return data.range;
+    }
+    if (selectedDate < data.range.start) {
+      return { start: selectedDate, end: data.range.end };
+    }
+    if (selectedDate > data.range.end) {
+      return { start: data.range.start, end: selectedDate };
+    }
+    return data.range;
+  }, [data.range, selectedDate]);
   const [isHydrated, setHydrated] = useState(false);
   const [hints, setHints] = useState<OnboardingFlags>({
     rangeHintShown: false,
@@ -777,10 +794,10 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     [data.paid, data.amounts],
   );
 
-  /** Every occurrence of the window, receipts included: the calendar shows both. */
+  /** Every occurrence of the visible window, receipts included: the calendar shows both. */
   const periodRows = useMemo(
-    () => schedulePayments(data.payments, data.range).map(withOverrides),
-    [data.payments, data.range, withOverrides],
+    () => schedulePayments(data.payments, range).map(withOverrides),
+    [data.payments, range, withOverrides],
   );
 
   /**
@@ -799,8 +816,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
    * debt can no longer drop out of sight when "today" advances.
    */
   const overdueRows = useMemo(
-    () => scheduleOverdue(expensePayments, data.range, today, isPaidOccurrence).map(withOverrides),
-    [expensePayments, data.range, today, isPaidOccurrence, withOverrides],
+    () => scheduleOverdue(expensePayments, range, today, isPaidOccurrence).map(withOverrides),
+    [expensePayments, range, today, isPaidOccurrence, withOverrides],
   );
 
   /** The feed is charges only: receipts live in the stats card and the calendar. */
@@ -877,10 +894,10 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PeriodState>(
     () => ({
       today,
-      range: data.range,
-      startDate: data.range.start,
-      endDate: data.range.end,
-      isStartShifted: data.range.start !== today,
+      range,
+      startDate: range.start,
+      endDate: range.end,
+      isStartShifted: range.start !== today,
       selectedDate,
       payments: data.payments,
       rows,
@@ -890,7 +907,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       upcomingIncomes,
       periodIncome,
       summary,
-      remainingDays: inclusiveDays(data.range.start, data.range.end),
+      remainingDays: inclusiveDays(range.start, range.end),
       isHydrated,
       isDemoData: data.isDemoData,
       hints,
@@ -917,6 +934,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     [
       today,
       data,
+      range,
       selectedDate,
       rows,
       visibleRows,
