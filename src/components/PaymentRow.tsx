@@ -38,18 +38,20 @@ const OVERDUE_WAVE_PATH =
   'C70.1 1.0 72.4 1.1 74.6 2.5 C77.3 4.2 80.8 4.0 84.0 2.7 ' +
   'C86.6 0.9 88.7 1.0 91.2 2.4 C94.1 4.1 96.6 3.9 99.3 2.7';
 
-/** Watercolor brush stroke: an upward arch with uneven, tapered edges. */
+/** Watercolor brush stroke: a full-height upward arch with organic tapered ends. */
 const OVERDUE_HIGHLIGHTER_PATH =
-  'M1.2 11.4 C18 5.8 34 3.2 49.5 3.6 C66 3.9 82 5.6 98.7 9.2 ' +
-  'C99.8 14.6 99.0 20.4 99.3 26.8 C99.5 32.6 98.4 38.5 96.9 40.2 ' +
-  'C80 36.4 65 35.4 49.2 35.0 C33 34.6 17 37.2 2.5 40.6 ' +
-  'C0.9 35.2 1.6 28.8 1.0 23.2 C0.5 18.6 1.6 14.5 1.2 11.4 Z';
+  'M0.7 17.2 C1.0 11.8 1.2 7.6 2.2 4.2 C18 2.2 34 0.8 49.5 1.0 ' +
+  'C66 1.2 82 2.4 97.8 4.0 C99.2 7.8 99.5 12.2 99.2 17.4 ' +
+  'C99.6 27.4 99.2 36.6 97.8 43.4 C82 45.8 66 43.6 49.4 42.2 ' +
+  'C34 41.0 18 44.4 2.2 44.8 C1.0 38.4 1.4 31.2 0.6 24.4 ' +
+  'C0.3 21.0 1.0 19.2 0.7 17.2 Z';
 
 /** Slightly offset pigment bleed that softens the watercolor body edge. */
 const OVERDUE_HIGHLIGHTER_BLEED_PATH =
-  'M2.6 15.2 C19 10.2 35 7.4 50.2 7.8 C66 8.2 81 11.2 97.4 15.0 ' +
-  'C98.4 22.8 97.8 30.6 96.1 37.6 C80 33.8 64 32.8 49.4 32.6 ' +
-  'C34 32.4 18 34.6 3.6 38.0 C2.2 31.0 2.8 22.6 2.6 15.2 Z';
+  'M1.8 20.4 C2.2 15.2 2.6 10.8 3.6 7.4 C19 5.2 35 3.4 50.2 3.6 ' +
+  'C66 3.8 81 5.8 97.0 7.8 C98.2 12.2 98.4 17.0 98.2 21.6 ' +
+  'C98.6 29.2 98.0 36.2 96.8 41.6 C81 43.2 65 41.2 49.6 40.4 ' +
+  'C34 39.8 18 41.8 3.4 42.2 C2.2 36.0 2.8 28.0 1.8 20.4 Z';
 
 interface PaymentRowProps {
   payment: Payment;
@@ -444,10 +446,10 @@ export function PaymentRow({
                 y2="0%"
               >
                 <Stop offset="0%" stopColor={theme.colors.overdueAccent} stopOpacity={0} />
-                <Stop offset="10%" stopColor={theme.colors.overdueAccent} stopOpacity={0.06} />
-                <Stop offset="30%" stopColor={theme.colors.overdueAccent} stopOpacity={0.17} />
-                <Stop offset="58%" stopColor={theme.colors.overdueAccent} stopOpacity={0.15} />
-                <Stop offset="82%" stopColor={theme.colors.overdueAccent} stopOpacity={0.07} />
+                <Stop offset="9%" stopColor={theme.colors.overdueAccent} stopOpacity={0.08} />
+                <Stop offset="28%" stopColor={theme.colors.overdueAccent} stopOpacity={0.23} />
+                <Stop offset="56%" stopColor={theme.colors.overdueAccent} stopOpacity={0.21} />
+                <Stop offset="80%" stopColor={theme.colors.overdueAccent} stopOpacity={0.10} />
                 <Stop offset="100%" stopColor={theme.colors.overdueAccent} stopOpacity={0} />
               </SvgLinearGradient>
             </Defs>
@@ -455,7 +457,7 @@ export function PaymentRow({
             <Path
               d={OVERDUE_HIGHLIGHTER_BLEED_PATH}
               fill={`url(#${overdueWashId})`}
-              opacity={0.5}
+              opacity={0.55}
             />
           </Svg>
         </View>
