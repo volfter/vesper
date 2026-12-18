@@ -41,7 +41,7 @@ export function ReminderScheduleRow({
   return (
     <View>
       <View style={styles.row}>
-        <View style={styles.column}>
+        <View style={[styles.column, styles.leftColumn]}>
           <Text style={styles.label}>{leftLabel}</Text>
           <Pressable
             onPress={onPressLeft}
@@ -95,6 +95,10 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       minWidth: 0,
     },
+    /** The day/lead label runs longer than the clock, so it gets extra room. */
+    leftColumn: {
+      flex: 1.35,
+    },
     label: {
       marginBottom: 6,
       fontSize: 12,
@@ -104,21 +108,21 @@ const createStyles = (theme: Theme) =>
     pill: {
       height: 44,
       borderRadius: 999,
-      paddingHorizontal: 14,
+      paddingHorizontal: 12,
       backgroundColor: theme.colors.surfaceAlt,
       borderWidth: 1,
       borderColor: theme.colors.border,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 8,
+      gap: 6,
     },
     valueGroup: {
       flex: 1,
       minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 6,
     },
     value: {
       flexShrink: 1,
