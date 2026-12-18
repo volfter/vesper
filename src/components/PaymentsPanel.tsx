@@ -18,12 +18,13 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentOccurrence } from '@/types';
 import type { OccurrenceSummary, ScheduledPayment } from '@/utils/dateEngine';
 import { describePeriodSummary } from '@/utils/periodSummary';
-import { sortFeedRows } from '@/utils/feed';
+import { groupRowsByPayment, sortFeedRows, type PaymentRowGroup } from '@/utils/feed';
 import { formatDayMonth } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
 import { ConfirmDialog } from './ConfirmDialog';
 import type { HintTarget } from './OnboardingTour';
+import { OverdueGroupRow } from './OverdueGroupRow';
 import { PaymentRow } from './PaymentRow';
 
 /** Dot-matrix backdrop of the monochrome empty state. */
@@ -178,6 +179,10 @@ function EmptyField({ arcs = false }: { arcs?: boolean }) {
  * fold into one compact block above the period feed and the counter ignores
  * the tail. A narrowed category tab shows its overdue debts inline on top as
  * full cards, and both the counter and the category line include them.
+ *
+ * Overdue rows of one payment collapse into a single expandable card: the
+ * header carries the count and the total owed, a tap unfolds every due date
+ * with its own sum and check.
  */
 export function PaymentsPanel({
   rows,
@@ -259,6 +264,8 @@ export function PaymentsPanel({
     () => sorted.filter((row) => row.occurrence.dueDate < periodStart),
     [sorted, periodStart],
   );
+  /** One card per payment: several overdue months never flood the feed. */
+  const priorGroups = useMemo(() => groupRowsByPayment(priorRows), [priorRows]);
   /** Charges inside the window, right below the overdue debts. */
   const periodRows = useMemo(
     () => sorted.filter((row) => row.occurrence.dueDate >= periodStart),
@@ -276,6 +283,51 @@ export function PaymentsPanel({
   const togglePrior = () => {
     hapticSelection();
     setPriorOpen((current) => !current);
+  };
+
+  /** A lone overdue row stays a plain strip; two or more form one card. */
+  const renderPriorGroup = (
+    group: PaymentRowGroup,
+    options: { peekEdit?: boolean; spotlightRef?: HintTarget } = {},
+  ) => {
+    if (group.rows.length === 1) {
+      const row = group.rows[0];
+      if (!row) {
+        return null;
+      }
+      return (
+        <PaymentRow
+          key={row.occurrence.id}
+          payment={row.payment}
+          occurrence={row.occurrence}
+          today={today}
+          onToggle={onToggle}
+          onEdit={onEdit}
+          onEditAmount={onEditAmount}
+          onTogglePause={onTogglePause}
+          onDelete={onDelete}
+          peekEdit={options.peekEdit ?? false}
+          onPeekEditShown={onPeekEditHintShown}
+          spotlightRef={options.spotlightRef}
+        />
+      );
+    }
+    return (
+      <OverdueGroupRow
+        key={`overdue-group-${group.payment.id}`}
+        payment={group.payment}
+        rows={group.rows}
+        today={today}
+        onToggle={onToggle}
+        onEdit={onEdit}
+        onEditAmount={onEditAmount}
+        onTogglePause={onTogglePause}
+        onDelete={onDelete}
+        peekEdit={options.peekEdit ?? false}
+        onPeekEditShown={onPeekEditHintShown}
+        spotlightRef={options.spotlightRef}
+      />
+    );
   };
 
   // Local summary of the tab: what is still open inside this category (#47).
@@ -383,7 +435,7 @@ export function PaymentsPanel({
           <Pressable
             onPress={togglePrior}
             accessibilityRole="button"
-            accessibilityLabel={`Просрочено: ${priorRows.length}. ${
+            accessibilityLabel={`Просрочено ранее: ${priorRows.length}. ${
               isPriorOpen ? 'Скрыть платежи до начала периода' : 'Показать платежи до начала периода'
             }`}
             accessibilityState={{ expanded: isPriorOpen }}
@@ -394,28 +446,18 @@ export function PaymentsPanel({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.priorLabel}>Просрочено: {priorRows.length}</Text>
-            {isPriorOpen ? (
-              <ChevronUp size={12} color={overdueToggleInk} strokeWidth={2.6} />
-            ) : (
-              <ChevronDown size={12} color={overdueToggleInk} strokeWidth={2.6} />
-            )}
+            <Text style={styles.priorLabel}>Просрочено ранее: {priorRows.length}</Text>
+            <View style={styles.priorChevron}>
+              {isPriorOpen ? (
+                <ChevronUp size={12} color={overdueToggleInk} strokeWidth={2.6} />
+              ) : (
+                <ChevronDown size={12} color={overdueToggleInk} strokeWidth={2.6} />
+              )}
+            </View>
           </Pressable>
           {isPriorOpen ? (
             <View style={styles.priorList}>
-              {priorRows.map((row) => (
-                <PaymentRow
-                  key={row.occurrence.id}
-                  payment={row.payment}
-                  occurrence={row.occurrence}
-                  today={today}
-                  onToggle={onToggle}
-                  onEdit={onEdit}
-                  onEditAmount={onEditAmount}
-                  onTogglePause={onTogglePause}
-                  onDelete={onDelete}
-                />
-              ))}
+              {priorGroups.map((group) => renderPriorGroup(group))}
             </View>
           ) : null}
         </View>
@@ -468,23 +510,36 @@ export function PaymentsPanel({
         </>
       ) : (
         <Animated.View style={[styles.list, feedMotion]}>
-          {listRows.map((row, index) => (
-            <PaymentRow
-              key={row.occurrence.id}
-              payment={row.payment}
-              occurrence={row.occurrence}
-              today={today}
-              onToggle={onToggle}
-              onEdit={onEdit}
-              onEditAmount={onEditAmount}
-              onTogglePause={onTogglePause}
-              onDelete={onDelete}
-              /* The hint lives on the first strip of the feed, once (#31). */
-              peekEdit={index === 0 && peekEditHint}
-              onPeekEditShown={onPeekEditHintShown}
-              spotlightRef={index === 0 ? firstRowRef : undefined}
-            />
-          ))}
+          {isCategoryFeed
+            ? priorGroups.map((group, index) =>
+                renderPriorGroup(group, {
+                  peekEdit: index === 0 && peekEditHint,
+                  spotlightRef: index === 0 ? firstRowRef : undefined,
+                }),
+              )
+            : null}
+          {periodRows.map((row, index) => {
+            const isFirstVisual = isCategoryFeed
+              ? priorGroups.length === 0 && index === 0
+              : index === 0;
+            return (
+              <PaymentRow
+                key={row.occurrence.id}
+                payment={row.payment}
+                occurrence={row.occurrence}
+                today={today}
+                onToggle={onToggle}
+                onEdit={onEdit}
+                onEditAmount={onEditAmount}
+                onTogglePause={onTogglePause}
+                onDelete={onDelete}
+                /* The hint lives on the first strip of the feed, once (#31). */
+                peekEdit={isFirstVisual && peekEditHint}
+                onPeekEditShown={onPeekEditHintShown}
+                spotlightRef={isFirstVisual ? firstRowRef : undefined}
+              />
+            );
+          })}
           {footer}
         </Animated.View>
       )}
@@ -654,6 +709,12 @@ const createStyles = (theme: Theme) =>
       minHeight: 28,
       paddingHorizontal: spacing.xxs,
     },
+    /** Long label wraps inside the plate; the chevron keeps its own width. */
+    priorChevron: {
+      flexShrink: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     /** BWR: a calm graphite fold — only its label keeps the muted red ink. */
     priorBlockBwr: {
       borderColor: theme.colors.border,
@@ -682,6 +743,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.overdueBadgeSurface,
     },
     priorLabel: {
+      flexShrink: 1,
       fontSize: 11.5,
       fontWeight: '700',
       letterSpacing: 0.1,

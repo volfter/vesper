@@ -50,23 +50,67 @@ describe('scheduleOverdue', () => {
 
   it('collects the days skipped before the period started', () => {
     const rows = scheduleOverdue([makePayment()], range, today, neverPaid);
-    expect(dueDates(rows)).toEqual(['2026-11-15', '2026-12-15']);
+    expect(dueDates(rows)).toEqual([
+      '2026-08-15',
+      '2026-09-15',
+      '2026-10-15',
+      '2026-11-15',
+      '2026-12-15',
+    ]);
   });
 
   it('drops days that are already paid', () => {
     const paid = occurrenceId('pay_rent', '2026-11-15');
     const rows = scheduleOverdue([makePayment()], range, today, (id) => id === paid);
-    expect(dueDates(rows)).toEqual(['2026-12-15']);
+    expect(dueDates(rows)).toEqual([
+      '2026-08-15',
+      '2026-09-15',
+      '2026-10-15',
+      '2026-12-15',
+    ]);
   });
 
-  it('stops at the tail horizon instead of the whole history', () => {
+  it('keeps the whole unpaid history instead of cutting it at 60 days', () => {
     const rows = scheduleOverdue(
       [makePayment({ startDate: '2020-01-15' })],
       range,
       today,
       neverPaid,
     );
-    expect(dueDates(rows)).toEqual(['2026-11-15', '2026-12-15']);
+    // January 2020 through December 2026: 7 years of monthly debts.
+    const dates = dueDates(rows);
+    expect(dates).toHaveLength(84);
+    expect(dates[0]).toBe('2020-01-15');
+    expect(dates.at(-1)).toBe('2026-12-15');
+  });
+
+  it('stays capped at the newest 1000 occurrences of a long schedule', () => {
+    const monthly = scheduleOverdue(
+      [makePayment({ startDate: '1900-01-15' })],
+      range,
+      today,
+      neverPaid,
+    );
+    expect(monthly).toHaveLength(1000);
+    expect(dueDates(monthly)[0]).toBe('1943-09-15');
+    expect(dueDates(monthly).at(-1)).toBe('2026-12-15');
+
+    const daily = scheduleOverdue(
+      [
+        makePayment({
+          scheduleType: 'interval',
+          intervalValue: 1,
+          intervalUnit: 'day',
+          dayOfMonth: null,
+          startDate: '1900-01-01',
+        }),
+      ],
+      range,
+      today,
+      neverPaid,
+    );
+    expect(daily).toHaveLength(1000);
+    expect(dueDates(daily).at(-1)).toBe('2026-12-19');
   });
 
   it('still lists recent unpaid days while the period is ahead', () => {
@@ -77,12 +121,49 @@ describe('scheduleOverdue', () => {
       neverPaid,
     );
     // The tail ends at yesterday, so it never reaches into that future period.
-    expect(dueDates(rows)).toEqual(['2026-11-15', '2026-12-15']);
+    expect(dueDates(rows)).toEqual([
+      '2026-08-15',
+      '2026-09-15',
+      '2026-10-15',
+      '2026-11-15',
+      '2026-12-15',
+    ]);
   });
 
-  it('skips paused payments', () => {
+  it('keeps the unpaid history of a paused payment and marks it paused', () => {
     const rows = scheduleOverdue([makePayment({ isActive: false })], range, today, neverPaid);
-    expect(rows).toEqual([]);
+    expect(dueDates(rows)).toEqual([
+      '2026-08-15',
+      '2026-09-15',
+      '2026-10-15',
+      '2026-11-15',
+      '2026-12-15',
+    ]);
+    expect(rows.every((row) => row.payment.isActive === false)).toBe(true);
+  });
+
+  it('stops at the end date of a finished schedule', () => {
+    const rows = scheduleOverdue(
+      [makePayment({ endDate: '2026-10-15' })],
+      range,
+      today,
+      neverPaid,
+    );
+    expect(dueDates(rows)).toEqual(['2026-08-15', '2026-09-15', '2026-10-15']);
+  });
+
+  it('summarizes paused debts only when asked explicitly', () => {
+    const rows = scheduleOverdue([makePayment({ isActive: false })], range, today, neverPaid);
+    expect(summarizeOccurrences(rows, today)).toMatchObject({
+      totalCount: 0,
+      overdueCount: 0,
+      overdueTotal: 0,
+    });
+    expect(summarizeOccurrences(rows, today, { includeInactive: true })).toMatchObject({
+      totalCount: 5,
+      overdueCount: 5,
+      overdueTotal: 150000,
+    });
   });
 });
 
@@ -475,7 +556,7 @@ describe('overdue tail versus the period itself', () => {
     const range = { start: '2026-12-10', end: '2026-12-24' };
     const overdue = scheduleOverdue([payment], range, range.start, neverPaid);
     const period = schedulePayments([payment], range);
-    expect(dueDates(overdue)).toEqual(['2026-11-10']);
+    expect(dueDates(overdue)).toEqual(['2026-10-10', '2026-11-10']);
     expect(dueDates(period)).toEqual(['2026-12-10']);
     const ids = [...overdue, ...period].map((row) => row.occurrence.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -488,7 +569,7 @@ describe('overdue tail versus the period itself', () => {
     const overdue = scheduleOverdue([fifth], range, today, neverPaid);
     const period = schedulePayments([fifth], range);
     // The tail stops the day before the period…
-    expect(dueDates(overdue)).toEqual(['2026-11-05']);
+    expect(dueDates(overdue)).toEqual(['2026-10-05', '2026-11-05']);
     // …while December's own days stay in the period, past ones included.
     expect(dueDates(period)).toEqual(['2026-12-05']);
     expect(summarizeOccurrences(period, today).overdueCount).toBe(1);

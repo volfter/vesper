@@ -117,7 +117,10 @@ export interface PeriodState {
   upcomingIncomes: NextIncome[];
   /** Money in over the period, kept out of the expense summary. */
   periodIncome: PeriodIncome;
+  /** Window charges only: the carried-over tail has its own `overdueSummary`. */
   summary: OccurrenceSummary;
+  /** Unpaid charges dated before the window, paused debts included. */
+  overdueSummary: OccurrenceSummary;
   /** Inclusive day count of the period (#11). */
   remainingDays: number;
   isHydrated: boolean;
@@ -820,10 +823,16 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     [expensePayments, range, today, isPaidOccurrence, withOverrides],
   );
 
+  /** Charges of the window itself: receipts never join the debt totals. */
+  const periodExpenseRows = useMemo(
+    () => periodRows.filter(({ payment }) => payment.kind !== 'income'),
+    [periodRows],
+  );
+
   /** The feed is charges only: receipts live in the stats card and the calendar. */
   const rows = useMemo(
-    () => [...overdueRows, ...periodRows.filter(({ payment }) => payment.kind !== 'income')],
-    [overdueRows, periodRows],
+    () => [...overdueRows, ...periodExpenseRows],
+    [overdueRows, periodExpenseRows],
   );
 
   const visibleRows = useMemo(() => {
@@ -833,7 +842,17 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     return rows.filter((row) => row.occurrence.dueDate === selectedDate);
   }, [rows, selectedDate]);
 
-  const summary = useMemo(() => summarizeOccurrences(rows, today), [rows, today]);
+  /** Window totals only: the tail before `range.start` is reported separately. */
+  const summary = useMemo(
+    () => summarizeOccurrences(periodExpenseRows, today),
+    [periodExpenseRows, today],
+  );
+
+  /** Carried-over debts before the window; paused records still owe history. */
+  const overdueSummary = useMemo(
+    () => summarizeOccurrences(overdueRows, today, { includeInactive: true }),
+    [overdueRows, today],
+  );
 
   /** Scheduled row with its confirmed sum and currency, ready for the UI. */
   const resolveIncome = useCallback(
@@ -907,6 +926,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       upcomingIncomes,
       periodIncome,
       summary,
+      overdueSummary,
       remainingDays: inclusiveDays(range.start, range.end),
       isHydrated,
       isDemoData: data.isDemoData,
@@ -943,6 +963,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
       upcomingIncomes,
       periodIncome,
       summary,
+      overdueSummary,
       isHydrated,
       hints,
       selectDate,
