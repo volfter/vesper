@@ -134,12 +134,30 @@ const NIGHT_STARS = [
   { x: 0.88, y: 0.43, r: 0.7, opacity: 0.16 },
 ] as const;
 
+/** Small penthouse or mechanical box on the roof (fractions of the roof). */
+interface RooftopBoxSpec {
+  readonly fx: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** Thin mast or spire rising from the roof; `beacon` adds a dim warning dot. */
+interface RooftopMastSpec {
+  readonly fx: number;
+  readonly h: number;
+  readonly beacon?: boolean;
+}
+
 /** One flat-topped or stepped rectangular building block of a skyline layer. */
 interface SkylineBlock {
   readonly w: number;
   readonly h: number;
   /** Narrower top tier (setback) that turns a plain block into a stepped one. */
   readonly tier?: { readonly inset: number; readonly rise: number };
+  /** Penthouses, mechanical boxes and parapet ledges scattered along the roof. */
+  readonly boxes?: readonly RooftopBoxSpec[];
+  /** Thin antennas, masts and an occasional slender spire. */
+  readonly masts?: readonly RooftopMastSpec[];
 }
 
 /**
@@ -147,51 +165,147 @@ interface SkylineBlock {
  * 1): bold mid-rise apartment blocks and wider low buildings, never dense
  * towers. Layer bases sit at 37 / 35 / 33 % of the viewport, so the average
  * building mass fills roughly the bottom third on phones and desktop alike.
+ * Rooftop boxes, parapet offsets and masts break the roofline into an
+ * asymmetric, lived-in city skyline.
  */
 const SKYLINE_FAR: readonly SkylineBlock[] = [
-  { w: 0.22, h: 0.94 },
-  { w: 0.14, h: 1, tier: { inset: 0.24, rise: 0.14 } },
-  { w: 0.18, h: 0.84 },
-  { w: 0.26, h: 0.96 },
-  { w: 0.2, h: 0.88 },
+  {
+    w: 0.22,
+    h: 0.94,
+    boxes: [{ fx: 0.2, w: 0.34, h: 0.05 }],
+    masts: [{ fx: 0.37, h: 0.1 }],
+  },
+  {
+    w: 0.14,
+    h: 1,
+    tier: { inset: 0.24, rise: 0.14 },
+    /** The tallest distant tower carries the slender spire and its warning dot. */
+    masts: [{ fx: 0.5, h: 0.18, beacon: true }],
+  },
+  {
+    w: 0.18,
+    h: 0.84,
+    boxes: [
+      { fx: 0.08, w: 0.4, h: 0.035 },
+      { fx: 0.58, w: 0.18, h: 0.075 },
+    ],
+  },
+  {
+    w: 0.26,
+    h: 0.96,
+    tier: { inset: 0.2, rise: 0.08 },
+    boxes: [{ fx: 0.56, w: 0.26, h: 0.05 }],
+    masts: [{ fx: 0.18, h: 0.09 }],
+  },
+  {
+    w: 0.2,
+    h: 0.88,
+    boxes: [{ fx: 0.6, w: 0.26, h: 0.065 }],
+    masts: [{ fx: 0.73, h: 0.12 }],
+  },
 ];
 
 const SKYLINE_MID: readonly SkylineBlock[] = [
-  { w: 0.26, h: 0.92 },
-  { w: 0.18, h: 1, tier: { inset: 0.26, rise: 0.12 } },
-  { w: 0.3, h: 0.86 },
-  { w: 0.14, h: 0.96 },
-  { w: 0.12, h: 0.9 },
+  {
+    w: 0.26,
+    h: 0.92,
+    boxes: [{ fx: 0.1, w: 0.24, h: 0.055 }],
+    masts: [{ fx: 0.72, h: 0.09 }],
+  },
+  {
+    w: 0.18,
+    h: 1,
+    tier: { inset: 0.26, rise: 0.12 },
+    boxes: [{ fx: 0.3, w: 0.34, h: 0.055 }],
+    masts: [{ fx: 0.82, h: 0.13 }],
+  },
+  {
+    w: 0.3,
+    h: 0.86,
+    boxes: [
+      { fx: 0.12, w: 0.5, h: 0.03 },
+      { fx: 0.7, w: 0.16, h: 0.07 },
+    ],
+    masts: [{ fx: 0.24, h: 0.08 }],
+  },
+  {
+    w: 0.14,
+    h: 0.96,
+    boxes: [{ fx: 0.22, w: 0.42, h: 0.045 }],
+    masts: [{ fx: 0.78, h: 0.14 }],
+  },
+  {
+    w: 0.12,
+    h: 0.9,
+    boxes: [{ fx: 0.2, w: 0.5, h: 0.05 }],
+  },
 ];
 
 const SKYLINE_NEAR: readonly SkylineBlock[] = [
-  { w: 0.28, h: 0.9 },
-  { w: 0.22, h: 0.82, tier: { inset: 0.3, rise: 0.16 } },
-  { w: 0.3, h: 0.94 },
-  { w: 0.2, h: 0.86 },
+  {
+    w: 0.28,
+    h: 0.9,
+    boxes: [
+      { fx: 0.12, w: 0.26, h: 0.05 },
+      { fx: 0.68, w: 0.18, h: 0.07 },
+    ],
+    masts: [{ fx: 0.3, h: 0.07 }],
+  },
+  {
+    w: 0.22,
+    h: 0.82,
+    tier: { inset: 0.3, rise: 0.16 },
+    masts: [{ fx: 0.44, h: 0.08 }],
+  },
+  {
+    w: 0.3,
+    h: 0.94,
+    boxes: [{ fx: 0.54, w: 0.28, h: 0.045 }],
+    masts: [{ fx: 0.78, h: 0.09 }],
+  },
+  {
+    w: 0.2,
+    h: 0.86,
+    boxes: [{ fx: 0.16, w: 0.44, h: 0.055 }],
+    masts: [{ fx: 0.76, h: 0.1 }],
+  },
 ];
-
-/** Lit-window clusters inside a near block: every cluster wakes the same way. */
-const NIGHT_WINDOW_CLUSTERS = [
-  { fx: 0.1, fy: 0.16 },
-  { fx: 0.48, fy: 0.34 },
-  { fx: 0.76, fy: 0.54 },
-] as const;
 
 /**
  * Shared window geometry and finish (px): every lit pane in both margins has
- * the same box, subtle corner radius, spacing, tint, opacity and soft halo.
+ * the same box, subtle corner radius, floor/column grid pitch, tint, opacity
+ * and soft halo, so the facades read as one architectural family.
  */
 const NIGHT_WINDOW_SIZE = { width: 5, height: 7.5 } as const;
 const NIGHT_WINDOW_RADIUS = 1.5;
-const NIGHT_WINDOW_GAP = 3;
-const NIGHT_WINDOW_COLS = 2;
-const NIGHT_WINDOW_ROWS = 2;
+const NIGHT_WINDOW_COL_PITCH = 14;
+const NIGHT_WINDOW_FLOOR_PITCH = 18;
+const NIGHT_WINDOW_FACADE_PAD = 8;
+const NIGHT_WINDOW_TOP_PAD = 10;
+const NIGHT_WINDOW_BOTTOM_PAD = 10;
 const NIGHT_WINDOW_OPACITY = 0.58;
 const NIGHT_WINDOW_GLOW = 0.42;
+/** Share of two-pane flats that lights up, plus a chance to drop one pane. */
+const NIGHT_WINDOW_FLAT_OCCUPANCY = 0.06;
+const NIGHT_WINDOW_SINGLE_SKIP = 0.3;
+const NIGHT_MAST_WIDTH = 1.2;
+const NIGHT_BEACON_RADIUS = 1.6;
+const NIGHT_BEACON_OPACITY = 0.62;
 const NIGHT_EDGE_PAD = 12;
 const NIGHT_COLUMN_PAD = 16;
-const NIGHT_CLUSTERS_PER_SIDE = 3;
+const NIGHT_WINDOWS_PER_SIDE = 18;
+
+interface RooftopBox {
+  x: number;
+  width: number;
+  height: number;
+}
+
+interface RooftopMast {
+  x: number;
+  height: number;
+  beacon: boolean;
+}
 
 interface SkylineSegment {
   x: number;
@@ -202,6 +316,9 @@ interface SkylineSegment {
   /** Width of the top tier; equals `width` for plain blocks. */
   tierWidth: number;
   tiered: boolean;
+  /** Roof boxes and masts resolved to pixel coordinates on the top roof. */
+  boxes: RooftopBox[];
+  masts: RooftopMast[];
 }
 
 interface NightWindow {
@@ -218,15 +335,33 @@ function buildSkyline(
 ): SkylineSegment[] {
   let x = 0;
   return profile.map((block) => {
+    const segmentWidth = block.w * width;
     const height = block.h * baseHeight;
     const tier = block.tier;
+    const bodyHeight = height * (tier ? 1 - tier.rise : 1);
+    const tierWidth = segmentWidth * (tier ? 1 - 2 * tier.inset : 1);
+    const roofLeft = x + (segmentWidth - tierWidth) / 2;
+    const boxes: RooftopBox[] =
+      block.boxes?.map((box) => ({
+        x: roofLeft + tierWidth * box.fx,
+        width: tierWidth * box.w,
+        height: height * box.h,
+      })) ?? [];
+    const masts: RooftopMast[] =
+      block.masts?.map((mast) => ({
+        x: roofLeft + tierWidth * mast.fx,
+        height: height * mast.h,
+        beacon: mast.beacon === true,
+      })) ?? [];
     const segment: SkylineSegment = {
       x,
-      width: block.w * width,
+      width: segmentWidth,
       height,
-      bodyHeight: height * (tier ? 1 - tier.rise : 1),
-      tierWidth: block.w * width * (tier ? 1 - 2 * tier.inset : 1),
+      bodyHeight,
+      tierWidth,
       tiered: tier !== undefined,
+      boxes,
+      masts,
     };
     x += segment.width;
     return segment;
@@ -261,11 +396,21 @@ function skylinePath(
   return `${d}V${roundPx(height)}Z`;
 }
 
+/** Deterministic pseudo-random value in [0, 1): stable per building, row, col. */
+function nightHash(seed: number, col: number, row: number): number {
+  let h = Math.imul(seed + 1, 374761393);
+  h = (h + Math.imul(col + 1, 668265263)) | 0;
+  h = (h + Math.imul(row + 1, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 /**
- * Warm lit window clusters of the night city. Only clusters that fall
- * completely inside the outer side margins survive, so the centre behind the
- * cards stays calm on phones with no real margins and on wide desktops alike.
- * Narrow screens keep the buildings clean and unlit.
+ * Warm lit windows of the night city, snapped to each near building's floor
+ * and column grid (two-pane flats, with single panes and empty gaps). Only
+ * panes that fall completely inside the outer side margins survive, so the
+ * centre behind the cards stays calm on phones with no real margins and on
+ * wide desktops alike. Narrow screens keep the buildings clean and unlit.
  */
 function buildNightWindows(
   segments: readonly SkylineSegment[],
@@ -282,50 +427,112 @@ function buildNightWindows(
   }
   const left: NightWindow[] = [];
   const right: NightWindow[] = [];
-  let leftClusters = 0;
-  let rightClusters = 0;
-  const clusterWidth =
-    NIGHT_WINDOW_COLS * NIGHT_WINDOW_SIZE.width + (NIGHT_WINDOW_COLS - 1) * NIGHT_WINDOW_GAP;
-  const clusterHeight =
-    NIGHT_WINDOW_ROWS * NIGHT_WINDOW_SIZE.height + (NIGHT_WINDOW_ROWS - 1) * NIGHT_WINDOW_GAP;
-  segments.forEach((segment) => {
-    const top = height - segment.height;
-    NIGHT_WINDOW_CLUSTERS.forEach((cluster) => {
-      const x = segment.x + segment.width * cluster.fx;
-      const y = top + segment.height * cluster.fy;
-      if (y + clusterHeight > height - NIGHT_EDGE_PAD) {
-        return;
+  segments.forEach((segment, segmentIndex) => {
+    const facadeLeft = segment.x + NIGHT_WINDOW_FACADE_PAD;
+    const facadeRight = segment.x + segment.width - NIGHT_WINDOW_FACADE_PAD;
+    /** Stay below the full-width body roof, even on stepped buildings. */
+    const roofTop = height - segment.bodyHeight + NIGHT_WINDOW_TOP_PAD;
+    const firstFloorY = height - NIGHT_WINDOW_BOTTOM_PAD - NIGHT_WINDOW_SIZE.height;
+    const maxCols = Math.floor(
+      (facadeRight - facadeLeft - NIGHT_WINDOW_SIZE.width) / NIGHT_WINDOW_COL_PITCH,
+    );
+    if (maxCols < 0 || firstFloorY < roofTop) {
+      return;
+    }
+    /** Each building and side owns its own seed: asymmetric, never mirrored. */
+    const leftSeed = segmentIndex * 97 + 11;
+    const rightSeed = segmentIndex * 89 + 53;
+    for (let row = 0; ; row += 1) {
+      const y = firstFloorY - row * NIGHT_WINDOW_FLOOR_PITCH;
+      if (y < roofTop) {
+        break;
       }
-      const fitsLeft = x >= NIGHT_EDGE_PAD && x + clusterWidth <= leftLimit;
-      const fitsRight = x >= rightStart && x + clusterWidth <= width - NIGHT_EDGE_PAD;
-      if (!fitsLeft && !fitsRight) {
-        return;
-      }
-      if (
-        (fitsLeft && leftClusters >= NIGHT_CLUSTERS_PER_SIDE) ||
-        (fitsRight && rightClusters >= NIGHT_CLUSTERS_PER_SIDE)
-      ) {
-        return;
-      }
-      const panes: NightWindow[] = [];
-      for (let row = 0; row < NIGHT_WINDOW_ROWS; row += 1) {
-        for (let col = 0; col < NIGHT_WINDOW_COLS; col += 1) {
-          panes.push({
-            x: x + col * (NIGHT_WINDOW_SIZE.width + NIGHT_WINDOW_GAP),
-            y: y + row * (NIGHT_WINDOW_SIZE.height + NIGHT_WINDOW_GAP),
-          });
+      for (let col = 0; col <= maxCols; col += 1) {
+        const x = facadeLeft + col * NIGHT_WINDOW_COL_PITCH;
+        const fitsLeft =
+          left.length < NIGHT_WINDOWS_PER_SIDE &&
+          x >= NIGHT_EDGE_PAD &&
+          x + NIGHT_WINDOW_SIZE.width <= leftLimit;
+        const fitsRight =
+          right.length < NIGHT_WINDOWS_PER_SIDE &&
+          x >= rightStart &&
+          x + NIGHT_WINDOW_SIZE.width <= width - NIGHT_EDGE_PAD;
+        if (!fitsLeft && !fitsRight) {
+          continue;
+        }
+        const seed = fitsLeft ? leftSeed : rightSeed;
+        const flat = Math.floor(col / 2);
+        if (nightHash(seed, flat, row) >= NIGHT_WINDOW_FLAT_OCCUPANCY) {
+          continue;
+        }
+        /** A lit flat usually keeps both panes, sometimes just the left one. */
+        if (
+          col % 2 === 1 &&
+          nightHash(seed + 37, col, row) < NIGHT_WINDOW_SINGLE_SKIP
+        ) {
+          continue;
+        }
+        if (fitsLeft) {
+          left.push({ x, y });
+        } else {
+          right.push({ x, y });
         }
       }
-      if (fitsLeft) {
-        left.push(...panes);
-        leftClusters += 1;
-      } else {
-        right.push(...panes);
-        rightClusters += 1;
-      }
-    });
+    }
   });
   return [...left, ...right];
+}
+
+interface SkylineRooftopsProps {
+  segments: readonly SkylineSegment[];
+  height: number;
+  fill: string;
+  beaconColor: string;
+}
+
+/** Penthouses, parapet ledges, masts and the distant beacon on each layer. */
+function SkylineRooftops({ segments, height, fill, beaconColor }: SkylineRooftopsProps) {
+  return (
+    <>
+      {segments.map((segment, segmentIndex) => {
+        const roofY = height - segment.height;
+        return (
+          <G key={`roof-${segmentIndex}`}>
+            {segment.boxes.map((box, boxIndex) => (
+              <Rect
+                key={`roof-box-${boxIndex}`}
+                x={box.x}
+                y={roofY - box.height}
+                width={box.width}
+                height={box.height + 0.6}
+                fill={fill}
+              />
+            ))}
+            {segment.masts.map((mast, mastIndex) => (
+              <G key={`roof-mast-${mastIndex}`}>
+                <Rect
+                  x={mast.x - NIGHT_MAST_WIDTH / 2}
+                  y={roofY - mast.height}
+                  width={NIGHT_MAST_WIDTH}
+                  height={mast.height + 0.6}
+                  fill={fill}
+                />
+                {mast.beacon ? (
+                  <Circle
+                    cx={mast.x}
+                    cy={roofY - mast.height}
+                    r={NIGHT_BEACON_RADIUS}
+                    fill={beaconColor}
+                    opacity={NIGHT_BEACON_OPACITY}
+                  />
+                ) : null}
+              </G>
+            ))}
+          </G>
+        );
+      })}
+    </>
+  );
 }
 
 /**
@@ -596,9 +803,10 @@ export function AmbientBackdrop() {
 
       {/* Nocturnal glass (#64): a quiet window onto a night city — sparse stars
           high in the sky, three tonal layers of bold flat-topped apartment
-          blocks filling the bottom third, soft horizon mist between them and
-          a few warm lit window clusters in the outer side margins only, so
-          the reading column stays calm on phones and wide screens alike. */}
+          blocks with penthouses, parapets and masts filling the bottom third,
+          soft horizon mist between them and warm lit windows snapped to each
+          facade's floor grid inside the outer side margins only, so the
+          reading column stays calm on phones and wide screens alike. */}
       {nightCity && hasViewport ? (
         <Svg
           width="100%"
@@ -639,6 +847,12 @@ export function AmbientBackdrop() {
             fill={`url(#${uid}-night-haze)`}
           />
           <Path d={skylinePath(nightFar, width, height)} fill={nightCity.skylineFar} />
+          <SkylineRooftops
+            segments={nightFar}
+            height={height}
+            fill={nightCity.skylineFar}
+            beaconColor={nightCity.windowSoft}
+          />
           <Rect
             x={0}
             y={height * 0.28}
@@ -648,7 +862,19 @@ export function AmbientBackdrop() {
             opacity={0.5}
           />
           <Path d={skylinePath(nightMid, width, height)} fill={nightCity.skylineMid} />
+          <SkylineRooftops
+            segments={nightMid}
+            height={height}
+            fill={nightCity.skylineMid}
+            beaconColor={nightCity.windowSoft}
+          />
           <Path d={skylinePath(nightNear, width, height)} fill={nightCity.skylineNear} />
+          <SkylineRooftops
+            segments={nightNear}
+            height={height}
+            fill={nightCity.skylineNear}
+            beaconColor={nightCity.windowSoft}
+          />
           <G>
             {nightWindows.map((pane, index) => (
               <Circle
