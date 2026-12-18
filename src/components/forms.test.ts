@@ -2453,3 +2453,200 @@ describe('unified category picker (#59)', () => {
     expect(onSelect).toHaveBeenCalledWith(null);
   });
 });
+
+describe('overdue grouping and strict statistics', () => {
+  const overdueFixture = () => {
+    const utility: Payment = {
+      ...payment, id: 'utility', title: 'Коммуналка', kind: 'expense', amount: 1000,
+      currency: 'RUB', category: 'Дом', scheduleType: 'monthly_date', dayOfMonth: 15,
+      startDate: '2026-08-15', endDate: null, isActive: true,
+    };
+    const rent: Payment = {
+      ...utility, id: 'rent', title: 'Аренда', amount: 5000, dayOfMonth: 1,
+      startDate: '2026-08-01',
+    };
+    const row = (pay: Payment, dueDate: string) => ({
+      payment: pay,
+      occurrence: {
+        id: `${pay.id}@${dueDate}`, paymentId: pay.id, dueDate,
+        actualAmount: null, isPaid: false, paidAt: null,
+      },
+    });
+    return { utility, rent, row };
+  };
+
+  const panelProps = () => ({
+    rows: [], periodStart: '2026-12-15', today: '2026-12-15', selectedDate: null,
+    categorySummary: null, isDemoData: false,
+    onToggle: jest.fn(), onEdit: jest.fn(), onEditAmount: jest.fn(),
+    onTogglePause: jest.fn(), onDelete: jest.fn(),
+    peekEditHint: false, onPeekEditHintShown: jest.fn(), onClearSelection: jest.fn(),
+    onOpenAllPayments: jest.fn(), onAddPayment: jest.fn(), onAddIncome: jest.fn(),
+    onClearDemo: jest.fn(),
+  });
+
+  const hasText = (text: string) => root.container.queryAll(
+    (node) => node.props.children === text
+      || (Array.isArray(node.props.children) && node.props.children.join('') === text),
+  ).length > 0;
+
+  it('renames the fold and groups several overdue months into one expandable card', async () => {
+    const { utility, rent, row } = overdueFixture();
+    const base = panelProps();
+    const rows = [
+      row(utility, '2026-09-15'),
+      row(utility, '2026-10-15'),
+      row(utility, '2026-11-15'),
+      row(rent, '2026-11-01'),
+      row(utility, '2026-12-15'),
+    ];
+    root = createRoot();
+    await act(() => root.render(createElement(PaymentsPanel, { ...base, rows })));
+
+    const fold = () => root.container.queryAll((node) =>
+      typeof node.props.accessibilityLabel === 'string'
+      && node.props.accessibilityLabel.startsWith('Просрочено ранее: 4'),
+    )[0]!;
+    expect(fold().props.accessibilityState).toEqual({ expanded: false });
+    expect(hasText('Просрочено ранее: 4')).toBe(true);
+    expect(root.container.queryAll(
+      (node) => node.props.accessibilityHint === 'Показать просроченные платежи',
+    )).toHaveLength(0);
+
+    await act(() => fold().props.onPress());
+    expect(fold().props.accessibilityState).toEqual({ expanded: true });
+    // One card for the three missed months; the lone debt stays a plain strip.
+    const groupHeaders = () => root.container.queryAll(
+      (node) => node.props.accessibilityHint === 'Показать просроченные платежи',
+    );
+    expect(groupHeaders()).toHaveLength(1);
+    expect(groupHeaders()[0]!.props.accessibilityLabel).toContain('Коммуналка');
+    expect(groupHeaders()[0]!.props.accessibilityLabel).toContain('3 платежа');
+    expect(groupHeaders()[0]!.props.accessibilityLabel).toContain(formatMoney(3000, 'RUB'));
+    expect(groupHeaders()[0]!.props.accessibilityLabel).toContain('Просрочено');
+    expect(groupHeaders()[0]!.props.accessibilityState).toEqual({ expanded: false });
+    expect(hasText(formatMoney(3000, 'RUB'))).toBe(true);
+    expect(root.container.queryAll(
+      (node) => node.props.accessibilityHint === 'Открыть форму платежа'
+        && String(node.props.accessibilityLabel).startsWith('Аренда'),
+    )).toHaveLength(1);
+
+    const subLabel = (date: string) =>
+      `Коммуналка, ${formatDayMonth(date)}: Не оплачено`;
+    expect(root.container.queryAll(
+      (node) => node.props.accessibilityLabel === subLabel('2026-09-15'),
+    )).toHaveLength(0);
+
+    await act(() => groupHeaders()[0]!.props.onPress());
+    expect(root.container.queryAll(
+      (node) => node.props.accessibilityHint === 'Свернуть просроченные платежи',
+    )[0]!.props.accessibilityState).toEqual({ expanded: true });
+    for (const date of ['2026-09-15', '2026-10-15', '2026-11-15']) {
+      expect(root.container.queryAll(
+        (node) => node.props.accessibilityLabel === subLabel(date),
+      )).toHaveLength(1);
+    }
+    // Individual checks only: three months, the lone rent strip and the window row.
+    expect(root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox')).toHaveLength(5);
+
+    const amountLabel = `Изменить сумму платежа за ${formatDayMonth('2026-09-15')}: ${formatMoney(1000, 'RUB')}`;
+    const amountButton = root.container.queryAll(
+      (node) => node.props.accessibilityLabel === amountLabel,
+    )[0]!;
+    await act(() => amountButton.props.onPress());
+    expect(base.onEditAmount).toHaveBeenCalledWith(
+      utility,
+      expect.objectContaining({ id: 'utility@2026-09-15' }),
+    );
+
+    const secondBox = root.container.queryAll(
+      (node) => node.props.accessibilityLabel === subLabel('2026-10-15'),
+    )[0]!;
+    expect(secondBox.props.accessibilityState).toEqual({ checked: false });
+    await act(() => secondBox.props.onPress());
+    expect(base.onToggle).toHaveBeenCalledWith('utility@2026-10-15');
+
+    const collapseHeader = root.container.queryAll(
+      (node) => node.props.accessibilityHint === 'Свернуть просроченные платежи',
+    )[0]!;
+    await act(() => collapseHeader.props.onPress());
+    expect(root.container.queryAll(
+      (node) => node.props.accessibilityLabel === subLabel('2026-09-15'),
+    )).toHaveLength(0);
+  });
+
+  it('keeps overdue groups inline on a category tab without the fold', async () => {
+    const { utility, row } = overdueFixture();
+    const base = panelProps();
+    const rows = [
+      row(utility, '2026-09-15'),
+      row(utility, '2026-10-15'),
+      row(utility, '2026-12-15'),
+    ];
+    root = createRoot();
+    await act(() => root.render(createElement(PaymentsPanel, {
+      ...base,
+      rows,
+      periodStart: '2026-12-01',
+      today: '2026-12-09',
+      categorySummary: {
+        category: 'Дом',
+        summary: summarizeOccurrences(rows, '2026-12-09', { includeInactive: true }),
+      },
+    })));
+    expect(root.container.queryAll((node) =>
+      typeof node.props.accessibilityLabel === 'string'
+      && node.props.accessibilityLabel.startsWith('Просрочено ранее'),
+    )).toHaveLength(0);
+    const group = root.container.queryAll(
+      (node) => node.props.accessibilityHint === 'Показать просроченные платежи',
+    )[0]!;
+    expect(group.props.accessibilityLabel).toContain('2 платежа');
+    expect(group.props.accessibilityLabel).toContain(formatMoney(2000, 'RUB'));
+    expect(root.container.queryAll(
+      (node) => node.props.accessibilityHint === 'Открыть форму платежа'
+        && String(node.props.accessibilityLabel).includes(formatDayMonth('2026-12-15')),
+    )).toHaveLength(1);
+  });
+
+  it('splits window totals from the carried-over overdue tail', async () => {
+    const onOpenUnpriced = jest.fn();
+    const { utility, rent, row } = overdueFixture();
+    const windowRows = [row(rent, '2026-12-05'), row(rent, '2026-12-15')];
+    const tailRows = [row(utility, '2026-10-15'), row(utility, '2026-11-15')];
+    root = createRoot();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences(windowRows, '2026-12-09'),
+      overdueSummary: summarizeOccurrences(tailRows, '2026-12-09', { includeInactive: true }),
+      unpricedItems: [
+        { title: 'Свет', dueDate: '2026-12-16' },
+        { title: 'Вода', dueDate: '2026-11-01' },
+      ],
+      periodIncome: { totals: {} },
+      nextIncome: null,
+      lastIncome: null,
+      onAddIncome: jest.fn(),
+      onViewIncomes: jest.fn(),
+      onOpenUnpriced,
+    })));
+
+    // Window only: 5 000 + 5 000 (the past-due window charge stays here).
+    expect(hasText(formatMoney(10000, 'RUB'))).toBe(true);
+    expect(hasText(formatMoney(15000, 'RUB'))).toBe(false);
+    // The overdue line counts only the tail: 2 000, never the window's 5 000.
+    expect(hasText('Просрочено')).toBe(true);
+    expect(hasText(formatMoney(2000, 'RUB'))).toBe(true);
+    expect(hasText(formatMoney(7000, 'RUB'))).toBe(false);
+    expect(hasText('+ 2 без суммы')).toBe(true);
+    const anchor = root.container.queryAll((node) =>
+      typeof node.props.accessibilityLabel === 'string'
+      && node.props.accessibilityLabel.startsWith('Просрочено'),
+    )[0]!;
+    expect(anchor.props.accessibilityLabel).toBe(
+      `Просрочено ${formatMoney(2000, 'RUB')}. Показать 2 платежа без суммы`,
+    );
+    await act(() => anchor.props.onPress());
+    expect(onOpenUnpriced).toHaveBeenCalledTimes(1);
+  });
+});

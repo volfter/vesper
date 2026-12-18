@@ -14,7 +14,7 @@ import {
   typography,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import type { OccurrenceSummary } from '@/utils/dateEngine';
+import type { OccurrenceSummary, UnpricedOccurrence } from '@/utils/dateEngine';
 import { formatDayMonth, formatIncomeTotals, formatMoney } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 import {
@@ -72,7 +72,12 @@ interface PeriodStatsCardProps {
   onOpenCalculator: () => void;
   /** Opens the extended statistics screen of the window. */
   onOpenStats: () => void;
+  /** Charges of the active window only. */
   summary: OccurrenceSummary;
+  /** Carried-over debts before the window; falls back to `summary` when omitted. */
+  overdueSummary?: OccurrenceSummary;
+  /** Full unpriced list of the card anchor; falls back to `summary.unpriced`. */
+  unpricedItems?: readonly UnpricedOccurrence[];
   /** Money in over the active period, already summed by the store. */
   periodIncome: PeriodIncome;
   /** Nearest receipt still ahead, resolved by the store from today on. */
@@ -108,6 +113,8 @@ export function PeriodStatsCard({
   onOpenCalculator,
   onOpenStats,
   summary,
+  overdueSummary,
+  unpricedItems,
   periodIncome,
   nextIncome,
   lastIncome,
@@ -128,6 +135,7 @@ export function PeriodStatsCard({
   /** Obsidian: the flat progress rail reads as a recessed instrument scale. */
   const isDarkMinimal = theme.id === 'dark-minimal';
   const labels = describePeriodSummary(summary);
+  const overdueLabels = describePeriodSummary(overdueSummary ?? summary);
   const isMixed = summary.byCurrency.length > 1;
 
   // The bar reads the paid share of everything priced in the period.
@@ -159,9 +167,11 @@ export function PeriodStatsCard({
 
   // Bottom anchor of "Осталось": one fact line, one figure line. Overdue money
   // only exists for priced charges: unpriced overdue rows live in the list.
-  const overdueAmount = labels.overdueAmountLabel !== '' ? labels.overdueAmountLabel : null;
+  const overdueAmount = overdueLabels.overdueAmountLabel !== ''
+    ? overdueLabels.overdueAmountLabel
+    : null;
   /** Occurrences, not unique names: the sheet lists exactly these (#52). */
-  const unpricedOccurrences = summary.unpriced.length;
+  const unpricedOccurrences = (unpricedItems ?? summary.unpriced).length;
   const hasUnpriced = unpricedOccurrences > 0;
   const remainingSpoken = [
     `Осталось ${labels.remainingLabel}`,

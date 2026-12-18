@@ -111,6 +111,7 @@ export default function HomeScreen() {
     range,
     selectedDate,
     summary,
+    overdueSummary,
     payments,
     rows,
     withOverrides,
@@ -214,6 +215,14 @@ export default function HomeScreen() {
     [upcomingIncomes],
   );
 
+  /** Window charges only: the carried-over tail has its own stat across the card. */
+  const periodExpenseRows = useMemo(
+    () => rows.filter(
+      (row) => row.payment.kind !== 'income' && row.occurrence.dueDate >= range.start,
+    ),
+    [range.start, rows],
+  );
+
   /** Every charge row of the feed: the plan decides which of them sit in the window. */
   const charges = useMemo(
     () =>
@@ -275,6 +284,16 @@ export default function HomeScreen() {
   /** True while the mode is on over an empty account: the rows are a sample. */
   const isSample = hintDemo !== null;
 
+  /** Unpriced occurrences of the window and the overdue tail, oldest first. */
+  const displayUnpricedItems = useMemo(() => {
+    if (hintDemo !== null) {
+      return hintDemo.summary.unpriced;
+    }
+    return [...summary.unpriced, ...overdueSummary.unpriced].sort(
+      (a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title),
+    );
+  }, [hintDemo, overdueSummary.unpriced, summary.unpriced]);
+
   /** Only categories with at least one charge in the active period (#47). */
   const periodCategories = useMemo(
     () => collectCategories(displayRows.map((row) => row.payment)),
@@ -324,7 +343,7 @@ export default function HomeScreen() {
     );
     return {
       category: filteredTab,
-      summary: summarizeOccurrences(categoryRows, today),
+      summary: summarizeOccurrences(categoryRows, today, { includeInactive: true }),
     };
   }, [filteredTab, displayRows, today]);
 
@@ -656,6 +675,8 @@ export default function HomeScreen() {
             endDate={range.end}
             days={remainingDays}
             summary={displaySummary}
+            overdueSummary={hintDemo === null ? overdueSummary : undefined}
+            unpricedItems={displayUnpricedItems}
             periodIncome={hintDemo === null ? periodIncome : hintDemo.periodIncome}
             nextIncome={hintDemo === null ? nextIncome : hintDemo.nextIncome}
             lastIncome={hintDemo === null ? lastIncome : null}
@@ -752,7 +773,7 @@ export default function HomeScreen() {
       ) : null}
 
       {isUnpricedOpen ? (
-        <UnpricedSheet items={summary.unpriced} onClose={() => setUnpricedOpen(false)} />
+        <UnpricedSheet items={displayUnpricedItems} onClose={() => setUnpricedOpen(false)} />
       ) : null}
 
       {isCalculatorOpen ? (
@@ -761,7 +782,7 @@ export default function HomeScreen() {
           nextIncome={nextIncome}
           /* The period, not the day-filtered feed: the calculator works on the
              whole window, one row per occurrence. */
-          rows={rows.filter((row) => row.payment.kind !== 'income')}
+          rows={periodExpenseRows}
           onClose={() => setCalculatorOpen(false)}
         />
       ) : null}
