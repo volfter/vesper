@@ -846,7 +846,7 @@ const createStyles = (theme: Theme) =>
             ? theme.colors.rowAccent
             : theme.id === 'vesper'
               ? theme.colors.rowAccentBright
-              : theme.colors.accent,
+              : theme.colors.rowAccent,
     },
     /** Money in keeps the emerald bar in both states. */
     accentIncome: {

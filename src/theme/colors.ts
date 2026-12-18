@@ -327,9 +327,10 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     /**
-     * Nocturnal glass: a deep neutral-night base with only a whisper of cool
-     * depth, clean translucent plates and a restrained slate-sapphire accent.
-     * The note stays calm and readable: jade and coral instead of neon.
+     * Nocturnal glass: a clean window to a night city — a deep neutral-night
+     * sky, quiet silhouettes on the bottom edge, clean translucent plates and a
+     * restrained slate-sapphire accent. Warm starlight and calm jade/coral cues
+     * keep the note readable without neon.
      */
     id: 'dark-glass',
     name: 'Ночное стекло',
@@ -337,10 +338,10 @@ const SPECS: readonly PaletteSpec[] = [
     glass: true,
     controlFill: 'rgba(255, 255, 255, 0.06)',
     controlEdge: 'rgba(255, 255, 255, 0.12)',
-    background: '#05070E',
-    backgroundElevated: '#0A0E18',
-    surface: 'rgba(12, 16, 26, 0.46)',
-    surfaceStrong: 'rgba(22, 28, 42, 0.60)',
+    background: '#04060B',
+    backgroundElevated: '#080C15',
+    surface: 'rgba(11, 15, 22, 0.48)',
+    surfaceStrong: 'rgba(19, 23, 32, 0.62)',
     surfaceAlt: 'rgba(255, 255, 255, 0.06)',
     border: 'rgba(198, 212, 236, 0.14)',
     borderSubtle: 'rgba(198, 212, 236, 0.10)',
@@ -350,9 +351,9 @@ const SPECS: readonly PaletteSpec[] = [
     textMuted: '#748096',
     textOnAccent: '#0A0D16',
     accent: '#8B9BD1',
-    /** Moon-silver star pair of the nocturnal glass. */
-    sparkle: '#B6C5E8',
-    sparkleSoft: '#8B9BD1',
+    /** Warm starlight pair of the nocturnal sky. */
+    sparkle: '#F0D29A',
+    sparkleSoft: '#C9A56B',
     /** Slate-sapphire rail and its moon-silver core for the feed marker. */
     rowAccent: '#8B9BD1',
     rowAccentBright: '#B6C5E8',
@@ -802,6 +803,18 @@ export interface BackdropNeon {
   shadow: string;
 }
 
+/** Night-city silhouette of the nocturnal glass theme (#64). */
+export interface BackdropNightCity {
+  /** Far skyline layer, lifted softly off the sky. */
+  skylineFar: string;
+  /** Near skyline layer anchored on the bottom edge. */
+  skylineNear: string;
+  /** Sparse stars in the upper sky. */
+  star: string;
+  /** Warm dim lit windows of the outer side margins. */
+  window: string;
+}
+
 /** Composition painted under the translucent plates of the glass and brand themes. */
 export interface BackdropScene {
   base: string;
@@ -812,6 +825,8 @@ export interface BackdropScene {
   ribbons?: readonly BackdropRibbon[] | null;
   /** Neon styling of the arcs; `null` keeps the faint hairline circles. */
   neon?: BackdropNeon | null;
+  /** Night-city composition; only the nocturnal glass scene carries one. */
+  nightCity?: BackdropNightCity | null;
 }
 
 const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
@@ -840,16 +855,22 @@ const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
     ribbons: [],
   },
   'dark-glass': {
-    base: '#05070E',
-    arc: 'rgba(255, 255, 255, 0.55)',
+    base: '#04060B',
+    arc: 'rgba(255, 255, 255, 0.42)',
     orbs: [
-      // Deep sapphire bloom behind the period card.
-      { color: '#223A63', glow: '#132440', opacity: 0.30, cx: 0.8, cy: 0.16, rx: 0.66, ry: 0.52 },
-      // Cool slate-blue wash under the payment list.
-      { color: '#1E3D5C', glow: '#112539', opacity: 0.24, cx: 0.16, cy: 0.54, rx: 0.62, ry: 0.46 },
-      // Muted slate-indigo glow rising from the bottom edge.
-      { color: '#2B3358', glow: '#181B36', opacity: 0.20, cx: 0.58, cy: 0.98, rx: 0.72, ry: 0.42 },
+      // Cool high bloom behind the period card: distant city light on the sky.
+      { color: '#1D3554', glow: '#0F1E33', opacity: 0.20, cx: 0.82, cy: 0.14, rx: 0.64, ry: 0.50 },
+      // Slate-blue haze under the payment list.
+      { color: '#183149', glow: '#0D2032', opacity: 0.15, cx: 0.14, cy: 0.54, rx: 0.60, ry: 0.44 },
+      // Quiet skyline glow along the bottom edge.
+      { color: '#1B2945', glow: '#111A31', opacity: 0.12, cx: 0.55, cy: 1.0, rx: 0.72, ry: 0.38 },
     ],
+    nightCity: {
+      skylineFar: '#080D17',
+      skylineNear: '#04070D',
+      star: '#DCE5F3',
+      window: '#E7C184',
+    },
   },
   'light-glass': {
     base: '#E8EEF5',

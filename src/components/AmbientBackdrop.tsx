@@ -9,6 +9,7 @@ import Svg, {
   LinearGradient as SvgLinearGradient,
   Path,
   RadialGradient,
+  Rect,
   Stop,
 } from 'react-native-svg';
 
@@ -110,12 +111,176 @@ function StarGlyph({
   );
 }
 
+/** Sparse upper-sky stars of the nocturnal glass: viewport fractions and dim sizes. */
+const NIGHT_STARS = [
+  { x: 0.05, y: 0.08, r: 1.1, opacity: 0.44 },
+  { x: 0.12, y: 0.18, r: 0.8, opacity: 0.28 },
+  { x: 0.18, y: 0.06, r: 1.3, opacity: 0.5 },
+  { x: 0.24, y: 0.25, r: 0.7, opacity: 0.22 },
+  { x: 0.31, y: 0.12, r: 0.9, opacity: 0.34 },
+  { x: 0.37, y: 0.3, r: 1, opacity: 0.26 },
+  { x: 0.44, y: 0.07, r: 0.8, opacity: 0.38 },
+  { x: 0.52, y: 0.21, r: 0.7, opacity: 0.2 },
+  { x: 0.59, y: 0.11, r: 1.2, opacity: 0.42 },
+  { x: 0.66, y: 0.28, r: 0.8, opacity: 0.24 },
+  { x: 0.72, y: 0.08, r: 0.9, opacity: 0.36 },
+  { x: 0.79, y: 0.19, r: 1.1, opacity: 0.32 },
+  { x: 0.86, y: 0.34, r: 0.7, opacity: 0.2 },
+  { x: 0.91, y: 0.12, r: 1.3, opacity: 0.46 },
+  { x: 0.96, y: 0.25, r: 0.8, opacity: 0.26 },
+  { x: 0.08, y: 0.37, r: 0.7, opacity: 0.16 },
+  { x: 0.27, y: 0.39, r: 0.6, opacity: 0.14 },
+  { x: 0.64, y: 0.4, r: 0.6, opacity: 0.14 },
+  { x: 0.88, y: 0.43, r: 0.7, opacity: 0.16 },
+] as const;
+
+/** Normalized widths and heights of the far and near skyline layers (each sums to 1). */
+const SKYLINE_FAR = [
+  { w: 0.14, h: 0.72 },
+  { w: 0.08, h: 0.94 },
+  { w: 0.11, h: 0.54 },
+  { w: 0.16, h: 0.82 },
+  { w: 0.07, h: 0.62 },
+  { w: 0.13, h: 0.88 },
+  { w: 0.09, h: 0.58 },
+  { w: 0.15, h: 0.78 },
+  { w: 0.07, h: 0.92 },
+] as const;
+
+const SKYLINE_NEAR = [
+  { w: 0.12, h: 0.48 },
+  { w: 0.09, h: 0.68 },
+  { w: 0.15, h: 0.36 },
+  { w: 0.07, h: 0.58 },
+  { w: 0.13, h: 0.44 },
+  { w: 0.1, h: 0.74 },
+  { w: 0.14, h: 0.4 },
+  { w: 0.08, h: 0.62 },
+  { w: 0.12, h: 0.46 },
+] as const;
+
+/** Lit-window slots inside a near building; only a few panes wake up. */
+const NIGHT_WINDOW_SLOTS = [
+  { fx: 0.18, fy: 0.22, opacity: 0.5 },
+  { fx: 0.62, fy: 0.4, opacity: 0.32 },
+  { fx: 0.36, fy: 0.66, opacity: 0.42 },
+  { fx: 0.8, fy: 0.8, opacity: 0.24 },
+] as const;
+
+/** Window box (px) and quiet margins that keep the reading column clear. */
+const NIGHT_WINDOW_SIZE = { width: 2.8, height: 4 } as const;
+const NIGHT_EDGE_PAD = 10;
+const NIGHT_COLUMN_PAD = 14;
+const NIGHT_WINDOWS_PER_SIDE = 4;
+
+type SkylineProfile = readonly { readonly w: number; readonly h: number }[];
+
+interface SkylineSegment {
+  x: number;
+  width: number;
+  height: number;
+}
+
+interface NightWindow {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  opacity: number;
+}
+
+const roundPx = (value: number) => Math.round(value * 100) / 100;
+
+function buildSkyline(
+  profile: SkylineProfile,
+  width: number,
+  baseHeight: number,
+): SkylineSegment[] {
+  let x = 0;
+  return profile.map((block) => {
+    const segment = { x, width: block.w * width, height: block.h * baseHeight };
+    x += segment.width;
+    return segment;
+  });
+}
+
+/** One stepped silhouette path anchored to the bottom edge of the screen. */
+function skylinePath(
+  segments: readonly SkylineSegment[],
+  width: number,
+  height: number,
+): string {
+  if (segments.length === 0) {
+    return '';
+  }
+  let d = `M0 ${roundPx(height)}`;
+  for (const segment of segments) {
+    d += `V${roundPx(height - segment.height)}H${roundPx(segment.x + segment.width)}`;
+  }
+  return `${d}V${roundPx(height)}Z`;
+}
+
 /**
- * Screen backdrop (#36, #44). Paint only: the layer is pinned to the screen box
- * and stays out of the layout flow, so it never adds height to the scrolling
- * content above it. Matte themes are one solid plate; the glass and brand
- * themes paint a scene of soft light orbs, anchored orbital arcs and, for
- * Vesper, subtle sparkle and dot-matrix accents in the opposite corners.
+ * Warm lit windows of the night city. Only panes that fall completely inside
+ * the outer side margins survive, so the centre behind the cards stays calm on
+ * phones with no real margins and on wide desktops alike.
+ */
+function buildNightWindows(
+  segments: readonly SkylineSegment[],
+  width: number,
+  height: number,
+  contentLeft: number,
+  contentRight: number,
+): NightWindow[] {
+  const leftLimit = contentLeft - NIGHT_COLUMN_PAD;
+  const rightStart = contentRight + NIGHT_COLUMN_PAD;
+  /** Narrow screens have no real side margins: keep the centre fully calm. */
+  if (leftLimit - NIGHT_EDGE_PAD < NIGHT_WINDOW_SIZE.width) {
+    return [];
+  }
+  const left: NightWindow[] = [];
+  const right: NightWindow[] = [];
+  segments.forEach((segment, segmentIndex) => {
+    const top = height - segment.height;
+    NIGHT_WINDOW_SLOTS.forEach((slot, slotIndex) => {
+      /** Deterministic sparse mask: only a couple of panes wake per block. */
+      if ((segmentIndex * 5 + slotIndex * 3) % 4 === 0) {
+        return;
+      }
+      const x = segment.x + segment.width * slot.fx - NIGHT_WINDOW_SIZE.width / 2;
+      const y = top + segment.height * slot.fy;
+      const pane: NightWindow = {
+        x,
+        y,
+        width: NIGHT_WINDOW_SIZE.width,
+        height: NIGHT_WINDOW_SIZE.height,
+        opacity: slot.opacity,
+      };
+      if (
+        left.length < NIGHT_WINDOWS_PER_SIDE &&
+        x >= NIGHT_EDGE_PAD &&
+        x + NIGHT_WINDOW_SIZE.width <= leftLimit
+      ) {
+        left.push(pane);
+      } else if (
+        right.length < NIGHT_WINDOWS_PER_SIDE &&
+        x >= rightStart &&
+        x + NIGHT_WINDOW_SIZE.width <= width - NIGHT_EDGE_PAD
+      ) {
+        right.push(pane);
+      }
+    });
+  });
+  return [...left, ...right];
+}
+
+/**
+ * Screen backdrop (#36, #44, #64). Paint only: the layer is pinned to the
+ * screen box and stays out of the layout flow, so it never adds height to the
+ * scrolling content above it. Matte themes are one solid plate; the glass and
+ * brand themes paint a scene of soft light orbs, anchored orbital arcs and,
+ * for Vesper, subtle sparkle and dot-matrix accents in the opposite corners.
+ * The nocturnal glass theme instead opens a quiet window onto a night city.
  */
 export function AmbientBackdrop() {
   const uid = useId().replace(/:/g, '');
@@ -130,6 +295,14 @@ export function AmbientBackdrop() {
   const columnWidth = Math.min(width, CONTENT_MAX_WIDE);
   const contentLeft = (width - columnWidth) / 2;
   const contentRight = contentLeft + columnWidth;
+  /** Night city exists only on the nocturnal glass theme. */
+  const nightCity = theme.id === 'dark-glass' ? (backdropScene?.nightCity ?? null) : null;
+  const skylineBase = Math.min(Math.max(height * 0.16, 84), 176);
+  const nightFar = nightCity ? buildSkyline(SKYLINE_FAR, width, skylineBase) : [];
+  const nightNear = nightCity ? buildSkyline(SKYLINE_NEAR, width, skylineBase * 0.72) : [];
+  const nightWindows = nightCity
+    ? buildNightWindows(nightNear, width, height, contentLeft, contentRight)
+    : [];
   /** Two concentric arcs hug the viewport's top-right; one rises from its lower-left. */
   const neonArcs = neon
     ? [
@@ -255,8 +428,9 @@ export function AmbientBackdrop() {
           ))}
 
           {/* Concentric orbital arcs: barely visible structure, no noise. The
-              brand scene swaps these threads for its own neon orbits. */}
-          {neon ? null : (
+              brand scene swaps these threads for its own neon orbits, and the
+              night city keeps an open sky for its stars. */}
+          {neon || nightCity ? null : (
             <>
               <Circle
                 cx={84}
@@ -363,6 +537,47 @@ export function AmbientBackdrop() {
           end={{ x: 1, y: 0.15 }}
           style={StyleSheet.absoluteFill}
         />
+      ) : null}
+
+      {/* Nocturnal glass (#64): a quiet window onto a night city — sparse stars
+          high in the sky, two dark skyline layers on the bottom edge and only
+          a few warm lit windows in the outer side margins, so the reading
+          column stays calm on phones and wide screens alike. */}
+      {nightCity && hasViewport ? (
+        <Svg
+          width="100%"
+          height="100%"
+          viewBox={viewBox}
+          style={StyleSheet.absoluteFill}
+        >
+          <G>
+            {NIGHT_STARS.map((star, index) => (
+              <Circle
+                key={`night-star-${index}`}
+                cx={star.x * width}
+                cy={star.y * height}
+                r={star.r}
+                fill={nightCity.star}
+                opacity={star.opacity}
+              />
+            ))}
+          </G>
+          <Path d={skylinePath(nightFar, width, height)} fill={nightCity.skylineFar} />
+          <Path d={skylinePath(nightNear, width, height)} fill={nightCity.skylineNear} />
+          <G>
+            {nightWindows.map((pane, index) => (
+              <Rect
+                key={`night-window-${index}`}
+                x={pane.x}
+                y={pane.y}
+                width={pane.width}
+                height={pane.height}
+                fill={nightCity.window}
+                opacity={pane.opacity}
+              />
+            ))}
+          </G>
+        </Svg>
       ) : null}
     </View>
   );

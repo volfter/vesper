@@ -151,8 +151,8 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     sheetBackdropBlur: 28,
     /** Crisp, thin top edge of the nocturnal glass instead of a wide bloom. */
     cardHighlight: 'rgba(255, 255, 255, 0.14)',
-    /** Deep nocturnal base with only a whisper of cool depth at the bottom. */
-    backdropGradient: ['#05070E', '#070A13', '#0B111D'],
+    /** Deep nocturnal sky: clean night blue from the zenith to the skyline. */
+    backdropGradient: ['#04060B', '#070B14', '#0B1220'],
     /** No 96 px top wash: the nocturnal glass keeps only its crisp 1 px edge. */
     glassSheen: null,
     backdropScene: backdropSceneFor('dark-glass'),
