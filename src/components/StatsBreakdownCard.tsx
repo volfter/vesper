@@ -273,7 +273,10 @@ export function StatsBreakdownCard({
     () => categoryTotals(rows, FLOW_BY_TAB[tab], currency),
     [rows, tab, currency],
   );
-  const slices = useMemo(() => donutSlices(breakdown.categories, 5), [breakdown.categories]);
+  const slices = useMemo(
+    () => donutSlices(breakdown.categories, 5).filter((slice) => slice.total > 0),
+    [breakdown.categories],
+  );
 
   useEffect(() => {
     const animation = Animated.timing(reveal, {

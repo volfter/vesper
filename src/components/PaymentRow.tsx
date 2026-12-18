@@ -24,14 +24,20 @@ import { PaidCheckbox } from './PaidCheckbox';
 import type { HintTarget } from './OnboardingTour';
 import { SwipeableStrip } from './SwipeableStrip';
 
-/** Wavy handwritten-correction underline: 100-unit label seat, 5-unit period. */
-const OVERDUE_WAVE_PATH = (() => {
-  let path = 'M0 2 Q1.25 0 2.5 2';
-  for (let x = 5; x <= 100; x += 2.5) {
-    path += ` T${x} 2`;
-  }
-  return path;
-})();
+/** Irregular hand-drawn correction stroke: uneven crests, troughs and spacing. */
+const OVERDUE_WAVE_PATH =
+  'M0.5 2.8 C2.6 0.9 5.8 1.1 8.2 2.5 C10.5 4.2 13.9 4.0 16.8 2.7 ' +
+  'C18.4 0.8 21.0 0.7 24.1 2.2 C26.8 4.2 30.1 4.1 33.4 2.9 ' +
+  'C36.2 0.9 38.8 1.0 41.0 2.4 C43.9 4.1 47.3 3.9 50.6 2.8 ' +
+  'C52.8 1.1 55.4 0.8 58.1 2.3 C61.2 4.3 64.1 4.2 67.4 2.9 ' +
+  'C70.1 1.0 72.4 1.1 74.6 2.5 C77.3 4.2 80.8 4.0 84.0 2.7 ' +
+  'C86.6 0.9 88.7 1.0 91.2 2.4 C94.1 4.1 96.6 3.9 99.3 2.7';
+
+/** Organic highlighter stroke: uneven side edges and a soft vertical taper. */
+const OVERDUE_HIGHLIGHTER_PATH =
+  'M1.2 5.4 C26 3.6 62 5.0 98.6 4.2 C99.4 13.5 98.2 20.8 99.1 29.6 ' +
+  'C99.5 34.0 98.7 38.6 98.0 42.1 C64 43.4 30 41.8 1.6 42.4 ' +
+  'C0.6 36.2 1.9 30.4 1.0 24.6 C0.4 17.9 1.7 11.8 1.2 5.4 Z';
 
 interface PaymentRowProps {
   payment: Payment;
@@ -293,14 +299,14 @@ export function PaymentRow({
                       <View pointerEvents="none" style={styles.metaOverdueWave}>
                         <Svg
                           width="100%"
-                          height={4}
-                          viewBox="0 0 100 4"
+                          height={5}
+                          viewBox="0 0 100 5"
                           preserveAspectRatio="none"
                         >
                           <Path
                             d={OVERDUE_WAVE_PATH}
                             stroke={theme.colors.danger}
-                            strokeWidth={1.2}
+                            strokeWidth={1.3}
                             fill="none"
                             strokeLinecap="round"
                           />
@@ -404,10 +410,24 @@ export function PaymentRow({
     </SwipeableStrip>
   );
 
-  /* Warm paper: the late wash lives outside the rounded swipe clip so it
-     stays a flat edge-to-edge highlighter strip. */
+  /* Warm paper: the marker wash sits outside the rounded swipe clip so it
+     stays edge-to-edge with organic highlighter edges instead of a rigid box. */
   if (isLightMinimal && isOverdue) {
-    return <View style={styles.rowPaperOverdueWash}>{swipeRow}</View>;
+    return (
+      <View style={styles.rowPaperOverdueWash}>
+        <View pointerEvents="none" style={styles.rowPaperOverdueMarker}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox="0 0 100 46"
+            preserveAspectRatio="none"
+          >
+            <Path d={OVERDUE_HIGHLIGHTER_PATH} fill={theme.colors.overdueSurface} />
+          </Svg>
+        </View>
+        {swipeRow}
+      </View>
+    );
   }
   return swipeRow;
 }
@@ -430,8 +450,8 @@ const createStyles = (theme: Theme) =>
     },
     /**
      * Warm paper rows: they sit straight on the cream page with no frame or
-     * own corners. Open and settled rows stay transparent; late rows get a
-     * flat edge-to-edge wash painted outside the rounded swipe clip.
+     * own corners. Open and settled rows stay transparent; late rows get an
+     * organic marker wash painted outside the rounded swipe clip.
      */
     rowPaperUnpaid: {
       borderWidth: 0,
@@ -452,7 +472,14 @@ const createStyles = (theme: Theme) =>
       backgroundColor: 'transparent',
     },
     rowPaperOverdueWash: {
-      backgroundColor: theme.colors.overdueSurface,
+      position: 'relative',
+    },
+    rowPaperOverdueMarker: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
     },
     /** Obsidian: the top hairline catches light like a bevelled stone edge. */
     rowDarkMinimal: {
@@ -695,7 +722,7 @@ const createStyles = (theme: Theme) =>
       position: 'absolute',
       left: 7,
       right: 7,
-      bottom: 0,
+      bottom: -2.5,
     },
     title: {
       fontSize: 13.5,

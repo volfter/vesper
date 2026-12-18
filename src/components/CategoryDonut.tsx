@@ -45,17 +45,20 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
   const styles = useThemedStyles(createStyles);
   const colorFor = (category: string) =>
     category === OTHER_SLICE ? theme.colors.textMuted : getCategoryChartColor(category, theme);
-  /** The halo belongs to the coloured palettes; mono, Obsidian and glass stay crisp. */
+  /** The halo belongs to the coloured palettes; mono, Obsidian, glass and paper stay crisp. */
   const isDarkMinimal = theme.id === 'dark-minimal';
   const isDarkGlass = theme.id === 'dark-glass';
-  const showGlow = theme.variant !== 'mono' && !isDarkMinimal && !isDarkGlass;
+  const isLightMinimal = theme.id === 'light-minimal';
+  const showGlow =
+    theme.variant !== 'mono' && !isDarkMinimal && !isDarkGlass && !isLightMinimal;
 
-  /** Tiny shares below one gap would read as dots, so they stay off the ring. */
+  /** Tiny shares below one gap would read as dots, and zero segments never draw. */
   const visibleSlices = slices.filter(
-    (slice) => slice.share > 0 && slice.share >= MIN_VISIBLE_SHARE,
+    (slice) => slice.total > 0 && slice.share > 0 && slice.share >= MIN_VISIBLE_SHARE,
   );
   /** Never blank a non-empty ring because every share was tiny. */
-  const ringSlices = visibleSlices.length > 0 ? visibleSlices : slices.slice(0, 1);
+  const positiveSlices = slices.filter((slice) => slice.total > 0 && slice.share > 0);
+  const ringSlices = visibleSlices.length > 0 ? visibleSlices : positiveSlices.slice(0, 1);
   const visibleShare = ringSlices.reduce(
     (sum, slice) => sum + Math.max(0, Math.min(1, slice.share)),
     0,
