@@ -326,35 +326,53 @@ const SPECS: readonly PaletteSpec[] = [
     grabber: '#3A3D42',
   },
   {
+    /**
+     * Nocturnal glass: a clean window to a night city — a deep neutral-night
+     * sky, quiet silhouettes on the bottom edge, clean translucent plates and a
+     * restrained slate-sapphire accent. Warm starlight and calm jade/coral cues
+     * keep the note readable without neon.
+     */
     id: 'dark-glass',
     name: 'Ночное стекло',
     group: 'Тёмные',
     glass: true,
     controlFill: 'rgba(255, 255, 255, 0.06)',
     controlEdge: 'rgba(255, 255, 255, 0.12)',
-    background: '#060913',
-    backgroundElevated: '#0C1020',
-    surface: 'rgba(13, 18, 34, 0.46)',
-    surfaceStrong: 'rgba(30, 27, 75, 0.55)',
+    background: '#04060B',
+    backgroundElevated: '#080C15',
+    surface: 'rgba(11, 15, 22, 0.48)',
+    surfaceStrong: 'rgba(19, 23, 32, 0.62)',
     surfaceAlt: 'rgba(255, 255, 255, 0.06)',
-    border: 'rgba(255, 255, 255, 0.16)',
-    borderStrong: 'rgba(255, 255, 255, 0.26)',
-    textPrimary: '#F1F2FF',
-    textSecondary: '#A7ABCB',
-    textMuted: '#7378A3',
-    textOnAccent: '#0B0A1F',
-    accent: '#818CF8',
-    paid: '#2DD4BF',
-    danger: '#FB7185',
+    border: 'rgba(198, 212, 236, 0.14)',
+    borderSubtle: 'rgba(198, 212, 236, 0.10)',
+    borderStrong: 'rgba(198, 212, 236, 0.24)',
+    textPrimary: '#EEF1F8',
+    textSecondary: '#A7B1C5',
+    textMuted: '#748096',
+    textOnAccent: '#0A0D16',
+    accent: '#8B9BD1',
+    /** Warm starlight pair of the nocturnal sky. */
+    sparkle: '#F0D29A',
+    sparkleSoft: '#C9A56B',
+    /** Slate-sapphire rail and its moon-silver core for the feed marker. */
+    rowAccent: '#8B9BD1',
+    rowAccentBright: '#B6C5E8',
+    rowAccentDeep: '#5A699C',
+    /** Calm jade and coral cues: readable on glass, never neon. */
+    paid: '#46A68C',
+    danger: '#D56A72',
     /**
-     * Chart shades: amber gold, twilight indigo, emerald mint, sunset coral,
-     * sky blue, amethyst and warm amber.
+     * Chart shades: warm amber, slate-sapphire, jade, coral, steel blue,
+     * muted lavender and dusty rose.
      */
-    chart: ['#E5A95C', '#8B98D8', '#4BB596', '#E06658', '#60A5FA', '#C084FC', '#FBBF24'],
-    sheetSurface: 'rgba(10, 14, 28, 0.76)',
+    chart: ['#D8A763', '#8B9BD1', '#58B09B', '#D56A72', '#6E9FC9', '#A78BC3', '#C58EA6'],
+    /** Paid-share rail: a cool glass track with the slate-sapphire fill. */
+    progressTrack: 'rgba(198, 212, 236, 0.12)',
+    progressFill: '#8B9BD1',
+    sheetSurface: 'rgba(9, 12, 20, 0.78)',
     inputFill: 'rgba(255, 255, 255, 0.06)',
     divider: 'rgba(255, 255, 255, 0.09)',
-    grabber: 'rgba(255, 255, 255, 0.22)',
+    grabber: 'rgba(255, 255, 255, 0.20)',
   },
   {
     id: 'dark-mono',
@@ -785,6 +803,24 @@ export interface BackdropNeon {
   shadow: string;
 }
 
+/** Night-city silhouette of the nocturnal glass theme (#64). */
+export interface BackdropNightCity {
+  /** Distant skyline layer: paler blue-slate, softest contrast against the sky. */
+  skylineFar: string;
+  /** Mid-distance skyline layer between the far haze and the foreground. */
+  skylineMid: string;
+  /** Foreground skyline layer anchored on the bottom edge. */
+  skylineNear: string;
+  /** Sparse stars in the upper sky. */
+  star: string;
+  /** Warm amber lit windows of the outer side margins. */
+  window: string;
+  /** Softer gold window tint for a few panes. */
+  windowSoft: string;
+  /** Cool horizon mist rising from the base of the skyline. */
+  horizonGlow: string;
+}
+
 /** Composition painted under the translucent plates of the glass and brand themes. */
 export interface BackdropScene {
   base: string;
@@ -795,6 +831,8 @@ export interface BackdropScene {
   ribbons?: readonly BackdropRibbon[] | null;
   /** Neon styling of the arcs; `null` keeps the faint hairline circles. */
   neon?: BackdropNeon | null;
+  /** Night-city composition; only the nocturnal glass scene carries one. */
+  nightCity?: BackdropNightCity | null;
 }
 
 const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
@@ -823,16 +861,25 @@ const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
     ribbons: [],
   },
   'dark-glass': {
-    base: '#060913',
-    arc: 'rgba(255, 255, 255, 0.55)',
+    base: '#04060B',
+    arc: 'rgba(255, 255, 255, 0.42)',
     orbs: [
-      // Indigo bloom behind the period card.
-      { color: '#4338CA', glow: '#312E81', opacity: 0.58, cx: 0.8, cy: 0.16, rx: 0.66, ry: 0.52 },
-      // Sapphire-teal wash under the payment list.
-      { color: '#1D4ED8', glow: '#0E7490', opacity: 0.45, cx: 0.16, cy: 0.54, rx: 0.62, ry: 0.46 },
-      // Violet glow rising from the bottom edge.
-      { color: '#6D28D9', glow: '#4C1D95', opacity: 0.38, cx: 0.58, cy: 0.98, rx: 0.72, ry: 0.42 },
+      // Cool high bloom behind the period card: distant city light on the sky.
+      { color: '#1D3554', glow: '#0F1E33', opacity: 0.20, cx: 0.82, cy: 0.14, rx: 0.64, ry: 0.50 },
+      // Slate-blue haze under the payment list.
+      { color: '#183149', glow: '#0D2032', opacity: 0.15, cx: 0.14, cy: 0.54, rx: 0.60, ry: 0.44 },
+      // Quiet skyline glow along the bottom edge.
+      { color: '#1B2945', glow: '#111A31', opacity: 0.12, cx: 0.55, cy: 1.0, rx: 0.72, ry: 0.38 },
     ],
+    nightCity: {
+      skylineFar: '#0F1B2D',
+      skylineMid: '#09111F',
+      skylineNear: '#03060C',
+      star: '#DCE5F3',
+      window: '#E9C17E',
+      windowSoft: '#C99B5E',
+      horizonGlow: '#22395C',
+    },
   },
   'light-glass': {
     base: '#E8EEF5',

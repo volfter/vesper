@@ -9,6 +9,7 @@ import Svg, {
   LinearGradient as SvgLinearGradient,
   Path,
   RadialGradient,
+  Rect,
   Stop,
 } from 'react-native-svg';
 
@@ -110,12 +111,482 @@ function StarGlyph({
   );
 }
 
+/** Sparse upper-sky stars of the nocturnal glass: viewport fractions and dim sizes. */
+const NIGHT_STARS = [
+  { x: 0.05, y: 0.08, r: 1.1, opacity: 0.44 },
+  { x: 0.12, y: 0.18, r: 0.8, opacity: 0.28 },
+  { x: 0.18, y: 0.06, r: 1.3, opacity: 0.5 },
+  { x: 0.24, y: 0.25, r: 0.7, opacity: 0.22 },
+  { x: 0.31, y: 0.12, r: 0.9, opacity: 0.34 },
+  { x: 0.37, y: 0.3, r: 1, opacity: 0.26 },
+  { x: 0.44, y: 0.07, r: 0.8, opacity: 0.38 },
+  { x: 0.52, y: 0.21, r: 0.7, opacity: 0.2 },
+  { x: 0.59, y: 0.11, r: 1.2, opacity: 0.42 },
+  { x: 0.66, y: 0.28, r: 0.8, opacity: 0.24 },
+  { x: 0.72, y: 0.08, r: 0.9, opacity: 0.36 },
+  { x: 0.79, y: 0.19, r: 1.1, opacity: 0.32 },
+  { x: 0.86, y: 0.34, r: 0.7, opacity: 0.2 },
+  { x: 0.91, y: 0.12, r: 1.3, opacity: 0.46 },
+  { x: 0.96, y: 0.25, r: 0.8, opacity: 0.26 },
+  { x: 0.08, y: 0.37, r: 0.7, opacity: 0.16 },
+  { x: 0.27, y: 0.39, r: 0.6, opacity: 0.14 },
+  { x: 0.64, y: 0.4, r: 0.6, opacity: 0.14 },
+  { x: 0.88, y: 0.43, r: 0.7, opacity: 0.16 },
+] as const;
+
+/** Small penthouse or mechanical box on the roof (fractions of the roof). */
+interface RooftopBoxSpec {
+  readonly fx: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** Thin mast or spire rising from the roof; `beacon` adds a dim warning dot. */
+interface RooftopMastSpec {
+  readonly fx: number;
+  readonly h: number;
+  readonly beacon?: boolean;
+}
+
+/** One flat-topped or stepped rectangular building block of a skyline layer. */
+interface SkylineBlock {
+  readonly w: number;
+  readonly h: number;
+  /** Narrower top tier (setback) that turns a plain block into a stepped one. */
+  readonly tier?: { readonly inset: number; readonly rise: number };
+  /** Penthouses, mechanical boxes and parapet ledges scattered along the roof. */
+  readonly boxes?: readonly RooftopBoxSpec[];
+  /** Thin antennas, masts and an occasional slender spire. */
+  readonly masts?: readonly RooftopMastSpec[];
+}
+
 /**
- * Screen backdrop (#36, #44). Paint only: the layer is pinned to the screen box
- * and stays out of the layout flow, so it never adds height to the scrolling
- * content above it. Matte themes are one solid plate; the glass and brand
- * themes paint a scene of soft light orbs, anchored orbital arcs and, for
- * Vesper, subtle sparkle and dot-matrix accents in the opposite corners.
+ * Normalized widths and heights of the three silhouette layers (each sums to
+ * 1): bold mid-rise apartment blocks and wider low buildings, never dense
+ * towers. Layer bases sit at 37 / 35 / 33 % of the viewport, so the average
+ * building mass fills roughly the bottom third on phones and desktop alike.
+ * Rooftop boxes, parapet offsets and masts break the roofline into an
+ * asymmetric, lived-in city skyline.
+ */
+const SKYLINE_FAR: readonly SkylineBlock[] = [
+  {
+    w: 0.22,
+    h: 0.94,
+    boxes: [{ fx: 0.2, w: 0.34, h: 0.05 }],
+    masts: [{ fx: 0.37, h: 0.1 }],
+  },
+  {
+    w: 0.14,
+    h: 1,
+    tier: { inset: 0.24, rise: 0.14 },
+    /** The tallest distant tower carries the slender spire and its warning dot. */
+    masts: [{ fx: 0.5, h: 0.18, beacon: true }],
+  },
+  {
+    w: 0.18,
+    h: 0.84,
+    boxes: [
+      { fx: 0.08, w: 0.4, h: 0.035 },
+      { fx: 0.58, w: 0.18, h: 0.075 },
+    ],
+  },
+  {
+    w: 0.26,
+    h: 0.96,
+    tier: { inset: 0.2, rise: 0.08 },
+    boxes: [{ fx: 0.56, w: 0.26, h: 0.05 }],
+    masts: [{ fx: 0.18, h: 0.09 }],
+  },
+  {
+    w: 0.2,
+    h: 0.88,
+    boxes: [{ fx: 0.6, w: 0.26, h: 0.065 }],
+    masts: [{ fx: 0.73, h: 0.12 }],
+  },
+];
+
+const SKYLINE_MID: readonly SkylineBlock[] = [
+  {
+    w: 0.26,
+    h: 0.92,
+    boxes: [{ fx: 0.1, w: 0.24, h: 0.055 }],
+    masts: [{ fx: 0.72, h: 0.09 }],
+  },
+  {
+    w: 0.18,
+    h: 1,
+    tier: { inset: 0.26, rise: 0.12 },
+    boxes: [{ fx: 0.3, w: 0.34, h: 0.055 }],
+    masts: [{ fx: 0.82, h: 0.13 }],
+  },
+  {
+    w: 0.3,
+    h: 0.86,
+    boxes: [
+      { fx: 0.12, w: 0.5, h: 0.03 },
+      { fx: 0.7, w: 0.16, h: 0.07 },
+    ],
+    masts: [{ fx: 0.24, h: 0.08 }],
+  },
+  {
+    w: 0.14,
+    h: 0.96,
+    boxes: [{ fx: 0.22, w: 0.42, h: 0.045 }],
+    masts: [{ fx: 0.78, h: 0.14 }],
+  },
+  {
+    w: 0.12,
+    h: 0.9,
+    boxes: [{ fx: 0.2, w: 0.5, h: 0.05 }],
+  },
+];
+
+const SKYLINE_NEAR: readonly SkylineBlock[] = [
+  {
+    w: 0.28,
+    h: 0.9,
+    boxes: [
+      { fx: 0.12, w: 0.26, h: 0.05 },
+      { fx: 0.68, w: 0.18, h: 0.07 },
+    ],
+    masts: [{ fx: 0.3, h: 0.07 }],
+  },
+  {
+    w: 0.22,
+    h: 0.82,
+    tier: { inset: 0.3, rise: 0.16 },
+    masts: [{ fx: 0.44, h: 0.08 }],
+  },
+  {
+    w: 0.3,
+    h: 0.94,
+    boxes: [{ fx: 0.54, w: 0.28, h: 0.045 }],
+    masts: [{ fx: 0.78, h: 0.09 }],
+  },
+  {
+    w: 0.2,
+    h: 0.86,
+    boxes: [{ fx: 0.16, w: 0.44, h: 0.055 }],
+    masts: [{ fx: 0.76, h: 0.1 }],
+  },
+];
+
+/**
+ * Shared window geometry and finish (px): all panes keep the same crisp box,
+ * subtle corner radius and floor/column grid pitch, while warmth and opacity
+ * vary across three calm levels drawn from the warm scene tokens. The same
+ * levels are scaled down behind the content column on narrow screens.
+ */
+const NIGHT_WINDOW_SIZE = { width: 8, height: 12 } as const;
+const NIGHT_WINDOW_RADIUS = 2.2;
+const NIGHT_WINDOW_COL_PITCH = 21;
+const NIGHT_WINDOW_FLOOR_PITCH = 28;
+const NIGHT_WINDOW_FACADE_PAD = 8;
+const NIGHT_WINDOW_TOP_PAD = 10;
+const NIGHT_WINDOW_BOTTOM_PAD = 10;
+/** Chance that a lit group starts at a grid column; short strips are rare. */
+const NIGHT_WINDOW_START_CHANCE = 0.14;
+const NIGHT_WINDOW_STRIP_SHARE = 0.12;
+const NIGHT_WINDOW_PAIR_SHARE = 0.38;
+/** Three calm levels: soft dim gold, warm amber, a little brighter amber. */
+const NIGHT_WINDOW_LEVELS = [
+  { soft: true, opacity: 0.44, glow: 0.28 },
+  { soft: false, opacity: 0.56, glow: 0.38 },
+  { soft: false, opacity: 0.7, glow: 0.5 },
+] as const;
+/** Behind translucent cards the warmth is dimmed so text contrast stays calm. */
+const NIGHT_WINDOW_CENTER_OPACITY_SCALE = 0.42;
+const NIGHT_WINDOW_CENTER_GLOW_SCALE = 0.35;
+const NIGHT_MAST_WIDTH = 1.2;
+const NIGHT_BEACON_RADIUS = 1.6;
+const NIGHT_BEACON_OPACITY = 0.62;
+const NIGHT_EDGE_PAD = 12;
+const NIGHT_WINDOWS_PER_SIDE = 20;
+const NIGHT_WINDOWS_BEHIND_CONTENT = 16;
+
+interface RooftopBox {
+  x: number;
+  width: number;
+  height: number;
+}
+
+interface RooftopMast {
+  x: number;
+  height: number;
+  beacon: boolean;
+}
+
+interface SkylineSegment {
+  x: number;
+  width: number;
+  height: number;
+  /** Height of the body below the top tier; equals `height` for plain blocks. */
+  bodyHeight: number;
+  /** Width of the top tier; equals `width` for plain blocks. */
+  tierWidth: number;
+  tiered: boolean;
+  /** Roof boxes and masts resolved to pixel coordinates on the top roof. */
+  boxes: RooftopBox[];
+  masts: RooftopMast[];
+}
+
+interface NightWindow {
+  x: number;
+  y: number;
+  /** Uses the softer gold token instead of the warm amber one. */
+  soft: boolean;
+  opacity: number;
+  glow: number;
+}
+
+const roundPx = (value: number) => Math.round(value * 100) / 100;
+
+function buildSkyline(
+  profile: readonly SkylineBlock[],
+  width: number,
+  baseHeight: number,
+): SkylineSegment[] {
+  let x = 0;
+  return profile.map((block) => {
+    const segmentWidth = block.w * width;
+    const height = block.h * baseHeight;
+    const tier = block.tier;
+    const bodyHeight = height * (tier ? 1 - tier.rise : 1);
+    const tierWidth = segmentWidth * (tier ? 1 - 2 * tier.inset : 1);
+    const roofLeft = x + (segmentWidth - tierWidth) / 2;
+    const boxes: RooftopBox[] =
+      block.boxes?.map((box) => ({
+        x: roofLeft + tierWidth * box.fx,
+        width: tierWidth * box.w,
+        height: height * box.h,
+      })) ?? [];
+    const masts: RooftopMast[] =
+      block.masts?.map((mast) => ({
+        x: roofLeft + tierWidth * mast.fx,
+        height: height * mast.h,
+        beacon: mast.beacon === true,
+      })) ?? [];
+    const segment: SkylineSegment = {
+      x,
+      width: segmentWidth,
+      height,
+      bodyHeight,
+      tierWidth,
+      tiered: tier !== undefined,
+      boxes,
+      masts,
+    };
+    x += segment.width;
+    return segment;
+  });
+}
+
+/** One flat-topped or stepped silhouette path anchored to the bottom edge. */
+function skylinePath(
+  segments: readonly SkylineSegment[],
+  width: number,
+  height: number,
+): string {
+  if (segments.length === 0) {
+    return '';
+  }
+  let d = `M0 ${roundPx(height)}`;
+  for (const segment of segments) {
+    const right = segment.x + segment.width;
+    const bodyY = height - segment.bodyHeight;
+    if (segment.tiered) {
+      const topY = height - segment.height;
+      const tierLeft = segment.x + (segment.width - segment.tierWidth) / 2;
+      const tierRight = tierLeft + segment.tierWidth;
+      d +=
+        `V${roundPx(bodyY)}H${roundPx(tierLeft)}` +
+        `V${roundPx(topY)}H${roundPx(tierRight)}` +
+        `V${roundPx(bodyY)}H${roundPx(right)}`;
+    } else {
+      d += `V${roundPx(bodyY)}H${roundPx(right)}`;
+    }
+  }
+  return `${d}V${roundPx(height)}Z`;
+}
+
+/** Deterministic pseudo-random value in [0, 1): stable per building, row, col. */
+function nightHash(seed: number, col: number, row: number): number {
+  let h = Math.imul(seed + 1, 374761393);
+  h = (h + Math.imul(col + 1, 668265263)) | 0;
+  h = (h + Math.imul(row + 1, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Warm lit windows of the night city, snapped to each near building's floor
+ * and column grid. Every floor mixes single panes, pairs and occasional short
+ * strips of three, with calm gaps and per-building asymmetric hashing. The
+ * layout is identical on every viewport: brightness alone follows the window's
+ * horizontal position — full calm glow outside the centred content column and
+ * dimmed opacity/glow where it sits behind the content so cards stay legible.
+ */
+function buildNightWindows(
+  segments: readonly SkylineSegment[],
+  width: number,
+  height: number,
+  contentLeft: number,
+  contentRight: number,
+): NightWindow[] {
+  const left: NightWindow[] = [];
+  const right: NightWindow[] = [];
+  const centerPool: { pane: NightWindow; score: number }[] = [];
+  segments.forEach((segment, segmentIndex) => {
+    const facadeLeft = segment.x + NIGHT_WINDOW_FACADE_PAD;
+    const facadeRight = segment.x + segment.width - NIGHT_WINDOW_FACADE_PAD;
+    /** Stay below the full-width body roof, even on stepped buildings. */
+    const roofTop = height - segment.bodyHeight + NIGHT_WINDOW_TOP_PAD;
+    const firstFloorY = height - NIGHT_WINDOW_BOTTOM_PAD - NIGHT_WINDOW_SIZE.height;
+    const maxCols = Math.floor(
+      (facadeRight - facadeLeft - NIGHT_WINDOW_SIZE.width) / NIGHT_WINDOW_COL_PITCH,
+    );
+    if (maxCols < 0 || firstFloorY < roofTop) {
+      return;
+    }
+    /** Each building owns its own seed: left and right stay asymmetric. */
+    const seed = segmentIndex * 131 + 17;
+    for (let row = 0; ; row += 1) {
+      const y = firstFloorY - row * NIGHT_WINDOW_FLOOR_PITCH;
+      if (y < roofTop) {
+        break;
+      }
+      let col = 0;
+      while (col <= maxCols) {
+        if (nightHash(seed, col, row) >= NIGHT_WINDOW_START_CHANCE) {
+          col += 1;
+          continue;
+        }
+        /** Singles dominate; pairs follow, short strips of three are occasional. */
+        const lengthRoll = nightHash(seed + 71, col, row);
+        let length = 1;
+        if (lengthRoll < NIGHT_WINDOW_STRIP_SHARE) {
+          length = 3;
+        } else if (lengthRoll < NIGHT_WINDOW_STRIP_SHARE + NIGHT_WINDOW_PAIR_SHARE) {
+          length = 2;
+        }
+        const levelRoll = nightHash(seed + 149, col, row);
+        let level: (typeof NIGHT_WINDOW_LEVELS)[number] = NIGHT_WINDOW_LEVELS[1];
+        if (levelRoll < 0.4) {
+          level = NIGHT_WINDOW_LEVELS[0];
+        } else if (levelRoll >= 0.78) {
+          level = NIGHT_WINDOW_LEVELS[2];
+        }
+        for (let offset = 0; offset < length && col + offset <= maxCols; offset += 1) {
+          const x = facadeLeft + (col + offset) * NIGHT_WINDOW_COL_PITCH;
+          /** Keep every pane clear of the screen edges on all viewports. */
+          if (
+            x < NIGHT_EDGE_PAD ||
+            x + NIGHT_WINDOW_SIZE.width > width - NIGHT_EDGE_PAD
+          ) {
+            continue;
+          }
+          const pane: NightWindow = {
+            x,
+            y,
+            soft: level.soft,
+            opacity: level.opacity,
+            glow: level.glow,
+          };
+          /** Outer side margins keep full calm brightness; the content column dims. */
+          if (x + NIGHT_WINDOW_SIZE.width <= contentLeft) {
+            if (left.length < NIGHT_WINDOWS_PER_SIDE) {
+              left.push(pane);
+            }
+          } else if (x >= contentRight) {
+            if (right.length < NIGHT_WINDOWS_PER_SIDE) {
+              right.push(pane);
+            }
+          } else {
+            centerPool.push({
+              pane: {
+                ...pane,
+                opacity: pane.opacity * NIGHT_WINDOW_CENTER_OPACITY_SCALE,
+                glow: pane.glow * NIGHT_WINDOW_CENTER_GLOW_SCALE,
+              },
+              score: nightHash(seed + 211, col + offset, row),
+            });
+          }
+        }
+        /** One dark column after every group keeps gaps natural, never touching. */
+        col += length + 1;
+      }
+    }
+  });
+  /** Sparse warmth behind the content, hash-ranked so every building gets its share. */
+  const center =
+    centerPool.length > NIGHT_WINDOWS_BEHIND_CONTENT
+      ? [...centerPool]
+          .sort((a, b) => a.score - b.score)
+          .slice(0, NIGHT_WINDOWS_BEHIND_CONTENT)
+          .map((entry) => entry.pane)
+      : centerPool.map((entry) => entry.pane);
+  return [...left, ...right, ...center];
+}
+
+interface SkylineRooftopsProps {
+  segments: readonly SkylineSegment[];
+  height: number;
+  fill: string;
+  beaconColor: string;
+}
+
+/** Penthouses, parapet ledges, masts and the distant beacon on each layer. */
+function SkylineRooftops({ segments, height, fill, beaconColor }: SkylineRooftopsProps) {
+  return (
+    <>
+      {segments.map((segment, segmentIndex) => {
+        const roofY = height - segment.height;
+        return (
+          <G key={`roof-${segmentIndex}`}>
+            {segment.boxes.map((box, boxIndex) => (
+              <Rect
+                key={`roof-box-${boxIndex}`}
+                x={box.x}
+                y={roofY - box.height}
+                width={box.width}
+                height={box.height + 0.6}
+                fill={fill}
+              />
+            ))}
+            {segment.masts.map((mast, mastIndex) => (
+              <G key={`roof-mast-${mastIndex}`}>
+                <Rect
+                  x={mast.x - NIGHT_MAST_WIDTH / 2}
+                  y={roofY - mast.height}
+                  width={NIGHT_MAST_WIDTH}
+                  height={mast.height + 0.6}
+                  fill={fill}
+                />
+                {mast.beacon ? (
+                  <Circle
+                    cx={mast.x}
+                    cy={roofY - mast.height}
+                    r={NIGHT_BEACON_RADIUS}
+                    fill={beaconColor}
+                    opacity={NIGHT_BEACON_OPACITY}
+                  />
+                ) : null}
+              </G>
+            ))}
+          </G>
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * Screen backdrop (#36, #44, #64). Paint only: the layer is pinned to the
+ * screen box and stays out of the layout flow, so it never adds height to the
+ * scrolling content above it. Matte themes are one solid plate; the glass and
+ * brand themes paint a scene of soft light orbs, anchored orbital arcs and,
+ * for Vesper, subtle sparkle and dot-matrix accents in the opposite corners.
+ * The nocturnal glass theme instead opens a quiet window onto a night city.
  */
 export function AmbientBackdrop() {
   const uid = useId().replace(/:/g, '');
@@ -130,6 +601,15 @@ export function AmbientBackdrop() {
   const columnWidth = Math.min(width, CONTENT_MAX_WIDE);
   const contentLeft = (width - columnWidth) / 2;
   const contentRight = contentLeft + columnWidth;
+  /** Night city exists only on the nocturnal glass theme. */
+  const nightCity = theme.id === 'dark-glass' ? (backdropScene?.nightCity ?? null) : null;
+  /** Three tonal layers; their bases put the average mass near the bottom third. */
+  const nightFar = nightCity ? buildSkyline(SKYLINE_FAR, width, height * 0.37) : [];
+  const nightMid = nightCity ? buildSkyline(SKYLINE_MID, width, height * 0.35) : [];
+  const nightNear = nightCity ? buildSkyline(SKYLINE_NEAR, width, height * 0.33) : [];
+  const nightWindows = nightCity
+    ? buildNightWindows(nightNear, width, height, contentLeft, contentRight)
+    : [];
   /** Two concentric arcs hug the viewport's top-right; one rises from its lower-left. */
   const neonArcs = neon
     ? [
@@ -255,8 +735,9 @@ export function AmbientBackdrop() {
           ))}
 
           {/* Concentric orbital arcs: barely visible structure, no noise. The
-              brand scene swaps these threads for its own neon orbits. */}
-          {neon ? null : (
+              brand scene swaps these threads for its own neon orbits, and the
+              night city keeps an open sky for its stars. */}
+          {neon || nightCity ? null : (
             <>
               <Circle
                 cx={84}
@@ -363,6 +844,110 @@ export function AmbientBackdrop() {
           end={{ x: 1, y: 0.15 }}
           style={StyleSheet.absoluteFill}
         />
+      ) : null}
+
+      {/* Nocturnal glass (#64): a quiet window onto a night city — sparse stars
+          high in the sky, three tonal layers of bold flat-topped apartment
+          blocks with penthouses, parapets and masts filling the bottom third,
+          soft horizon mist between them and warm lit windows on each facade's
+          floor grid. One layout spans every width: panes outside the centred
+          content column glow at full calm brightness, while panes behind the
+          glass cards dim down so text and amounts stay legible. */}
+      {nightCity && hasViewport ? (
+        <Svg
+          width="100%"
+          height="100%"
+          viewBox={viewBox}
+          style={StyleSheet.absoluteFill}
+        >
+          <Defs>
+            <SvgLinearGradient id={`${uid}-night-haze`} x1="0" y1="1" x2="0" y2="0">
+              <Stop offset="0" stopColor={nightCity.horizonGlow} stopOpacity={0.32} />
+              <Stop offset="0.45" stopColor={nightCity.horizonGlow} stopOpacity={0.14} />
+              <Stop offset="1" stopColor={nightCity.horizonGlow} stopOpacity={0} />
+            </SvgLinearGradient>
+            <RadialGradient id={`${uid}-night-window-glow`} cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={nightCity.window} stopOpacity={0.5} />
+              <Stop offset="1" stopColor={nightCity.window} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <G>
+            {NIGHT_STARS.map((star, index) => (
+              <Circle
+                key={`night-star-${index}`}
+                cx={star.x * width}
+                cy={star.y * height}
+                r={star.r}
+                fill={nightCity.star}
+                opacity={star.opacity}
+              />
+            ))}
+          </G>
+          {/* Mist rising from the horizon separates the silhouettes from the
+              sky and each tonal layer from the next one. */}
+          <Rect
+            x={0}
+            y={height * 0.28}
+            width={width}
+            height={height * 0.72}
+            fill={`url(#${uid}-night-haze)`}
+          />
+          <Path d={skylinePath(nightFar, width, height)} fill={nightCity.skylineFar} />
+          <SkylineRooftops
+            segments={nightFar}
+            height={height}
+            fill={nightCity.skylineFar}
+            beaconColor={nightCity.windowSoft}
+          />
+          <Rect
+            x={0}
+            y={height * 0.28}
+            width={width}
+            height={height * 0.72}
+            fill={`url(#${uid}-night-haze)`}
+            opacity={0.5}
+          />
+          <Path d={skylinePath(nightMid, width, height)} fill={nightCity.skylineMid} />
+          <SkylineRooftops
+            segments={nightMid}
+            height={height}
+            fill={nightCity.skylineMid}
+            beaconColor={nightCity.windowSoft}
+          />
+          <Path d={skylinePath(nightNear, width, height)} fill={nightCity.skylineNear} />
+          <SkylineRooftops
+            segments={nightNear}
+            height={height}
+            fill={nightCity.skylineNear}
+            beaconColor={nightCity.windowSoft}
+          />
+          <G>
+            {nightWindows.map((pane, index) => (
+              <Circle
+                key={`night-window-glow-${index}`}
+                cx={pane.x + NIGHT_WINDOW_SIZE.width / 2}
+                cy={pane.y + NIGHT_WINDOW_SIZE.height / 2}
+                r={NIGHT_WINDOW_SIZE.width * 2.4}
+                fill={`url(#${uid}-night-window-glow)`}
+                opacity={pane.glow}
+              />
+            ))}
+          </G>
+          <G>
+            {nightWindows.map((pane, index) => (
+              <Rect
+                key={`night-window-${index}`}
+                x={pane.x}
+                y={pane.y}
+                width={NIGHT_WINDOW_SIZE.width}
+                height={NIGHT_WINDOW_SIZE.height}
+                rx={NIGHT_WINDOW_RADIUS}
+                fill={pane.soft ? nightCity.windowSoft : nightCity.window}
+                opacity={pane.opacity}
+              />
+            ))}
+          </G>
+        </Svg>
       ) : null}
     </View>
   );

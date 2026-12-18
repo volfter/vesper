@@ -18,9 +18,11 @@ const CENTER = SIZE / 2;
 /** The ring leaves room for the widest stroke of the halo inside the viewBox. */
 const RING = CENTER - GLOW_STROKE / 2 - 1;
 const CIRCUMFERENCE = 2 * Math.PI * RING;
-/** Angular breather between neighbours; round caps eat half of it on each side. */
-const GAP_ANGLE = 8;
+/** Flat-ended breather between neighbours: clean, even, never overlapping. */
+const GAP_ANGLE = 3;
 const GAP_LENGTH = (GAP_ANGLE / 360) * CIRCUMFERENCE;
+/** A sector narrower than one gap would read as a dot, so the ring skips it. */
+const MIN_VISIBLE_SHARE = GAP_ANGLE / 360;
 
 interface CategoryDonutProps {
   slices: readonly DonutSlice[];
@@ -34,28 +36,39 @@ interface CategoryDonutProps {
 /**
  * Ring of the selected stretch. Every sector wears the fixed colour of its
  * category, the same one the bar chart and the compare list use; the tail of a
- * long list arrives as one «Другое» sector. Circles keep the ring crisp on
- * every density, and a translucent twin of each arc paints the halo, so the
- * glow reads the same on iOS, Android and Web without native shadow artefacts.
+ * long list arrives as one «Другое» sector. Flat-ended arcs keep an even gap
+ * between neighbours, tiny fractions stay off the ring, and hued palettes
+ * paint a translucent twin of each arc as a halo without native shadows.
  */
 export function CategoryDonut({ slices, total, currency, caption }: CategoryDonutProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const colorFor = (category: string) =>
     category === OTHER_SLICE ? theme.colors.textMuted : getCategoryChartColor(category, theme);
-  /** The halo belongs to the coloured palettes; mono and Obsidian stay matte. */
+  /** The halo belongs to the coloured palettes; mono, Obsidian and glass stay crisp. */
   const isDarkMinimal = theme.id === 'dark-minimal';
-  const showGlow = theme.variant !== 'mono' && !isDarkMinimal;
+  const isDarkGlass = theme.id === 'dark-glass';
+  const showGlow = theme.variant !== 'mono' && !isDarkMinimal && !isDarkGlass;
 
+  /** Tiny shares below one gap would read as dots, so they stay off the ring. */
+  const visibleSlices = slices.filter(
+    (slice) => slice.share > 0 && slice.share >= MIN_VISIBLE_SHARE,
+  );
+  /** Never blank a non-empty ring because every share was tiny. */
+  const ringSlices = visibleSlices.length > 0 ? visibleSlices : slices.slice(0, 1);
+  const visibleShare = ringSlices.reduce(
+    (sum, slice) => sum + Math.max(0, Math.min(1, slice.share)),
+    0,
+  );
   /** A lone sector closes the whole ring, so it gets no gap and no split. */
-  const gapCount = slices.length > 1 ? slices.length : 0;
+  const gapCount = ringSlices.length > 1 ? ringSlices.length : 0;
   const usable = Math.max(0, CIRCUMFERENCE - gapCount * GAP_LENGTH);
   /** The first gap straddles twelve o'clock, so the ring stays symmetric. */
   let cursor = gapCount > 0 ? -GAP_LENGTH / 2 : 0;
   const sectors: { category: string; length: number; offset: number; color: string }[] = [];
-  for (const slice of slices) {
-    const share = Math.max(0, Math.min(1, slice.share));
-    const length = share * usable;
+  for (const slice of ringSlices) {
+    const share = Number.isFinite(slice.share) ? Math.max(0, Math.min(1, slice.share)) : 0;
+    const length = visibleShare > 0 ? (share / visibleShare) * usable : 0;
     if (length > 0) {
       sectors.push({
         category: slice.category,
@@ -98,7 +111,7 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
                   stroke={sector.color}
                   strokeWidth={GLOW_STROKE}
                   strokeOpacity={GLOW_OPACITY}
-                  strokeLinecap="round"
+                  strokeLinecap="butt"
                   strokeDasharray={[
                     sector.length,
                     Math.max(0, CIRCUMFERENCE - sector.length),
@@ -116,7 +129,7 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
               r={RING}
               stroke={sector.color}
               strokeWidth={STROKE}
-              strokeLinecap="round"
+              strokeLinecap="butt"
               strokeDasharray={[sector.length, Math.max(0, CIRCUMFERENCE - sector.length)]}
               strokeDashoffset={-sector.offset}
               fill="none"
