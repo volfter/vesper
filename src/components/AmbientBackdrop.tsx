@@ -134,51 +134,66 @@ const NIGHT_STARS = [
   { x: 0.88, y: 0.43, r: 0.7, opacity: 0.16 },
 ] as const;
 
-/** Normalized widths and heights of the far and near skyline layers (each sums to 1). */
-const SKYLINE_FAR = [
-  { w: 0.14, h: 0.72 },
-  { w: 0.08, h: 0.94 },
-  { w: 0.11, h: 0.54 },
-  { w: 0.16, h: 0.82 },
-  { w: 0.07, h: 0.62 },
-  { w: 0.13, h: 0.88 },
-  { w: 0.09, h: 0.58 },
-  { w: 0.15, h: 0.78 },
-  { w: 0.07, h: 0.92 },
+/** One flat-topped or stepped rectangular building block of a skyline layer. */
+interface SkylineBlock {
+  readonly w: number;
+  readonly h: number;
+  /** Narrower top tier (setback) that turns a plain block into a stepped one. */
+  readonly tier?: { readonly inset: number; readonly rise: number };
+}
+
+/**
+ * Normalized widths and heights of the three silhouette layers (each sums to
+ * 1): bold mid-rise apartment blocks and wider low buildings, never dense
+ * towers. Layer bases sit at 37 / 35 / 33 % of the viewport, so the average
+ * building mass fills roughly the bottom third on phones and desktop alike.
+ */
+const SKYLINE_FAR: readonly SkylineBlock[] = [
+  { w: 0.22, h: 0.94 },
+  { w: 0.14, h: 1, tier: { inset: 0.24, rise: 0.14 } },
+  { w: 0.18, h: 0.84 },
+  { w: 0.26, h: 0.96 },
+  { w: 0.2, h: 0.88 },
+];
+
+const SKYLINE_MID: readonly SkylineBlock[] = [
+  { w: 0.26, h: 0.92 },
+  { w: 0.18, h: 1, tier: { inset: 0.26, rise: 0.12 } },
+  { w: 0.3, h: 0.86 },
+  { w: 0.14, h: 0.96 },
+  { w: 0.12, h: 0.9 },
+];
+
+const SKYLINE_NEAR: readonly SkylineBlock[] = [
+  { w: 0.28, h: 0.9 },
+  { w: 0.22, h: 0.82, tier: { inset: 0.3, rise: 0.16 } },
+  { w: 0.3, h: 0.94 },
+  { w: 0.2, h: 0.86 },
+];
+
+/** Lit-window clusters inside a near block: a few panes wake up together. */
+const NIGHT_WINDOW_CLUSTERS = [
+  { fx: 0.1, fy: 0.15, cols: 2, rows: 2, opacity: 0.62, glow: 0.5, soft: false },
+  { fx: 0.48, fy: 0.32, cols: 2, rows: 3, opacity: 0.46, glow: 0.32, soft: true },
+  { fx: 0.76, fy: 0.52, cols: 1, rows: 2, opacity: 0.4, glow: 0, soft: false },
 ] as const;
 
-const SKYLINE_NEAR = [
-  { w: 0.12, h: 0.48 },
-  { w: 0.09, h: 0.68 },
-  { w: 0.15, h: 0.36 },
-  { w: 0.07, h: 0.58 },
-  { w: 0.13, h: 0.44 },
-  { w: 0.1, h: 0.74 },
-  { w: 0.14, h: 0.4 },
-  { w: 0.08, h: 0.62 },
-  { w: 0.12, h: 0.46 },
-] as const;
-
-/** Lit-window slots inside a near building; only a few panes wake up. */
-const NIGHT_WINDOW_SLOTS = [
-  { fx: 0.18, fy: 0.22, opacity: 0.5 },
-  { fx: 0.62, fy: 0.4, opacity: 0.32 },
-  { fx: 0.36, fy: 0.66, opacity: 0.42 },
-  { fx: 0.8, fy: 0.8, opacity: 0.24 },
-] as const;
-
-/** Window box (px) and quiet margins that keep the reading column clear. */
-const NIGHT_WINDOW_SIZE = { width: 2.8, height: 4 } as const;
-const NIGHT_EDGE_PAD = 10;
-const NIGHT_COLUMN_PAD = 14;
-const NIGHT_WINDOWS_PER_SIDE = 4;
-
-type SkylineProfile = readonly { readonly w: number; readonly h: number }[];
+/** Window box (px), cluster gap and quiet margins that keep the reading column clear. */
+const NIGHT_WINDOW_SIZE = { width: 5, height: 7.5 } as const;
+const NIGHT_WINDOW_GAP = 3;
+const NIGHT_EDGE_PAD = 12;
+const NIGHT_COLUMN_PAD = 16;
+const NIGHT_CLUSTERS_PER_SIDE = 3;
 
 interface SkylineSegment {
   x: number;
   width: number;
   height: number;
+  /** Height of the body below the top tier; equals `height` for plain blocks. */
+  bodyHeight: number;
+  /** Width of the top tier; equals `width` for plain blocks. */
+  tierWidth: number;
+  tiered: boolean;
 }
 
 interface NightWindow {
@@ -187,24 +202,37 @@ interface NightWindow {
   width: number;
   height: number;
   opacity: number;
+  /** Soft halo strength; `0` keeps the pane crisp without a glow. */
+  glow: number;
+  /** Uses the softer gold token instead of the warm amber one. */
+  soft: boolean;
 }
 
 const roundPx = (value: number) => Math.round(value * 100) / 100;
 
 function buildSkyline(
-  profile: SkylineProfile,
+  profile: readonly SkylineBlock[],
   width: number,
   baseHeight: number,
 ): SkylineSegment[] {
   let x = 0;
   return profile.map((block) => {
-    const segment = { x, width: block.w * width, height: block.h * baseHeight };
+    const height = block.h * baseHeight;
+    const tier = block.tier;
+    const segment: SkylineSegment = {
+      x,
+      width: block.w * width,
+      height,
+      bodyHeight: height * (tier ? 1 - tier.rise : 1),
+      tierWidth: block.w * width * (tier ? 1 - 2 * tier.inset : 1),
+      tiered: tier !== undefined,
+    };
     x += segment.width;
     return segment;
   });
 }
 
-/** One stepped silhouette path anchored to the bottom edge of the screen. */
+/** One flat-topped or stepped silhouette path anchored to the bottom edge. */
 function skylinePath(
   segments: readonly SkylineSegment[],
   width: number,
@@ -215,15 +243,28 @@ function skylinePath(
   }
   let d = `M0 ${roundPx(height)}`;
   for (const segment of segments) {
-    d += `V${roundPx(height - segment.height)}H${roundPx(segment.x + segment.width)}`;
+    const right = segment.x + segment.width;
+    const bodyY = height - segment.bodyHeight;
+    if (segment.tiered) {
+      const topY = height - segment.height;
+      const tierLeft = segment.x + (segment.width - segment.tierWidth) / 2;
+      const tierRight = tierLeft + segment.tierWidth;
+      d +=
+        `V${roundPx(bodyY)}H${roundPx(tierLeft)}` +
+        `V${roundPx(topY)}H${roundPx(tierRight)}` +
+        `V${roundPx(bodyY)}H${roundPx(right)}`;
+    } else {
+      d += `V${roundPx(bodyY)}H${roundPx(right)}`;
+    }
   }
   return `${d}V${roundPx(height)}Z`;
 }
 
 /**
- * Warm lit windows of the night city. Only panes that fall completely inside
- * the outer side margins survive, so the centre behind the cards stays calm on
- * phones with no real margins and on wide desktops alike.
+ * Warm lit window clusters of the night city. Only clusters that fall
+ * completely inside the outer side margins survive, so the centre behind the
+ * cards stays calm on phones with no real margins and on wide desktops alike.
+ * Narrow screens keep the buildings clean and unlit.
  */
 function buildNightWindows(
   segments: readonly SkylineSegment[],
@@ -234,40 +275,57 @@ function buildNightWindows(
 ): NightWindow[] {
   const leftLimit = contentLeft - NIGHT_COLUMN_PAD;
   const rightStart = contentRight + NIGHT_COLUMN_PAD;
-  /** Narrow screens have no real side margins: keep the centre fully calm. */
+  /** Narrow screens have no real side margins: keep the buildings unlit. */
   if (leftLimit - NIGHT_EDGE_PAD < NIGHT_WINDOW_SIZE.width) {
     return [];
   }
   const left: NightWindow[] = [];
   const right: NightWindow[] = [];
-  segments.forEach((segment, segmentIndex) => {
+  let leftClusters = 0;
+  let rightClusters = 0;
+  segments.forEach((segment) => {
     const top = height - segment.height;
-    NIGHT_WINDOW_SLOTS.forEach((slot, slotIndex) => {
-      /** Deterministic sparse mask: only a couple of panes wake per block. */
-      if ((segmentIndex * 5 + slotIndex * 3) % 4 === 0) {
+    NIGHT_WINDOW_CLUSTERS.forEach((cluster) => {
+      const clusterWidth =
+        cluster.cols * NIGHT_WINDOW_SIZE.width + (cluster.cols - 1) * NIGHT_WINDOW_GAP;
+      const clusterHeight =
+        cluster.rows * NIGHT_WINDOW_SIZE.height + (cluster.rows - 1) * NIGHT_WINDOW_GAP;
+      const x = segment.x + segment.width * cluster.fx;
+      const y = top + segment.height * cluster.fy;
+      if (y + clusterHeight > height - NIGHT_EDGE_PAD) {
         return;
       }
-      const x = segment.x + segment.width * slot.fx - NIGHT_WINDOW_SIZE.width / 2;
-      const y = top + segment.height * slot.fy;
-      const pane: NightWindow = {
-        x,
-        y,
-        width: NIGHT_WINDOW_SIZE.width,
-        height: NIGHT_WINDOW_SIZE.height,
-        opacity: slot.opacity,
-      };
+      const fitsLeft = x >= NIGHT_EDGE_PAD && x + clusterWidth <= leftLimit;
+      const fitsRight = x >= rightStart && x + clusterWidth <= width - NIGHT_EDGE_PAD;
+      if (!fitsLeft && !fitsRight) {
+        return;
+      }
       if (
-        left.length < NIGHT_WINDOWS_PER_SIDE &&
-        x >= NIGHT_EDGE_PAD &&
-        x + NIGHT_WINDOW_SIZE.width <= leftLimit
+        (fitsLeft && leftClusters >= NIGHT_CLUSTERS_PER_SIDE) ||
+        (fitsRight && rightClusters >= NIGHT_CLUSTERS_PER_SIDE)
       ) {
-        left.push(pane);
-      } else if (
-        right.length < NIGHT_WINDOWS_PER_SIDE &&
-        x >= rightStart &&
-        x + NIGHT_WINDOW_SIZE.width <= width - NIGHT_EDGE_PAD
-      ) {
-        right.push(pane);
+        return;
+      }
+      const panes: NightWindow[] = [];
+      for (let row = 0; row < cluster.rows; row += 1) {
+        for (let col = 0; col < cluster.cols; col += 1) {
+          panes.push({
+            x: x + col * (NIGHT_WINDOW_SIZE.width + NIGHT_WINDOW_GAP),
+            y: y + row * (NIGHT_WINDOW_SIZE.height + NIGHT_WINDOW_GAP),
+            width: NIGHT_WINDOW_SIZE.width,
+            height: NIGHT_WINDOW_SIZE.height,
+            opacity: cluster.opacity,
+            glow: cluster.glow,
+            soft: cluster.soft,
+          });
+        }
+      }
+      if (fitsLeft) {
+        left.push(...panes);
+        leftClusters += 1;
+      } else {
+        right.push(...panes);
+        rightClusters += 1;
       }
     });
   });
@@ -297,9 +355,10 @@ export function AmbientBackdrop() {
   const contentRight = contentLeft + columnWidth;
   /** Night city exists only on the nocturnal glass theme. */
   const nightCity = theme.id === 'dark-glass' ? (backdropScene?.nightCity ?? null) : null;
-  const skylineBase = Math.min(Math.max(height * 0.16, 84), 176);
-  const nightFar = nightCity ? buildSkyline(SKYLINE_FAR, width, skylineBase) : [];
-  const nightNear = nightCity ? buildSkyline(SKYLINE_NEAR, width, skylineBase * 0.72) : [];
+  /** Three tonal layers; their bases put the average mass near the bottom third. */
+  const nightFar = nightCity ? buildSkyline(SKYLINE_FAR, width, height * 0.37) : [];
+  const nightMid = nightCity ? buildSkyline(SKYLINE_MID, width, height * 0.35) : [];
+  const nightNear = nightCity ? buildSkyline(SKYLINE_NEAR, width, height * 0.33) : [];
   const nightWindows = nightCity
     ? buildNightWindows(nightNear, width, height, contentLeft, contentRight)
     : [];
@@ -540,9 +599,10 @@ export function AmbientBackdrop() {
       ) : null}
 
       {/* Nocturnal glass (#64): a quiet window onto a night city — sparse stars
-          high in the sky, two dark skyline layers on the bottom edge and only
-          a few warm lit windows in the outer side margins, so the reading
-          column stays calm on phones and wide screens alike. */}
+          high in the sky, three tonal layers of bold flat-topped apartment
+          blocks filling the bottom third, soft horizon mist between them and
+          a few warm lit window clusters in the outer side margins only, so
+          the reading column stays calm on phones and wide screens alike. */}
       {nightCity && hasViewport ? (
         <Svg
           width="100%"
@@ -550,6 +610,17 @@ export function AmbientBackdrop() {
           viewBox={viewBox}
           style={StyleSheet.absoluteFill}
         >
+          <Defs>
+            <SvgLinearGradient id={`${uid}-night-haze`} x1="0" y1="1" x2="0" y2="0">
+              <Stop offset="0" stopColor={nightCity.horizonGlow} stopOpacity={0.32} />
+              <Stop offset="0.45" stopColor={nightCity.horizonGlow} stopOpacity={0.14} />
+              <Stop offset="1" stopColor={nightCity.horizonGlow} stopOpacity={0} />
+            </SvgLinearGradient>
+            <RadialGradient id={`${uid}-night-window-glow`} cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={nightCity.window} stopOpacity={0.5} />
+              <Stop offset="1" stopColor={nightCity.window} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
           <G>
             {NIGHT_STARS.map((star, index) => (
               <Circle
@@ -562,8 +633,40 @@ export function AmbientBackdrop() {
               />
             ))}
           </G>
+          {/* Mist rising from the horizon separates the silhouettes from the
+              sky and each tonal layer from the next one. */}
+          <Rect
+            x={0}
+            y={height * 0.28}
+            width={width}
+            height={height * 0.72}
+            fill={`url(#${uid}-night-haze)`}
+          />
           <Path d={skylinePath(nightFar, width, height)} fill={nightCity.skylineFar} />
+          <Rect
+            x={0}
+            y={height * 0.28}
+            width={width}
+            height={height * 0.72}
+            fill={`url(#${uid}-night-haze)`}
+            opacity={0.5}
+          />
+          <Path d={skylinePath(nightMid, width, height)} fill={nightCity.skylineMid} />
           <Path d={skylinePath(nightNear, width, height)} fill={nightCity.skylineNear} />
+          <G>
+            {nightWindows.map((pane, index) =>
+              pane.glow > 0 ? (
+                <Circle
+                  key={`night-window-glow-${index}`}
+                  cx={pane.x + pane.width / 2}
+                  cy={pane.y + pane.height / 2}
+                  r={pane.width * 2.4}
+                  fill={`url(#${uid}-night-window-glow)`}
+                  opacity={pane.glow}
+                />
+              ) : null,
+            )}
+          </G>
           <G>
             {nightWindows.map((pane, index) => (
               <Rect
@@ -572,7 +675,7 @@ export function AmbientBackdrop() {
                 y={pane.y}
                 width={pane.width}
                 height={pane.height}
-                fill={nightCity.window}
+                fill={pane.soft ? nightCity.windowSoft : nightCity.window}
                 opacity={pane.opacity}
               />
             ))}

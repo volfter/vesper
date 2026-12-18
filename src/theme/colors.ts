@@ -805,14 +805,20 @@ export interface BackdropNeon {
 
 /** Night-city silhouette of the nocturnal glass theme (#64). */
 export interface BackdropNightCity {
-  /** Far skyline layer, lifted softly off the sky. */
+  /** Distant skyline layer: paler blue-slate, softest contrast against the sky. */
   skylineFar: string;
-  /** Near skyline layer anchored on the bottom edge. */
+  /** Mid-distance skyline layer between the far haze and the foreground. */
+  skylineMid: string;
+  /** Foreground skyline layer anchored on the bottom edge. */
   skylineNear: string;
   /** Sparse stars in the upper sky. */
   star: string;
-  /** Warm dim lit windows of the outer side margins. */
+  /** Warm amber lit windows of the outer side margins. */
   window: string;
+  /** Softer gold window tint for a few panes. */
+  windowSoft: string;
+  /** Cool horizon mist rising from the base of the skyline. */
+  horizonGlow: string;
 }
 
 /** Composition painted under the translucent plates of the glass and brand themes. */
@@ -866,10 +872,13 @@ const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
       { color: '#1B2945', glow: '#111A31', opacity: 0.12, cx: 0.55, cy: 1.0, rx: 0.72, ry: 0.38 },
     ],
     nightCity: {
-      skylineFar: '#080D17',
-      skylineNear: '#04070D',
+      skylineFar: '#0F1B2D',
+      skylineMid: '#09111F',
+      skylineNear: '#03060C',
       star: '#DCE5F3',
-      window: '#E7C184',
+      window: '#E9C17E',
+      windowSoft: '#C99B5E',
+      horizonGlow: '#22395C',
     },
   },
   'light-glass': {
