@@ -698,9 +698,9 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     /**
-     * Vellum: warm paper, clean white plates and restrained forest/amber cues.
-     * Rows are split by hairlines, nothing floats on a heavy shadow, and a late
-     * charge keeps a graphite badge instead of an acid-red wash.
+     * Vellum: warm paper, clean white plates and restrained pine/terracotta
+     * cues. Rows are split by hairlines, nothing floats on a heavy shadow, and
+     * a late charge keeps a graphite badge instead of an acid-red wash.
      */
     id: 'vellum',
     name: 'Vellum',
@@ -721,20 +721,28 @@ const SPECS: readonly PaletteSpec[] = [
     textOnAccent: '#FFFFFF',
     accent: '#3C7462',
     paid: '#3C7462',
-    /** Chart shades of the paper: sage, ochre, slate blue, clay, dust. */
-    chart: ['#3C7462', '#8A6D3B', '#5B7C99', '#A05B4A', '#6B6B8A', '#7A8B53', '#9A7B8F'],
+    /** Chart shades of the paper: pine, ochre, slate blue, clay, dust. */
+    chart: ['#3C7462', '#8A6D3B', '#5B7C99', '#B85C43', '#6B6B8A', '#7A8B53', '#9A7B8F'],
     warning: '#C88A2B',
-    sparkle: '#C88A2B',
+    /** Wordmark star pair echoes the pine accent instead of a stray amber. */
+    sparkle: '#3C7462',
+    sparkleSoft: '#5E8C7B',
     previewAccent: '#C88A2B',
-    /** Destructive actions keep a muted clay ink: readable, never a neon red. */
-    danger: '#8A4B3C',
+    /**
+     * Expenses and debts: clean muted terracotta brick instead of a muddy
+     * burgundy. Holds 4.6:1 on cream and 5.1:1 on white cards.
+     */
+    danger: '#B0523A',
     overdueSurface: '#FFFFFF',
     overdueBorder: '#9B968E',
-    /** Quiet overdue cue: a warm parchment plate, never a black spot. */
-    overdueAccent: '#E4E3D7',
+    /** Late rows mark the left rail in the same terracotta as the expense cue. */
+    overdueAccent: '#B0523A',
     overdueText: '#1C1E21',
     badgeSurface: '#E4E3D7',
     badgeText: '#1C1E21',
+    /** Paid share of the period: pine fill over a warm paper rail. */
+    progressTrack: '#E9E4DA',
+    progressFill: '#3C7462',
     checkboxBorder: '#6A6762',
     sheetSurface: '#FFFFFF',
     inputFill: '#EFECE4',

@@ -635,7 +635,7 @@ const createStyles = (theme: Theme) =>
     accentUnpaid: {
       backgroundColor:
         theme.variant === 'vellum'
-          ? theme.colors.warning
+          ? theme.colors.accent
           : theme.variant === 'mono'
             ? theme.colors.rowAccent
             : theme.id === 'vesper'

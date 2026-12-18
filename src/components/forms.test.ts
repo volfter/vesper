@@ -562,7 +562,7 @@ describe('Vellum theme', () => {
     await act(() => root.render(render(true, 'offline')));
     expect(byType('CloudOff').props).toMatchObject({ color: '#9B968E', opacity: 0.65 });
     await act(() => root.render(render(true, 'error')));
-    expect(byType('CloudOff').props).toMatchObject({ color: '#8A4B3C', opacity: 1 });
+    expect(byType('CloudOff').props).toMatchObject({ color: '#B0523A', opacity: 1 });
   });
 
   it('keeps period controls and category selection in their existing order', async () => {

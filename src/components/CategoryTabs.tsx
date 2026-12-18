@@ -171,8 +171,8 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
     : isVesper || isVellum || isGlass
       ? styles.labelPill
       : null;
-  /** Vesper and glass: both copies of the ink share one centred, fixed line box. */
-  const alignInk = isVesper || isGlass ? styles.labelPillCenter : null;
+  /** Pill themes: both copies of the ink share one centred, fixed line box. */
+  const alignInk = isVesper || isGlass || isVellum ? styles.labelPillCenter : null;
   const activeInk = isBwr
     ? styles.labelBwrActive
     : isMono

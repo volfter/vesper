@@ -1,6 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useId } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  Image,
+  Platform,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ImageSourcePropType,
+  type ImageStyle,
+} from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -13,7 +21,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
-import { CONTENT_MAX_WIDE } from '@/theme';
+import { BREAKPOINT_WIDE, CONTENT_MAX_WIDE, spacing } from '@/theme';
 import { withAlpha } from '@/theme/colors';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -34,6 +42,109 @@ const NEON_OFFSETS = ['0%', '50%', '100%'] as const;
 /** Concave four-point Vesper star glyph (24 × 24 artwork box). */
 const SPARKLE_PATH =
   'M12 2c.5 5 4.5 9 9.5 9.5-5 .5-9 4.5-9.5 9.5-.5-5-4.5-9-9.5-9.5C7.5 11 11.5 7 12 2Z';
+
+/** One corner leaf PNG of the vellum backdrop with its natural proportions. */
+interface VellumLeafAsset {
+  corner: VellumLeafCorner;
+  source: ImageSourcePropType;
+  /** Natural width / height of the artwork, so `contain` never stretches. */
+  aspect: number;
+}
+
+interface VellumLeafPlacement {
+  corner: VellumLeafCorner;
+  source: ImageSourcePropType;
+  style: ImageStyle;
+}
+
+type VellumLeafCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+const VELLUM_LEAF_MOBILE_MIN_SIDE = 64;
+const VELLUM_LEAF_MOBILE_MAX_SIDE = 92;
+const VELLUM_LEAF_WIDE_MAX_SIDE = 180;
+const VELLUM_LEAF_MOBILE_OPACITY = 0.45;
+const VELLUM_LEAF_WIDE_OPACITY = 0.6;
+const VELLUM_LEAF_MIN_WIDE_MARGIN = 20;
+
+/** Four transparent watercolor leaves mapped to the vellum backdrop corners. */
+const VELLUM_CORNER_LEAVES: readonly VellumLeafAsset[] = [
+  {
+    corner: 'top-left',
+    source: require('../../assets/vellum-leaf-tl.png'),
+    aspect: 424 / 310,
+  },
+  {
+    corner: 'top-right',
+    source: require('../../assets/vellum-leaf-tr.png'),
+    aspect: 418 / 516,
+  },
+  {
+    corner: 'bottom-left',
+    source: require('../../assets/vellum-leaf-bl.png'),
+    aspect: 482 / 727,
+  },
+  {
+    corner: 'bottom-right',
+    source: require('../../assets/vellum-leaf-br.png'),
+    aspect: 346 / 465,
+  },
+];
+
+/**
+ * Positions the four vellum leaf PNGs by corner. Phones scale them into small
+ * edge-hugging accents; wide screens fit each leaf inside the outer margins
+ * outside the centred reading column, skipping them when no margin is left.
+ */
+function buildVellumLeaves(
+  width: number,
+  height: number,
+  contentLeft: number,
+  contentRight: number,
+): VellumLeafPlacement[] {
+  if (width <= 0 || height <= 0) {
+    return [];
+  }
+  const isWide = width >= BREAKPOINT_WIDE;
+  const inset = isWide ? spacing.md : spacing.xs;
+  const sideMargin = Math.max(0, Math.min(contentLeft, width - contentRight));
+  const maxWidth = isWide
+    ? Math.min(VELLUM_LEAF_WIDE_MAX_SIDE, sideMargin - inset)
+    : Math.min(
+        VELLUM_LEAF_MOBILE_MAX_SIDE,
+        Math.max(VELLUM_LEAF_MOBILE_MIN_SIDE, width * 0.2),
+        Math.max(VELLUM_LEAF_MOBILE_MIN_SIDE, height * 0.18),
+      );
+  if (maxWidth < VELLUM_LEAF_MIN_WIDE_MARGIN) {
+    return [];
+  }
+  const maxHeight = isWide
+    ? Math.min(VELLUM_LEAF_WIDE_MAX_SIDE, height * 0.3)
+    : maxWidth;
+  const opacity = isWide ? VELLUM_LEAF_WIDE_OPACITY : VELLUM_LEAF_MOBILE_OPACITY;
+  return VELLUM_CORNER_LEAVES.map((leaf) => {
+    const leafWidth = Math.min(maxWidth, maxHeight * leaf.aspect);
+    const leafHeight = leafWidth / leaf.aspect;
+    const horizontal: ImageStyle =
+      leaf.corner === 'top-left' || leaf.corner === 'bottom-left'
+        ? { left: inset }
+        : { right: inset };
+    const vertical: ImageStyle =
+      leaf.corner === 'top-left' || leaf.corner === 'top-right'
+        ? { top: inset }
+        : { bottom: inset };
+    return {
+      corner: leaf.corner,
+      source: leaf.source,
+      style: {
+        width: leafWidth,
+        height: leafHeight,
+        opacity,
+        ...horizontal,
+        ...vertical,
+      },
+    };
+  });
+}
 
 /** 9 × 7 micro-dot grid: 56px steps fading radially from the centre. */
 const DOT_GRID = { cols: 9, rows: 7, step: 56, radius: 2.2 } as const;
@@ -601,6 +712,11 @@ export function AmbientBackdrop() {
   const columnWidth = Math.min(width, CONTENT_MAX_WIDE);
   const contentLeft = (width - columnWidth) / 2;
   const contentRight = contentLeft + columnWidth;
+  /** Vellum only: four watermark-style leaf PNGs in the outer viewport corners. */
+  const vellumLeaves =
+    theme.id === 'vellum'
+      ? buildVellumLeaves(width, height, contentLeft, contentRight)
+      : [];
   /** Night city exists only on the nocturnal glass theme. */
   const nightCity = theme.id === 'dark-glass' ? (backdropScene?.nightCity ?? null) : null;
   /** Three tonal layers; their bases put the average mass near the bottom third. */
@@ -769,6 +885,30 @@ export function AmbientBackdrop() {
             </>
           )}
         </Svg>
+      ) : null}
+
+      {/* Vellum (#67): transparent watercolor leaf PNGs tucked into the four
+          outer corners as quiet watermark accents. Phones scale them down to
+          keep central figures clean; wide screens fit them inside the margins
+          framing the reading column without covering it or stretching. */}
+      {vellumLeaves.length > 0 ? (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={StyleSheet.absoluteFill}
+        >
+          {vellumLeaves.map((leaf) => (
+            <Image
+              key={leaf.corner}
+              source={leaf.source}
+              resizeMode="contain"
+              accessible={false}
+              fadeDuration={0}
+              style={[styles.vellumLeaf, leaf.style]}
+            />
+          ))}
+        </View>
       ) : null}
 
       {/* Vesper corner accents: mirrored sparkle + dot-matrix clusters in the
@@ -964,5 +1104,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  vellumLeaf: {
+    position: 'absolute',
   },
 });
