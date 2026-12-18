@@ -2,7 +2,6 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   Check,
   Download,
-  FileText,
   HelpCircle,
   Trash2,
   Upload,
@@ -248,7 +247,7 @@ export default function SettingsScreen() {
   const handleImport = () => {
     const bundle = parseImportBundle(importText);
     if (bundle === null) {
-      setImportError('Это не похоже на экспорт Vesper. Проверь JSON.');
+      setImportError('Это не похоже на резервную копию Vesper. Проверь файл.');
       return;
     }
     // Replacing everything is irreversible, so the sheet hands over to a dialog.
@@ -267,7 +266,7 @@ export default function SettingsScreen() {
     setImportText('');
     setImportError(null);
     hapticImpactLight();
-    notifyAction('Импорт завершён', `Платежей: ${bundle.payments.length}.`);
+    notifyAction('Копия восстановлена', `Платежей: ${bundle.payments.length}.`);
   };
 
   const handleClearData = () => {
@@ -469,11 +468,11 @@ export default function SettingsScreen() {
             <Text style={styles.cardTitle}>Помощь</Text>
             <LinkRow
               title="Подсказки по интерфейсу"
-              subtitle="Нажми на любой «?» на экране."
+              subtitle={'Показывает значки «?» на\u00A0кнопках экрана — можно перечитать справку и\u00A0закрыть в\u00A0любой момент'}
               icon={<HelpCircle size={16} color={theme.colors.textSecondary} strokeWidth={2} />}
               onPress={handleTour}
               accessibilityLabel="Подсказки по интерфейсу"
-              accessibilityHint="Нажми на любой «?» на экране."
+              accessibilityHint={'Показывает значки «?» на\u00A0кнопках экрана — можно перечитать справку и\u00A0закрыть в\u00A0любой момент'}
             />
           </View>
 
@@ -482,21 +481,14 @@ export default function SettingsScreen() {
             <Text style={styles.cardTitle}>Данные</Text>
             <View style={styles.dataList}>
               <LinkRow
-                title="Все записи"
-                icon={<FileText size={16} color={theme.colors.textSecondary} strokeWidth={2} />}
-                onPress={() => router.push('/payments')}
-                style={styles.dataRow}
-              />
-              <View style={styles.separator} />
-              <LinkRow
-                title="Экспорт JSON"
+                title="Сохранить резервную копию"
                 icon={<Download size={16} color={theme.colors.textSecondary} strokeWidth={2} />}
                 onPress={() => void handleExport()}
                 style={styles.dataRow}
               />
               <View style={styles.separator} />
               <LinkRow
-                title="Импорт JSON"
+                title="Восстановить из резервной копии"
                 icon={<Upload size={16} color={theme.colors.textSecondary} strokeWidth={2} />}
                 onPress={() => setImportOpen(true)}
                 style={styles.dataRow}
@@ -537,14 +529,14 @@ export default function SettingsScreen() {
               radius={theme.sheetRadius}
               corners={responsive.isWide ? 'all' : 'top'}
             />
-            <Text style={styles.importTitle}>Импорт JSON</Text>
+            <Text style={styles.importTitle}>Восстановить из резервной копии</Text>
             <ScrollView
               style={styles.importBody}
               contentContainerStyle={styles.importBodyContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              <Text style={styles.hint}>Вставь текст экспорта. Текущие платежи будут заменены.</Text>
+              <Text style={styles.hint}>Вставь текст резервной копии. Текущие платежи будут заменены.</Text>
               <TextInput
                 value={importText}
                 onChangeText={(text) => {
@@ -552,9 +544,9 @@ export default function SettingsScreen() {
                   setImportError(null);
                 }}
                 multiline
-                placeholder='{"version":1,...}'
+                placeholder="Текст резервной копии"
                 placeholderTextColor={theme.colors.textMuted}
-                accessibilityLabel="JSON экспорта"
+                accessibilityLabel="Текст резервной копии"
                 style={styles.importInput}
               />
               {importError ? <Text style={styles.error}>{importError}</Text> : null}
@@ -572,7 +564,7 @@ export default function SettingsScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}
               >
-                <Text style={styles.applyButtonText}>Импортировать</Text>
+                <Text style={styles.applyButtonText}>Восстановить</Text>
               </Pressable>
             </View>
           </AnimatedDialog>
@@ -684,14 +676,14 @@ export default function SettingsScreen() {
 
       <ConfirmDialog
         visible={pendingImport !== null}
-        title="Импортировать JSON?"
+        title="Восстановить из резервной копии?"
         message={
           pendingImport === null
             ? undefined
             : `Текущие платежи, отметки об оплате и суммы будут заменены. Записей в файле: ${pendingImport.payments.length}.`
         }
         cancelLabel="Отмена"
-        confirmLabel="Импортировать"
+        confirmLabel="Восстановить"
         onCancel={() => setPendingImport(null)}
         onConfirm={() => void confirmImport()}
       />
@@ -847,6 +839,7 @@ const createStyles = (theme: Theme) =>
     /** Grouped data rows keep their inset from the card border. */
     dataRow: {
       paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.sm,
     },
     separator: {
       height: StyleSheet.hairlineWidth,

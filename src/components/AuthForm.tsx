@@ -143,7 +143,7 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
               setDraft((draft) => ({ ...draft, password: text }));
               setError(null);
             }}
-            placeholder={mode === 'signIn' ? 'пароль' : 'не короче 8 символов'}
+            placeholder={mode === 'signIn' ? 'Пароль' : 'Не короче 8 символов'}
             placeholderTextColor={theme.colors.textMuted}
             secureTextEntry
             autoCapitalize="none"

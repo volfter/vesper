@@ -291,37 +291,37 @@ describe('settings confirmations (#57)', () => {
   it('asks before an import replaces the records and keeps them on cancel', async () => {
     root = createRoot();
     await act(() => root.render(createElement(SettingsScreen)));
-    await pressText('Импорт JSON');
-    await act(() => byLabel('JSON экспорта').props.onChangeText('bundle'));
+    await pressText('Восстановить из резервной копии');
+    await act(() => byLabel('Текст резервной копии').props.onChangeText('bundle'));
 
-    await pressText('Импортировать');
+    await pressText('Восстановить');
     expect(mockApplyBundle).not.toHaveBeenCalled();
-    expect(byText('Импортировать JSON?')).toHaveLength(1);
+    expect(byText('Восстановить из резервной копии?')).toHaveLength(1);
     expect(byText('Текущие платежи, отметки об оплате и суммы будут заменены. Записей в файле: 1.'))
       .toHaveLength(1);
 
     await act(() => byLabel('Отмена').props.onPress());
     expect(mockApplyBundle).not.toHaveBeenCalled();
 
-    // The pasted JSON is still in the sheet, so the second attempt is one tap.
-    await pressText('Импорт JSON');
-    expect(byLabel('JSON экспорта').props.value).toBe('bundle');
-    await pressText('Импортировать');
-    // The import applies asynchronously, so the promise resolves inside act.
-    await act(async () => { await byLabel('Импортировать').props.onPress(); });
+    // The pasted backup is still in the sheet, so the second attempt is one tap.
+    await pressText('Восстановить из резервной копии');
+    expect(byLabel('Текст резервной копии').props.value).toBe('bundle');
+    await pressText('Восстановить');
+    // The restore applies asynchronously, so the promise resolves inside act.
+    await act(async () => { await byLabel('Восстановить').props.onPress(); });
     expect(mockApplyBundle).toHaveBeenCalledWith(mockBundle);
-    expect(notifyAction).toHaveBeenCalledWith('Импорт завершён', 'Платежей: 1.');
+    expect(notifyAction).toHaveBeenCalledWith('Копия восстановлена', 'Платежей: 1.');
   });
 
   it('rejects text that is not a Vesper export without a dialog', async () => {
     root = createRoot();
     await act(() => root.render(createElement(SettingsScreen)));
-    await pressText('Импорт JSON');
-    await act(() => byLabel('JSON экспорта').props.onChangeText('oops'));
-    await pressText('Импортировать');
+    await pressText('Восстановить из резервной копии');
+    await act(() => byLabel('Текст резервной копии').props.onChangeText('oops'));
+    await pressText('Восстановить');
     expect(mockApplyBundle).not.toHaveBeenCalled();
-    expect(byText('Импортировать JSON?')).toHaveLength(0);
-    expect(byText('Это не похоже на экспорт Vesper. Проверь JSON.')).toHaveLength(1);
+    expect(byText('Восстановить из резервной копии?')).toHaveLength(0);
+    expect(byText('Это не похоже на резервную копию Vesper. Проверь файл.')).toHaveLength(1);
   });
 });
 

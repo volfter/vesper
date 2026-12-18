@@ -111,7 +111,7 @@ export function OccurrenceAmountModal({
               { marginBottom: insets.bottom },
             ]}
           >
-            <SheetHeader title={payment.title} overline="СУММА ОПЛАТЫ" onClose={onClose} />
+            <SheetHeader title={payment.title} overline="Сумма оплаты" onClose={onClose} />
 
             <View style={styles.inputShell}>
               <TextInput
