@@ -2,7 +2,6 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   Check,
   Download,
-  FileText,
   HelpCircle,
   Trash2,
   Upload,
@@ -482,13 +481,6 @@ export default function SettingsScreen() {
             <Text style={styles.cardTitle}>Данные</Text>
             <View style={styles.dataList}>
               <LinkRow
-                title="Все записи"
-                icon={<FileText size={16} color={theme.colors.textSecondary} strokeWidth={2} />}
-                onPress={() => router.push('/payments')}
-                style={styles.dataRow}
-              />
-              <View style={styles.separator} />
-              <LinkRow
                 title="Сохранить резервную копию"
                 icon={<Download size={16} color={theme.colors.textSecondary} strokeWidth={2} />}
                 onPress={() => void handleExport()}
@@ -847,6 +839,7 @@ const createStyles = (theme: Theme) =>
     /** Grouped data rows keep their inset from the card border. */
     dataRow: {
       paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.sm,
     },
     separator: {
       height: StyleSheet.hairlineWidth,
