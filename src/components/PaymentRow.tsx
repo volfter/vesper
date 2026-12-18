@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 
 import type { Theme } from '@/theme';
 import {
@@ -22,6 +23,15 @@ import { hapticSelection } from '@/utils/haptics';
 import { PaidCheckbox } from './PaidCheckbox';
 import type { HintTarget } from './OnboardingTour';
 import { SwipeableStrip } from './SwipeableStrip';
+
+/** Wavy handwritten-correction underline: 100-unit label seat, 5-unit period. */
+const OVERDUE_WAVE_PATH = (() => {
+  let path = 'M0 2 Q1.25 0 2.5 2';
+  for (let x = 5; x <= 100; x += 2.5) {
+    path += ` T${x} 2`;
+  }
+  return path;
+})();
 
 interface PaymentRowProps {
   payment: Payment;
@@ -275,16 +285,36 @@ export function PaymentRow({
                   {category ? ` · ${category}` : ''}
                 </Text>
                 {isOverdue && statusLabel !== null ? (
-                  <Text
-                    style={[
-                      styles.metaOverdue,
-                      isBwr ? styles.metaOverdueBwr : null,
-                      isLightMinimal ? styles.metaOverduePaper : null,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {statusLabel}
-                  </Text>
+                  isLightMinimal ? (
+                    <View style={styles.metaOverduePaperWrap}>
+                      <Text style={styles.metaOverduePaperText} numberOfLines={1}>
+                        {statusLabel}
+                      </Text>
+                      <View pointerEvents="none" style={styles.metaOverdueWave}>
+                        <Svg
+                          width="100%"
+                          height={4}
+                          viewBox="0 0 100 4"
+                          preserveAspectRatio="none"
+                        >
+                          <Path
+                            d={OVERDUE_WAVE_PATH}
+                            stroke={theme.colors.danger}
+                            strokeWidth={1.2}
+                            fill="none"
+                            strokeLinecap="round"
+                          />
+                        </Svg>
+                      </View>
+                    </View>
+                  ) : (
+                    <Text
+                      style={[styles.metaOverdue, isBwr ? styles.metaOverdueBwr : null]}
+                      numberOfLines={1}
+                    >
+                      {statusLabel}
+                    </Text>
+                  )
                 ) : null}
               </View>
             </View>
@@ -650,10 +680,22 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.dangerBadgeText,
       backgroundColor: theme.colors.dangerBadgeSurface,
     },
-    /** Warm paper: no chip plate, only a red ink underline on the late mark. */
-    metaOverduePaper: {
-      textDecorationLine: 'underline',
-      textDecorationColor: theme.colors.danger,
+    /** Warm paper: no chip plate, only a wavy red ink correction underline. */
+    metaOverduePaperWrap: {
+      marginLeft: 6,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+    },
+    metaOverduePaperText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.colors.overdueText,
+    },
+    metaOverdueWave: {
+      position: 'absolute',
+      left: 7,
+      right: 7,
+      bottom: 0,
     },
     title: {
       fontSize: 13.5,
