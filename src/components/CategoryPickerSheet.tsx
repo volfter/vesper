@@ -1,9 +1,10 @@
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useCategoryEditor } from '@/hooks/useCategoryEditor';
 import type { Theme } from '@/theme';
-import { glassBackdropFilter, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
+import { MIN_TOUCH, glassBackdropFilter, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
@@ -20,7 +21,7 @@ interface CategoryPickerSheetProps {
   value: string | null;
   onSelect: (value: string | null) => void;
   onClose: () => void;
-  /** Management hooks; inline create/rename/delete appear only when all are given. */
+  /** Management hooks; the edit-mode toggle appears only when all are given. */
   onAdd?: (name: string) => string | null;
   onRename?: (from: string, to: string) => string | null;
   onRemove?: (name: string) => void;
@@ -37,11 +38,10 @@ const noopRename = () => null;
 const noopRemove = () => undefined;
 
 /**
- * Compact category chooser stacked over the payment form. A two-column grid
- * replaces the old horizontally scrolling chip strip: every category is one
- * tap away and the list never hides its tail off-screen. When the form passes
- * the management hooks, adding, renaming and deleting happen inline without
- * closing the sheet.
+ * Compact category chooser stacked over the payment form. Selection mode is a
+ * clean two-column grid of pills; when the form passes the management hooks, a
+ * pencil in the header swaps the body for a one-column editor with inline add,
+ * rename and delete, all without closing the sheet.
  */
 export function CategoryPickerSheet({
   categories,
@@ -63,6 +63,23 @@ export function CategoryPickerSheet({
     onRename: onRename ?? noopRename,
     onRemove: onRemove ?? noopRemove,
   });
+  const [isEditMode, setEditMode] = useState(false);
+  const showEditor = canManage && isEditMode;
+
+  const toggleEditMode = () => {
+    if (isEditMode && editor.editing !== null) {
+      editor.cancelEdit();
+    } else {
+      hapticSelection();
+    }
+    setEditMode((active) => !active);
+  };
+
+  const modeIconColor = isEditMode
+    ? theme.variant === 'mono'
+      ? theme.colors.monoTabActiveInk
+      : theme.colors.accent
+    : theme.colors.textSecondary;
 
   const options: readonly CategoryOption[] = [
     { value: null, label: 'Без категории' },
@@ -81,7 +98,37 @@ export function CategoryPickerSheet({
         <KeyboardAwareView style={[sheetFrame(responsive, 400), styles.keyboard]}>
           <AnimatedDialog style={styles.card} accessibilityViewIsModal>
             <GlassBackdrop tone="sheet" radius={theme.cardRadius} corners="all" />
-            <SheetHeader title="Категория" onClose={onClose} />
+            <SheetHeader
+              title="Категория"
+              onClose={onClose}
+              actions={
+                canManage ? (
+                  <Pressable
+                    onPress={toggleEditMode}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel="Управление категориями"
+                    accessibilityHint={
+                      isEditMode
+                        ? 'Вернуться к выбору категорий'
+                        : 'Открыть редактирование категорий'
+                    }
+                    accessibilityState={{ selected: isEditMode }}
+                    style={({ pressed }) => [
+                      styles.modeButton,
+                      isEditMode && styles.modeButtonActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    {isEditMode ? (
+                      <Check size={16} color={modeIconColor} strokeWidth={2.6} />
+                    ) : (
+                      <Pencil size={15} color={modeIconColor} strokeWidth={2.2} />
+                    )}
+                  </Pressable>
+                ) : undefined
+              }
+            />
 
             <ScrollView
               ref={canManage ? editor.scrollRef : undefined}
@@ -92,102 +139,127 @@ export function CategoryPickerSheet({
               showsHorizontalScrollIndicator={false}
               automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
             >
-              {canManage ? (
-                <View style={styles.manageBox}>
-                  {editor.editing !== null ? (
-                    <>
-                      <View style={styles.manageRow}>
-                        <View
-                          style={[
-                            styles.inputShell,
-                            editor.editError ? styles.inputError : null,
-                          ]}
-                        >
-                          <TextInput
-                            value={editor.editDraft}
-                            onChangeText={editor.changeEditDraft}
-                            onSubmitEditing={editor.submitEdit}
-                            autoFocus
-                            maxLength={32}
-                            autoCorrect={false}
-                            returnKeyType="done"
-                            accessibilityLabel={`Новое название категории ${editor.editing}`}
-                            onFocus={editor.onInputFocus}
-                            style={styles.input}
-                          />
-                        </View>
-                        <Pressable
-                          onPress={editor.submitEdit}
-                          hitSlop={6}
-                          accessibilityRole="button"
-                          accessibilityLabel="Сохранить название"
-                          style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                        >
-                          <Check size={16} color={theme.colors.accent} strokeWidth={2.6} />
-                        </Pressable>
-                        <Pressable
-                          onPress={editor.cancelEdit}
-                          hitSlop={6}
-                          accessibilityRole="button"
-                          accessibilityLabel="Отменить переименование"
-                          style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                        >
-                          <X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-                        </Pressable>
+              {showEditor ? (
+                <View style={styles.editList}>
+                  <View style={styles.addBox}>
+                    <View style={styles.manageRow}>
+                      <View style={[styles.inputShell, editor.error ? styles.inputError : null]}>
+                        <TextInput
+                          value={editor.draft}
+                          onChangeText={editor.changeDraft}
+                          onSubmitEditing={editor.submitAdd}
+                          placeholder="Новая категория"
+                          placeholderTextColor={theme.colors.textMuted}
+                          maxLength={32}
+                          autoCorrect={false}
+                          returnKeyType="done"
+                          accessibilityLabel="Название новой категории"
+                          onFocus={editor.onInputFocus}
+                          style={styles.input}
+                        />
                       </View>
-                      {editor.editError ? (
-                        <Text style={styles.error}>{editor.editError}</Text>
-                      ) : null}
-                    </>
-                  ) : (
-                    <>
-                      <View style={styles.manageRow}>
-                        <View style={[styles.inputShell, editor.error ? styles.inputError : null]}>
-                          <TextInput
-                            value={editor.draft}
-                            onChangeText={editor.changeDraft}
-                            onSubmitEditing={editor.submitAdd}
-                            placeholder="Новая категория"
-                            placeholderTextColor={theme.colors.textMuted}
-                            maxLength={32}
-                            autoCorrect={false}
-                            returnKeyType="done"
-                            accessibilityLabel="Название новой категории"
-                            onFocus={editor.onInputFocus}
-                            style={styles.input}
-                          />
-                        </View>
-                        <Pressable
-                          onPress={editor.submitAdd}
-                          accessibilityRole="button"
-                          accessibilityLabel="Добавить категорию"
-                          style={({ pressed }) => [
-                            styles.addButton,
-                            isDarkMono ? styles.addButtonMono : null,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <Plus
-                            size={18}
-                            color={isDarkMono ? theme.colors.textPrimary : theme.colors.textOnAccent}
-                            strokeWidth={3}
-                          />
-                        </Pressable>
-                      </View>
-                      {editor.error ? <Text style={styles.error}>{editor.error}</Text> : null}
-                    </>
-                  )}
-                </View>
-              ) : null}
-
-              <View style={styles.grid}>
-                {options.map((option) => {
-                  const isActive = option.value === value;
-                  const categoryName = option.value;
-                  const editable = canManage && categoryName !== null;
-                  return (
-                    <View key={option.value ?? '__none__'} style={styles.cell}>
                       <Pressable
+                        onPress={editor.submitAdd}
+                        accessibilityRole="button"
+                        accessibilityLabel="Добавить категорию"
+                        style={({ pressed }) => [
+                          styles.addButton,
+                          isDarkMono ? styles.addButtonMono : null,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Plus
+                          size={18}
+                          color={isDarkMono ? theme.colors.textPrimary : theme.colors.textOnAccent}
+                          strokeWidth={3}
+                        />
+                      </Pressable>
+                    </View>
+                    {editor.error ? <Text style={styles.error}>{editor.error}</Text> : null}
+                  </View>
+
+                  {categories.map((name) => {
+                    if (editor.editing === name) {
+                      return (
+                        <View key={name} style={styles.editItem}>
+                          <View style={styles.editInputRow}>
+                            <View
+                              style={[
+                                styles.inputShell,
+                                styles.rowInput,
+                                editor.editError ? styles.inputError : null,
+                              ]}
+                            >
+                              <TextInput
+                                value={editor.editDraft}
+                                onChangeText={editor.changeEditDraft}
+                                onSubmitEditing={editor.submitEdit}
+                                autoFocus
+                                maxLength={32}
+                                autoCorrect={false}
+                                returnKeyType="done"
+                                accessibilityLabel={`Новое название категории ${name}`}
+                                onFocus={editor.onInputFocus}
+                                style={styles.input}
+                              />
+                            </View>
+                            <Pressable
+                              onPress={editor.submitEdit}
+                              hitSlop={6}
+                              accessibilityRole="button"
+                              accessibilityLabel="Сохранить название"
+                              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                            >
+                              <Check size={16} color={theme.colors.accent} strokeWidth={2.6} />
+                            </Pressable>
+                            <Pressable
+                              onPress={editor.cancelEdit}
+                              hitSlop={6}
+                              accessibilityRole="button"
+                              accessibilityLabel="Отменить переименование"
+                              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+                            >
+                              <X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
+                            </Pressable>
+                          </View>
+                          {editor.editError ? (
+                            <Text style={styles.error}>{editor.editError}</Text>
+                          ) : null}
+                        </View>
+                      );
+                    }
+                    return (
+                      <View key={name} style={styles.editRow}>
+                        <Pressable
+                          onPress={() => editor.startEdit(name)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Переименовать категорию ${name}`}
+                          style={({ pressed }) => [styles.editRowMain, pressed && styles.pressed]}
+                        >
+                          <Text style={styles.editRowTitle} numberOfLines={1}>
+                            {name}
+                          </Text>
+                          <Pencil size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                        </Pressable>
+                        <Pressable
+                          onPress={() => editor.requestDelete(name)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Удалить категорию ${name}`}
+                          style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
+                        >
+                          <Trash2 size={15} color={theme.colors.danger} strokeWidth={2.2} />
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : (
+                <View style={styles.grid}>
+                  {options.map((option) => {
+                    const isActive = option.value === value;
+                    return (
+                      <Pressable
+                        key={option.value ?? '__none__'}
                         onPress={() => {
                           hapticSelection();
                           onSelect(option.value);
@@ -198,13 +270,12 @@ export function CategoryPickerSheet({
                         style={({ pressed }) => [
                           styles.option,
                           isActive && styles.optionActive,
-                          editable && editor.editing === categoryName && styles.optionEditing,
                           pressed && styles.pressed,
                         ]}
                       >
                         <Text
                           style={[styles.optionLabel, isActive && styles.optionLabelActive]}
-                          numberOfLines={1}
+                          numberOfLines={2}
                         >
                           {option.label}
                         </Text>
@@ -220,32 +291,10 @@ export function CategoryPickerSheet({
                           />
                         ) : null}
                       </Pressable>
-                      {editable && categoryName !== null ? (
-                        <View style={styles.cellActions}>
-                          <Pressable
-                            onPress={() => editor.startEdit(categoryName)}
-                            hitSlop={4}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Переименовать категорию ${categoryName}`}
-                            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                          >
-                            <Pencil size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                          </Pressable>
-                          <Pressable
-                            onPress={() => editor.requestDelete(categoryName)}
-                            hitSlop={4}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Удалить категорию ${categoryName}`}
-                            style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                          >
-                            <Trash2 size={15} color={theme.colors.danger} strokeWidth={2.2} />
-                          </Pressable>
-                        </View>
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </View>
+                    );
+                  })}
+                </View>
+              )}
             </ScrollView>
           </AnimatedDialog>
         </KeyboardAwareView>
@@ -278,12 +327,14 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       backgroundColor: theme.colors.overlay,
     },
+    /** One stable frame for both modes: the top edge stays put on toggle. */
     keyboard: {
+      minHeight: '54%',
       maxHeight: '78%',
       flexShrink: 1,
-      minHeight: 0,
     },
     card: {
+      flexGrow: 1,
       flexShrink: 1,
       maxHeight: '100%',
       minHeight: 0,
@@ -312,14 +363,75 @@ const createStyles = (theme: Theme) =>
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
     },
+    /** Header pencil toggle: same 36 px circular plate as the close button. */
+    modeButton: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
+      flexShrink: 0,
+    },
+    modeButtonActive: {
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentSoft,
+    },
     list: {
+      flexGrow: 1,
       flexShrink: 1,
       minHeight: 0,
     },
     content: {
       gap: spacing.sm,
     },
-    manageBox: {
+    /** Two columns of clean pills: every category is one tap away. */
+    grid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      gap: spacing.xs,
+    },
+    option: {
+      width: '48%',
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.xxs,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+      borderRadius: theme.controlRadius,
+      borderWidth: 1,
+      borderColor: theme.colors.chipBorder,
+      backgroundColor: theme.colors.chipSurface,
+    },
+    optionActive: {
+      /* Monochrome themes invert the chip instead of tinting it. */
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
+    },
+    optionLabel: {
+      flex: 1,
+      minWidth: 0,
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.colors.chipText,
+    },
+    optionLabelActive: {
+      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText,
+    },
+    /** One-column editor: inline add row on top, then rename/delete rows. */
+    editList: {
+      gap: spacing.xs,
+    },
+    addBox: {
       gap: spacing.xs,
     },
     manageRow: {
@@ -329,10 +441,10 @@ const createStyles = (theme: Theme) =>
     },
     inputShell: {
       flex: 1,
-      minHeight: 44,
+      minHeight: MIN_TOUCH,
       justifyContent: 'center',
       paddingHorizontal: spacing.sm,
-      borderRadius: radius.sm,
+      borderRadius: theme.controlRadius,
       borderWidth: 1,
       borderColor: theme.colors.wellEdge,
       backgroundColor: theme.colors.wellFill,
@@ -348,9 +460,9 @@ const createStyles = (theme: Theme) =>
     },
     /** 44×44 plus: the one filled control in the sheet, matched to the input. */
     addButton: {
-      width: 44,
-      height: 44,
-      borderRadius: radius.sm,
+      width: MIN_TOUCH,
+      height: MIN_TOUCH,
+      borderRadius: theme.controlRadius,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor:
@@ -369,61 +481,58 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.danger,
     },
-    /** Two columns: every category is one tap away, no sideways scrolling. */
-    grid: {
+    editRow: {
+      minHeight: 48,
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'space-between',
-      gap: spacing.xs,
+      alignItems: 'stretch',
+      borderRadius: theme.controlRadius,
+      borderWidth: 1,
+      borderColor: theme.colors.wellEdge,
+      backgroundColor: theme.colors.wellFill,
+      overflow: 'hidden',
     },
-    cell: {
-      width: '48.5%',
-    },
-    option: {
-      width: '100%',
+    /** Label + inline pencil: the whole area renames, nothing else does. */
+    editRowMain: {
+      flex: 1,
+      minWidth: 0,
       minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 6,
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.chipBorder,
-      backgroundColor: theme.colors.chipSurface,
+      gap: spacing.xs,
+      paddingLeft: spacing.sm,
+      paddingRight: spacing.xs,
     },
-    optionActive: {
-      /* Monochrome themes invert the chip instead of tinting it. */
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
+    editRowTitle: {
+      flex: 1,
+      minWidth: 0,
+      fontSize: 13.5,
+      fontWeight: '500',
+      color: theme.colors.textPrimary,
     },
-    optionEditing: {
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentBorder,
+    /** Delete stays strictly under the far-right trash icon. */
+    deleteButton: {
+      width: MIN_TOUCH,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    optionLabel: {
-      flexShrink: 1,
-      fontSize: 13,
-      fontWeight: '600',
-      color: theme.colors.chipText,
+    editItem: {
+      gap: spacing.xxs,
     },
-    optionLabelActive: {
-      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText,
-    },
-    cellActions: {
+    editInputRow: {
+      minHeight: MIN_TOUCH,
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'flex-end',
-      gap: spacing.xxs,
-      paddingTop: spacing.xxs,
+      gap: spacing.xs,
+    },
+    rowInput: {
+      minWidth: 0,
     },
     /** Plain icon with a 36×36 finger target — no frames, no grey plates. */
     iconButton: {
       width: 36,
       height: 36,
-      borderRadius: radius.sm,
+      borderRadius: theme.controlRadius,
       alignItems: 'center',
       justifyContent: 'center',
     },

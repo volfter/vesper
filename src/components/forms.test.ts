@@ -2320,6 +2320,15 @@ describe('unified category picker (#59)', () => {
     for (const name of ['Home', 'Food', 'Transport']) {
       expect(labels(name)).toHaveLength(1);
     }
+    // Selection mode stays clean: no add row and no inline rename/delete icons.
+    expect(labels('Название новой категории')).toHaveLength(0);
+    expect(labels('Добавить категорию')).toHaveLength(0);
+    expect(labels('Переименовать категорию Home')).toHaveLength(0);
+    expect(labels('Удалить категорию Transport')).toHaveLength(0);
+
+    // The header pencil switches the same sheet into the one-column editor.
+    expect(labels('Управление категориями')).toHaveLength(1);
+    await act(() => byLabel('Управление категориями').props.onPress());
     expect(labels('Название новой категории')).toHaveLength(1);
     expect(labels('Добавить категорию')).toHaveLength(1);
     expect(labels('Переименовать категорию Home')).toHaveLength(1);
@@ -2368,12 +2377,13 @@ describe('unified category picker (#59)', () => {
     const pickerOpen = () => labels('Закрыть выбор категории').length > 0;
     expect(pickerOpen()).toBe(true);
     expect(byLabel('Food').props.accessibilityState.selected).toBe(true);
+    await act(() => byLabel('Управление категориями').props.onPress());
 
-    // A new category lands in the grid and becomes the current selection.
+    // A new category lands in the editor and becomes the current selection.
     await act(() => byLabel('Название новой категории').props.onChangeText('Travel'));
     await act(() => byLabel('Добавить категорию').props.onPress());
     expect(pickerOpen()).toBe(true);
-    expect(byLabel('Travel').props.accessibilityState.selected).toBe(true);
+    expect(byLabel('Переименовать категорию Travel')).toBeTruthy();
     expect(byLabel('Категория: Travel')).toBeTruthy();
 
     // A rejected name keeps the sheet and shows the validation line inline.
@@ -2384,15 +2394,23 @@ describe('unified category picker (#59)', () => {
     )).toHaveLength(1);
     expect(pickerOpen()).toBe(true);
 
-    // Renaming the selected category updates both the grid and the trigger.
+    // Renaming the selected category updates the editor row and the trigger.
     await act(() => byLabel('Переименовать категорию Travel').props.onPress());
     expect(byLabel('Новое название категории Travel').props.value).toBe('Travel');
     await act(() => byLabel('Новое название категории Travel').props.onChangeText('Trips'));
     await act(() => byLabel('Сохранить название').props.onPress());
-    expect(labels('Travel')).toHaveLength(0);
-    expect(byLabel('Trips').props.accessibilityState.selected).toBe(true);
+    expect(labels('Переименовать категорию Travel')).toHaveLength(0);
+    expect(byLabel('Переименовать категорию Trips')).toBeTruthy();
     expect(byLabel('Категория: Trips')).toBeTruthy();
     expect(pickerOpen()).toBe(true);
+
+    // Switching back to selection shows the updated grid without closing the sheet.
+    await act(() => byLabel('Управление категориями').props.onPress());
+    expect(labels('Название новой категории')).toHaveLength(0);
+    expect(labels('Trips')).toHaveLength(1);
+    expect(byLabel('Trips').props.accessibilityState.selected).toBe(true);
+    expect(pickerOpen()).toBe(true);
+    await act(() => byLabel('Управление категориями').props.onPress());
 
     // Deleting asks first and falls the payment back to «Без категории».
     await act(() => byLabel('Удалить категорию Trips').props.onPress());
@@ -2402,13 +2420,14 @@ describe('unified category picker (#59)', () => {
     });
     expect(deleteDialog().props.message).toContain('Trips');
     await act(() => deleteDialog().props.onCancel());
-    expect(byLabel('Trips')).toBeTruthy();
+    expect(byLabel('Переименовать категорию Trips')).toBeTruthy();
     await act(() => byLabel('Удалить категорию Trips').props.onPress());
     await act(() => deleteDialog().props.onConfirm());
-    expect(labels('Trips')).toHaveLength(0);
-    expect(byLabel('Без категории').props.accessibilityState.selected).toBe(true);
+    expect(labels('Переименовать категорию Trips')).toHaveLength(0);
     expect(byLabel('Категория: Без категории')).toBeTruthy();
     expect(pickerOpen()).toBe(true);
+    await act(() => byLabel('Управление категориями').props.onPress());
+    expect(byLabel('Без категории').props.accessibilityState.selected).toBe(true);
   });
 
   it('shows selection only when management callbacks are omitted', async () => {
@@ -2422,6 +2441,7 @@ describe('unified category picker (#59)', () => {
     })));
     expect(byLabel('Food').props.accessibilityState.selected).toBe(true);
     for (const label of [
+      'Управление категориями',
       'Название новой категории',
       'Добавить категорию',
       'Переименовать категорию Food',
