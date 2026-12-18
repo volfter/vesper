@@ -13,7 +13,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
-import { CONTENT_MAX_WIDE } from '@/theme';
+import { BREAKPOINT_WIDE, CONTENT_MAX_WIDE } from '@/theme';
 import { withAlpha } from '@/theme/colors';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -274,12 +274,13 @@ const SKYLINE_NEAR: readonly SkylineBlock[] = [
 /**
  * Shared window geometry and finish (px): all panes keep the same crisp box,
  * subtle corner radius and floor/column grid pitch, while warmth and opacity
- * vary across three calm levels drawn from the warm scene tokens.
+ * vary across three calm levels drawn from the warm scene tokens. The same
+ * levels are scaled down behind the content column on narrow screens.
  */
-const NIGHT_WINDOW_SIZE = { width: 6.5, height: 10 } as const;
-const NIGHT_WINDOW_RADIUS = 1.8;
-const NIGHT_WINDOW_COL_PITCH = 17;
-const NIGHT_WINDOW_FLOOR_PITCH = 24;
+const NIGHT_WINDOW_SIZE = { width: 8, height: 12 } as const;
+const NIGHT_WINDOW_RADIUS = 2.2;
+const NIGHT_WINDOW_COL_PITCH = 21;
+const NIGHT_WINDOW_FLOOR_PITCH = 28;
 const NIGHT_WINDOW_FACADE_PAD = 8;
 const NIGHT_WINDOW_TOP_PAD = 10;
 const NIGHT_WINDOW_BOTTOM_PAD = 10;
@@ -293,12 +294,16 @@ const NIGHT_WINDOW_LEVELS = [
   { soft: false, opacity: 0.56, glow: 0.38 },
   { soft: false, opacity: 0.7, glow: 0.5 },
 ] as const;
+/** Behind translucent cards the warmth is dimmed so text contrast stays calm. */
+const NIGHT_WINDOW_CENTER_OPACITY_SCALE = 0.42;
+const NIGHT_WINDOW_CENTER_GLOW_SCALE = 0.35;
 const NIGHT_MAST_WIDTH = 1.2;
 const NIGHT_BEACON_RADIUS = 1.6;
 const NIGHT_BEACON_OPACITY = 0.62;
 const NIGHT_EDGE_PAD = 12;
 const NIGHT_COLUMN_PAD = 16;
 const NIGHT_WINDOWS_PER_SIDE = 20;
+const NIGHT_WINDOWS_CENTER = 12;
 
 interface RooftopBox {
   x: number;
@@ -417,10 +422,10 @@ function nightHash(seed: number, col: number, row: number): number {
 /**
  * Warm lit windows of the night city, snapped to each near building's floor
  * and column grid. Every floor mixes single panes, pairs and occasional short
- * strips of three, with calm gaps and per-building asymmetric hashing. Only
- * panes that fall completely inside the outer side margins survive, so the
- * centre behind the cards stays calm on phones with no real margins and on
- * wide desktops alike. Narrow screens keep the buildings clean and unlit.
+ * strips of three, with calm gaps and per-building asymmetric hashing. On
+ * wide screens only panes inside the outer side margins survive, keeping the
+ * reading column calm. Narrow phones have no margins, so a sparse selection
+ * spreads across the skyline behind the glass with dimmed opacity and glow.
  */
 function buildNightWindows(
   segments: readonly SkylineSegment[],
@@ -431,12 +436,13 @@ function buildNightWindows(
 ): NightWindow[] {
   const leftLimit = contentLeft - NIGHT_COLUMN_PAD;
   const rightStart = contentRight + NIGHT_COLUMN_PAD;
-  /** Narrow screens have no real side margins: keep the buildings unlit. */
-  if (leftLimit - NIGHT_EDGE_PAD < NIGHT_WINDOW_SIZE.width) {
-    return [];
-  }
+  const hasSideMargins = leftLimit - NIGHT_EDGE_PAD >= NIGHT_WINDOW_SIZE.width;
+  const isWide = width >= BREAKPOINT_WIDE;
+  /** Only narrow viewports without margins light up softly behind the cards. */
+  const showBehindContent = !isWide && !hasSideMargins;
   const left: NightWindow[] = [];
   const right: NightWindow[] = [];
+  const centerPool: { pane: NightWindow; score: number }[] = [];
   segments.forEach((segment, segmentIndex) => {
     const facadeLeft = segment.x + NIGHT_WINDOW_FACADE_PAD;
     const facadeRight = segment.x + segment.width - NIGHT_WINDOW_FACADE_PAD;
@@ -479,6 +485,13 @@ function buildNightWindows(
         }
         for (let offset = 0; offset < length && col + offset <= maxCols; offset += 1) {
           const x = facadeLeft + (col + offset) * NIGHT_WINDOW_COL_PITCH;
+          /** Keep every pane clear of the screen edges on all viewports. */
+          if (
+            x < NIGHT_EDGE_PAD ||
+            x + NIGHT_WINDOW_SIZE.width > width - NIGHT_EDGE_PAD
+          ) {
+            continue;
+          }
           const pane: NightWindow = {
             x,
             y,
@@ -486,18 +499,23 @@ function buildNightWindows(
             opacity: level.opacity,
             glow: level.glow,
           };
-          if (
-            left.length < NIGHT_WINDOWS_PER_SIDE &&
-            x >= NIGHT_EDGE_PAD &&
-            x + NIGHT_WINDOW_SIZE.width <= leftLimit
-          ) {
-            left.push(pane);
-          } else if (
-            right.length < NIGHT_WINDOWS_PER_SIDE &&
-            x >= rightStart &&
-            x + NIGHT_WINDOW_SIZE.width <= width - NIGHT_EDGE_PAD
-          ) {
-            right.push(pane);
+          if (x + NIGHT_WINDOW_SIZE.width <= leftLimit) {
+            if (left.length < NIGHT_WINDOWS_PER_SIDE) {
+              left.push(pane);
+            }
+          } else if (x >= rightStart) {
+            if (right.length < NIGHT_WINDOWS_PER_SIDE) {
+              right.push(pane);
+            }
+          } else if (showBehindContent) {
+            centerPool.push({
+              pane: {
+                ...pane,
+                opacity: pane.opacity * NIGHT_WINDOW_CENTER_OPACITY_SCALE,
+                glow: pane.glow * NIGHT_WINDOW_CENTER_GLOW_SCALE,
+              },
+              score: nightHash(seed + 211, col + offset, row),
+            });
           }
         }
         /** One dark column after every group keeps gaps natural, never touching. */
@@ -505,7 +523,15 @@ function buildNightWindows(
       }
     }
   });
-  return [...left, ...right];
+  /** Sparse mobile warmth, hash-ranked so every building gets its share. */
+  const center =
+    centerPool.length > NIGHT_WINDOWS_CENTER
+      ? [...centerPool]
+          .sort((a, b) => a.score - b.score)
+          .slice(0, NIGHT_WINDOWS_CENTER)
+          .map((entry) => entry.pane)
+      : centerPool.map((entry) => entry.pane);
+  return [...left, ...right, ...center];
 }
 
 interface SkylineRooftopsProps {
@@ -829,9 +855,11 @@ export function AmbientBackdrop() {
       {/* Nocturnal glass (#64): a quiet window onto a night city — sparse stars
           high in the sky, three tonal layers of bold flat-topped apartment
           blocks with penthouses, parapets and masts filling the bottom third,
-          soft horizon mist between them and warm lit windows snapped to each
-          facade's floor grid inside the outer side margins only, so the
-          reading column stays calm on phones and wide screens alike. */}
+          soft horizon mist between them and warm lit windows on each facade's
+          floor grid. Wide screens keep the bright panes in the outer side
+          margins; narrow phones spread a sparse, dimmed warmth across the
+          whole skyline behind the glass cards, so the reading column stays
+          calm on every viewport. */}
       {nightCity && hasViewport ? (
         <Svg
           width="100%"
