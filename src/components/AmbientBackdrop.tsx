@@ -171,16 +171,24 @@ const SKYLINE_NEAR: readonly SkylineBlock[] = [
   { w: 0.2, h: 0.86 },
 ];
 
-/** Lit-window clusters inside a near block: a few panes wake up together. */
+/** Lit-window clusters inside a near block: every cluster wakes the same way. */
 const NIGHT_WINDOW_CLUSTERS = [
-  { fx: 0.1, fy: 0.15, cols: 2, rows: 2, opacity: 0.62, glow: 0.5, soft: false },
-  { fx: 0.48, fy: 0.32, cols: 2, rows: 3, opacity: 0.46, glow: 0.32, soft: true },
-  { fx: 0.76, fy: 0.52, cols: 1, rows: 2, opacity: 0.4, glow: 0, soft: false },
+  { fx: 0.1, fy: 0.16 },
+  { fx: 0.48, fy: 0.34 },
+  { fx: 0.76, fy: 0.54 },
 ] as const;
 
-/** Window box (px), cluster gap and quiet margins that keep the reading column clear. */
+/**
+ * Shared window geometry and finish (px): every lit pane in both margins has
+ * the same box, subtle corner radius, spacing, tint, opacity and soft halo.
+ */
 const NIGHT_WINDOW_SIZE = { width: 5, height: 7.5 } as const;
+const NIGHT_WINDOW_RADIUS = 1.5;
 const NIGHT_WINDOW_GAP = 3;
+const NIGHT_WINDOW_COLS = 2;
+const NIGHT_WINDOW_ROWS = 2;
+const NIGHT_WINDOW_OPACITY = 0.58;
+const NIGHT_WINDOW_GLOW = 0.42;
 const NIGHT_EDGE_PAD = 12;
 const NIGHT_COLUMN_PAD = 16;
 const NIGHT_CLUSTERS_PER_SIDE = 3;
@@ -199,13 +207,6 @@ interface SkylineSegment {
 interface NightWindow {
   x: number;
   y: number;
-  width: number;
-  height: number;
-  opacity: number;
-  /** Soft halo strength; `0` keeps the pane crisp without a glow. */
-  glow: number;
-  /** Uses the softer gold token instead of the warm amber one. */
-  soft: boolean;
 }
 
 const roundPx = (value: number) => Math.round(value * 100) / 100;
@@ -283,13 +284,13 @@ function buildNightWindows(
   const right: NightWindow[] = [];
   let leftClusters = 0;
   let rightClusters = 0;
+  const clusterWidth =
+    NIGHT_WINDOW_COLS * NIGHT_WINDOW_SIZE.width + (NIGHT_WINDOW_COLS - 1) * NIGHT_WINDOW_GAP;
+  const clusterHeight =
+    NIGHT_WINDOW_ROWS * NIGHT_WINDOW_SIZE.height + (NIGHT_WINDOW_ROWS - 1) * NIGHT_WINDOW_GAP;
   segments.forEach((segment) => {
     const top = height - segment.height;
     NIGHT_WINDOW_CLUSTERS.forEach((cluster) => {
-      const clusterWidth =
-        cluster.cols * NIGHT_WINDOW_SIZE.width + (cluster.cols - 1) * NIGHT_WINDOW_GAP;
-      const clusterHeight =
-        cluster.rows * NIGHT_WINDOW_SIZE.height + (cluster.rows - 1) * NIGHT_WINDOW_GAP;
       const x = segment.x + segment.width * cluster.fx;
       const y = top + segment.height * cluster.fy;
       if (y + clusterHeight > height - NIGHT_EDGE_PAD) {
@@ -307,16 +308,11 @@ function buildNightWindows(
         return;
       }
       const panes: NightWindow[] = [];
-      for (let row = 0; row < cluster.rows; row += 1) {
-        for (let col = 0; col < cluster.cols; col += 1) {
+      for (let row = 0; row < NIGHT_WINDOW_ROWS; row += 1) {
+        for (let col = 0; col < NIGHT_WINDOW_COLS; col += 1) {
           panes.push({
             x: x + col * (NIGHT_WINDOW_SIZE.width + NIGHT_WINDOW_GAP),
             y: y + row * (NIGHT_WINDOW_SIZE.height + NIGHT_WINDOW_GAP),
-            width: NIGHT_WINDOW_SIZE.width,
-            height: NIGHT_WINDOW_SIZE.height,
-            opacity: cluster.opacity,
-            glow: cluster.glow,
-            soft: cluster.soft,
           });
         }
       }
@@ -654,18 +650,16 @@ export function AmbientBackdrop() {
           <Path d={skylinePath(nightMid, width, height)} fill={nightCity.skylineMid} />
           <Path d={skylinePath(nightNear, width, height)} fill={nightCity.skylineNear} />
           <G>
-            {nightWindows.map((pane, index) =>
-              pane.glow > 0 ? (
-                <Circle
-                  key={`night-window-glow-${index}`}
-                  cx={pane.x + pane.width / 2}
-                  cy={pane.y + pane.height / 2}
-                  r={pane.width * 2.4}
-                  fill={`url(#${uid}-night-window-glow)`}
-                  opacity={pane.glow}
-                />
-              ) : null,
-            )}
+            {nightWindows.map((pane, index) => (
+              <Circle
+                key={`night-window-glow-${index}`}
+                cx={pane.x + NIGHT_WINDOW_SIZE.width / 2}
+                cy={pane.y + NIGHT_WINDOW_SIZE.height / 2}
+                r={NIGHT_WINDOW_SIZE.width * 2.4}
+                fill={`url(#${uid}-night-window-glow)`}
+                opacity={NIGHT_WINDOW_GLOW}
+              />
+            ))}
           </G>
           <G>
             {nightWindows.map((pane, index) => (
@@ -673,10 +667,11 @@ export function AmbientBackdrop() {
                 key={`night-window-${index}`}
                 x={pane.x}
                 y={pane.y}
-                width={pane.width}
-                height={pane.height}
-                fill={pane.soft ? nightCity.windowSoft : nightCity.window}
-                opacity={pane.opacity}
+                width={NIGHT_WINDOW_SIZE.width}
+                height={NIGHT_WINDOW_SIZE.height}
+                rx={NIGHT_WINDOW_RADIUS}
+                fill={nightCity.window}
+                opacity={NIGHT_WINDOW_OPACITY}
               />
             ))}
           </G>
