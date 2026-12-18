@@ -90,6 +90,8 @@ export function PaymentRow({
   const isVesper = theme.id === 'vesper';
   /** Obsidian: the flat plates keep a cut top edge that catches the light. */
   const isDarkMinimal = theme.id === 'dark-minimal';
+  /** Warm paper: rows sit flush inside one shared sheet with hairline rules. */
+  const isLightMinimal = theme.id === 'light-minimal';
   /**
    * BWR drops the slim bar for three round dots: a late charge burns all three
    * red, an open one keeps a red head over two matte-silver dots, and a settled
@@ -165,23 +167,29 @@ export function PaymentRow({
         <Animated.View
           style={[
             styles.row,
-            isMono
-              ? styles.rowMono
-              : isGlass
-                ? styles.rowGlass
-                : isVesper
-                  ? styles.rowVesper
-                  : isPaid
-                    ? styles.rowPaid
-                    : styles.rowUnpaid,
+            isLightMinimal
+              ? isOverdue
+                ? styles.rowPaperOverdue
+                : isPaid
+                  ? styles.rowPaperPaid
+                  : styles.rowPaperUnpaid
+              : isMono
+                ? styles.rowMono
+                : isGlass
+                  ? styles.rowGlass
+                  : isVesper
+                    ? styles.rowVesper
+                    : isPaid
+                      ? styles.rowPaid
+                      : styles.rowUnpaid,
             isMono && isPaid ? styles.rowPaidMono : null,
             isVellum ? styles.rowVellum : null,
-            isOverdue
+            !isLightMinimal && isOverdue
               ? isMono && !isBwr
                 ? styles.rowOverdueMono
                 : styles.rowOverdue
               : null,
-            isOverdue ? { borderWidth: theme.overdueBorderWidth } : null,
+            !isLightMinimal && isOverdue ? { borderWidth: theme.overdueBorderWidth } : null,
             isDarkMinimal ? styles.rowDarkMinimal : null,
             rowFade,
           ]}
@@ -378,6 +386,26 @@ const createStyles = (theme: Theme) =>
     rowUnpaid: {
       borderColor: theme.colors.pendingBorder,
       backgroundColor: theme.colors.pendingSurface,
+    },
+    /**
+     * Warm paper rows: no individual frame or corners, because the shared
+     * PaymentsPanel sheet owns the outer hairline and clips the corners.
+     * Normal charges stay crisp white; settled and late rows keep their tint.
+     */
+    rowPaperUnpaid: {
+      borderWidth: 0,
+      borderRadius: 0,
+      backgroundColor: theme.colors.surface,
+    },
+    rowPaperPaid: {
+      borderWidth: 0,
+      borderRadius: 0,
+      backgroundColor: theme.colors.paidSurface,
+    },
+    rowPaperOverdue: {
+      borderWidth: 0,
+      borderRadius: 0,
+      backgroundColor: theme.colors.overdueSurface,
     },
     /** Obsidian: the top hairline catches light like a bevelled stone edge. */
     rowDarkMinimal: {

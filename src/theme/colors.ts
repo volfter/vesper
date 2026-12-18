@@ -546,16 +546,17 @@ const SPECS: readonly PaletteSpec[] = [
     backgroundElevated: '#FFFFFF',
     surface: '#FFFFFF',
     surfaceStrong: '#EFEDE7',
-    surfaceAlt: 'rgba(43, 40, 36, 0.06)',
-    border: '#E4E2DC',
-    borderStrong: '#CFCCC3',
-    borderSubtle: 'rgba(43, 40, 36, 0.10)',
-    textPrimary: '#2B2824',
+    surfaceAlt: 'rgba(59, 55, 50, 0.05)',
+    border: '#E9E7E1',
+    borderStrong: '#D8D4CB',
+    borderSubtle: 'rgba(59, 55, 50, 0.08)',
+    /** Calm warm charcoal ink instead of harsh near-black. */
+    textPrimary: '#3B3732',
     textSecondary: '#5C564E',
     textMuted: '#857F75',
     textOnAccent: '#FCFBF8',
     /** Primary controls speak the ink of the sheet, never a sky blue. */
-    accent: '#3A3631',
+    accent: '#4E4841',
     /** Settled cue of the paper: a muted sage that stays readable on cream. */
     paid: '#56735F',
     /** Debts and expenses: warm terracotta brick, not a generic alarm red. */
@@ -569,13 +570,13 @@ const SPECS: readonly PaletteSpec[] = [
     /** Wax-seal star pair of the wordmark: terracotta seal and sepia spark. */
     sparkle: '#AA553C',
     sparkleSoft: '#7C6A55',
-    previewAccent: '#3A3631',
+    previewAccent: '#4E4841',
     previewSurface: '#FFFFFF',
     previewPaid: '#56735F',
-    /** Open-row marker: a slim ink bar; settled rows sink to sage. */
-    rowAccent: '#3A3631',
-    rowAccentBright: '#5C564E',
-    rowAccentDeep: '#2B2824',
+    /** Open-row marker: a calm slate ink bar; settled rows sink to sage. */
+    rowAccent: '#7A7266',
+    rowAccentBright: '#9C9386',
+    rowAccentDeep: '#5C564E',
     incomeAccentBright: '#6E917B',
     incomeAccentDeep: '#4A6654',
     rowSettledAccent: '#56735F',
@@ -588,16 +589,17 @@ const SPECS: readonly PaletteSpec[] = [
     checkFill: '#56735F',
     checkInk: '#FCFBF8',
     /** Active chips wear a warm ink wash, an ink hairline and ink ink. */
-    chipActiveSurface: 'rgba(58, 54, 49, 0.08)',
-    chipActiveBorder: '#3A3631',
-    chipActiveText: '#2B2824',
+    chipActiveSurface: 'rgba(78, 72, 65, 0.08)',
+    chipActiveBorder: '#4E4841',
+    chipActiveText: '#3B3732',
     /** Paid share of the period: sage fill over a warm paper rail. */
     progressTrack: '#E7E2D8',
     progressFill: '#56735F',
     sheetSurface: '#FFFFFF',
     inputFill: '#F1F0EB',
-    divider: '#E8E6E0',
-    grabber: 'rgba(43, 40, 36, 0.22)',
+    /** Hairline paper rules: delicate on white cards, never heavy outlines. */
+    divider: '#EFEDE7',
+    grabber: 'rgba(59, 55, 50, 0.20)',
   },
   {
     id: 'light-glass',
