@@ -13,7 +13,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
-import { BREAKPOINT_WIDE, CONTENT_MAX_WIDE } from '@/theme';
+import { CONTENT_MAX_WIDE } from '@/theme';
 import { withAlpha } from '@/theme/colors';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -301,9 +301,8 @@ const NIGHT_MAST_WIDTH = 1.2;
 const NIGHT_BEACON_RADIUS = 1.6;
 const NIGHT_BEACON_OPACITY = 0.62;
 const NIGHT_EDGE_PAD = 12;
-const NIGHT_COLUMN_PAD = 16;
 const NIGHT_WINDOWS_PER_SIDE = 20;
-const NIGHT_WINDOWS_CENTER = 12;
+const NIGHT_WINDOWS_BEHIND_CONTENT = 16;
 
 interface RooftopBox {
   x: number;
@@ -422,10 +421,10 @@ function nightHash(seed: number, col: number, row: number): number {
 /**
  * Warm lit windows of the night city, snapped to each near building's floor
  * and column grid. Every floor mixes single panes, pairs and occasional short
- * strips of three, with calm gaps and per-building asymmetric hashing. On
- * wide screens only panes inside the outer side margins survive, keeping the
- * reading column calm. Narrow phones have no margins, so a sparse selection
- * spreads across the skyline behind the glass with dimmed opacity and glow.
+ * strips of three, with calm gaps and per-building asymmetric hashing. The
+ * layout is identical on every viewport: brightness alone follows the window's
+ * horizontal position — full calm glow outside the centred content column and
+ * dimmed opacity/glow where it sits behind the content so cards stay legible.
  */
 function buildNightWindows(
   segments: readonly SkylineSegment[],
@@ -434,12 +433,6 @@ function buildNightWindows(
   contentLeft: number,
   contentRight: number,
 ): NightWindow[] {
-  const leftLimit = contentLeft - NIGHT_COLUMN_PAD;
-  const rightStart = contentRight + NIGHT_COLUMN_PAD;
-  const hasSideMargins = leftLimit - NIGHT_EDGE_PAD >= NIGHT_WINDOW_SIZE.width;
-  const isWide = width >= BREAKPOINT_WIDE;
-  /** Only narrow viewports without margins light up softly behind the cards. */
-  const showBehindContent = !isWide && !hasSideMargins;
   const left: NightWindow[] = [];
   const right: NightWindow[] = [];
   const centerPool: { pane: NightWindow; score: number }[] = [];
@@ -499,15 +492,16 @@ function buildNightWindows(
             opacity: level.opacity,
             glow: level.glow,
           };
-          if (x + NIGHT_WINDOW_SIZE.width <= leftLimit) {
+          /** Outer side margins keep full calm brightness; the content column dims. */
+          if (x + NIGHT_WINDOW_SIZE.width <= contentLeft) {
             if (left.length < NIGHT_WINDOWS_PER_SIDE) {
               left.push(pane);
             }
-          } else if (x >= rightStart) {
+          } else if (x >= contentRight) {
             if (right.length < NIGHT_WINDOWS_PER_SIDE) {
               right.push(pane);
             }
-          } else if (showBehindContent) {
+          } else {
             centerPool.push({
               pane: {
                 ...pane,
@@ -523,12 +517,12 @@ function buildNightWindows(
       }
     }
   });
-  /** Sparse mobile warmth, hash-ranked so every building gets its share. */
+  /** Sparse warmth behind the content, hash-ranked so every building gets its share. */
   const center =
-    centerPool.length > NIGHT_WINDOWS_CENTER
+    centerPool.length > NIGHT_WINDOWS_BEHIND_CONTENT
       ? [...centerPool]
           .sort((a, b) => a.score - b.score)
-          .slice(0, NIGHT_WINDOWS_CENTER)
+          .slice(0, NIGHT_WINDOWS_BEHIND_CONTENT)
           .map((entry) => entry.pane)
       : centerPool.map((entry) => entry.pane);
   return [...left, ...right, ...center];
@@ -856,10 +850,9 @@ export function AmbientBackdrop() {
           high in the sky, three tonal layers of bold flat-topped apartment
           blocks with penthouses, parapets and masts filling the bottom third,
           soft horizon mist between them and warm lit windows on each facade's
-          floor grid. Wide screens keep the bright panes in the outer side
-          margins; narrow phones spread a sparse, dimmed warmth across the
-          whole skyline behind the glass cards, so the reading column stays
-          calm on every viewport. */}
+          floor grid. One layout spans every width: panes outside the centred
+          content column glow at full calm brightness, while panes behind the
+          glass cards dim down so text and amounts stay legible. */}
       {nightCity && hasViewport ? (
         <Svg
           width="100%"
