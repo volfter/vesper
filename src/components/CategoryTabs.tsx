@@ -114,9 +114,14 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
   const isGlass = theme.variant === 'glass';
   /** Vesper: gold-filled active pill with the deep night ink on top. */
   const isVesper = theme.id === 'vesper';
+  /** Warm paper: calm slate idle labels and a solid ink underline. */
+  const isLightMinimal = theme.id === 'light-minimal';
   /** BWR: an outline switch instead of the inverse filled pill. */
   const isBwr = theme.id === 'bwr';
   const isPill = isMono || isVellum || isVesper || isGlass;
+  const indicatorColors = isLightMinimal
+    ? ([theme.colors.accent, theme.colors.accent] as const)
+    : theme.gradients.accent;
   /** `1` for the active tab: the plate and the active ink fade by it. */
   const [active] = useState(() => new Animated.Value(isActive ? 1 : 0));
   /**
@@ -284,7 +289,12 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
           </>
         ) : (
           <Text
-            style={[styles.label, isActive ? styles.labelActive : null]}
+            style={[
+              styles.label,
+              isLightMinimal
+                ? (isActive ? styles.labelPaperActive : styles.labelPaper)
+                : (isActive ? styles.labelActive : null),
+            ]}
             numberOfLines={1}
           >
             {tab.label}
@@ -296,10 +306,10 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
       {isPill ? null : (
         <Animated.View style={{ opacity: active }}>
           <LinearGradient
-            colors={theme.gradients.accent}
+            colors={indicatorColors}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
-            style={styles.indicator}
+            style={[styles.indicator, isLightMinimal ? styles.indicatorPaper : null]}
           />
         </Animated.View>
       )}
@@ -518,6 +528,25 @@ const createStyles = (theme: Theme) =>
     labelActive: {
       color: theme.colors.textPrimary,
       fontWeight: '800',
+    },
+    /**
+     * Warm paper tabs: quiet warm-slate idle labels that never shrink into an
+     * ellipsis on narrow screens, and full ink for the active category.
+     */
+    labelPaper: {
+      color: theme.colors.textSecondary,
+      fontWeight: '500',
+      flexShrink: 0,
+    },
+    labelPaperActive: {
+      color: theme.colors.accent,
+      fontWeight: '700',
+      flexShrink: 0,
+    },
+    /** Crisp 2 px ink underline instead of a luminous gradient rule. */
+    indicatorPaper: {
+      height: 2,
+      backgroundColor: theme.colors.accent,
     },
     /** The active ink lies exactly over the idle one while it fades in. */
     labelOverlay: {

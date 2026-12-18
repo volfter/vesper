@@ -201,16 +201,22 @@ const STRUCTURES: Record<ThemeId, Structure> = {
   },
   'light-minimal': {
     variant: 'minimal',
+    /** Paper geometry: the shared matte 16/12 plates, no cold glow. */
     cardRadius: 16,
     controlRadius: 12,
     sheetRadius: 22,
     borderWidth: 1,
-    checkSize: 28,
-    checkRadius: 14,
+    /** A tighter 24 px ink check ring reads lighter on cream than Obsidian's 28 px chip. */
+    checkSize: 24,
+    checkRadius: 12,
     overdueBorderWidth: 1,
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
     cardHighlight: null,
+    /** Warm paper stays flat: no icy card wash, only clean white plates. */
+    cardGlow: null,
+    /** Paper controls stay matte: no halo, only the crisp chip hairline. */
+    controlGlow: null,
     backdropGradient: null,
     backdropScene: null,
     progressRamp: null,
