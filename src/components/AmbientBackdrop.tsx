@@ -272,28 +272,33 @@ const SKYLINE_NEAR: readonly SkylineBlock[] = [
 ];
 
 /**
- * Shared window geometry and finish (px): every lit pane in both margins has
- * the same box, subtle corner radius, floor/column grid pitch, tint, opacity
- * and soft halo, so the facades read as one architectural family.
+ * Shared window geometry and finish (px): all panes keep the same crisp box,
+ * subtle corner radius and floor/column grid pitch, while warmth and opacity
+ * vary across three calm levels drawn from the warm scene tokens.
  */
-const NIGHT_WINDOW_SIZE = { width: 5, height: 7.5 } as const;
-const NIGHT_WINDOW_RADIUS = 1.5;
-const NIGHT_WINDOW_COL_PITCH = 14;
-const NIGHT_WINDOW_FLOOR_PITCH = 18;
+const NIGHT_WINDOW_SIZE = { width: 6.5, height: 10 } as const;
+const NIGHT_WINDOW_RADIUS = 1.8;
+const NIGHT_WINDOW_COL_PITCH = 17;
+const NIGHT_WINDOW_FLOOR_PITCH = 24;
 const NIGHT_WINDOW_FACADE_PAD = 8;
 const NIGHT_WINDOW_TOP_PAD = 10;
 const NIGHT_WINDOW_BOTTOM_PAD = 10;
-const NIGHT_WINDOW_OPACITY = 0.58;
-const NIGHT_WINDOW_GLOW = 0.42;
-/** Share of two-pane flats that lights up, plus a chance to drop one pane. */
-const NIGHT_WINDOW_FLAT_OCCUPANCY = 0.06;
-const NIGHT_WINDOW_SINGLE_SKIP = 0.3;
+/** Chance that a lit group starts at a grid column; short strips are rare. */
+const NIGHT_WINDOW_START_CHANCE = 0.14;
+const NIGHT_WINDOW_STRIP_SHARE = 0.12;
+const NIGHT_WINDOW_PAIR_SHARE = 0.38;
+/** Three calm levels: soft dim gold, warm amber, a little brighter amber. */
+const NIGHT_WINDOW_LEVELS = [
+  { soft: true, opacity: 0.44, glow: 0.28 },
+  { soft: false, opacity: 0.56, glow: 0.38 },
+  { soft: false, opacity: 0.7, glow: 0.5 },
+] as const;
 const NIGHT_MAST_WIDTH = 1.2;
 const NIGHT_BEACON_RADIUS = 1.6;
 const NIGHT_BEACON_OPACITY = 0.62;
 const NIGHT_EDGE_PAD = 12;
 const NIGHT_COLUMN_PAD = 16;
-const NIGHT_WINDOWS_PER_SIDE = 18;
+const NIGHT_WINDOWS_PER_SIDE = 20;
 
 interface RooftopBox {
   x: number;
@@ -324,6 +329,10 @@ interface SkylineSegment {
 interface NightWindow {
   x: number;
   y: number;
+  /** Uses the softer gold token instead of the warm amber one. */
+  soft: boolean;
+  opacity: number;
+  glow: number;
 }
 
 const roundPx = (value: number) => Math.round(value * 100) / 100;
@@ -407,7 +416,8 @@ function nightHash(seed: number, col: number, row: number): number {
 
 /**
  * Warm lit windows of the night city, snapped to each near building's floor
- * and column grid (two-pane flats, with single panes and empty gaps). Only
+ * and column grid. Every floor mixes single panes, pairs and occasional short
+ * strips of three, with calm gaps and per-building asymmetric hashing. Only
  * panes that fall completely inside the outer side margins survive, so the
  * centre behind the cards stays calm on phones with no real margins and on
  * wide desktops alike. Narrow screens keep the buildings clean and unlit.
@@ -439,44 +449,59 @@ function buildNightWindows(
     if (maxCols < 0 || firstFloorY < roofTop) {
       return;
     }
-    /** Each building and side owns its own seed: asymmetric, never mirrored. */
-    const leftSeed = segmentIndex * 97 + 11;
-    const rightSeed = segmentIndex * 89 + 53;
+    /** Each building owns its own seed: left and right stay asymmetric. */
+    const seed = segmentIndex * 131 + 17;
     for (let row = 0; ; row += 1) {
       const y = firstFloorY - row * NIGHT_WINDOW_FLOOR_PITCH;
       if (y < roofTop) {
         break;
       }
-      for (let col = 0; col <= maxCols; col += 1) {
-        const x = facadeLeft + col * NIGHT_WINDOW_COL_PITCH;
-        const fitsLeft =
-          left.length < NIGHT_WINDOWS_PER_SIDE &&
-          x >= NIGHT_EDGE_PAD &&
-          x + NIGHT_WINDOW_SIZE.width <= leftLimit;
-        const fitsRight =
-          right.length < NIGHT_WINDOWS_PER_SIDE &&
-          x >= rightStart &&
-          x + NIGHT_WINDOW_SIZE.width <= width - NIGHT_EDGE_PAD;
-        if (!fitsLeft && !fitsRight) {
+      let col = 0;
+      while (col <= maxCols) {
+        if (nightHash(seed, col, row) >= NIGHT_WINDOW_START_CHANCE) {
+          col += 1;
           continue;
         }
-        const seed = fitsLeft ? leftSeed : rightSeed;
-        const flat = Math.floor(col / 2);
-        if (nightHash(seed, flat, row) >= NIGHT_WINDOW_FLAT_OCCUPANCY) {
-          continue;
+        /** Singles dominate; pairs follow, short strips of three are occasional. */
+        const lengthRoll = nightHash(seed + 71, col, row);
+        let length = 1;
+        if (lengthRoll < NIGHT_WINDOW_STRIP_SHARE) {
+          length = 3;
+        } else if (lengthRoll < NIGHT_WINDOW_STRIP_SHARE + NIGHT_WINDOW_PAIR_SHARE) {
+          length = 2;
         }
-        /** A lit flat usually keeps both panes, sometimes just the left one. */
-        if (
-          col % 2 === 1 &&
-          nightHash(seed + 37, col, row) < NIGHT_WINDOW_SINGLE_SKIP
-        ) {
-          continue;
+        const levelRoll = nightHash(seed + 149, col, row);
+        let level: (typeof NIGHT_WINDOW_LEVELS)[number] = NIGHT_WINDOW_LEVELS[1];
+        if (levelRoll < 0.4) {
+          level = NIGHT_WINDOW_LEVELS[0];
+        } else if (levelRoll >= 0.78) {
+          level = NIGHT_WINDOW_LEVELS[2];
         }
-        if (fitsLeft) {
-          left.push({ x, y });
-        } else {
-          right.push({ x, y });
+        for (let offset = 0; offset < length && col + offset <= maxCols; offset += 1) {
+          const x = facadeLeft + (col + offset) * NIGHT_WINDOW_COL_PITCH;
+          const pane: NightWindow = {
+            x,
+            y,
+            soft: level.soft,
+            opacity: level.opacity,
+            glow: level.glow,
+          };
+          if (
+            left.length < NIGHT_WINDOWS_PER_SIDE &&
+            x >= NIGHT_EDGE_PAD &&
+            x + NIGHT_WINDOW_SIZE.width <= leftLimit
+          ) {
+            left.push(pane);
+          } else if (
+            right.length < NIGHT_WINDOWS_PER_SIDE &&
+            x >= rightStart &&
+            x + NIGHT_WINDOW_SIZE.width <= width - NIGHT_EDGE_PAD
+          ) {
+            right.push(pane);
+          }
         }
+        /** One dark column after every group keeps gaps natural, never touching. */
+        col += length + 1;
       }
     }
   });
@@ -883,7 +908,7 @@ export function AmbientBackdrop() {
                 cy={pane.y + NIGHT_WINDOW_SIZE.height / 2}
                 r={NIGHT_WINDOW_SIZE.width * 2.4}
                 fill={`url(#${uid}-night-window-glow)`}
-                opacity={NIGHT_WINDOW_GLOW}
+                opacity={pane.glow}
               />
             ))}
           </G>
@@ -896,8 +921,8 @@ export function AmbientBackdrop() {
                 width={NIGHT_WINDOW_SIZE.width}
                 height={NIGHT_WINDOW_SIZE.height}
                 rx={NIGHT_WINDOW_RADIUS}
-                fill={nightCity.window}
-                opacity={NIGHT_WINDOW_OPACITY}
+                fill={pane.soft ? nightCity.windowSoft : nightCity.window}
+                opacity={pane.opacity}
               />
             ))}
           </G>
