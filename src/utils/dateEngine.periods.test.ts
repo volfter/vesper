@@ -73,6 +73,16 @@ describe('period bounds and the overdue tail', () => {
 
   it('moves the day before the start to the overdue tail', () => {
     expect(dueDates(scheduleOverdue([beforeStart], range, today, neverPaid))).toEqual([
+      '2026-01-09',
+      '2026-02-09',
+      '2026-03-09',
+      '2026-04-09',
+      '2026-05-09',
+      '2026-06-09',
+      '2026-07-09',
+      '2026-08-09',
+      '2026-09-09',
+      '2026-10-09',
       '2026-11-09',
       '2026-12-09',
     ]);
@@ -88,12 +98,39 @@ describe('period bounds and the overdue tail', () => {
   it('keeps the due date on the window end out of the tail', () => {
     // The 31st clamps to the short month ends before the window and stops there.
     const tail = dueDates(scheduleOverdue([monthEnd], range, today, neverPaid));
-    expect(tail).toEqual(['2026-10-31', '2026-11-30']);
+    expect(tail).toEqual([
+      '2026-01-31',
+      '2026-02-28',
+      '2026-03-31',
+      '2026-04-30',
+      '2026-05-31',
+      '2026-06-30',
+      '2026-07-31',
+      '2026-08-31',
+      '2026-09-30',
+      '2026-10-31',
+      '2026-11-30',
+    ]);
     expect(tail).not.toContain('2026-12-31');
     expect(summarizeOccurrences(schedulePayments([monthEnd], range), today)).toMatchObject({
       totalCount: 1,
       remainingCount: 1,
     });
+  });
+
+  it('keeps window totals and the carried-over tail apart', () => {
+    const windowRows = schedulePayments([rent, monthEnd, beforeStart], range);
+    const tailRows = scheduleOverdue([rent, monthEnd, beforeStart], range, today, neverPaid);
+    const windowSummary = summarizeOccurrences(windowRows, today);
+    const tailSummary = summarizeOccurrences(tailRows, today, { includeInactive: true });
+    expect(windowSummary.totalCount).toBe(2);
+    expect(windowSummary.overdueCount).toBe(1);
+    expect(tailSummary.totalCount).toBe(34);
+    expect(tailSummary.overdueCount).toBe(34);
+    // The summed total of both halves counts every charge exactly once.
+    expect(tailSummary.totalCount + windowSummary.totalCount).toBe(
+      windowRows.length + tailRows.length,
+    );
   });
 });
 

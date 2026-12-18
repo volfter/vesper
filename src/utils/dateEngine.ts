@@ -15,11 +15,11 @@ export const ISO_DATE = 'YYYY-MM-DD';
 const MAX_OCCURRENCES = 1000;
 
 /**
- * How far outside the period unpaid charges are inspected (#21, #23): overdue
- * tails behind `range.start`, next receipts and future occurrences ahead of
- * `range.end`. One number keeps both ends symmetrical.
+ * How far ahead of today upcoming unpaid charges are inspected (#23): next
+ * occurrences after `range.end`. Overdue history has no horizon — a debt stays
+ * visible until the user settles, deletes or ends it.
  */
-export const TAIL_HORIZON_DAYS = 60;
+export const UPCOMING_HORIZON_DAYS = 60;
 
 /** Default window: 14 days from today, both bounds counted (#11). */
 export const DEFAULT_PERIOD_DAYS = 14;
@@ -215,12 +215,21 @@ function unitDiff(from: Dayjs, anchor: Dayjs, unit: IntervalUnit): number {
 
 function collectMonthlyDates(payment: Payment, anchor: Dayjs, from: Dayjs, to: Dayjs): Dayjs[] {
   const day = resolveScheduleDay(payment);
-  const dates: Dayjs[] = [];
-  let cursor = anchor.startOf('month').isBefore(from.startOf('month'))
+  const firstMonth = anchor.startOf('month').isBefore(from.startOf('month'))
     ? from.startOf('month')
     : anchor.startOf('month');
+  const lastMonth = to.startOf('month');
+  if (lastMonth.isBefore(firstMonth, 'month')) {
+    return [];
+  }
+  const span = lastMonth.diff(firstMonth, 'month') + 1;
+  // The cap keeps the newest months: an old unpaid charge must stay visible.
+  let cursor = span > MAX_OCCURRENCES
+    ? lastMonth.subtract(MAX_OCCURRENCES, 'month')
+    : firstMonth;
+  const dates: Dayjs[] = [];
 
-  while (!cursor.isAfter(to, 'day') && dates.length < MAX_OCCURRENCES) {
+  while (!cursor.isAfter(to, 'day')) {
     const due = dueDateForDay(cursor, day);
     if (!due.isBefore(from, 'day') && !due.isBefore(anchor, 'day') && !due.isAfter(to, 'day')) {
       dates.push(due);
@@ -228,17 +237,22 @@ function collectMonthlyDates(payment: Payment, anchor: Dayjs, from: Dayjs, to: D
     cursor = cursor.add(1, 'month');
   }
 
-  return dates;
+  return dates.slice(-MAX_OCCURRENCES);
 }
 
 function collectIntervalDates(payment: Payment, anchor: Dayjs, from: Dayjs, to: Dayjs): Dayjs[] {
   const step = Math.max(1, Math.trunc(payment.intervalValue) || 1);
   const unit = payment.intervalUnit;
-  const estimate = Math.max(0, Math.floor(unitDiff(from, anchor, unit) / step) - 1);
+  const first = Math.max(0, Math.floor(unitDiff(from, anchor, unit) / step) - 1);
+  const approxLast = Math.max(first, Math.floor(unitDiff(to, anchor, unit) / step) + 1);
+  // The cap keeps the newest occurrences: an old unpaid charge must stay visible.
+  let index = approxLast - first > MAX_OCCURRENCES
+    ? approxLast - MAX_OCCURRENCES
+    : first;
 
   const dates: Dayjs[] = [];
-  let index = estimate;
-  while (dates.length < MAX_OCCURRENCES) {
+  // A couple of extra steps cover rounding of `unitDiff` around month ends.
+  while (dates.length < MAX_OCCURRENCES + 2) {
     const due = addUnits(anchor, index * step, unit);
     if (due.isAfter(to, 'day')) {
       break;
@@ -249,7 +263,7 @@ function collectIntervalDates(payment: Payment, anchor: Dayjs, from: Dayjs, to: 
     index += 1;
   }
 
-  return dates;
+  return dates.slice(-MAX_OCCURRENCES);
 }
 
 /**
@@ -345,10 +359,14 @@ export function schedulePayments(
 }
 
 /**
- * Unpaid occurrences due before the period starts, bounded by the horizon
- * (#21). The period itself keeps its meaning: these rows are an extra
- * selection appended to the feed, so a debt never silently drops out of sight
- * when the default window slides to today.
+ * Unpaid occurrences due before the period starts (#21). There is no horizon:
+ * a debt stays in the list until the user settles, deletes or ends it. The
+ * period itself keeps its meaning: these rows are an extra selection appended
+ * to the feed, so a debt never silently drops out of sight when the default
+ * window slides to today.
+ *
+ * Pause stops future charges only, so a paused record still reports its past
+ * unpaid occurrences while keeping its original `payment` in the result.
  */
 export function scheduleOverdue(
   payments: readonly Payment[],
@@ -356,16 +374,27 @@ export function scheduleOverdue(
   today: ISODate,
   isPaid: (occurrenceId: string) => boolean,
 ): ScheduledPayment[] {
-  const horizon = shiftISODate(today, -TAIL_HORIZON_DAYS);
   const periodEnd = shiftISODate(range.start, -1);
   // The tail stops at the day before the period, or at yesterday when the
   // period is still ahead: either way it never overlaps the feed itself.
   const last = periodEnd < today ? periodEnd : shiftISODate(today, -1);
-  if (last < horizon) {
-    return [];
+  const result: ScheduledPayment[] = [];
+  for (const payment of payments) {
+    if (payment.startDate > last) {
+      continue;
+    }
+    const schedule = payment.isActive ? payment : { ...payment, isActive: true };
+    for (const due of scheduleDueDates(schedule, { start: payment.startDate, end: last })) {
+      const occurrence = createOccurrence(payment, due);
+      if (!isPaid(occurrence.id)) {
+        result.push({ payment, occurrence });
+      }
+    }
   }
-  return schedulePayments(payments, { start: horizon, end: last }).filter(
-    (row) => !isPaid(row.occurrence.id),
+  return result.sort(
+    (a, b) =>
+      a.occurrence.dueDate.localeCompare(b.occurrence.dueDate) ||
+      a.occurrence.id.localeCompare(b.occurrence.id),
   );
 }
 
@@ -381,7 +410,7 @@ export function scheduleUpcoming(
 ): ScheduledPayment[] {
   // A period that already ended: everything from today on is "next up".
   const start = range.end < today ? today : shiftISODate(range.end, 1);
-  const end = shiftISODate(today, TAIL_HORIZON_DAYS);
+  const end = shiftISODate(today, UPCOMING_HORIZON_DAYS);
   if (end < start) {
     return [];
   }
@@ -467,13 +496,20 @@ export function scheduleIncomeSequence(
     .slice(0, count);
 }
 
+export interface SummarizeOptions {
+  /** Include paused records, e.g. the tail of debts that survived a pause. */
+  includeInactive?: boolean;
+}
+
 export function summarizeOccurrences(
   rows: readonly ScheduledPayment[],
   today: string,
+  options: SummarizeOptions = {},
 ): OccurrenceSummary {
+  const includeInactive = options.includeInactive === true;
   const groups = new Map<Currency, ScheduledPayment[]>();
   for (const row of rows) {
-    if (!row.payment.isActive || row.payment.kind === 'income') continue;
+    if ((!includeInactive && !row.payment.isActive) || row.payment.kind === 'income') continue;
     const currency = normalizeCurrency(row.payment.currency);
     const group = groups.get(currency) ?? [];
     group.push(row);
@@ -481,10 +517,10 @@ export function summarizeOccurrences(
   }
   const byCurrency = CURRENCY_PRESETS.flatMap(({ value }) => {
     const group = groups.get(value);
-    return group ? [summarizeCurrencyOccurrences(group, today, value)] : [];
+    return group ? [summarizeCurrencyOccurrences(group, today, value, includeInactive)] : [];
   });
   const { currency: _currency, ...single } = byCurrency[0] ??
-    summarizeCurrencyOccurrences([], today, DEFAULT_CURRENCY);
+    summarizeCurrencyOccurrences([], today, DEFAULT_CURRENCY, includeInactive);
   if (byCurrency.length <= 1) return { ...single, byCurrency };
   return {
     totalCount: byCurrency.reduce((sum, group) => sum + group.totalCount, 0),
@@ -515,6 +551,7 @@ function summarizeCurrencyOccurrences(
   rows: readonly ScheduledPayment[],
   today: string,
   currency: Currency,
+  includeInactive: boolean,
 ): CurrencyOccurrenceSummary {
   let totalCount = 0;
   let paidCount = 0;
@@ -531,7 +568,7 @@ function summarizeCurrencyOccurrences(
   const unpriced: UnpricedOccurrence[] = [];
 
   for (const { payment, occurrence } of rows) {
-    if (!payment.isActive) continue;
+    if (!includeInactive && !payment.isActive) continue;
     totalCount += 1;
     const amount = occurrence.actualAmount ?? payment.amount;
 
