@@ -425,8 +425,8 @@ export function PaymentRow({
     </SwipeableStrip>
   );
 
-  /* Warm paper: the watercolor wash sits outside the rounded swipe clip so it
-     stays edge-to-edge with faded ends instead of a rigid box. */
+  /* Warm paper: the watercolor wash sits outside the rounded swipe clip and
+     hugs the left text column, fading out cleanly before amount and check. */
   if (isLightMinimal && isOverdue) {
     return (
       <View style={styles.rowPaperOverdueWash}>
@@ -446,10 +446,10 @@ export function PaymentRow({
                 y2="0%"
               >
                 <Stop offset="0%" stopColor={theme.colors.overdueAccent} stopOpacity={0} />
-                <Stop offset="9%" stopColor={theme.colors.overdueAccent} stopOpacity={0.08} />
-                <Stop offset="28%" stopColor={theme.colors.overdueAccent} stopOpacity={0.23} />
-                <Stop offset="56%" stopColor={theme.colors.overdueAccent} stopOpacity={0.21} />
-                <Stop offset="80%" stopColor={theme.colors.overdueAccent} stopOpacity={0.10} />
+                <Stop offset="9%" stopColor={theme.colors.overdueAccent} stopOpacity={0.06} />
+                <Stop offset="28%" stopColor={theme.colors.overdueAccent} stopOpacity={0.17} />
+                <Stop offset="56%" stopColor={theme.colors.overdueAccent} stopOpacity={0.15} />
+                <Stop offset="80%" stopColor={theme.colors.overdueAccent} stopOpacity={0.07} />
                 <Stop offset="100%" stopColor={theme.colors.overdueAccent} stopOpacity={0} />
               </SvgLinearGradient>
             </Defs>
@@ -457,7 +457,7 @@ export function PaymentRow({
             <Path
               d={OVERDUE_HIGHLIGHTER_BLEED_PATH}
               fill={`url(#${overdueWashId})`}
-              opacity={0.55}
+              opacity={0.42}
             />
           </Svg>
         </View>
@@ -513,9 +513,9 @@ const createStyles = (theme: Theme) =>
     rowPaperOverdueMarker: {
       position: 'absolute',
       top: 0,
-      right: 0,
+      right: '43%',
       bottom: 0,
-      left: 0,
+      left: spacing.sm,
     },
     /** Obsidian: the top hairline catches light like a bevelled stone edge. */
     rowDarkMinimal: {
