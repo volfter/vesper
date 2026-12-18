@@ -214,6 +214,8 @@ export function PaymentsPanel({
   const isBwr = theme.id === 'bwr';
   /** Vesper folds the late charges into one compact terracotta badge. */
   const isVesper = theme.id === 'vesper';
+  /** Warm paper: rows share one matte sheet separated by hairline rules. */
+  const isLightMinimal = theme.id === 'light-minimal';
   /** Chevrons share the overdue ink of the folded plate. */
   const overdueToggleInk = theme.colors.overdueText;
   const [isPriorOpen, setPriorOpen] = useState(false);
@@ -348,6 +350,65 @@ export function PaymentsPanel({
       ? 'Добавь первый счёт в эту категорию или переключись на «Все»'
       : 'Добавь ближайший платёж или укажи дату следующего поступления';
 
+  /** Stable row entries so the warm-paper sheet can wrap each row with a rule. */
+  const feedEntries: { key: string; node: ReactNode }[] = [];
+  if (isCategoryFeed) {
+    priorGroups.forEach((group, index) => {
+      const node = renderPriorGroup(group, {
+        peekEdit: index === 0 && peekEditHint,
+        spotlightRef: index === 0 ? firstRowRef : undefined,
+      });
+      const single = group.rows[0];
+      if (node !== null) {
+        feedEntries.push({
+          key: group.rows.length === 1 && single
+            ? single.occurrence.id
+            : `overdue-group-${group.payment.id}`,
+          node,
+        });
+      }
+    });
+  }
+  periodRows.forEach((row, index) => {
+    const isFirstVisual = isCategoryFeed
+      ? priorGroups.length === 0 && index === 0
+      : index === 0;
+    feedEntries.push({
+      key: row.occurrence.id,
+      node: (
+        <PaymentRow
+          key={row.occurrence.id}
+          payment={row.payment}
+          occurrence={row.occurrence}
+          today={today}
+          onToggle={onToggle}
+          onEdit={onEdit}
+          onEditAmount={onEditAmount}
+          onTogglePause={onTogglePause}
+          onDelete={onDelete}
+          /* The hint lives on the first strip of the feed, once (#31). */
+          peekEdit={isFirstVisual && peekEditHint}
+          onPeekEditShown={onPeekEditHintShown}
+          spotlightRef={isFirstVisual ? firstRowRef : undefined}
+        />
+      ),
+    });
+  });
+
+  const priorEntries = priorGroups.flatMap((group) => {
+    const node = renderPriorGroup(group);
+    const single = group.rows[0];
+    if (node === null) {
+      return [];
+    }
+    return [{
+      key: group.rows.length === 1 && single
+        ? single.occurrence.id
+        : `overdue-group-${group.payment.id}`,
+      node,
+    }];
+  });
+
   return (
     <View style={styles.root}>
       {isDemoData ? (
@@ -430,6 +491,7 @@ export function PaymentsPanel({
             styles.priorBlock,
             isBwr && styles.priorBlockBwr,
             isVesper && styles.priorBlockVesper,
+            isLightMinimal && styles.priorBlockPaper,
           ]}
         >
           <Pressable
@@ -443,6 +505,7 @@ export function PaymentsPanel({
             style={({ pressed }) => [
               styles.priorToggle,
               isVesper && styles.priorToggleVesper,
+              isLightMinimal && styles.priorTogglePaper,
               pressed && styles.pressed,
             ]}
           >
@@ -456,8 +519,19 @@ export function PaymentsPanel({
             </View>
           </Pressable>
           {isPriorOpen ? (
-            <View style={styles.priorList}>
-              {priorGroups.map((group) => renderPriorGroup(group))}
+            <View style={[styles.priorList, isLightMinimal && styles.priorListPaper]}>
+              {priorEntries.map((entry, index) => (
+                isLightMinimal ? (
+                  <View
+                    key={entry.key}
+                    style={index < priorEntries.length - 1 ? styles.paperRowDivider : null}
+                  >
+                    {entry.node}
+                  </View>
+                ) : (
+                  entry.node
+                )
+              ))}
             </View>
           ) : null}
         </View>
@@ -510,36 +584,20 @@ export function PaymentsPanel({
         </>
       ) : (
         <Animated.View style={[styles.list, feedMotion]}>
-          {isCategoryFeed
-            ? priorGroups.map((group, index) =>
-                renderPriorGroup(group, {
-                  peekEdit: index === 0 && peekEditHint,
-                  spotlightRef: index === 0 ? firstRowRef : undefined,
-                }),
-              )
-            : null}
-          {periodRows.map((row, index) => {
-            const isFirstVisual = isCategoryFeed
-              ? priorGroups.length === 0 && index === 0
-              : index === 0;
-            return (
-              <PaymentRow
-                key={row.occurrence.id}
-                payment={row.payment}
-                occurrence={row.occurrence}
-                today={today}
-                onToggle={onToggle}
-                onEdit={onEdit}
-                onEditAmount={onEditAmount}
-                onTogglePause={onTogglePause}
-                onDelete={onDelete}
-                /* The hint lives on the first strip of the feed, once (#31). */
-                peekEdit={isFirstVisual && peekEditHint}
-                onPeekEditShown={onPeekEditHintShown}
-                spotlightRef={isFirstVisual ? firstRowRef : undefined}
-              />
-            );
-          })}
+          {isLightMinimal ? (
+            <View style={styles.paperSheet}>
+              {feedEntries.map((entry, index) => (
+                <View
+                  key={entry.key}
+                  style={index < feedEntries.length - 1 ? styles.paperRowDivider : null}
+                >
+                  {entry.node}
+                </View>
+              ))}
+            </View>
+          ) : (
+            feedEntries.map((entry) => entry.node)
+          )}
           {footer}
         </Animated.View>
       )}
@@ -728,6 +786,25 @@ const createStyles = (theme: Theme) =>
       backgroundColor: 'transparent',
     },
     /**
+     * Warm paper: the carried-over fold and its rows sit straight on the cream
+     * page with no outer card box — only delicate hairline rules between rows.
+     */
+    priorBlockPaper: {
+      gap: 0,
+      paddingHorizontal: 0,
+      paddingVertical: 0,
+      borderRadius: 0,
+      borderWidth: 0,
+      borderColor: 'transparent',
+      backgroundColor: theme.colors.background,
+    },
+    priorTogglePaper: {
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: spacing.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.divider,
+    },
+    /**
      * Vesper: the fold label becomes a full-width strip. A lone chip on the
      * left left the right half of the row empty, while a badge inside the
      * header could not share the line with the title, the counter and the feed
@@ -752,6 +829,9 @@ const createStyles = (theme: Theme) =>
     priorList: {
       gap: spacing.xs,
     },
+    priorListPaper: {
+      gap: 0,
+    },
     allButton: {
       minHeight: MIN_TOUCH,
       flexDirection: 'row',
@@ -769,6 +849,17 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
       /* Clears the floating "+" so the closing quote stays tappable. */
       paddingBottom: 104,
+    },
+    /**
+     * Warm paper feed: rows sit directly on the cream page with no outer card
+     * box; only delicate hairline rules divide adjacent rows.
+     */
+    paperSheet: {
+      backgroundColor: theme.colors.background,
+    },
+    paperRowDivider: {
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.divider,
     },
     /** Empty state sits straight on the feed background: no card, no noise. */
     empty: {

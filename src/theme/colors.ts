@@ -533,6 +533,12 @@ const SPECS: readonly PaletteSpec[] = [
     grabber: '#2A2A2A',
   },
   {
+    /**
+     * Warm paper: a cream sheet (#F5F4F0) with clean white plates, calm
+     * warm-ink heads, soft sage for settled money and muted terracotta for
+     * debts. The ink accent and sepia star pair give the palette its own
+     * stationery character instead of a light copy of Obsidian.
+     */
     id: 'light-minimal',
     name: 'Тёплая бумага',
     group: 'Светлые',
@@ -540,22 +546,60 @@ const SPECS: readonly PaletteSpec[] = [
     backgroundElevated: '#FFFFFF',
     surface: '#FFFFFF',
     surfaceStrong: '#EFEDE7',
-    surfaceAlt: 'rgba(15, 23, 42, 0.06)',
-    border: '#E4E2DC',
-    borderStrong: '#CFCCC3',
-    textPrimary: '#141517',
-    textSecondary: '#5B5F66',
-    textMuted: '#868A91',
-    textOnAccent: '#FFFFFF',
-    accent: '#0284C7',
-    paid: '#059669',
-    danger: '#DC2626',
-    /** Chart shades: sky, emerald, amber, red, violet, pink, slate. */
-    chart: ['#0284C7', '#059669', '#D97706', '#DC2626', '#7C3AED', '#DB2777', '#64748B'],
+    surfaceAlt: 'rgba(59, 55, 50, 0.05)',
+    border: '#E9E7E1',
+    borderStrong: '#D8D4CB',
+    borderSubtle: 'rgba(59, 55, 50, 0.08)',
+    /** Calm warm charcoal ink instead of harsh near-black. */
+    textPrimary: '#3B3732',
+    textSecondary: '#5C564E',
+    textMuted: '#857F75',
+    textOnAccent: '#FCFBF8',
+    /** Primary controls speak the ink of the sheet, never a sky blue. */
+    accent: '#4E4841',
+    /** Settled cue of the paper: a muted sage that stays readable on cream. */
+    paid: '#56735F',
+    /** Debts and expenses: warm terracotta brick, not a generic alarm red. */
+    danger: '#AA553C',
+    /**
+     * Chart shades of the stationery: ink, sage, slate, terracotta, slate
+     * blue, plum and olive — calm hues that stay crisp on cream.
+     */
+    chart: ['#3A3631', '#56735F', '#6B7280', '#AA553C', '#5E7188', '#7A5C7E', '#7F7D45'],
+    warning: '#9A6227',
+    /** Wax-seal star pair of the wordmark: terracotta seal and sepia spark. */
+    sparkle: '#AA553C',
+    sparkleSoft: '#7C6A55',
+    previewAccent: '#4E4841',
+    previewSurface: '#FFFFFF',
+    previewPaid: '#56735F',
+    /** Open-row marker: a calm slate ink bar; settled rows sink to sage. */
+    rowAccent: '#7A7266',
+    rowAccentBright: '#9C9386',
+    rowAccentDeep: '#5C564E',
+    incomeAccentBright: '#6E917B',
+    incomeAccentDeep: '#4A6654',
+    rowSettledAccent: '#56735F',
+    overdueSurface: 'rgba(170, 85, 60, 0.18)',
+    overdueBorder: 'rgba(170, 85, 60, 0.30)',
+    overdueBadgeSurface: 'rgba(170, 85, 60, 0.12)',
+    overdueAccent: '#AA553C',
+    overdueText: '#9A4A33',
+    checkboxBorder: '#8C8579',
+    checkFill: '#56735F',
+    checkInk: '#FCFBF8',
+    /** Active chips wear a warm ink wash, an ink hairline and ink ink. */
+    chipActiveSurface: 'rgba(78, 72, 65, 0.08)',
+    chipActiveBorder: '#4E4841',
+    chipActiveText: '#3B3732',
+    /** Paid share of the period: sage fill over a warm paper rail. */
+    progressTrack: '#E7E2D8',
+    progressFill: '#56735F',
     sheetSurface: '#FFFFFF',
     inputFill: '#F1F0EB',
-    divider: '#E8E6E0',
-    grabber: 'rgba(20, 21, 23, 0.20)',
+    /** Hairline paper rules: delicate on white cards, never heavy outlines. */
+    divider: '#EFEDE7',
+    grabber: 'rgba(59, 55, 50, 0.20)',
   },
   {
     id: 'light-glass',

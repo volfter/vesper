@@ -67,6 +67,7 @@ export function SegmentedControl<T extends string>({
   accessibilityLabel,
 }: SegmentedControlProps<T>) {
   const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   /** Compact chips float on their own fill; the bar pins one plate. */
   const isSliding = !compact;
   /** Phones size every tab to its label; wide bars keep equal thirds. */
@@ -78,7 +79,9 @@ export function SegmentedControl<T extends string>({
    * measured, content-width tabs so «Поступления» is never truncated, and the
    * other themes keep their original geometry.
    */
-  const isVesper = useTheme().id === 'vesper';
+  const isVesper = theme.id === 'vesper';
+  /** Warm paper: the active tab is an ink outline, not a dark filled pill. */
+  const isLightMinimal = theme.id === 'light-minimal';
   const isEqualWidth = isWide || equal || (isVesper && options.length <= 2);
 
   const [boxes, setBoxes] = useState<Record<string, SegmentBox>>({});
@@ -110,7 +113,11 @@ export function SegmentedControl<T extends string>({
         {isSliding && activeBox ? (
           <View
             pointerEvents="none"
-            style={[styles.plate, { left: activeBox.x, width: activeBox.width }]}
+            style={[
+              styles.plate,
+              isLightMinimal && styles.platePaper,
+              { left: activeBox.x, width: activeBox.width },
+            ]}
           />
         ) : null}
 
@@ -133,6 +140,7 @@ export function SegmentedControl<T extends string>({
                 equal && styles.segmentEqualTight,
                 compact && styles.segmentCompact,
                 compact && isActive && styles.segmentActive,
+                compact && isActive && isLightMinimal && styles.segmentActivePaper,
               ]}
             >
               <Text
@@ -141,6 +149,7 @@ export function SegmentedControl<T extends string>({
                   equal && styles.segmentLabelEqual,
                   compact && styles.segmentLabelCompact,
                   isActive && styles.segmentLabelActive,
+                  isActive && isLightMinimal && styles.segmentLabelActivePaper,
                 ]}
                 numberOfLines={1}
                 adjustsFontSizeToFit={equal}
@@ -384,6 +393,17 @@ const createStyles = (theme: Theme) =>
       /* Amber halo of the compact chip. */
       ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
+    /** Warm paper: outlined active capsule on the card/paper track. */
+    platePaper: {
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1.5,
+      borderColor: theme.colors.accent,
+    },
+    segmentActivePaper: {
+      backgroundColor: theme.colors.surface,
+      borderWidth: 1.5,
+      borderColor: theme.colors.accent,
+    },
     /** One size for every segment: the labels never shrink one another. */
     segmentLabel: {
       fontSize: 13,
@@ -394,6 +414,11 @@ const createStyles = (theme: Theme) =>
     },
     segmentLabelActive: {
       color: theme.colors.textOnAccent,
+    },
+    /** Warm paper: active label stays dark ink on the outlined capsule. */
+    segmentLabelActivePaper: {
+      color: theme.colors.textPrimary,
+      fontWeight: '600',
     },
     /** Card bar speaks one point quieter: three long names hold one row. */
     segmentLabelEqual: {

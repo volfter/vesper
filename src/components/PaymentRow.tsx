@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, {
+  Defs,
+  LinearGradient as SvgLinearGradient,
+  Path,
+  Stop,
+} from 'react-native-svg';
 
 import type { Theme } from '@/theme';
 import {
@@ -22,6 +28,30 @@ import { hapticSelection } from '@/utils/haptics';
 import { PaidCheckbox } from './PaidCheckbox';
 import type { HintTarget } from './OnboardingTour';
 import { SwipeableStrip } from './SwipeableStrip';
+
+/** Irregular hand-drawn correction stroke: uneven crests, troughs and spacing. */
+const OVERDUE_WAVE_PATH =
+  'M0.5 2.8 C2.6 0.9 5.8 1.1 8.2 2.5 C10.5 4.2 13.9 4.0 16.8 2.7 ' +
+  'C18.4 0.8 21.0 0.7 24.1 2.2 C26.8 4.2 30.1 4.1 33.4 2.9 ' +
+  'C36.2 0.9 38.8 1.0 41.0 2.4 C43.9 4.1 47.3 3.9 50.6 2.8 ' +
+  'C52.8 1.1 55.4 0.8 58.1 2.3 C61.2 4.3 64.1 4.2 67.4 2.9 ' +
+  'C70.1 1.0 72.4 1.1 74.6 2.5 C77.3 4.2 80.8 4.0 84.0 2.7 ' +
+  'C86.6 0.9 88.7 1.0 91.2 2.4 C94.1 4.1 96.6 3.9 99.3 2.7';
+
+/** Watercolor brush stroke: a full-height upward arch with organic tapered ends. */
+const OVERDUE_HIGHLIGHTER_PATH =
+  'M0.7 17.2 C1.0 11.8 1.2 7.6 2.2 4.2 C18 2.2 34 0.8 49.5 1.0 ' +
+  'C66 1.2 82 2.4 97.8 4.0 C99.2 7.8 99.5 12.2 99.2 17.4 ' +
+  'C99.6 27.4 99.2 36.6 97.8 43.4 C82 45.8 66 43.6 49.4 42.2 ' +
+  'C34 41.0 18 44.4 2.2 44.8 C1.0 38.4 1.4 31.2 0.6 24.4 ' +
+  'C0.3 21.0 1.0 19.2 0.7 17.2 Z';
+
+/** Slightly offset pigment bleed that softens the watercolor body edge. */
+const OVERDUE_HIGHLIGHTER_BLEED_PATH =
+  'M1.8 20.4 C2.2 15.2 2.6 10.8 3.6 7.4 C19 5.2 35 3.4 50.2 3.6 ' +
+  'C66 3.8 81 5.8 97.0 7.8 C98.2 12.2 98.4 17.0 98.2 21.6 ' +
+  'C98.6 29.2 98.0 36.2 96.8 41.6 C81 43.2 65 41.2 49.6 40.4 ' +
+  'C34 39.8 18 41.8 3.4 42.2 C2.2 36.0 2.8 28.0 1.8 20.4 Z';
 
 interface PaymentRowProps {
   payment: Payment;
@@ -90,6 +120,8 @@ export function PaymentRow({
   const isVesper = theme.id === 'vesper';
   /** Obsidian: the flat plates keep a cut top edge that catches the light. */
   const isDarkMinimal = theme.id === 'dark-minimal';
+  /** Warm paper: rows sit flush inside one shared sheet with hairline rules. */
+  const isLightMinimal = theme.id === 'light-minimal';
   /**
    * BWR drops the slim bar for three round dots: a late charge burns all three
    * red, an open one keeps a red head over two matte-silver dots, and a settled
@@ -117,7 +149,7 @@ export function PaymentRow({
     );
   }, [isPaid, rowInk]);
 
-  const showAccentBar = !isOled;
+  const showAccentBar = !isOled && !isLightMinimal;
   /** Feed grouping (#29); "Без категории" is never stored, so empty means none. */
   const rawCategory = payment.category?.trim();
   const category = rawCategory && rawCategory !== 'Без категории' ? rawCategory : null;
@@ -146,10 +178,11 @@ export function PaymentRow({
 
   /** The check dips under the finger; the row owns the press of its circle. */
   const [checkPressed, setCheckPressed] = useState(false);
+  const overdueWashId = `${useId().replace(/:/g, '')}-overdue-wash`;
 
   const entryLabel = isIncome ? 'поступление' : 'платёж';
 
-  return (
+  const swipeRow = (
     <SwipeableStrip
       id={occurrence.id}
       payment={payment}
@@ -165,23 +198,29 @@ export function PaymentRow({
         <Animated.View
           style={[
             styles.row,
-            isMono
-              ? styles.rowMono
-              : isGlass
-                ? styles.rowGlass
-                : isVesper
-                  ? styles.rowVesper
-                  : isPaid
-                    ? styles.rowPaid
-                    : styles.rowUnpaid,
+            isLightMinimal
+              ? isOverdue
+                ? styles.rowPaperOverdue
+                : isPaid
+                  ? styles.rowPaperPaid
+                  : styles.rowPaperUnpaid
+              : isMono
+                ? styles.rowMono
+                : isGlass
+                  ? styles.rowGlass
+                  : isVesper
+                    ? styles.rowVesper
+                    : isPaid
+                      ? styles.rowPaid
+                      : styles.rowUnpaid,
             isMono && isPaid ? styles.rowPaidMono : null,
             isVellum ? styles.rowVellum : null,
-            isOverdue
+            !isLightMinimal && isOverdue
               ? isMono && !isBwr
                 ? styles.rowOverdueMono
                 : styles.rowOverdue
               : null,
-            isOverdue ? { borderWidth: theme.overdueBorderWidth } : null,
+            !isLightMinimal && isOverdue ? { borderWidth: theme.overdueBorderWidth } : null,
             isDarkMinimal ? styles.rowDarkMinimal : null,
             rowFade,
           ]}
@@ -267,12 +306,36 @@ export function PaymentRow({
                   {category ? ` · ${category}` : ''}
                 </Text>
                 {isOverdue && statusLabel !== null ? (
-                  <Text
-                    style={[styles.metaOverdue, isBwr ? styles.metaOverdueBwr : null]}
-                    numberOfLines={1}
-                  >
-                    {statusLabel}
-                  </Text>
+                  isLightMinimal ? (
+                    <View style={styles.metaOverduePaperWrap}>
+                      <Text style={styles.metaOverduePaperText} numberOfLines={1}>
+                        {statusLabel}
+                      </Text>
+                      <View pointerEvents="none" style={styles.metaOverdueWave}>
+                        <Svg
+                          width="100%"
+                          height={5}
+                          viewBox="0 0 100 5"
+                          preserveAspectRatio="none"
+                        >
+                          <Path
+                            d={OVERDUE_WAVE_PATH}
+                            stroke={theme.colors.danger}
+                            strokeWidth={1.3}
+                            fill="none"
+                            strokeLinecap="round"
+                          />
+                        </Svg>
+                      </View>
+                    </View>
+                  ) : (
+                    <Text
+                      style={[styles.metaOverdue, isBwr ? styles.metaOverdueBwr : null]}
+                      numberOfLines={1}
+                    >
+                      {statusLabel}
+                    </Text>
+                  )
                 ) : null}
               </View>
             </View>
@@ -361,6 +424,48 @@ export function PaymentRow({
       )}
     </SwipeableStrip>
   );
+
+  /* Warm paper: the watercolor wash sits outside the rounded swipe clip and
+     hugs the left text column, fading out cleanly before amount and check. */
+  if (isLightMinimal && isOverdue) {
+    return (
+      <View style={styles.rowPaperOverdueWash}>
+        <View pointerEvents="none" style={styles.rowPaperOverdueMarker}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox="0 0 100 46"
+            preserveAspectRatio="none"
+          >
+            <Defs>
+              <SvgLinearGradient
+                id={overdueWashId}
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="0%"
+              >
+                <Stop offset="0%" stopColor={theme.colors.overdueAccent} stopOpacity={0} />
+                <Stop offset="9%" stopColor={theme.colors.overdueAccent} stopOpacity={0.06} />
+                <Stop offset="28%" stopColor={theme.colors.overdueAccent} stopOpacity={0.17} />
+                <Stop offset="56%" stopColor={theme.colors.overdueAccent} stopOpacity={0.15} />
+                <Stop offset="80%" stopColor={theme.colors.overdueAccent} stopOpacity={0.07} />
+                <Stop offset="100%" stopColor={theme.colors.overdueAccent} stopOpacity={0} />
+              </SvgLinearGradient>
+            </Defs>
+            <Path d={OVERDUE_HIGHLIGHTER_PATH} fill={`url(#${overdueWashId})`} />
+            <Path
+              d={OVERDUE_HIGHLIGHTER_BLEED_PATH}
+              fill={`url(#${overdueWashId})`}
+              opacity={0.42}
+            />
+          </Svg>
+        </View>
+        {swipeRow}
+      </View>
+    );
+  }
+  return swipeRow;
 }
 
 const createStyles = (theme: Theme) =>
@@ -378,6 +483,39 @@ const createStyles = (theme: Theme) =>
     rowUnpaid: {
       borderColor: theme.colors.pendingBorder,
       backgroundColor: theme.colors.pendingSurface,
+    },
+    /**
+     * Warm paper rows: they sit straight on the cream page with no frame or
+     * own corners. Open and settled rows stay transparent; late rows get an
+     * organic watercolor wash painted outside the rounded swipe clip.
+     */
+    rowPaperUnpaid: {
+      borderWidth: 0,
+      borderRadius: 0,
+      paddingLeft: spacing.sm,
+      backgroundColor: 'transparent',
+    },
+    rowPaperPaid: {
+      borderWidth: 0,
+      borderRadius: 0,
+      paddingLeft: spacing.sm,
+      backgroundColor: 'transparent',
+    },
+    rowPaperOverdue: {
+      borderWidth: 0,
+      borderRadius: 0,
+      paddingLeft: spacing.sm,
+      backgroundColor: 'transparent',
+    },
+    rowPaperOverdueWash: {
+      position: 'relative',
+    },
+    rowPaperOverdueMarker: {
+      position: 'absolute',
+      top: 0,
+      right: '43%',
+      bottom: 0,
+      left: spacing.sm,
     },
     /** Obsidian: the top hairline catches light like a bevelled stone edge. */
     rowDarkMinimal: {
@@ -604,6 +742,23 @@ const createStyles = (theme: Theme) =>
       overflow: 'hidden',
       color: theme.colors.dangerBadgeText,
       backgroundColor: theme.colors.dangerBadgeSurface,
+    },
+    /** Warm paper: no chip plate, only a wavy red ink correction underline. */
+    metaOverduePaperWrap: {
+      marginLeft: 6,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+    },
+    metaOverduePaperText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.colors.overdueText,
+    },
+    metaOverdueWave: {
+      position: 'absolute',
+      left: 7,
+      right: 7,
+      bottom: -2.5,
     },
     title: {
       fontSize: 13.5,
