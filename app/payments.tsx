@@ -216,7 +216,7 @@ function RowActionsMenu({
                   ) : (
                     <Pause size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
                   )}
-                  <Text style={styles.menuItemLabel} numberOfLines={1}>
+                  <Text style={styles.menuItemLabel}>
                     {isPaused ? 'Возобновить' : 'Приостановить'}
                   </Text>
                 </Pressable>
@@ -228,10 +228,7 @@ function RowActionsMenu({
                   style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
                 >
                   <Trash2 size={15} color={theme.colors.danger} strokeWidth={2.2} />
-                  <Text
-                    style={[styles.menuItemLabel, styles.menuItemDanger]}
-                    numberOfLines={1}
-                  >
+                  <Text style={[styles.menuItemLabel, styles.menuItemDanger]}>
                     Удалить
                   </Text>
                 </Pressable>
@@ -301,7 +298,6 @@ function CompactPaymentCard({
               isIncome ? styles.amountIncome : null,
               isPaused ? styles.amountPaused : null,
             ]}
-            numberOfLines={1}
           >
             {formatPaymentAmount(payment)}
           </Text>
@@ -542,12 +538,12 @@ export default function AllPaymentsScreen() {
               >
                 {formatCurrencyTotals(summary.monthly)} в месяц
               </Text>
-              <Text style={styles.summaryHint} numberOfLines={1}>
+              <Text style={styles.summaryHint}>
                 {summary.count} {pluralRu(summary.count, COUNT_FORMS[filteredSegment])}
                 {summary.paused > 0 ? ` · ${summary.paused} на паузе` : ''}
               </Text>
               {summary.incomeMonthly !== null && Object.keys(summary.incomeMonthly).length > 0 ? (
-                <Text style={styles.summaryIncome} numberOfLines={1}>
+                <Text style={styles.summaryIncome}>
                   + {formatCurrencyTotals(summary.incomeMonthly)} в месяц поступлений
                 </Text>
               ) : null}
@@ -655,7 +651,7 @@ export default function AllPaymentsScreen() {
                               <Text style={styles.pauseBadgeText}>На паузе</Text>
                             </View>
                           ) : null}
-                          <Text style={styles.meta} numberOfLines={1}>
+                          <Text style={styles.meta}>
                             {formatScheduleLabel(payment)}
                             {next ? (
                               <>
@@ -677,12 +673,11 @@ export default function AllPaymentsScreen() {
                             isIncome ? styles.amountIncome : null,
                             isPaused ? styles.amountPaused : null,
                           ]}
-                          numberOfLines={1}
                         >
                           {formatPaymentAmount(payment)}
                         </Text>
                         {monthly !== null && !isMonthlyRecord(payment) ? (
-                          <Text style={styles.monthly} numberOfLines={1}>
+                          <Text style={styles.monthly}>
                             ≈ {formatMoney(Math.round(monthly), payment.currency)}/мес
                           </Text>
                         ) : null}
@@ -1108,12 +1103,13 @@ const createStyles = (theme: Theme) =>
     amountColumn: {
       alignItems: 'flex-end',
       gap: 2,
-      flexShrink: 0,
+      flexShrink: 1,
     },
     amount: {
       fontSize: 13.5,
       fontWeight: '700',
       color: theme.colors.textPrimary,
+      textAlign: 'right',
     },
     amountIncome: {
       color: theme.colors.paid,
@@ -1125,6 +1121,7 @@ const createStyles = (theme: Theme) =>
     monthly: {
       fontSize: 10.5,
       color: theme.colors.textMuted,
+      textAlign: 'right',
     },
     empty: {
       alignItems: 'center',
