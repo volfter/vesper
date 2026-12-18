@@ -51,6 +51,10 @@ interface Structure {
   sheetBackdropBlur: number;
   /** Lighter top edge of glass cards; `null` on matte and mono themes. */
   cardHighlight: string | null;
+  /** Soft top sheen colour of glass panes; absent keeps them flat. */
+  glassSheen?: string | null;
+  /** Height of that sheen band in px; ignored when `glassSheen` is absent. */
+  glassSheenHeight?: number;
   /**
    * Cold light spill of a polished matte card: a two-stop gradient from the
    * top sheen into clear surface. `null` keeps the plate flat.
@@ -145,8 +149,12 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     overdueBorderWidth: 1,
     cardBackdropBlur: 24,
     sheetBackdropBlur: 28,
-    cardHighlight: 'rgba(255, 255, 255, 0.32)',
-    backdropGradient: ['#060913', '#141033', '#1E1B4B'],
+    /** Crisp, thin top edge of the nocturnal glass instead of a wide bloom. */
+    cardHighlight: 'rgba(255, 255, 255, 0.14)',
+    /** Deep nocturnal base with only a whisper of cool depth at the bottom. */
+    backdropGradient: ['#05070E', '#070A13', '#0B111D'],
+    /** No 96 px top wash: the nocturnal glass keeps only its crisp 1 px edge. */
+    glassSheen: null,
     backdropScene: backdropSceneFor('dark-glass'),
     progressRamp: null,
     accentGlow: null,
@@ -221,6 +229,9 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     sheetBackdropBlur: 28,
     cardHighlight: 'rgba(255, 255, 255, 0.95)',
     backdropGradient: ['#E8EEF5', '#E7E6FB', '#EDE9FE'],
+    /** Frosted glass keeps its bright sheen band; the dark theme tones it down. */
+    glassSheen: 'rgba(255, 255, 255, 0.95)',
+    glassSheenHeight: 96,
     backdropScene: backdropSceneFor('light-glass'),
     progressRamp: null,
     accentGlow: null,

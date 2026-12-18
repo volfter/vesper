@@ -81,9 +81,7 @@ export function GlassBackdrop({ tone = 'card', radius = 0, corners = 'top' }: Gl
     return null;
   }
 
-  const sheen = theme.isDark
-    ? (['rgba(255, 255, 255, 0.18)', 'transparent'] as const)
-    : (['rgba(255, 255, 255, 0.95)', 'transparent'] as const);
+  const sheen = theme.glassSheen ?? null;
 
   return (
     <View
@@ -109,12 +107,14 @@ export function GlassBackdrop({ tone = 'card', radius = 0, corners = 'top' }: Gl
         </>
       )}
 
-      <LinearGradient
-        colors={sheen as unknown as [string, string]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={styles.sheen}
-      />
+      {sheen !== null ? (
+        <LinearGradient
+          colors={[sheen, 'transparent'] as unknown as [string, string]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={[styles.sheen, { height: theme.glassSheenHeight ?? 96 }]}
+        />
+      ) : null}
       <View
         style={[styles.edge, { backgroundColor: theme.cardHighlight ?? 'transparent' }]}
       />

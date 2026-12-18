@@ -326,35 +326,52 @@ const SPECS: readonly PaletteSpec[] = [
     grabber: '#3A3D42',
   },
   {
+    /**
+     * Nocturnal glass: a deep neutral-night base with only a whisper of cool
+     * depth, clean translucent plates and a restrained slate-sapphire accent.
+     * The note stays calm and readable: jade and coral instead of neon.
+     */
     id: 'dark-glass',
     name: 'Ночное стекло',
     group: 'Тёмные',
     glass: true,
     controlFill: 'rgba(255, 255, 255, 0.06)',
     controlEdge: 'rgba(255, 255, 255, 0.12)',
-    background: '#060913',
-    backgroundElevated: '#0C1020',
-    surface: 'rgba(13, 18, 34, 0.46)',
-    surfaceStrong: 'rgba(30, 27, 75, 0.55)',
+    background: '#05070E',
+    backgroundElevated: '#0A0E18',
+    surface: 'rgba(12, 16, 26, 0.46)',
+    surfaceStrong: 'rgba(22, 28, 42, 0.60)',
     surfaceAlt: 'rgba(255, 255, 255, 0.06)',
-    border: 'rgba(255, 255, 255, 0.16)',
-    borderStrong: 'rgba(255, 255, 255, 0.26)',
-    textPrimary: '#F1F2FF',
-    textSecondary: '#A7ABCB',
-    textMuted: '#7378A3',
-    textOnAccent: '#0B0A1F',
-    accent: '#818CF8',
-    paid: '#2DD4BF',
-    danger: '#FB7185',
+    border: 'rgba(198, 212, 236, 0.14)',
+    borderSubtle: 'rgba(198, 212, 236, 0.10)',
+    borderStrong: 'rgba(198, 212, 236, 0.24)',
+    textPrimary: '#EEF1F8',
+    textSecondary: '#A7B1C5',
+    textMuted: '#748096',
+    textOnAccent: '#0A0D16',
+    accent: '#8B9BD1',
+    /** Moon-silver star pair of the nocturnal glass. */
+    sparkle: '#B6C5E8',
+    sparkleSoft: '#8B9BD1',
+    /** Slate-sapphire rail and its moon-silver core for the feed marker. */
+    rowAccent: '#8B9BD1',
+    rowAccentBright: '#B6C5E8',
+    rowAccentDeep: '#5A699C',
+    /** Calm jade and coral cues: readable on glass, never neon. */
+    paid: '#46A68C',
+    danger: '#D56A72',
     /**
-     * Chart shades: amber gold, twilight indigo, emerald mint, sunset coral,
-     * sky blue, amethyst and warm amber.
+     * Chart shades: warm amber, slate-sapphire, jade, coral, steel blue,
+     * muted lavender and dusty rose.
      */
-    chart: ['#E5A95C', '#8B98D8', '#4BB596', '#E06658', '#60A5FA', '#C084FC', '#FBBF24'],
-    sheetSurface: 'rgba(10, 14, 28, 0.76)',
+    chart: ['#D8A763', '#8B9BD1', '#58B09B', '#D56A72', '#6E9FC9', '#A78BC3', '#C58EA6'],
+    /** Paid-share rail: a cool glass track with the slate-sapphire fill. */
+    progressTrack: 'rgba(198, 212, 236, 0.12)',
+    progressFill: '#8B9BD1',
+    sheetSurface: 'rgba(9, 12, 20, 0.78)',
     inputFill: 'rgba(255, 255, 255, 0.06)',
     divider: 'rgba(255, 255, 255, 0.09)',
-    grabber: 'rgba(255, 255, 255, 0.22)',
+    grabber: 'rgba(255, 255, 255, 0.20)',
   },
   {
     id: 'dark-mono',
@@ -823,15 +840,15 @@ const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
     ribbons: [],
   },
   'dark-glass': {
-    base: '#060913',
+    base: '#05070E',
     arc: 'rgba(255, 255, 255, 0.55)',
     orbs: [
-      // Indigo bloom behind the period card.
-      { color: '#4338CA', glow: '#312E81', opacity: 0.58, cx: 0.8, cy: 0.16, rx: 0.66, ry: 0.52 },
-      // Sapphire-teal wash under the payment list.
-      { color: '#1D4ED8', glow: '#0E7490', opacity: 0.45, cx: 0.16, cy: 0.54, rx: 0.62, ry: 0.46 },
-      // Violet glow rising from the bottom edge.
-      { color: '#6D28D9', glow: '#4C1D95', opacity: 0.38, cx: 0.58, cy: 0.98, rx: 0.72, ry: 0.42 },
+      // Deep sapphire bloom behind the period card.
+      { color: '#223A63', glow: '#132440', opacity: 0.30, cx: 0.8, cy: 0.16, rx: 0.66, ry: 0.52 },
+      // Cool slate-blue wash under the payment list.
+      { color: '#1E3D5C', glow: '#112539', opacity: 0.24, cx: 0.16, cy: 0.54, rx: 0.62, ry: 0.46 },
+      // Muted slate-indigo glow rising from the bottom edge.
+      { color: '#2B3358', glow: '#181B36', opacity: 0.20, cx: 0.58, cy: 0.98, rx: 0.72, ry: 0.42 },
     ],
   },
   'light-glass': {
