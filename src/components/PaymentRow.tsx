@@ -119,7 +119,7 @@ export function PaymentRow({
     );
   }, [isPaid, rowInk]);
 
-  const showAccentBar = !isOled;
+  const showAccentBar = !isOled && !isLightMinimal;
   /** Feed grouping (#29); "Без категории" is never stored, so empty means none. */
   const rawCategory = payment.category?.trim();
   const category = rawCategory && rawCategory !== 'Без категории' ? rawCategory : null;
@@ -151,7 +151,7 @@ export function PaymentRow({
 
   const entryLabel = isIncome ? 'поступление' : 'платёж';
 
-  return (
+  const swipeRow = (
     <SwipeableStrip
       id={occurrence.id}
       payment={payment}
@@ -276,7 +276,11 @@ export function PaymentRow({
                 </Text>
                 {isOverdue && statusLabel !== null ? (
                   <Text
-                    style={[styles.metaOverdue, isBwr ? styles.metaOverdueBwr : null]}
+                    style={[
+                      styles.metaOverdue,
+                      isBwr ? styles.metaOverdueBwr : null,
+                      isLightMinimal ? styles.metaOverduePaper : null,
+                    ]}
                     numberOfLines={1}
                   >
                     {statusLabel}
@@ -369,6 +373,13 @@ export function PaymentRow({
       )}
     </SwipeableStrip>
   );
+
+  /* Warm paper: the late wash lives outside the rounded swipe clip so it
+     stays a flat edge-to-edge highlighter strip. */
+  if (isLightMinimal && isOverdue) {
+    return <View style={styles.rowPaperOverdueWash}>{swipeRow}</View>;
+  }
+  return swipeRow;
 }
 
 const createStyles = (theme: Theme) =>
@@ -388,23 +399,29 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.pendingSurface,
     },
     /**
-     * Warm paper rows: no individual frame or corners, because the shared
-     * PaymentsPanel sheet owns the outer hairline and clips the corners.
-     * Normal charges stay crisp white; settled and late rows keep their tint.
+     * Warm paper rows: they sit straight on the cream page with no frame or
+     * own corners. Open and settled rows stay transparent; late rows get a
+     * flat edge-to-edge wash painted outside the rounded swipe clip.
      */
     rowPaperUnpaid: {
       borderWidth: 0,
       borderRadius: 0,
-      backgroundColor: theme.colors.surface,
+      paddingLeft: spacing.sm,
+      backgroundColor: 'transparent',
     },
     rowPaperPaid: {
       borderWidth: 0,
       borderRadius: 0,
-      backgroundColor: theme.colors.paidSurface,
+      paddingLeft: spacing.sm,
+      backgroundColor: 'transparent',
     },
     rowPaperOverdue: {
       borderWidth: 0,
       borderRadius: 0,
+      paddingLeft: spacing.sm,
+      backgroundColor: 'transparent',
+    },
+    rowPaperOverdueWash: {
       backgroundColor: theme.colors.overdueSurface,
     },
     /** Obsidian: the top hairline catches light like a bevelled stone edge. */
@@ -632,6 +649,11 @@ const createStyles = (theme: Theme) =>
       overflow: 'hidden',
       color: theme.colors.dangerBadgeText,
       backgroundColor: theme.colors.dangerBadgeSurface,
+    },
+    /** Warm paper: no chip plate, only a red ink underline on the late mark. */
+    metaOverduePaper: {
+      textDecorationLine: 'underline',
+      textDecorationColor: theme.colors.danger,
     },
     title: {
       fontSize: 13.5,

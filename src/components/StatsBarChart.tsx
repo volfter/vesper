@@ -100,6 +100,7 @@ export function StatsBarChart({
   /** Measured width of the whole strip: its right edge is derived from it. */
   const [stripWidth, setStripWidth] = useState(0);
   const isMono = theme.variant === 'mono';
+  const isLightMinimal = theme.id === 'light-minimal';
   const windowWidth = useWindowDimensions().width;
   /** Phones step the summary figures down: 20 px three-up clips a long sum. */
   const isNarrow = windowWidth < NARROW_CARD;
@@ -548,7 +549,7 @@ export function StatsBarChart({
                 pressed && styles.pressed,
               ]}
             >
-              <View style={[styles.bars, !isSelected && styles.barsMuted]}>
+              <View style={[styles.bars, !isSelected && !isLightMinimal && styles.barsMuted]}>
                 <View
                   style={[
                     styles.bar,
@@ -556,6 +557,7 @@ export function StatsBarChart({
                       height: barHeight(entryMoney.income, max),
                       backgroundColor: incomeFill,
                     },
+                    isLightMinimal && !isSelected ? styles.barHollowPaper : null,
                   ]}
                 />
                 <View
@@ -565,6 +567,7 @@ export function StatsBarChart({
                       height: barHeight(entryMoney.expense, max),
                       backgroundColor: expenseFill,
                     },
+                    isLightMinimal && !isSelected ? styles.barHollowPaper : null,
                   ]}
                 />
               </View>
@@ -833,6 +836,12 @@ const createStyles = (theme: Theme) => {
       width: 12,
       borderTopLeftRadius: 6,
       borderTopRightRadius: 6,
+    },
+    /** Warm paper: historical columns are light terracotta outlines only. */
+    barHollowPaper: {
+      backgroundColor: 'transparent',
+      borderWidth: 1.5,
+      borderColor: theme.colors.danger,
     },
     columnCaption: {
       fontSize: 10,

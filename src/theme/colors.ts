@@ -562,10 +562,10 @@ const SPECS: readonly PaletteSpec[] = [
     /** Debts and expenses: warm terracotta brick, not a generic alarm red. */
     danger: '#AA553C',
     /**
-     * Chart shades of the stationery: ink, sage, ochre, terracotta, slate
-     * blue, plum and olive — warm hues that stay distinct on cream.
+     * Chart shades of the stationery: ink, sage, slate, terracotta, slate
+     * blue, plum and olive — calm hues that stay crisp on cream.
      */
-    chart: ['#3A3631', '#56735F', '#A67F3F', '#AA553C', '#5E7188', '#7A5C7E', '#7F7D45'],
+    chart: ['#3A3631', '#56735F', '#6B7280', '#AA553C', '#5E7188', '#7A5C7E', '#7F7D45'],
     warning: '#9A6227',
     /** Wax-seal star pair of the wordmark: terracotta seal and sepia spark. */
     sparkle: '#AA553C',

@@ -786,21 +786,23 @@ const createStyles = (theme: Theme) =>
       backgroundColor: 'transparent',
     },
     /**
-     * Warm paper: the carried-over fold and its rows live in one matte sheet
-     * with the same radius and hairline as the main period feed.
+     * Warm paper: the carried-over fold and its rows sit straight on the cream
+     * page with no outer card box — only delicate hairline rules between rows.
      */
     priorBlockPaper: {
       gap: 0,
       paddingHorizontal: 0,
       paddingVertical: 0,
-      borderRadius: theme.cardRadius,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
-      overflow: 'hidden',
+      borderRadius: 0,
+      borderWidth: 0,
+      borderColor: 'transparent',
+      backgroundColor: theme.colors.background,
     },
     priorTogglePaper: {
       minHeight: MIN_TOUCH,
       paddingHorizontal: spacing.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.divider,
     },
     /**
      * Vesper: the fold label becomes a full-width strip. A lone chip on the
@@ -829,8 +831,6 @@ const createStyles = (theme: Theme) =>
     },
     priorListPaper: {
       gap: 0,
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.divider,
     },
     allButton: {
       minHeight: MIN_TOUCH,
@@ -851,16 +851,11 @@ const createStyles = (theme: Theme) =>
       paddingBottom: 104,
     },
     /**
-     * Warm paper feed: one clean sheet instead of a stack of bordered cards.
-     * The outer hairline matches the summary plates; rows are separated by
-     * single hairline rules inside this clipped container.
+     * Warm paper feed: rows sit directly on the cream page with no outer card
+     * box; only delicate hairline rules divide adjacent rows.
      */
     paperSheet: {
-      borderRadius: theme.cardRadius,
-      borderWidth: theme.borderWidth,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
-      overflow: 'hidden',
+      backgroundColor: theme.colors.background,
     },
     paperRowDivider: {
       borderBottomWidth: 1,
