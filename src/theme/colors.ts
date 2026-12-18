@@ -580,7 +580,7 @@ const SPECS: readonly PaletteSpec[] = [
     incomeAccentBright: '#6E917B',
     incomeAccentDeep: '#4A6654',
     rowSettledAccent: '#56735F',
-    overdueSurface: 'rgba(170, 85, 60, 0.13)',
+    overdueSurface: 'rgba(170, 85, 60, 0.18)',
     overdueBorder: 'rgba(170, 85, 60, 0.30)',
     overdueBadgeSurface: 'rgba(170, 85, 60, 0.12)',
     overdueAccent: '#AA553C',

@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import Svg, {
+  Defs,
+  LinearGradient as SvgLinearGradient,
+  Path,
+  Stop,
+} from 'react-native-svg';
 
 import type { Theme } from '@/theme';
 import {
@@ -33,11 +38,18 @@ const OVERDUE_WAVE_PATH =
   'C70.1 1.0 72.4 1.1 74.6 2.5 C77.3 4.2 80.8 4.0 84.0 2.7 ' +
   'C86.6 0.9 88.7 1.0 91.2 2.4 C94.1 4.1 96.6 3.9 99.3 2.7';
 
-/** Organic highlighter stroke: uneven side edges and a soft vertical taper. */
+/** Watercolor brush stroke: an upward arch with uneven, tapered edges. */
 const OVERDUE_HIGHLIGHTER_PATH =
-  'M1.2 5.4 C26 3.6 62 5.0 98.6 4.2 C99.4 13.5 98.2 20.8 99.1 29.6 ' +
-  'C99.5 34.0 98.7 38.6 98.0 42.1 C64 43.4 30 41.8 1.6 42.4 ' +
-  'C0.6 36.2 1.9 30.4 1.0 24.6 C0.4 17.9 1.7 11.8 1.2 5.4 Z';
+  'M1.2 11.4 C18 5.8 34 3.2 49.5 3.6 C66 3.9 82 5.6 98.7 9.2 ' +
+  'C99.8 14.6 99.0 20.4 99.3 26.8 C99.5 32.6 98.4 38.5 96.9 40.2 ' +
+  'C80 36.4 65 35.4 49.2 35.0 C33 34.6 17 37.2 2.5 40.6 ' +
+  'C0.9 35.2 1.6 28.8 1.0 23.2 C0.5 18.6 1.6 14.5 1.2 11.4 Z';
+
+/** Slightly offset pigment bleed that softens the watercolor body edge. */
+const OVERDUE_HIGHLIGHTER_BLEED_PATH =
+  'M2.6 15.2 C19 10.2 35 7.4 50.2 7.8 C66 8.2 81 11.2 97.4 15.0 ' +
+  'C98.4 22.8 97.8 30.6 96.1 37.6 C80 33.8 64 32.8 49.4 32.6 ' +
+  'C34 32.4 18 34.6 3.6 38.0 C2.2 31.0 2.8 22.6 2.6 15.2 Z';
 
 interface PaymentRowProps {
   payment: Payment;
@@ -164,6 +176,7 @@ export function PaymentRow({
 
   /** The check dips under the finger; the row owns the press of its circle. */
   const [checkPressed, setCheckPressed] = useState(false);
+  const overdueWashId = `${useId().replace(/:/g, '')}-overdue-wash`;
 
   const entryLabel = isIncome ? 'поступление' : 'платёж';
 
@@ -410,8 +423,8 @@ export function PaymentRow({
     </SwipeableStrip>
   );
 
-  /* Warm paper: the marker wash sits outside the rounded swipe clip so it
-     stays edge-to-edge with organic highlighter edges instead of a rigid box. */
+  /* Warm paper: the watercolor wash sits outside the rounded swipe clip so it
+     stays edge-to-edge with faded ends instead of a rigid box. */
   if (isLightMinimal && isOverdue) {
     return (
       <View style={styles.rowPaperOverdueWash}>
@@ -422,7 +435,28 @@ export function PaymentRow({
             viewBox="0 0 100 46"
             preserveAspectRatio="none"
           >
-            <Path d={OVERDUE_HIGHLIGHTER_PATH} fill={theme.colors.overdueSurface} />
+            <Defs>
+              <SvgLinearGradient
+                id={overdueWashId}
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="0%"
+              >
+                <Stop offset="0%" stopColor={theme.colors.overdueAccent} stopOpacity={0} />
+                <Stop offset="10%" stopColor={theme.colors.overdueAccent} stopOpacity={0.06} />
+                <Stop offset="30%" stopColor={theme.colors.overdueAccent} stopOpacity={0.17} />
+                <Stop offset="58%" stopColor={theme.colors.overdueAccent} stopOpacity={0.15} />
+                <Stop offset="82%" stopColor={theme.colors.overdueAccent} stopOpacity={0.07} />
+                <Stop offset="100%" stopColor={theme.colors.overdueAccent} stopOpacity={0} />
+              </SvgLinearGradient>
+            </Defs>
+            <Path d={OVERDUE_HIGHLIGHTER_PATH} fill={`url(#${overdueWashId})`} />
+            <Path
+              d={OVERDUE_HIGHLIGHTER_BLEED_PATH}
+              fill={`url(#${overdueWashId})`}
+              opacity={0.5}
+            />
           </Svg>
         </View>
         {swipeRow}
@@ -451,7 +485,7 @@ const createStyles = (theme: Theme) =>
     /**
      * Warm paper rows: they sit straight on the cream page with no frame or
      * own corners. Open and settled rows stay transparent; late rows get an
-     * organic marker wash painted outside the rounded swipe clip.
+     * organic watercolor wash painted outside the rounded swipe clip.
      */
     rowPaperUnpaid: {
       borderWidth: 0,
