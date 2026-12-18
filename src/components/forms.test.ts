@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { act, createElement, type ReactNode, type Ref } from 'react';
+import { act, createElement, useState, type ReactNode, type Ref } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 
 import AllPaymentsScreen from '../../app/payments';
 import { AppHeader } from '@/components/AppHeader';
 import { AuthForm } from '@/components/AuthForm';
+import { CategoryPickerSheet } from '@/components/CategoryPickerSheet';
 import { CategoryTabs } from '@/components/CategoryTabs';
 import { PaymentRow } from '@/components/PaymentRow';
 import { PeriodSheet } from '@/components/PeriodSheet';
@@ -163,7 +164,6 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('@/components/DateField', () => ({ DateField: 'DateField' }));
 jest.mock('@/components/RepeatStepFields', () => ({ RepeatStepFields: 'RepeatStepFields' }));
 jest.mock('@/components/ConfirmDialog', () => ({ ConfirmDialog: 'ConfirmDialog' }));
-jest.mock('@/components/CategoryManagerSheet', () => ({ CategoryManagerSheet: 'CategoryManagerSheet' }));
 jest.mock('@/components/GlassSurface', () => ({ GlassBackdrop: () => null }));
 jest.mock('@/utils/haptics', () => ({
   hapticImpactLight: jest.fn(), hapticSelection: jest.fn(), hapticWarning: jest.fn(),
@@ -659,6 +659,7 @@ describe('Vellum theme', () => {
     { name: 'period', render: () => createElement(PeriodSheet, { startDate: '2026-12-01', endDate: '2026-12-31', today: '2026-12-09', upcomingIncomeDates: [], onApply: jest.fn(), onClose: jest.fn() }) },
     { name: 'calculator', render: () => createElement(CalculatorSheet, { rows: [], summary: summarizeOccurrences([], '2026-12-09'), nextIncome: null, onClose: jest.fn() }) },
     { name: 'categories', render: () => createElement(CategoryManagerSheet, { categories: ['Home'], onAdd: () => null, onRename: () => null, onRemove: jest.fn(), onClose: jest.fn() }) },
+    { name: 'category picker', render: () => createElement(CategoryPickerSheet, { categories: ['Home'], value: 'Home', onSelect: jest.fn(), onClose: jest.fn(), onAdd: () => null, onRename: () => null, onRemove: jest.fn() }) },
   ])('applies vellum tokens to the $name sheet without changing its fields or order', async ({ render }) => {
     root = createRoot();
     mockThemeId = 'light-minimal';
@@ -2287,5 +2288,168 @@ describe('deletions ask for a confirmation (#57)', () => {
     await act(() => byLabel('Очистить примеры данных').props.onPress());
     await act(() => demoDialog().props.onConfirm());
     expect(onClearDemo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('unified category picker (#59)', () => {
+  const formProps = { defaultDate: '2026-12-09', onClose: jest.fn(), onSubmit: jest.fn(), onDelete: null };
+  const labels = (label: string) => root.container.queryAll(
+    (node) => node.props.accessibilityLabel === label,
+  );
+
+  it('keeps one category trigger and opens the picker with management inline', async () => {
+    root = createRoot();
+    await act(() => root.render(createElement(PaymentFormSheet, {
+      ...formProps,
+      initialPayment: { ...payment, kind: 'expense', category: 'Food' },
+      categories: ['Home', 'Food', 'Transport'],
+      onAddCategory: () => null,
+      onRenameCategory: () => null,
+      onRemoveCategory: jest.fn(),
+    })));
+
+    expect(labels('Управление категориями')).toHaveLength(0);
+    const triggers = root.container.queryAll((node) =>
+      node.type === 'Pressable' && node.props.accessibilityHint === 'Открыть сетку категорий');
+    expect(triggers).toHaveLength(1);
+    expect(triggers[0]!.props.accessibilityLabel).toBe('Категория: Food');
+
+    await act(() => triggers[0]!.props.onPress());
+    expect(labels('Закрыть выбор категории').length).toBeGreaterThan(0);
+    expect(byLabel('Без категории')).toBeTruthy();
+    for (const name of ['Home', 'Food', 'Transport']) {
+      expect(labels(name)).toHaveLength(1);
+    }
+    // Selection mode stays clean: no add row and no inline rename/delete icons.
+    expect(labels('Название новой категории')).toHaveLength(0);
+    expect(labels('Добавить категорию')).toHaveLength(0);
+    expect(labels('Переименовать категорию Home')).toHaveLength(0);
+    expect(labels('Удалить категорию Transport')).toHaveLength(0);
+
+    // The header pencil switches the same sheet into the one-column editor.
+    expect(labels('Управление категориями')).toHaveLength(1);
+    await act(() => byLabel('Управление категориями').props.onPress());
+    expect(labels('Название новой категории')).toHaveLength(1);
+    expect(labels('Добавить категорию')).toHaveLength(1);
+    expect(labels('Переименовать категорию Home')).toHaveLength(1);
+    expect(labels('Удалить категорию Transport')).toHaveLength(1);
+  });
+
+  it('creates, renames and deletes categories inside the picker without closing it', async () => {
+    function CategoryFormHarness() {
+      const [categories, setCategories] = useState(['Home', 'Food']);
+      const add = (raw: string): string | null => {
+        const name = raw.trim();
+        if (!name) {
+          return 'Введи название категории';
+        }
+        if (categories.includes(name)) {
+          return 'Такая категория уже есть';
+        }
+        setCategories([...categories, name]);
+        return null;
+      };
+      const rename = (from: string, to: string): string | null => {
+        const name = to.trim();
+        if (!name) {
+          return 'Введи название категории';
+        }
+        if (categories.some((item) => item !== from && item === name)) {
+          return 'Такая категория уже есть';
+        }
+        setCategories(categories.map((item) => (item === from ? name : item)));
+        return null;
+      };
+      const remove = (name: string) => setCategories(categories.filter((item) => item !== name));
+      return createElement(PaymentFormSheet, {
+        ...formProps,
+        initialPayment: { ...payment, kind: 'expense', category: 'Food' },
+        categories,
+        onAddCategory: add,
+        onRenameCategory: rename,
+        onRemoveCategory: remove,
+      });
+    }
+
+    root = createRoot();
+    await act(() => root.render(createElement(CategoryFormHarness)));
+    await act(() => byLabel('Категория: Food').props.onPress());
+    const pickerOpen = () => labels('Закрыть выбор категории').length > 0;
+    expect(pickerOpen()).toBe(true);
+    expect(byLabel('Food').props.accessibilityState.selected).toBe(true);
+    await act(() => byLabel('Управление категориями').props.onPress());
+
+    // A new category lands in the editor and becomes the current selection.
+    await act(() => byLabel('Название новой категории').props.onChangeText('Travel'));
+    await act(() => byLabel('Добавить категорию').props.onPress());
+    expect(pickerOpen()).toBe(true);
+    expect(byLabel('Переименовать категорию Travel')).toBeTruthy();
+    expect(byLabel('Категория: Travel')).toBeTruthy();
+
+    // A rejected name keeps the sheet and shows the validation line inline.
+    await act(() => byLabel('Название новой категории').props.onChangeText('Home'));
+    await act(() => byLabel('Добавить категорию').props.onPress());
+    expect(root.container.queryAll(
+      (node) => node.props.children === 'Такая категория уже есть',
+    )).toHaveLength(1);
+    expect(pickerOpen()).toBe(true);
+
+    // Renaming the selected category updates the editor row and the trigger.
+    await act(() => byLabel('Переименовать категорию Travel').props.onPress());
+    expect(byLabel('Новое название категории Travel').props.value).toBe('Travel');
+    await act(() => byLabel('Новое название категории Travel').props.onChangeText('Trips'));
+    await act(() => byLabel('Сохранить название').props.onPress());
+    expect(labels('Переименовать категорию Travel')).toHaveLength(0);
+    expect(byLabel('Переименовать категорию Trips')).toBeTruthy();
+    expect(byLabel('Категория: Trips')).toBeTruthy();
+    expect(pickerOpen()).toBe(true);
+
+    // Switching back to selection shows the updated grid without closing the sheet.
+    await act(() => byLabel('Управление категориями').props.onPress());
+    expect(labels('Название новой категории')).toHaveLength(0);
+    expect(labels('Trips')).toHaveLength(1);
+    expect(byLabel('Trips').props.accessibilityState.selected).toBe(true);
+    expect(pickerOpen()).toBe(true);
+    await act(() => byLabel('Управление категориями').props.onPress());
+
+    // Deleting asks first and falls the payment back to «Без категории».
+    await act(() => byLabel('Удалить категорию Trips').props.onPress());
+    const deleteDialog = () => dialog('Удалить категорию?');
+    expect(deleteDialog().props).toMatchObject({
+      visible: true, confirmLabel: 'Удалить', cancelLabel: 'Оставить',
+    });
+    expect(deleteDialog().props.message).toContain('Trips');
+    await act(() => deleteDialog().props.onCancel());
+    expect(byLabel('Переименовать категорию Trips')).toBeTruthy();
+    await act(() => byLabel('Удалить категорию Trips').props.onPress());
+    await act(() => deleteDialog().props.onConfirm());
+    expect(labels('Переименовать категорию Trips')).toHaveLength(0);
+    expect(byLabel('Категория: Без категории')).toBeTruthy();
+    expect(pickerOpen()).toBe(true);
+    await act(() => byLabel('Управление категориями').props.onPress());
+    expect(byLabel('Без категории').props.accessibilityState.selected).toBe(true);
+  });
+
+  it('shows selection only when management callbacks are omitted', async () => {
+    const onSelect = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(CategoryPickerSheet, {
+      categories: ['Home', 'Food', 'Transport'],
+      value: 'Food',
+      onSelect,
+      onClose: jest.fn(),
+    })));
+    expect(byLabel('Food').props.accessibilityState.selected).toBe(true);
+    for (const label of [
+      'Управление категориями',
+      'Название новой категории',
+      'Добавить категорию',
+      'Переименовать категорию Food',
+      'Удалить категорию Food',
+    ]) {
+      expect(labels(label)).toHaveLength(0);
+    }
+    await act(() => byLabel('Без категории').props.onPress());
+    expect(onSelect).toHaveBeenCalledWith(null);
   });
 });

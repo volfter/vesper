@@ -1,12 +1,10 @@
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react-native';
-import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
+import { useCategoryEditor } from '@/hooks/useCategoryEditor';
 import type { Theme } from '@/theme';
 import { glassBackdropFilter, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import { hapticSelection, hapticWarning } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -41,52 +39,25 @@ export function CategoryManagerSheet({
   /** BWR and dark-mono: the inverse plus plate would glare on the void. */
   const isDarkMono = theme.variant === 'mono' && theme.isDark;
 
-  const [draft, setDraft] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState('');
-  const [editError, setEditError] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
-
-  const submitAdd = () => {
-    const failure = onAdd(draft);
-    if (failure !== null) {
-      setError(failure);
-      return;
-    }
-    hapticSelection();
-    setDraft('');
-    setError(null);
-  };
-
-  const startEdit = (name: string) => {
-    hapticSelection();
-    setEditing(name);
-    setEditDraft(name);
-    setEditError(null);
-  };
-
-  const submitEdit = () => {
-    if (editing === null) {
-      return;
-    }
-    const failure = onRename(editing, editDraft);
-    if (failure !== null) {
-      setEditError(failure);
-      return;
-    }
-    hapticSelection();
-    setEditing(null);
-    setEditError(null);
-  };
-
-  const confirmDelete = () => {
-    if (pendingDelete !== null) {
-      onRemove(pendingDelete);
-    }
-    setPendingDelete(null);
-  };
+  const {
+    draft,
+    error,
+    editing,
+    editDraft,
+    editError,
+    pendingDelete,
+    scrollRef,
+    onInputFocus,
+    changeDraft,
+    changeEditDraft,
+    submitAdd,
+    startEdit,
+    submitEdit,
+    cancelEdit,
+    requestDelete,
+    confirmDelete,
+    cancelDelete,
+  } = useCategoryEditor({ onAdd, onRename, onRemove });
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -112,12 +83,7 @@ export function CategoryManagerSheet({
               <View style={[styles.inputShell, error ? styles.inputError : null]}>
                 <TextInput
                   value={draft}
-                  onChangeText={(text) => {
-                    setDraft(text);
-                    if (error) {
-                      setError(null);
-                    }
-                  }}
+                  onChangeText={changeDraft}
                   onSubmitEditing={submitAdd}
                   placeholder="Новая категория"
                   placeholderTextColor={theme.colors.textMuted}
@@ -171,12 +137,7 @@ export function CategoryManagerSheet({
                               >
                                 <TextInput
                                   value={editDraft}
-                                  onChangeText={(text) => {
-                                    setEditDraft(text);
-                                    if (editError) {
-                                      setEditError(null);
-                                    }
-                                  }}
+                                  onChangeText={changeEditDraft}
                                   onSubmitEditing={submitEdit}
                                   autoFocus
                                   maxLength={32}
@@ -197,11 +158,7 @@ export function CategoryManagerSheet({
                                 <Check size={16} color={theme.colors.accent} strokeWidth={2.6} />
                               </Pressable>
                               <Pressable
-                                onPress={() => {
-                                  hapticSelection();
-                                  setEditing(null);
-                                  setEditError(null);
-                                }}
+                                onPress={cancelEdit}
                                 hitSlop={6}
                                 accessibilityRole="button"
                                 accessibilityLabel="Отменить переименование"
@@ -225,10 +182,7 @@ export function CategoryManagerSheet({
                                 <Pencil size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
                               </Pressable>
                               <Pressable
-                                onPress={() => {
-                                  hapticWarning();
-                                  setPendingDelete(name);
-                                }}
+                                onPress={() => requestDelete(name)}
                                 hitSlop={6}
                                 accessibilityRole="button"
                                 accessibilityLabel={`Удалить категорию ${name}`}
@@ -267,7 +221,7 @@ export function CategoryManagerSheet({
         confirmLabel="Удалить"
         cancelLabel="Оставить"
         onConfirm={confirmDelete}
-        onCancel={() => setPendingDelete(null)}
+        onCancel={cancelDelete}
       />
     </Modal>
   );
