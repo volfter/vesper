@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { Settings, Trash2 } from 'lucide-react-native';
+import { Trash2 } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
@@ -58,7 +58,6 @@ import {
 } from '@/utils/reminders';
 
 import { AnimatedSheet } from './AnimatedSheet';
-import { CategoryManagerSheet } from './CategoryManagerSheet';
 import { CategoryPickerSheet } from './CategoryPickerSheet';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DateField } from './DateField';
@@ -102,7 +101,7 @@ interface PaymentFormSheetProps {
   initialCategory?: string;
   /** Categories offered in the chip row (presets plus already used ones). */
   categories?: readonly string[];
-  /** Category editor hooks; the gear appears only when all three are given. */
+  /** Category manager hooks; the picker shows manage controls only when all three are given. */
   onAddCategory?: (name: string) => string | null;
   onRenameCategory?: (from: string, to: string) => string | null;
   onRemoveCategory?: (name: string) => void;
@@ -225,7 +224,6 @@ export function PaymentFormSheet({
   const [isConfirmOpen, setConfirmOpen] = useState(false);
   /** The delete button asks first; the discard dialog above keeps the draft. */
   const [isDeleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [isCategoryManagerOpen, setCategoryManagerOpen] = useState(false);
   const [isCategoryPickerOpen, setCategoryPickerOpen] = useState(false);
   /** The whole sum line focuses the digits, not just the rendered text. */
   const amountInputRef = useRef<TextInputInstance>(null);
@@ -744,38 +742,20 @@ export function PaymentFormSheet({
                 </View>
 
                 <View style={styles.section}>
-                  {/* One tactile selector instead of a horizontally scrolling strip:
-                      the label stays on the left, the value and gear hug the edge. */}
+                  {/* One tactile selector: the label stays on the left, the value hugs the edge. */}
                   <View style={styles.categoryRow}>
                     <Text style={styles.fieldLabel}>Категория</Text>
-                    <View style={styles.categoryControls}>
-                      <SelectTrigger
-                        label={category ?? 'Без категории'}
-                        onPress={() => {
-                          hapticSelection();
-                          setCategoryPickerOpen(true);
-                        }}
-                        expanded={isCategoryPickerOpen}
-                        accessibilityLabel={`Категория: ${category ?? 'Без категории'}`}
-                        accessibilityHint="Открыть сетку категорий"
-                        style={styles.categorySelect}
-                      />
-
-                      {canManageCategories ? (
-                        <Pressable
-                          onPress={() => {
-                            hapticSelection();
-                            setCategoryManagerOpen(true);
-                          }}
-                          hitSlop={4}
-                          accessibilityRole="button"
-                          accessibilityLabel="Управление категориями"
-                          style={({ pressed }) => [styles.gearButton, pressed && styles.pressed]}
-                        >
-                          <Settings size={15} color={theme.colors.chipText} strokeWidth={2.2} />
-                        </Pressable>
-                      ) : null}
-                    </View>
+                    <SelectTrigger
+                      label={category ?? 'Без категории'}
+                      onPress={() => {
+                        hapticSelection();
+                        setCategoryPickerOpen(true);
+                      }}
+                      expanded={isCategoryPickerOpen}
+                      accessibilityLabel={`Категория: ${category ?? 'Без категории'}`}
+                      accessibilityHint="Открыть сетку категорий"
+                      style={styles.categorySelect}
+                    />
                   </View>
                 </View>
 
@@ -1029,16 +1009,6 @@ export function PaymentFormSheet({
           onConfirm={applyRemindDate}
         />
 
-        {isCategoryManagerOpen && canManageCategories ? (
-          <CategoryManagerSheet
-            categories={categoryNames}
-            onAdd={createCategory}
-            onRename={renameCategory}
-            onRemove={removeCategory}
-            onClose={() => setCategoryManagerOpen(false)}
-          />
-        ) : null}
-
         {isCategoryPickerOpen ? (
           <CategoryPickerSheet
             categories={categoryNames}
@@ -1048,6 +1018,9 @@ export function PaymentFormSheet({
               setCategoryPickerOpen(false);
             }}
             onClose={() => setCategoryPickerOpen(false)}
+            onAdd={canManageCategories ? createCategory : undefined}
+            onRename={canManageCategories ? renameCategory : undefined}
+            onRemove={canManageCategories ? removeCategory : undefined}
           />
         ) : null}
 
@@ -1215,34 +1188,17 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.6,
       color: theme.colors.textSecondary,
     },
-    /** Category row: label left, the value selector and gear right. */
+    /** Category row: label left, the value selector right. */
     categoryRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.sm,
     },
-    categoryControls: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-      flexShrink: 1,
-    },
-    /** Category selector: one 36 px line with the gear beside it. */
+    /** Category selector: one 36 px line with the value at the edge. */
     categorySelect: {
       flexShrink: 1,
       maxWidth: 200,
-    },
-    /** Gear at the end of the chip strip: same 36px box as the chips. */
-    gearButton: {
-      width: 36,
-      height: 36,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
     },
     input: {
       minHeight: 44,

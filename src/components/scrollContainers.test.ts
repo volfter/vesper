@@ -5,6 +5,7 @@ import { createRoot, type Root, type TestInstance } from 'test-renderer';
 
 import { CalculatorSheet } from '@/components/CalculatorSheet';
 import { CategoryManagerSheet } from '@/components/CategoryManagerSheet';
+import { CategoryPickerSheet } from '@/components/CategoryPickerSheet';
 import { CategoryTabs } from '@/components/CategoryTabs';
 import { PeriodSheet } from '@/components/PeriodSheet';
 import { SlidingChoiceChips } from '@/components/SegmentedControl';
@@ -84,6 +85,23 @@ describe('scroll containers keep their geometry and nested scrolling', () => {
     expect(boundedCard.length).toBeGreaterThan(0);
     const list = scrollViews().find((node) => flatStyle(node).flexShrink === 1);
     expect(list).toBeDefined();
+    expect(list!.props.automaticallyAdjustKeyboardInsets).toBe(Platform.OS === 'ios');
+  });
+
+  it('CategoryPickerSheet bounds its dialog card and keeps inline management scrollable', async () => {
+    root = createRoot();
+    await act(() => root.render(createElement(CategoryPickerSheet, {
+      categories: ['Home', 'Food'], value: 'Food', onSelect: jest.fn(), onClose: jest.fn(),
+      onAdd: () => null, onRename: () => null, onRemove: jest.fn(),
+    })));
+    const boundedCard = root.container.queryAll((node) => {
+      const style = flatStyle(node);
+      return style.flexShrink === 1 && style.maxHeight === '100%';
+    });
+    expect(boundedCard.length).toBeGreaterThan(0);
+    const list = scrollViews().find((node) => flatStyle(node).flexShrink === 1);
+    expect(list).toBeDefined();
+    expect(list!.props.keyboardShouldPersistTaps).toBe('handled');
     expect(list!.props.automaticallyAdjustKeyboardInsets).toBe(Platform.OS === 'ios');
   });
 
