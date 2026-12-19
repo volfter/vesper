@@ -17,6 +17,11 @@ const ORBIT_STROKE = 2;
 const CENTER = SIZE / 2;
 /** The ring leaves room for the widest stroke of the halo inside the viewBox. */
 const RING = CENTER - GLOW_STROKE / 2 - 1;
+/** Centre figure keeps this much air from the inner edge of the ring. */
+const CENTER_PAD_X = 14;
+const VELLUM_CENTER_PAD_X = 16;
+/** Floor of the centre figure, matching `minimumFontScale` below. */
+const MIN_FONT_SCALE = 0.6;
 /** Flat-ended breather between neighbours: clean, even, never overlapping. */
 const GAP_ANGLE = 3;
 
@@ -104,6 +109,24 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
     cursor += length + (gapCount > 0 ? gapLength : 0);
   }
 
+  const totalText = formatMoney(total, currency);
+  const baseFontSize = isVellum ? 17 : 16;
+  const centerPadX = isVellum ? VELLUM_CENTER_PAD_X : CENTER_PAD_X;
+  const innerWidth = SIZE - centerPadX * 2;
+  /**
+   * `adjustsFontSizeToFit` is iOS-only, so Android and web would ellipsize a
+   * long total; estimating glyphs keeps every digit visible on one line.
+   */
+  const totalEm = [...totalText].reduce(
+    (sum, char) => sum + (char === '\u00A0' || char === ' ' ? 0.3 : 0.64),
+    0,
+  );
+  const fittedSize = (innerWidth * 0.96) / Math.max(1, totalEm);
+  const totalFontSize = Math.max(
+    Math.round(baseFontSize * MIN_FONT_SCALE * 10) / 10,
+    Math.min(baseFontSize, Math.round(fittedSize * 10) / 10),
+  );
+
   return (
     <View
       style={styles.ring}
@@ -163,12 +186,12 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
       </Svg>
       <View style={styles.center} pointerEvents="none">
         <Text
-          style={styles.total}
+          style={[styles.total, { fontSize: totalFontSize }]}
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.6}
+          minimumFontScale={MIN_FONT_SCALE}
         >
-          {formatMoney(total, currency)}
+          {totalText}
         </Text>
         <Text style={styles.caption} numberOfLines={1}>
           {caption}
@@ -195,7 +218,7 @@ const createStyles = (theme: Theme) => {
       alignItems: 'center',
       justifyContent: 'center',
       gap: isVellum ? 2 : 1,
-      paddingHorizontal: isVellum ? 20 : 18,
+      paddingHorizontal: isVellum ? VELLUM_CENTER_PAD_X : CENTER_PAD_X,
     },
     total: {
       fontSize: isVellum ? 17 : 16,

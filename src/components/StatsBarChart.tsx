@@ -24,7 +24,6 @@ import { ChoiceChip } from './ChoiceChip';
 import { SelectTrigger } from './SelectTrigger';
 import {
   compareExpenseLabel,
-  signedMoney,
   stretchMoney,
   stretchPaid,
   type ChartStretch,
@@ -44,8 +43,23 @@ const COLUMN_GAP = 6;
 const CHART_EDGE_PAD = spacing.xxs;
 /** Below this window width the payroll pill drops «числа» to keep one line. */
 const COMPACT_CYCLE_WIDTH = 380;
-/** Three ~125 px tabular columns plus gaps and dividers need this much width. */
-const FIGURE_COLUMNS_MIN = 440;
+/** Floor for three summary columns plus their gaps and dividers. */
+const FIGURE_COLUMNS_MIN = 480;
+/** Amount size on wide columns; width estimates scale from it. */
+const FIGURE_VALUE_SIZE = 22;
+/** Tabular glyphs of the amount face average this share of its size. */
+const FIGURE_GLYPH_EM = 0.64;
+/** Grouping spaces are much narrower than digits. */
+const FIGURE_SPACE_EM = 0.3;
+
+/** Estimates the single-line width of a formatted amount in em units. */
+function amountWidthEm(text: string): number {
+  let em = 0;
+  for (const char of text) {
+    em += char === '\u00A0' || char === ' ' ? FIGURE_SPACE_EM : FIGURE_GLYPH_EM;
+  }
+  return em;
+}
 /** Week spans offered inside the chart period dropdown. */
 const WEEK_SPAN_OPTIONS: readonly { value: WeekSpan; label: string }[] = [
   { value: 'week', label: '1 неделя' },
@@ -120,7 +134,22 @@ export function StatsBarChart({
     0,
     Math.min(windowWidth, responsive.contentMaxWidth) - responsive.gutter * 2,
   );
-  const showFigureColumns = (summaryWidth ?? fallbackSummaryWidth) >= FIGURE_COLUMNS_MIN;
+  /** Widest amount string across the series keeps column/row choice stable. */
+  const longestFigureEm = series.reduce((top, entry) => {
+    const entryMoney = stretchMoney(entry.stats, currency);
+    return Math.max(
+      top,
+      amountWidthEm(formatMoney(entryMoney.income, currency)),
+      amountWidthEm(formatMoney(entryMoney.expense, currency)),
+      amountWidthEm(formatMoney(entryMoney.balance, currency)),
+    );
+  }, 0);
+  /** Three equal columns, two gaps, two dividers and a small side breather. */
+  const figureColumnsMin = Math.max(
+    FIGURE_COLUMNS_MIN,
+    longestFigureEm * FIGURE_VALUE_SIZE * 3 + spacing.md * 2 + 2 + spacing.xs,
+  );
+  const showFigureColumns = (summaryWidth ?? fallbackSummaryWidth) >= figureColumnsMin;
   const handleSummaryLayout = (event: LayoutChangeEvent) => {
     const { width } = event.nativeEvent.layout;
     if (width > 0) {
@@ -299,15 +328,17 @@ export function StatsBarChart({
         ? 'Расходы на том же уровне, что и в прошлом отрезке'
         : `${compareExpenseLabel(money.expense - previousExpense, currency)}, чем в прошлом отрезке`;
 
+  /** Labels already name the direction, so only a negative balance keeps a sign. */
   const incomeValue =
     money !== null && money.income > 0
-      ? `+${formatMoney(money.income, currency)}`
+      ? formatMoney(money.income, currency)
       : formatMoney(0, currency);
   const expenseValue =
     money !== null && money.expense > 0
-      ? `−${formatMoney(money.expense, currency)}`
+      ? formatMoney(money.expense, currency)
       : formatMoney(0, currency);
-  const balanceValue = money === null ? formatMoney(0, currency) : signedMoney(money.balance, currency);
+  const balanceValue =
+    money === null ? formatMoney(0, currency) : formatMoney(money.balance, currency);
   const balanceTone =
     money !== null && money.balance > 0
       ? styles.incomeInk
@@ -513,14 +544,24 @@ export function StatsBarChart({
           <View style={styles.figuresWide}>
             <View style={styles.figureBlock}>
               <Text style={styles.figureLabel}>Поступления</Text>
-              <Text style={[styles.figureValue, styles.figureValueWide, styles.incomeInk]}>
+              <Text
+                style={[styles.figureValue, styles.figureValueWide, styles.incomeInk]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
                 {incomeValue}
               </Text>
             </View>
             <View style={styles.figureDividerWide} />
             <View style={styles.figureBlock}>
               <Text style={styles.figureLabel}>Расходы</Text>
-              <Text style={[styles.figureValue, styles.figureValueWide, styles.expenseInk]}>
+              <Text
+                style={[styles.figureValue, styles.figureValueWide, styles.expenseInk]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
                 {expenseValue}
               </Text>
               {money !== null && money.expense > 0 ? (
@@ -530,7 +571,12 @@ export function StatsBarChart({
             <View style={styles.figureDividerWide} />
             <View style={styles.figureBlock}>
               <Text style={styles.figureLabel}>Остаток</Text>
-              <Text style={[styles.figureValue, styles.figureValueWide, balanceTone]}>
+              <Text
+                style={[styles.figureValue, styles.figureValueWide, balanceTone]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
                 {balanceValue}
               </Text>
             </View>
@@ -539,7 +585,14 @@ export function StatsBarChart({
           <View style={styles.figures}>
             <View style={styles.figureRow}>
               <Text style={styles.figureLabel}>Поступления</Text>
-              <Text style={[styles.figureValue, styles.incomeInk]}>{incomeValue}</Text>
+              <Text
+                style={[styles.figureValue, styles.incomeInk]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {incomeValue}
+              </Text>
             </View>
             <View style={styles.figureDivider} />
             <View style={styles.figureRow}>
@@ -549,12 +602,26 @@ export function StatsBarChart({
                   <Text style={styles.figureNote}>{`оплачено ${formatMoney(paid, currency)}`}</Text>
                 ) : null}
               </View>
-              <Text style={[styles.figureValue, styles.expenseInk]}>{expenseValue}</Text>
+              <Text
+                style={[styles.figureValue, styles.expenseInk]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {expenseValue}
+              </Text>
             </View>
             <View style={styles.figureDivider} />
             <View style={styles.figureRow}>
               <Text style={styles.figureLabel}>Остаток</Text>
-              <Text style={[styles.figureValue, balanceTone]}>{balanceValue}</Text>
+              <Text
+                style={[styles.figureValue, balanceTone]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {balanceValue}
+              </Text>
             </View>
           </View>
         )}
