@@ -29,6 +29,7 @@ import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedSheet } from './AnimatedSheet';
 import { AppButton } from './AppButton';
+import { AppIconButton } from './AppIconButton';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHint } from './HintCard';
 import { PeriodCalendar, CalendarMarkGlyph, type MarkTone } from './PeriodCalendar';
@@ -350,34 +351,31 @@ export function CalendarSheet({
           <View style={styles.monthRow}>
             {isPicking ? (
               <>
-                <Pressable
+                <AppIconButton
                   onPress={() => shiftPickerYear(-1)}
-                  accessibilityRole="button"
                   accessibilityLabel="Предыдущий год"
-                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-                >
-                  <ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-                </Pressable>
+                  size="md"
+                  shape="circle"
+                  icon={<ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+                />
                 <Text style={styles.yearTitle}>{pickerYear}</Text>
-                <Pressable
+                <AppIconButton
                   onPress={() => shiftPickerYear(1)}
-                  accessibilityRole="button"
                   accessibilityLabel="Следующий год"
-                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-                >
-                  <ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-                </Pressable>
+                  size="md"
+                  shape="circle"
+                  icon={<ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+                />
               </>
             ) : (
               <>
-                <Pressable
+                <AppIconButton
                   onPress={() => changeMonth(-1)}
-                  accessibilityRole="button"
                   accessibilityLabel="Предыдущий месяц"
-                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-                >
-                  <ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-                </Pressable>
+                  size="md"
+                  shape="circle"
+                  icon={<ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+                />
                 <Pressable
                   onPress={openPicker}
                   accessibilityRole="button"
@@ -392,14 +390,13 @@ export function CalendarSheet({
                     strokeWidth={2.4}
                   />
                 </Pressable>
-                <Pressable
+                <AppIconButton
                   onPress={() => changeMonth(1)}
-                  accessibilityRole="button"
                   accessibilityLabel="Следующий месяц"
-                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-                >
-                  <ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-                </Pressable>
+                  size="md"
+                  shape="circle"
+                  icon={<ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+                />
               </>
             )}
           </View>
@@ -596,16 +593,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.md,
-    },
-    navButton: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
     },
     /**
      * Fixed seat of the month title: the arrows keep the same x on every

@@ -17,7 +17,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type LayoutChangeEvent,
   type ScrollViewInstance,
@@ -28,6 +27,7 @@ import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AnimatedDialog } from '@/components/AnimatedSheet';
 import { AppButton } from '@/components/AppButton';
 import { AppSwitch } from '@/components/AppSwitch';
+import { AppTextInput } from '@/components/AppTextInput';
 import { CategoryManagerSheet } from '@/components/CategoryManagerSheet';
 import { ChoiceChip } from '@/components/ChoiceChip';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -565,7 +565,7 @@ export default function SettingsScreen() {
               showsVerticalScrollIndicator={false}
             >
               <Text style={styles.hint}>Вставь текст резервной копии. Текущие платежи будут заменены.</Text>
-              <TextInput
+              <AppTextInput
                 value={importText}
                 onChangeText={(text) => {
                   setImportText(text);
@@ -575,6 +575,8 @@ export default function SettingsScreen() {
                 placeholder="Текст резервной копии"
                 placeholderTextColor={theme.colors.textMuted}
                 accessibilityLabel="Текст резервной копии"
+                surface={isMono ? 'mono' : 'field'}
+                containerStyle={styles.importInputShell}
                 style={styles.importInput}
               />
               {importError ? <Text style={styles.error}>{importError}</Text> : null}
@@ -636,7 +638,7 @@ export default function SettingsScreen() {
               ))}
             </View>
             <Text style={styles.subLabel}>Свои дни</Text>
-            <TextInput
+            <AppTextInput
               value={daysPrompt ?? ''}
               onChangeText={(text) => {
                 setDaysPrompt(text);
@@ -649,6 +651,8 @@ export default function SettingsScreen() {
               accessibilityLabel="Количество дней"
               accessibilityHint="Своё количество дней от 1 до 30"
               onSubmitEditing={submitPrompt}
+              surface={isMono ? 'mono' : 'field'}
+              containerStyle={styles.promptInputShell}
               style={styles.promptInput}
             />
             {promptError ? <Text style={styles.error}>{promptError}</Text> : null}
@@ -958,17 +962,15 @@ const createStyles = (theme: Theme) =>
       fontSize: 18,
       color: theme.colors.textPrimary,
     },
-    importInput: {
+    importInputShell: {
       minHeight: 120,
       maxHeight: 220,
+      paddingHorizontal: 0,
+    },
+    importInput: {
+      minHeight: 118,
+      maxHeight: 218,
       padding: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.fieldFill,
-      color: theme.colors.textPrimary,
       fontSize: 12,
       textAlignVertical: 'top',
     },
@@ -1005,16 +1007,11 @@ const createStyles = (theme: Theme) =>
       fontSize: 16,
       color: theme.colors.textPrimary,
     },
-    promptInput: {
+    promptInputShell: {
       height: 48,
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.fieldFill,
-      color: theme.colors.textPrimary,
+      minHeight: 48,
+    },
+    promptInput: {
       fontSize: 16,
       fontWeight: '600',
       letterSpacing: 1,

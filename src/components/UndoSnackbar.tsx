@@ -1,6 +1,6 @@
 import { X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
@@ -9,6 +9,7 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
 import { AppButton } from './AppButton';
+import { AppIconButton } from './AppIconButton';
 
 /** Long enough to notice the change and still change your mind. */
 const UNDO_TIMEOUT_MS = 5000;
@@ -71,18 +72,18 @@ export function UndoSnackbar({ message, actionLabel, onAction, onDismiss }: Undo
           legacyTextStyle={styles.actionText}
           legacyPressedOpacity={0.7}
         />
-        <Pressable
+        <AppIconButton
+          variant="ghost"
+          shape="rounded"
+          size="md"
           onPress={() => {
             hapticSelection();
             onDismiss();
           }}
           hitSlop={spacing.xs}
-          accessibilityRole="button"
           accessibilityLabel="Закрыть уведомление"
-          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-        >
-          <X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-        </Pressable>
+          icon={<X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />}
+        />
       </View>
     </View>
   );
@@ -146,16 +147,6 @@ const createStyles = (theme: Theme) => {
       fontSize: 13,
       fontWeight: '800',
       color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
-    },
-    close: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.md,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });
 };

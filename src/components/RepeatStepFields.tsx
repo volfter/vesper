@@ -1,10 +1,11 @@
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { InputFocusHandler } from '@/hooks/useKeyboardScroll';
 import type { Theme } from '@/theme';
-import { radius, spacing, typography, webInputReset } from '@/theme';
+import { spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
+import { AppTextInput } from './AppTextInput';
 import { ChoiceChip } from './ChoiceChip';
 
 /** Step size of an `interval` schedule, mirrored by the payment form. */
@@ -59,18 +60,18 @@ export function RepeatStepFields({
     <View style={styles.root}>
       <View style={styles.row}>
         <Text style={styles.inlineLabel}>Каждые</Text>
-        <View style={styles.stepShell}>
-          <TextInput
-            value={stepText}
-            onChangeText={(text) => onStepChange(text.replace(/[^\d]/g, '').slice(0, 3))}
-            placeholder="1"
-            placeholderTextColor={theme.colors.textMuted}
-            keyboardType="number-pad"
-            accessibilityLabel="Шаг расписания"
-            onFocus={onInputFocus}
-            style={[styles.stepInput, error ? styles.inputError : null]}
-          />
-        </View>
+        <AppTextInput
+          value={stepText}
+          onChangeText={(text) => onStepChange(text.replace(/[^\d]/g, '').slice(0, 3))}
+          placeholder="1"
+          placeholderTextColor={theme.colors.textMuted}
+          keyboardType="number-pad"
+          accessibilityLabel="Шаг расписания"
+          onFocus={onInputFocus}
+          variant="inline"
+          hasError={Boolean(error)}
+          containerStyle={styles.stepShell}
+        />
         <Text style={styles.inlineLabel}>раз в</Text>
         {unitChips}
       </View>
@@ -99,23 +100,6 @@ const createStyles = (theme: Theme) =>
     },
     stepShell: {
       width: 48,
-    },
-    stepInput: {
-      height: 36,
-      minHeight: 36,
-      paddingVertical: 4,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-      color: theme.colors.textPrimary,
-      fontSize: 14,
-      fontWeight: '600',
-      textAlign: 'center',
-      ...webInputReset,
-    },
-    inputError: {
-      borderColor: theme.colors.danger,
     },
     error: {
       ...typography.caption,

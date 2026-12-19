@@ -8,14 +8,13 @@ import { formatDayMonth, formatDaysShort } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
 import type { HintTarget } from './OnboardingTour';
+import { AppIconButton } from './AppIconButton';
 
 /**
  * From this window width on the three icon plates keep their 8 px step. A
  * narrower phone tightens it to 6 px, so the date line keeps its room.
  */
 const NARROW_WIDTH = 390;
-/** Kraft period plates carry a tighter ink backplate than the payment cards. */
-const PAPER_PLATE_OFFSET = 2;
 
 interface PeriodSummaryBarProps {
   startDate: string;
@@ -61,8 +60,6 @@ export function PeriodSummaryBar({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** Kraft notebook: ink plates with a subtle solid offset backplate. */
-  const isLightMinimal = theme.id === 'light-minimal';
   /** BWR keeps every round control of the plate actually round. */
   const isBwr = theme.id === 'bwr';
   /** Vesper and Obsidian: the icon plates read the dedicated header plate tokens. */
@@ -75,6 +72,22 @@ export function PeriodSummaryBar({
   const periodSpoken = `Период ${formatDayMonth(startDate)} — ${formatDayMonth(
     endDate,
   )}, ${formatDaysShort(days)}`;
+  const plateStyle = [
+    styles.iconButton,
+    isMono && styles.iconButtonMono,
+    isBwr && styles.iconButtonRound,
+    isBwr && styles.iconButtonBwr,
+    hasPlateChrome && styles.iconButtonFramed,
+  ];
+  const calendarPlateStyle = [
+    ...plateStyle,
+    isDayFiltered &&
+      (isBwr
+        ? styles.iconButtonBwrActive
+        : isMono
+          ? styles.iconButtonMonoActive
+          : styles.iconButtonActive),
+  ];
 
   return (
     // Date and meta share the left column; the two compact plates hug the
@@ -122,114 +135,65 @@ export function PeriodSummaryBar({
       </View>
 
       <View style={[styles.actions, isNarrow && styles.actionsNarrow]}>
-        <View style={isLightMinimal ? styles.iconPaperFrame : undefined}>
-          {isLightMinimal ? (
-            <View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={styles.iconPaperBackplate}
-            />
-          ) : null}
-          <Pressable
-            ref={statsRef}
-            onPress={() => {
-              hapticSelection();
-              onOpenStats();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Статистика периода"
-            accessibilityHint="Открыть статистику по периодам и категориям"
-            hitSlop={3}
-            style={({ pressed }) => [
-              styles.iconButton,
-              isMono && styles.iconButtonMono,
-              isBwr && styles.iconButtonRound,
-              isBwr && styles.iconButtonBwr,
-              hasPlateChrome && styles.iconButtonFramed,
-              pressed && styles.iconButtonPressed,
-            ]}
-          >
-            <BarChart2 size={18} color={plateIcon} strokeWidth={2} />
-          </Pressable>
-        </View>
+        <AppIconButton
+          ref={statsRef}
+          onPress={() => {
+            hapticSelection();
+            onOpenStats();
+          }}
+          accessibilityLabel="Статистика периода"
+          accessibilityHint="Открыть статистику по периодам и категориям"
+          hitSlop={3}
+          size={38}
+          shape="rounded"
+          legacyStyle={plateStyle}
+          legacyPressedStyle={styles.iconButtonPressed}
+          icon={<BarChart2 size={18} color={plateIcon} strokeWidth={2} />}
+        />
 
-        <View style={isLightMinimal ? styles.iconPaperFrame : undefined}>
-          {isLightMinimal ? (
-            <View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={styles.iconPaperBackplate}
-            />
-          ) : null}
-          <Pressable
-            ref={calculatorRef}
-            onPress={() => {
-              hapticSelection();
-              onOpenCalculator();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Калькулятор периода"
-            accessibilityHint="Открыть калькулятор с суммами периода"
-            hitSlop={3}
-            style={({ pressed }) => [
-              styles.iconButton,
-              isMono && styles.iconButtonMono,
-              isBwr && styles.iconButtonRound,
-              isBwr && styles.iconButtonBwr,
-              hasPlateChrome && styles.iconButtonFramed,
-              pressed && styles.iconButtonPressed,
-            ]}
-          >
-            <Calculator size={18} color={plateIcon} strokeWidth={2} />
-          </Pressable>
-        </View>
+        <AppIconButton
+          ref={calculatorRef}
+          onPress={() => {
+            hapticSelection();
+            onOpenCalculator();
+          }}
+          accessibilityLabel="Калькулятор периода"
+          accessibilityHint="Открыть калькулятор с суммами периода"
+          hitSlop={3}
+          size={38}
+          shape="rounded"
+          legacyStyle={plateStyle}
+          legacyPressedStyle={styles.iconButtonPressed}
+          icon={<Calculator size={18} color={plateIcon} strokeWidth={2} />}
+        />
 
-        <View style={isLightMinimal ? styles.iconPaperFrame : undefined}>
-          {isLightMinimal ? (
-            <View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={styles.iconPaperBackplate}
-            />
-          ) : null}
-          <Pressable
-            ref={calendarRef}
-            onPress={() => {
-              hapticSelection();
-              onOpenCalendar();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={
-              isDayFiltered ? 'Календарь, есть фильтр по дню' : 'Календарь периода'
-            }
-            accessibilityHint="Открыть сетку месяца и выбрать день"
-            hitSlop={3}
-            style={({ pressed }) => [
-              styles.iconButton,
-              isMono && styles.iconButtonMono,
-              isBwr && styles.iconButtonRound,
-              isBwr && styles.iconButtonBwr,
-              hasPlateChrome && styles.iconButtonFramed,
-              isDayFiltered &&
-                (isBwr
-                  ? styles.iconButtonBwrActive
-                  : isMono
-                    ? styles.iconButtonMonoActive
-                    : styles.iconButtonActive),
-              pressed && styles.iconButtonPressed,
-            ]}
-          >
-            <CalendarDays
-              size={18}
-              color={isDayFiltered ? activeIcon : plateIcon}
-              strokeWidth={2}
-            />
-            {isDayFiltered ? <View style={styles.filterDot} /> : null}
-          </Pressable>
-        </View>
+        <AppIconButton
+          ref={calendarRef}
+          onPress={() => {
+            hapticSelection();
+            onOpenCalendar();
+          }}
+          accessibilityLabel={
+            isDayFiltered ? 'Календарь, есть фильтр по дню' : 'Календарь периода'
+          }
+          accessibilityHint="Открыть сетку месяца и выбрать день"
+          hitSlop={3}
+          size={38}
+          shape="rounded"
+          active={isDayFiltered}
+          legacyStyle={calendarPlateStyle}
+          legacyPressedStyle={styles.iconButtonPressed}
+          icon={
+            <>
+              <CalendarDays
+                size={18}
+                color={isDayFiltered ? activeIcon : plateIcon}
+                strokeWidth={2}
+              />
+              {isDayFiltered ? <View style={styles.filterDot} /> : null}
+            </>
+          }
+        />
       </View>
     </View>
   );
@@ -342,22 +306,6 @@ const createStyles = (theme: Theme) =>
       borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
       backgroundColor: theme.colors.headerPlate,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
-    },
-    /** Kraft notebook: room for the 2 px solid ink backplate behind a plate. */
-    iconPaperFrame: {
-      position: 'relative',
-      paddingRight: PAPER_PLATE_OFFSET,
-      paddingBottom: PAPER_PLATE_OFFSET,
-    },
-    /** Kraft notebook: solid ink duplicate shifted down-right behind a plate. */
-    iconPaperBackplate: {
-      position: 'absolute',
-      top: PAPER_PLATE_OFFSET,
-      left: PAPER_PLATE_OFFSET,
-      right: 0,
-      bottom: 0,
-      borderRadius: radius.sm,
-      backgroundColor: theme.colors.border,
     },
     /** A day filter lights the plate with a crisp matte-silver edge. */
     iconButtonBwrActive: {

@@ -8,7 +8,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +22,7 @@ import { hapticImpactLight } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
 import { AppButton } from './AppButton';
+import { AppTextInput } from './AppTextInput';
 import { ConfirmDialog } from './ConfirmDialog';
 import { SheetHeader } from './SheetHeader';
 
@@ -115,24 +115,25 @@ export function OccurrenceAmountModal({
           >
             <SheetHeader title={payment.title} overline="Сумма оплаты" onClose={onClose} />
 
-            <View style={styles.inputShell}>
-              <TextInput
-                value={amount.value}
-                selection={amount.selection}
-                onSelectionChange={amount.onSelectionChange}
-                onChangeText={(next) => {
-                  amount.onChangeText(next);
-                  setError(null);
-                }}
-                placeholder={fallback !== null ? formatMoneyInput(fallback) : '0'}
-                placeholderTextColor={theme.colors.textMuted}
-                keyboardType="decimal-pad"
-                autoFocus
-                accessibilityLabel="Фактическая сумма этой оплаты"
-                style={styles.input}
-              />
-              <Text style={styles.suffix}>{currencySymbol(payment.currency)}</Text>
-            </View>
+            <AppTextInput
+              value={amount.value}
+              selection={amount.selection}
+              onSelectionChange={amount.onSelectionChange}
+              onChangeText={(next) => {
+                amount.onChangeText(next);
+                setError(null);
+              }}
+              placeholder={fallback !== null ? formatMoneyInput(fallback) : '0'}
+              placeholderTextColor={theme.colors.textMuted}
+              keyboardType="decimal-pad"
+              autoFocus
+              accessibilityLabel="Фактическая сумма этой оплаты"
+              rightSlot={<Text style={styles.suffix}>{currencySymbol(payment.currency)}</Text>}
+              surface={isMono ? 'mono' : 'glass'}
+              shape="md"
+              containerStyle={styles.amountField}
+              style={styles.input}
+            />
             {error ? (
               <Text style={styles.error}>{error}</Text>
             ) : (
@@ -239,17 +240,8 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.monoInputBorder,
       backgroundColor: theme.colors.monoSheet,
     },
-    inputShell: {
+    amountField: {
       minHeight: MIN_TOUCH + 4,
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
     },
     input: {
       flex: 1,

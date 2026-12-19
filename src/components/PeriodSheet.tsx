@@ -29,6 +29,7 @@ import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedSheet } from './AnimatedSheet';
 import { AppButton } from './AppButton';
+import { AppIconButton } from './AppIconButton';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
 import { SheetHint } from './HintCard';
@@ -426,14 +427,14 @@ export function PeriodSheet({
             <ChoiceChips options={presetOptions} value={null} onChange={applyPreset} />
 
             <View style={styles.monthRow}>
-              <Pressable
+              <AppIconButton
                 onPress={() => changeMonth(-1)}
-                accessibilityRole="button"
                 accessibilityLabel="Предыдущий месяц"
-                style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-              >
-                <ChevronLeft size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />
-              </Pressable>
+                size="md"
+                shape="rounded"
+                pressedOpacity={0.75}
+                icon={<ChevronLeft size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+              />
               <Pressable
                 onPress={() => {
                   hapticSelection();
@@ -447,14 +448,14 @@ export function PeriodSheet({
                   {formatMonthTitle(visibleMonth.format('YYYY-MM-DD'))}
                 </Text>
               </Pressable>
-              <Pressable
+              <AppIconButton
                 onPress={() => changeMonth(1)}
-                accessibilityRole="button"
                 accessibilityLabel="Следующий месяц"
-                style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-              >
-                <ChevronRight size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />
-              </Pressable>
+                size="md"
+                shape="rounded"
+                pressedOpacity={0.75}
+                icon={<ChevronRight size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+              />
             </View>
 
             <View style={styles.weekdays}>
@@ -669,16 +670,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.xs,
-    },
-    navButton: {
-      width: 44,
-      height: 44,
-      borderRadius: radius.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
     },
     monthPress: {
       flex: 1,

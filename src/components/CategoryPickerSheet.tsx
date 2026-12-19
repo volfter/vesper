@@ -1,6 +1,6 @@
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useCategoryEditor } from '@/hooks/useCategoryEditor';
 import type { Theme } from '@/theme';
@@ -10,6 +10,8 @@ import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
 import { AppButton } from './AppButton';
+import { AppIconButton } from './AppIconButton';
+import { AppTextInput } from './AppTextInput';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GlassBackdrop } from './GlassSurface';
 import { KeyboardAwareView } from './KeyboardAwareView';
@@ -105,10 +107,9 @@ export function CategoryPickerSheet({
               onClose={onClose}
               actions={
                 canManage ? (
-                  <Pressable
+                  <AppIconButton
                     onPress={toggleEditMode}
                     hitSlop={6}
-                    accessibilityRole="button"
                     accessibilityLabel="Управление категориями"
                     accessibilityHint={
                       isEditMode
@@ -116,18 +117,17 @@ export function CategoryPickerSheet({
                         : 'Открыть редактирование категорий'
                     }
                     accessibilityState={{ selected: isEditMode }}
-                    style={({ pressed }) => [
-                      styles.modeButton,
-                      isEditMode && styles.modeButtonActive,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    {isEditMode ? (
-                      <Check size={16} color={modeIconColor} strokeWidth={2.6} />
-                    ) : (
-                      <Pencil size={15} color={modeIconColor} strokeWidth={2.2} />
-                    )}
-                  </Pressable>
+                    active={isEditMode}
+                    shape="circle"
+                    size="sm"
+                    icon={
+                      isEditMode ? (
+                        <Check size={16} color={modeIconColor} strokeWidth={2.6} />
+                      ) : (
+                        <Pencil size={15} color={modeIconColor} strokeWidth={2.2} />
+                      )
+                    }
+                  />
                 ) : undefined
               }
             />
@@ -145,21 +145,21 @@ export function CategoryPickerSheet({
                 <View style={styles.editList}>
                   <View style={styles.addBox}>
                     <View style={styles.manageRow}>
-                      <View style={[styles.inputShell, editor.error ? styles.inputError : null]}>
-                        <TextInput
-                          value={editor.draft}
-                          onChangeText={editor.changeDraft}
-                          onSubmitEditing={editor.submitAdd}
-                          placeholder="Новая категория"
-                          placeholderTextColor={theme.colors.textMuted}
-                          maxLength={32}
-                          autoCorrect={false}
-                          returnKeyType="done"
-                          accessibilityLabel="Название новой категории"
-                          onFocus={editor.onInputFocus}
-                          style={styles.input}
-                        />
-                      </View>
+                      <AppTextInput
+                        value={editor.draft}
+                        onChangeText={editor.changeDraft}
+                        onSubmitEditing={editor.submitAdd}
+                        placeholder="Новая категория"
+                        placeholderTextColor={theme.colors.textMuted}
+                        maxLength={32}
+                        autoCorrect={false}
+                        returnKeyType="done"
+                        accessibilityLabel="Название новой категории"
+                        onFocus={editor.onInputFocus}
+                        hasError={Boolean(editor.error)}
+                        containerStyle={styles.inputGrow}
+                        style={styles.input}
+                      />
                       <AppButton
                         iconOnly
                         onPress={editor.submitAdd}
@@ -189,48 +189,44 @@ export function CategoryPickerSheet({
                       return (
                         <View key={name} style={styles.editItem}>
                           <View style={styles.editInputRow}>
-                            <View
-                              style={[
-                                styles.inputShell,
-                                styles.rowInput,
-                                editor.editError ? styles.inputError : null,
-                              ]}
-                            >
-                              <TextInput
-                                value={editor.editDraft}
-                                onChangeText={editor.changeEditDraft}
-                                onSubmitEditing={editor.submitEdit}
-                                autoFocus
-                                maxLength={32}
-                                autoCorrect={false}
-                                returnKeyType="done"
-                                accessibilityLabel={`Новое название категории ${name}`}
-                                onFocus={editor.onInputFocus}
-                                style={styles.input}
-                              />
-                            </View>
-                            <Pressable
+                            <AppTextInput
+                              value={editor.editDraft}
+                              onChangeText={editor.changeEditDraft}
+                              onSubmitEditing={editor.submitEdit}
+                              autoFocus
+                              maxLength={32}
+                              autoCorrect={false}
+                              returnKeyType="done"
+                              accessibilityLabel={`Новое название категории ${name}`}
+                              onFocus={editor.onInputFocus}
+                              hasError={Boolean(editor.editError)}
+                              containerStyle={styles.inputGrow}
+                              style={styles.input}
+                            />
+                            <AppIconButton
                               onPress={editor.submitEdit}
                               hitSlop={6}
-                              accessibilityRole="button"
                               accessibilityLabel="Сохранить название"
-                              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                            >
-                              <Check
-                                size={16}
-                                color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
-                                strokeWidth={2.6}
-                              />
-                            </Pressable>
-                            <Pressable
+                              variant="ghost"
+                              shape="rounded"
+                              size="sm"
+                              icon={
+                                <Check
+                                  size={16}
+                                  color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                                  strokeWidth={2.6}
+                                />
+                              }
+                            />
+                            <AppIconButton
                               onPress={editor.cancelEdit}
                               hitSlop={6}
-                              accessibilityRole="button"
                               accessibilityLabel="Отменить переименование"
-                              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                            >
-                              <X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-                            </Pressable>
+                              variant="ghost"
+                              shape="rounded"
+                              size="sm"
+                              icon={<X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />}
+                            />
                           </View>
                           {editor.editError ? (
                             <Text style={styles.error}>{editor.editError}</Text>
@@ -251,14 +247,15 @@ export function CategoryPickerSheet({
                           </Text>
                           <Pencil size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
                         </Pressable>
-                        <Pressable
+                        <AppIconButton
                           onPress={() => editor.requestDelete(name)}
-                          accessibilityRole="button"
                           accessibilityLabel={`Удалить категорию ${name}`}
-                          style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
-                        >
-                          <Trash2 size={15} color={theme.colors.danger} strokeWidth={2.2} />
-                        </Pressable>
+                          variant="ghost"
+                          shape="rounded"
+                          size="md"
+                          style={styles.deleteButton}
+                          icon={<Trash2 size={15} color={theme.colors.danger} strokeWidth={2.2} />}
+                        />
                       </View>
                     );
                   })}
@@ -373,24 +370,6 @@ const createStyles = (theme: Theme) =>
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
     },
-    /** Header pencil toggle: same 36 px circular plate as the close button. */
-    modeButton: {
-      width: 36,
-      height: 36,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-      flexShrink: 0,
-    },
-    modeButtonActive: {
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentSoft,
-    },
     list: {
       flexGrow: 1,
       flexShrink: 1,
@@ -449,18 +428,9 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
     },
-    inputShell: {
+    inputGrow: {
       flex: 1,
-      minHeight: MIN_TOUCH,
-      justifyContent: 'center',
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-    },
-    inputError: {
-      borderColor: theme.colors.danger,
+      minWidth: 0,
     },
     input: {
       paddingVertical: spacing.xs,
@@ -523,8 +493,7 @@ const createStyles = (theme: Theme) =>
     /** Delete stays strictly under the far-right trash icon. */
     deleteButton: {
       width: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
+      height: 48,
     },
     editItem: {
       gap: spacing.xxs,
@@ -534,17 +503,6 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-    },
-    rowInput: {
-      minWidth: 0,
-    },
-    /** Plain icon with a 36×36 finger target — no frames, no grey plates. */
-    iconButton: {
-      width: 36,
-      height: 36,
-      borderRadius: theme.controlRadius,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     pressed: {
       opacity: 0.7,

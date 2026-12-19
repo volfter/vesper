@@ -9,7 +9,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
@@ -22,6 +21,8 @@ import type { DateInputError } from '@/utils/format';
 import { formatDateInput, maskDateInput, validateDateInput } from '@/utils/format';
 
 import { AnimatedDialog } from './AnimatedSheet';
+import { AppIconButton } from './AppIconButton';
+import { AppTextInput } from './AppTextInput';
 import { ChoiceChip } from './ChoiceChip';
 import { DayGridPicker } from './DayGridPicker';
 
@@ -160,31 +161,35 @@ export function DateField({
   const labelNode = <Text style={styles.label}>{label}</Text>;
 
   const fieldNode = (
-    <View style={[styles.field, message !== null && styles.fieldInvalid]}>
-      <TextInput
-        value={text}
-        onChangeText={(next) => commit(maskDateInput(next))}
-        placeholder="ДД.ММ.ГГГГ"
-        placeholderTextColor={theme.colors.textMuted}
-        keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'}
-        autoCorrect={false}
-        maxLength={10}
-        accessibilityLabel={label}
-        onFocus={onInputFocus}
-        style={[styles.input, compact ? styles.compactInput : null]}
-      />
-      {withPicker ? (
-        <Pressable
-          onPress={openPicker}
-          hitSlop={4}
-          accessibilityRole="button"
-          accessibilityLabel={`Выбрать ${label.toLowerCase()} в календаре`}
-          style={({ pressed }) => [styles.inlineIcon, pressed && styles.pressed]}
-        >
-          <Calendar size={18} color={theme.colors.accent} strokeWidth={2} />
-        </Pressable>
-      ) : null}
-    </View>
+    <AppTextInput
+      value={text}
+      onChangeText={(next) => commit(maskDateInput(next))}
+      placeholder="ДД.ММ.ГГГГ"
+      placeholderTextColor={theme.colors.textMuted}
+      keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'}
+      autoCorrect={false}
+      maxLength={10}
+      accessibilityLabel={label}
+      onFocus={onInputFocus}
+      hasError={message !== null}
+      shape="pill"
+      containerStyle={styles.field}
+      style={[styles.input, compact ? styles.compactInput : null]}
+      rightSlot={
+        withPicker ? (
+          <AppIconButton
+            variant="ghost"
+            shape="circle"
+            size="sm"
+            style={styles.inlineIcon}
+            onPress={openPicker}
+            hitSlop={4}
+            accessibilityLabel={`Выбрать ${label.toLowerCase()} в календаре`}
+            icon={<Calendar size={18} color={theme.colors.accent} strokeWidth={2} />}
+          />
+        ) : undefined
+      }
+    />
   );
 
   const quickRow =
@@ -244,15 +249,15 @@ export function DateField({
             >
               <View style={styles.pickerHeader}>
                 <Text style={styles.pickerTitle}>{label}</Text>
-                <Pressable
+                <AppIconButton
+                  variant="ghost"
+                  shape="rounded"
+                  size={32}
                   onPress={() => setPickerOpen(false)}
                   hitSlop={8}
-                  accessibilityRole="button"
                   accessibilityLabel="Закрыть"
-                  style={({ pressed }) => [styles.pickerClose, pressed && styles.pressed]}
-                >
-                  <X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-                </Pressable>
+                  icon={<X size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+                />
               </View>
               <ScrollView
                 style={styles.pickerBody}
@@ -322,13 +327,6 @@ const createStyles = (theme: Theme) =>
       alignSelf: 'flex-start',
       flexShrink: 0,
       paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-    },
-    fieldInvalid: {
-      borderColor: theme.colors.danger,
     },
     /**
      * Native measures the mask itself, so a larger system font grows the
@@ -350,10 +348,6 @@ const createStyles = (theme: Theme) =>
     },
     inlineIcon: {
       width: 30,
-      height: 36,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
     },
     quickRow: {
       flexDirection: 'row',
@@ -402,13 +396,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.xs,
-    },
-    pickerClose: {
-      width: 32,
-      height: 32,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.sm,
     },
     pickerBody: {
       flexShrink: 1,

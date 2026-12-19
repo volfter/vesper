@@ -20,14 +20,15 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AppButton } from '@/components/AppButton';
+import { AppIconButton } from '@/components/AppIconButton';
 import { AppSwitch } from '@/components/AppSwitch';
+import { AppTextInput } from '@/components/AppTextInput';
 import { AuthForm } from '@/components/AuthForm';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GlassBackdrop } from '@/components/GlassSurface';
@@ -400,15 +401,15 @@ export default function AccountScreen() {
                     <Text style={styles.codeText} selectable numberOfLines={1}>
                       {sync.inviteCode}
                     </Text>
-                    <Pressable
+                    <AppIconButton
                       onPress={() => void handleCopyCode()}
                       hitSlop={6}
-                      accessibilityRole="button"
                       accessibilityLabel="Скопировать код приглашения"
-                      style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                    >
-                      <Copy size={16} color={theme.colors.accent} strokeWidth={2.2} />
-                    </Pressable>
+                      variant="ghost"
+                      shape="rounded"
+                      size="sm"
+                      icon={<Copy size={16} color={theme.colors.accent} strokeWidth={2.2} />}
+                    />
                   </View>
                 ) : (
                   <Text style={styles.hint}>Код появится после первой синхронизации.</Text>
@@ -421,7 +422,7 @@ export default function AccountScreen() {
                   <Text style={styles.hint}>Код партнёра переключит на его бюджет</Text>
                 </View>
                 <View style={styles.joinRow}>
-                  <TextInput
+                  <AppTextInput
                     value={joinCode}
                     onChangeText={(text) => {
                       setJoinCode(text.toUpperCase());
@@ -435,6 +436,8 @@ export default function AccountScreen() {
                     editable={!isJoining}
                     accessibilityLabel="Код приглашения партнёра"
                     onFocus={onInputFocus}
+                    surface={isMono ? 'mono' : 'field'}
+                    containerStyle={styles.joinInputShell}
                     style={styles.joinInput}
                     onSubmitEditing={() => void handleJoin()}
                   />
@@ -558,15 +561,15 @@ export default function AccountScreen() {
                       >
                         /start {telegram.linkCode}
                       </Text>
-                      <Pressable
+                      <AppIconButton
                         onPress={() => void handleTelegramCopy()}
                         hitSlop={6}
-                        accessibilityRole="button"
                         accessibilityLabel="Скопировать команду подключения"
-                        style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                      >
-                        <Copy size={16} color={theme.colors.accent} strokeWidth={2.2} />
-                      </Pressable>
+                        variant="ghost"
+                        shape="rounded"
+                        size="sm"
+                        icon={<Copy size={16} color={theme.colors.accent} strokeWidth={2.2} />}
+                      />
                     </View>
                     <AppButton
                       variant="link"
@@ -824,13 +827,6 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 2.5,
       color: theme.colors.accent,
     },
-    iconButton: {
-      width: 36,
-      height: 36,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.controlRadius,
-    },
     joinHeader: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -841,17 +837,12 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
     },
-    joinInput: {
+    joinInputShell: {
       flex: 1,
       height: 48,
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.fieldFill,
-      color: theme.colors.textPrimary,
+      minHeight: 48,
+    },
+    joinInput: {
       fontSize: 14,
       fontWeight: '700',
       letterSpacing: 1.5,

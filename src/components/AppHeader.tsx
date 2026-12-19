@@ -9,10 +9,10 @@ import type { Theme } from '@/theme';
 import { radius, glassBackdropFilter, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
+import { AppIconButton } from './AppIconButton';
+
 /** Length of the one-off wink a tap on the wordmark triggers. */
 const WINK_MS = 1300;
-/** Kraft header plates carry a tighter ink backplate than the payment cards. */
-const PAPER_PLATE_OFFSET = 2;
 
 interface AppHeaderProps {
   /** Guest plates show the sign-in arrow, signed-in ones the cloud state. */
@@ -46,8 +46,6 @@ export function AppHeader({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** Kraft notebook: ink plates with a subtle solid offset backplate. */
-  const isLightMinimal = theme.id === 'light-minimal';
   /** BWR: the plates sink into the void, leaving a quiet contour only. */
   const isBwr = theme.id === 'bwr';
   /** Vesper and Obsidian: round discs that read the dedicated plate tokens. */
@@ -96,38 +94,31 @@ export function AppHeader({
           // stepped back, so a missing cloud never shouts.
           { Icon: CloudOff, color: theme.colors.textMuted, opacity: 0.65 };
   const { Icon: SyncMark, color: syncColor, opacity: syncOpacity } = syncMark;
+  const plateStyle = [
+    styles.side,
+    isMono && styles.plateMono,
+    isBwr && styles.plateBwr,
+    hasPlateChrome && styles.plateFramed,
+  ];
 
   return (
     <View style={styles.root}>
-      <View style={isLightMinimal ? styles.platePaperFrame : undefined}>
-        {isLightMinimal ? (
-          <View
-            pointerEvents="none"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={styles.platePaperBackplate}
-          />
-        ) : null}
-        <Pressable
-          ref={accountRef}
-          onPress={onOpenAccount}
-          accessibilityRole="button"
-          accessibilityLabel={isSignedIn ? 'Аккаунт и синхронизация' : 'Войти в аккаунт'}
-          style={({ pressed }) => [
-            styles.side,
-            isMono && styles.plateMono,
-            isBwr && styles.plateBwr,
-            hasPlateChrome && styles.plateFramed,
-            pressed && styles.pressed,
-          ]}
-        >
-          {isSignedIn ? (
+      <AppIconButton
+        ref={accountRef}
+        onPress={onOpenAccount}
+        accessibilityLabel={isSignedIn ? 'Аккаунт и синхронизация' : 'Войти в аккаунт'}
+        size={40}
+        shape="circle"
+        legacyStyle={plateStyle}
+        legacyPressedOpacity={0.7}
+        icon={
+          isSignedIn ? (
             <SyncMark size={18} color={syncColor} strokeWidth={2} opacity={syncOpacity} />
           ) : (
             <LogIn size={18} color={theme.colors.textSecondary} strokeWidth={2} />
-          )}
-        </Pressable>
-      </View>
+          )
+        }
+      />
 
       <Pressable
         onPress={wink}
@@ -138,31 +129,16 @@ export function AppHeader({
         <VesperLogo variant="wordmark" twinkle={isWinking} />
       </Pressable>
 
-      <View style={isLightMinimal ? styles.platePaperFrame : undefined}>
-        {isLightMinimal ? (
-          <View
-            pointerEvents="none"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={styles.platePaperBackplate}
-          />
-        ) : null}
-        <Pressable
-          ref={settingsRef}
-          onPress={onOpenSettings}
-          accessibilityRole="button"
-          accessibilityLabel="Настройки"
-          style={({ pressed }) => [
-            styles.side,
-            isMono && styles.plateMono,
-            isBwr && styles.plateBwr,
-            hasPlateChrome && styles.plateFramed,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Settings size={18} color={plateIcon} strokeWidth={2} />
-        </Pressable>
-      </View>
+      <AppIconButton
+        ref={settingsRef}
+        onPress={onOpenSettings}
+        accessibilityLabel="Настройки"
+        size={40}
+        shape="circle"
+        legacyStyle={plateStyle}
+        legacyPressedOpacity={0.7}
+        icon={<Settings size={18} color={plateIcon} strokeWidth={2} />}
+      />
     </View>
   );
 }
@@ -205,25 +181,6 @@ const createStyles = (theme: Theme) =>
       borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
       backgroundColor: theme.colors.headerPlate,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
-    },
-    /** Kraft notebook: room for the 2 px solid ink backplate behind a plate. */
-    platePaperFrame: {
-      position: 'relative',
-      paddingRight: PAPER_PLATE_OFFSET,
-      paddingBottom: PAPER_PLATE_OFFSET,
-    },
-    /** Kraft notebook: solid ink duplicate shifted down-right behind a plate. */
-    platePaperBackplate: {
-      position: 'absolute',
-      top: PAPER_PLATE_OFFSET,
-      left: PAPER_PLATE_OFFSET,
-      right: 0,
-      bottom: 0,
-      borderRadius: radius.pill,
-      backgroundColor: theme.colors.border,
-    },
-    pressed: {
-      opacity: 0.7,
     },
     brand: {
       flex: 1,

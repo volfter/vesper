@@ -1,8 +1,9 @@
 import { Lock, Mail } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { AppButton } from '@/components/AppButton';
+import { AppTextInput } from '@/components/AppTextInput';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
 import type { InputFocusHandler } from '@/hooks/useKeyboardScroll';
 import { useAuth } from '@/hooks/useAuth';
@@ -35,7 +36,6 @@ interface AuthFormProps {
 export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const isLightMinimal = theme.id === 'light-minimal';
   const { signIn, signUp, isConfigured } = useAuth();
 
   const [{ mode, email, password }, setDraft, clearDraft] = useSessionDraft<{
@@ -113,65 +113,55 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
 
       <View style={styles.field}>
         <Text style={styles.label}>E-mail</Text>
-        <View
-          style={[
-            styles.inputWrap,
-            isLightMinimal && styles.inputWrapPaper,
-            error ? styles.inputWrapError : null,
-          ]}
-        >
-          <Mail size={15} color={theme.colors.textMuted} strokeWidth={2.2} />
-          <TextInput
-            value={email}
-            onChangeText={(text) => {
-              setDraft((draft) => ({ ...draft, email: text }));
-              setError(null);
-            }}
-            placeholder="name@example.com"
-            placeholderTextColor={theme.colors.textMuted}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!isBusy}
-            autoComplete="email"
-            textContentType="emailAddress"
-            accessibilityLabel="E-mail"
-            onFocus={onInputFocus}
-            style={styles.input}
-          />
-        </View>
+        <AppTextInput
+          value={email}
+          onChangeText={(text) => {
+            setDraft((draft) => ({ ...draft, email: text }));
+            setError(null);
+          }}
+          placeholder="name@example.com"
+          placeholderTextColor={theme.colors.textMuted}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!isBusy}
+          autoComplete="email"
+          textContentType="emailAddress"
+          accessibilityLabel="E-mail"
+          onFocus={onInputFocus}
+          leftIcon={<Mail size={15} color={theme.colors.textMuted} strokeWidth={2.2} />}
+          surface="field"
+          hasError={Boolean(error)}
+          containerStyle={styles.inputRow}
+          style={styles.input}
+        />
       </View>
 
       <View style={styles.field}>
         <Text style={styles.label}>Пароль</Text>
-        <View
-          style={[
-            styles.inputWrap,
-            isLightMinimal && styles.inputWrapPaper,
-            passwordInvalid ? styles.inputWrapError : null,
-          ]}
-        >
-          <Lock size={15} color={theme.colors.textMuted} strokeWidth={2.2} />
-          <TextInput
-            value={password}
-            onChangeText={(text) => {
-              setDraft((draft) => ({ ...draft, password: text }));
-              setError(null);
-            }}
-            placeholder={mode === 'signIn' ? 'Пароль' : 'Не короче 8 символов'}
-            placeholderTextColor={theme.colors.textMuted}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!isBusy}
-            autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
-            textContentType={mode === 'signIn' ? 'password' : 'newPassword'}
-            accessibilityLabel="Пароль"
-            onFocus={onInputFocus}
-            style={styles.input}
-            onSubmitEditing={() => void handleSubmit()}
-          />
-        </View>
+        <AppTextInput
+          value={password}
+          onChangeText={(text) => {
+            setDraft((draft) => ({ ...draft, password: text }));
+            setError(null);
+          }}
+          placeholder={mode === 'signIn' ? 'Пароль' : 'Не короче 8 символов'}
+          placeholderTextColor={theme.colors.textMuted}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!isBusy}
+          autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
+          textContentType={mode === 'signIn' ? 'password' : 'newPassword'}
+          accessibilityLabel="Пароль"
+          onFocus={onInputFocus}
+          leftIcon={<Lock size={15} color={theme.colors.textMuted} strokeWidth={2.2} />}
+          surface="field"
+          hasError={passwordInvalid}
+          containerStyle={styles.inputRow}
+          style={styles.input}
+          onSubmitEditing={() => void handleSubmit()}
+        />
 
         {mode === 'signUp' && password.length > 0 ? (
           <View
@@ -234,24 +224,8 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.6,
       color: theme.colors.textSecondary,
     },
-    inputWrap: {
-      flexDirection: 'row',
-      alignItems: 'center',
+    inputRow: {
       gap: spacing.xxs,
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: theme.borderWidth,
-      borderColor: theme.colors.fieldEdge,
-      backgroundColor: theme.colors.inputFill,
-    },
-    /** Kraft notebook: flat paper well, lighter than the ink stamp CTA. */
-    inputWrapPaper: {
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
-    },
-    inputWrapError: {
-      borderColor: theme.colors.danger,
     },
     input: {
       flex: 1,

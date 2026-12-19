@@ -11,7 +11,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   useWindowDimensions,
   View,
   type TextInputInstance,
@@ -24,7 +23,7 @@ import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { useMoneyInput } from '@/hooks/useMoneyInput';
 import { useSettings } from '@/hooks/useSettings';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive, webInputReset } from '@/theme';
+import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, RepeatMode } from '@/types';
 import { CURRENCY_PRESETS, currencySymbol, normalizeCurrency, formatDateInput, formatMoneyInput, parseMoneyInput, validateDateInput } from '@/utils/format';
@@ -43,6 +42,7 @@ import {
 
 import { AnimatedSheet } from './AnimatedSheet';
 import { AppButton } from './AppButton';
+import { AppTextInput } from './AppTextInput';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DateField } from './DateField';
 import { GlassBackdrop } from './GlassSurface';
@@ -504,7 +504,7 @@ export function IncomeFormSheet({
               {/* Two open lines: the name and the sum share one underline (#45). */}
               <View style={styles.hero}>
                 <View style={styles.heroField}>
-                  <TextInput
+                  <AppTextInput
                     value={title}
                     onChangeText={(text) => {
                       setTitle(text);
@@ -516,6 +516,8 @@ export function IncomeFormSheet({
                     autoCorrect={false}
                     accessibilityLabel="Название поступления"
                     onFocus={onInputFocus}
+                    surface="bare"
+                    containerStyle={styles.heroTitleShell}
                     style={styles.heroTitleInput}
                   />
                 </View>
@@ -534,7 +536,7 @@ export function IncomeFormSheet({
                     style={styles.amountHit}
                     accessible={false}
                   >
-                    <TextInput
+                    <AppTextInput
                       ref={amountInputRef}
                       value={amount.value}
                       selection={amount.selection}
@@ -554,6 +556,8 @@ export function IncomeFormSheet({
                         onInputFocus(event);
                       }}
                       onLayout={(event) => setAmountWidth(event.nativeEvent.layout.width)}
+                      surface="bare"
+                      containerStyle={styles.heroAmountShell}
                       style={[styles.heroAmountInput, { fontSize: amountFontSize }]}
                     />
                   </Pressable>
@@ -608,25 +612,27 @@ export function IncomeFormSheet({
                 {errors.amount ? <Text style={styles.error}>{errors.amount}</Text> : null}
                 {isApproximate ? (
                   <View ref={varianceFieldRef} collapsable={false}>
-                    <View style={[styles.varianceShell, errors.variance && styles.heroFieldInvalid]}>
-                      <Text style={styles.varianceSymbol}>±</Text>
-                      <TextInput
-                        value={variance.value}
-                        selection={variance.selection}
-                        onSelectionChange={variance.onSelectionChange}
-                        onChangeText={(text) => {
-                          variance.onChangeText(text);
-                          setErrors((current) => ({ ...current, variance: undefined }));
-                        }}
-                        placeholder="0"
-                        placeholderTextColor={theme.colors.textMuted}
-                        keyboardType="decimal-pad"
-                        accessibilityLabel={`Вилка отклонения, ${currency}`}
-                        onFocus={onInputFocus}
-                        style={styles.varianceInput}
-                      />
-                      <Text style={styles.varianceSymbol}>{currencySymbol(currency)}</Text>
-                    </View>
+                    <AppTextInput
+                      value={variance.value}
+                      selection={variance.selection}
+                      onSelectionChange={variance.onSelectionChange}
+                      onChangeText={(text) => {
+                        variance.onChangeText(text);
+                        setErrors((current) => ({ ...current, variance: undefined }));
+                      }}
+                      placeholder="0"
+                      placeholderTextColor={theme.colors.textMuted}
+                      keyboardType="decimal-pad"
+                      accessibilityLabel={`Вилка отклонения, ${currency}`}
+                      onFocus={onInputFocus}
+                      hasError={!!errors.variance}
+                      leftIcon={<Text style={styles.varianceSymbol}>±</Text>}
+                      rightSlot={
+                        <Text style={styles.varianceSymbol}>{currencySymbol(currency)}</Text>
+                      }
+                      containerStyle={styles.varianceShell}
+                      style={styles.varianceInput}
+                    />
                     {errors.variance ? <Text style={styles.error}>{errors.variance}</Text> : null}
                   </View>
                 ) : null}
@@ -922,17 +928,22 @@ const createStyles = (theme: Theme) =>
     heroFieldInvalid: {
       borderBottomColor: theme.colors.danger,
     },
-    heroTitleInput: {
+    heroTitleShell: {
       flex: 1,
       minWidth: 0,
+    },
+    heroTitleInput: {
       paddingHorizontal: 0,
       paddingVertical: 10,
       fontSize: 16,
       fontWeight: '500',
-      color: theme.colors.textPrimary,
-      ...webInputReset,
     },
     /** The sum keeps a real hit width, so the caret is never squeezed to "0". */
+    heroAmountShell: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+    },
     heroAmountInput: {
       flex: 1,
       flexShrink: 1,
@@ -942,8 +953,6 @@ const createStyles = (theme: Theme) =>
       fontSize: AMOUNT_FONT_MAX,
       fontWeight: '700',
       letterSpacing: -0.4,
-      color: theme.colors.textPrimary,
-      ...webInputReset,
     },
     amountControls: {
       flexDirection: 'row',
@@ -986,23 +995,13 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
     },
     varianceShell: {
-      flexDirection: 'row',
-      alignItems: 'center',
       gap: spacing.xs,
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
     },
     varianceInput: {
       flex: 1,
       minWidth: 0,
       paddingVertical: spacing.sm,
       ...typography.body,
-      color: theme.colors.textPrimary,
-      ...webInputReset,
     },
     varianceSymbol: {
       ...typography.body,
