@@ -38,10 +38,11 @@ interface CategoryTabsProps {
  * The monochrome themes drop the indicator for inverse pills instead — white
  * on graphite for the OLED theme, ink on paper for the Swiss one — and vellum
  * floats card-coloured pills instead of the hairline indicator. Kraft paper
- * draws ink-outlined pills and bolds the active label without filling it. BWR swaps
- * the filled pill for a quiet outline switch with a carmine dot beside it.
- * Vesper keeps the pills but seats the whole row in one glass capsule, and
- * the glass themes float frosted capsule pills instead of the underline.
+ * wraps the whole row in one open ink outline and bolds only the active label.
+ * BWR swaps the filled pill for a quiet outline switch with a carmine dot
+ * beside it. Vesper keeps the pills but seats the whole row in one glass
+ * capsule, and the glass themes float frosted capsule pills instead of the
+ * underline.
  */
 export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsProps) {
   const styles = useThemedStyles(createStyles);
@@ -51,7 +52,7 @@ export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsPro
   const isGlass = theme.variant === 'glass';
   /** Vesper wears the same pill row as vellum, filled with the amber accent. */
   const isVesper = theme.id === 'vesper';
-  /** Kraft notebook: ink-outlined pills with a bold-only active label. */
+  /** Kraft notebook: one outer ink frame with a bold-only active label. */
   const isLightMinimal = theme.id === 'light-minimal';
   const isPillRow = isVellum || isVesper || isGlass || isLightMinimal;
   const attachScroll = useWebScrollEnhancements('horizontal');
@@ -67,11 +68,13 @@ export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsPro
         styles.content,
         isMono
           ? styles.contentMono
-          : isVesper
-            ? styles.contentVesper
-            : isPillRow
-              ? styles.contentPill
-              : null,
+          : isLightMinimal
+            ? styles.contentPaper
+            : isVesper
+              ? styles.contentVesper
+              : isPillRow
+                ? styles.contentPill
+                : null,
       ]}
       accessibilityRole="tablist"
     >
@@ -87,8 +90,13 @@ export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsPro
   );
 
   if (!isVesper) {
-    /* The plain variants have no plate of their own: the row itself is the plate. */
-    return <View ref={tabsRef}>{row}</View>;
+    /* The plain variants have no plate of their own: the row itself is the plate.
+       Kraft frames the whole row in one outer rounded ink outline. */
+    return (
+      <View ref={tabsRef} style={isLightMinimal ? styles.paperStrip : undefined}>
+        {row}
+      </View>
+    );
   }
   return (
     <View ref={tabsRef} style={styles.capsule}>
@@ -117,7 +125,7 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
   const isGlass = theme.variant === 'glass';
   /** Vesper: gold-filled active pill with the deep night ink on top. */
   const isVesper = theme.id === 'vesper';
-  /** Warm paper: ink labels in ink-outlined pills; the active one is bold. */
+  /** Warm paper: bare labels inside one outer strip; the active one is bold. */
   const isLightMinimal = theme.id === 'light-minimal';
   /** BWR: an outline switch instead of the inverse filled pill. */
   const isBwr = theme.id === 'bwr';
@@ -224,8 +232,8 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
       ]}
     >
       {/* Covers the whole pill box, its hairline included: the idle border
-          fades out only as the active one fades in. */}
-      {isPill ? (
+          fades out only as the active one fades in. Kraft keeps the row bare. */}
+      {isPill && !isLightMinimal ? (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -234,9 +242,7 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
               ? styles.plateBwr
               : isMono
                 ? styles.plateMono
-                : isLightMinimal
-                  ? styles.platePaper
-                  : styles.platePill,
+                : styles.platePill,
             { opacity: active, transform: [{ scale: press }] },
           ]}
         />
@@ -362,6 +368,14 @@ const createStyles = (theme: Theme) =>
       paddingRight: spacing.lg,
       paddingVertical: 2,
     },
+    /** Kraft notebook: one outlined strip holds the whole row. */
+    contentPaper: {
+      gap: spacing.xxs,
+      paddingHorizontal: spacing.xs,
+      paddingRight: spacing.xs,
+      paddingVertical: 2,
+      alignItems: 'center',
+    },
     contentPill: {
       gap: 8,
       paddingRight: spacing.lg,
@@ -387,6 +401,15 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 5,
       paddingVertical: 3,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
+    },
+    /** Kraft notebook: one open rounded outline around the whole tab row. */
+    paperStrip: {
+      alignSelf: 'stretch',
+      borderRadius: radius.pill,
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: 'transparent',
+      overflow: 'hidden',
     },
     tab: {
       minHeight: 40,
@@ -436,17 +459,13 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.borderSubtle,
       backgroundColor: theme.colors.surfaceAlt,
     },
-    /** Kraft notebook: paper pills framed by crisp ink outlines. */
+    /** Kraft notebook: bare tab boxes inside the shared outer outline. */
     tabPaperPill: {
       height: 36,
       minHeight: 36,
       gap: 0,
       paddingTop: 0,
       paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: theme.borderWidth,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
     },
     /**
      * Glass themes: clean frosted capsule pills instead of an underline. Idle
@@ -487,16 +506,6 @@ const createStyles = (theme: Theme) =>
     platePill: {
       borderColor: theme.colors.accent,
       backgroundColor: theme.colors.accent,
-    },
-    /** Kraft notebook: transparent active overlay keeps the ink outline unfilled. */
-    platePaper: {
-      top: -theme.borderWidth,
-      right: -theme.borderWidth,
-      bottom: -theme.borderWidth,
-      left: -theme.borderWidth,
-      borderWidth: theme.borderWidth,
-      borderColor: theme.colors.border,
-      backgroundColor: 'transparent',
     },
     /** BWR: deep graphite plate under a matte silver hairline. */
     plateBwr: {
@@ -562,7 +571,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '800',
     },
     /**
-     * Warm paper tabs: outlined ink pills with medium idle labels that never
+     * Warm paper tabs: medium bare labels inside one outer ink strip that never
      * shrink into an ellipsis, and a bold ink label on the active tab.
      */
     labelPaper: {

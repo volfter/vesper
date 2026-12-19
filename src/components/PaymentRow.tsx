@@ -485,23 +485,18 @@ export function PaymentRow({
     </SwipeableStrip>
   );
 
-  /* Kraft notebook: the ink duplicate and its offset need room outside the
-     swipe clip, so the shadow frame lives around the rounded card wrapper. */
+  /* Kraft notebook: a solid ink backplate sits outside the swipe clip, so the
+     offset duplicate stays crisp on Android, iOS and Web alike. */
   if (isLightMinimal) {
     return (
       <View style={styles.rowPaperFrame}>
         <View
-          style={[
-            styles.rowPaperShadow,
-            isOverdue
-              ? styles.rowPaperShadowOverdue
-              : isPaid
-                ? styles.rowPaperShadowPaid
-                : styles.rowPaperShadowUnpaid,
-          ]}
-        >
-          {swipeRow}
-        </View>
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={styles.rowPaperBackplate}
+        />
+        {swipeRow}
       </View>
     );
   }
@@ -526,33 +521,22 @@ const createStyles = (theme: Theme) =>
     },
     /**
      * Kraft notebook rows: compact ink-outlined pastel cards with room on the
-     * right and bottom for the offset hard shadow duplicate.
+     * right and bottom for their solid ink backplate.
      */
     rowPaperFrame: {
+      position: 'relative',
       paddingRight: PAPER_SHADOW_OFFSET,
       paddingBottom: PAPER_SHADOW_OFFSET,
     },
-    rowPaperShadow: {
+    /** Solid ink duplicate shifted down-right behind the swipe card. */
+    rowPaperBackplate: {
+      position: 'absolute',
+      top: PAPER_SHADOW_OFFSET,
+      left: PAPER_SHADOW_OFFSET,
+      right: 0,
+      bottom: 0,
       borderRadius: theme.controlRadius,
-      ...(Platform.OS === 'web'
-        ? {
-            boxShadow: `${PAPER_SHADOW_OFFSET}px ${PAPER_SHADOW_OFFSET}px 0 ${theme.colors.border}`,
-          }
-        : {
-            shadowColor: theme.colors.border,
-            shadowOffset: { width: PAPER_SHADOW_OFFSET, height: PAPER_SHADOW_OFFSET },
-            shadowOpacity: 1,
-            shadowRadius: 0,
-          }),
-    },
-    rowPaperShadowUnpaid: {
-      backgroundColor: theme.colors.surface,
-    },
-    rowPaperShadowPaid: {
-      backgroundColor: theme.colors.paid,
-    },
-    rowPaperShadowOverdue: {
-      backgroundColor: theme.colors.overdueSurface,
+      backgroundColor: theme.colors.border,
     },
     rowPaperCard: {
       borderWidth: theme.borderWidth,

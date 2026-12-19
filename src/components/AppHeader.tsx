@@ -1,6 +1,6 @@
 import { Cloud, CloudOff, LogIn, Settings } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Platform, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { HintTarget } from '@/components/OnboardingTour';
 import { VesperLogo } from '@/components/VesperLogo';
@@ -11,8 +11,8 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 /** Length of the one-off wink a tap on the wordmark triggers. */
 const WINK_MS = 1300;
-/** Kraft header plates carry a tighter hard shadow than the payment cards. */
-const PAPER_PLATE_SHADOW_OFFSET = 2;
+/** Kraft header plates carry a tighter ink backplate than the payment cards. */
+const PAPER_PLATE_OFFSET = 2;
 
 interface AppHeaderProps {
   /** Guest plates show the sign-in arrow, signed-in ones the cloud state. */
@@ -46,7 +46,7 @@ export function AppHeader({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** Kraft notebook: ink plates with a subtle hard offset shadow. */
+  /** Kraft notebook: ink plates with a subtle solid offset backplate. */
   const isLightMinimal = theme.id === 'light-minimal';
   /** BWR: the plates sink into the void, leaving a quiet contour only. */
   const isBwr = theme.id === 'bwr';
@@ -99,26 +99,35 @@ export function AppHeader({
 
   return (
     <View style={styles.root}>
-      <Pressable
-        ref={accountRef}
-        onPress={onOpenAccount}
-        accessibilityRole="button"
-        accessibilityLabel={isSignedIn ? 'Аккаунт и синхронизация' : 'Войти в аккаунт'}
-        style={({ pressed }) => [
-          styles.side,
-          isMono && styles.plateMono,
-          isBwr && styles.plateBwr,
-          hasPlateChrome && styles.plateFramed,
-          isLightMinimal && styles.platePaper,
-          pressed && styles.pressed,
-        ]}
-      >
-        {isSignedIn ? (
-          <SyncMark size={18} color={syncColor} strokeWidth={2} opacity={syncOpacity} />
-        ) : (
-          <LogIn size={18} color={theme.colors.textSecondary} strokeWidth={2} />
-        )}
-      </Pressable>
+      <View style={isLightMinimal ? styles.platePaperFrame : undefined}>
+        {isLightMinimal ? (
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.platePaperBackplate}
+          />
+        ) : null}
+        <Pressable
+          ref={accountRef}
+          onPress={onOpenAccount}
+          accessibilityRole="button"
+          accessibilityLabel={isSignedIn ? 'Аккаунт и синхронизация' : 'Войти в аккаунт'}
+          style={({ pressed }) => [
+            styles.side,
+            isMono && styles.plateMono,
+            isBwr && styles.plateBwr,
+            hasPlateChrome && styles.plateFramed,
+            pressed && styles.pressed,
+          ]}
+        >
+          {isSignedIn ? (
+            <SyncMark size={18} color={syncColor} strokeWidth={2} opacity={syncOpacity} />
+          ) : (
+            <LogIn size={18} color={theme.colors.textSecondary} strokeWidth={2} />
+          )}
+        </Pressable>
+      </View>
 
       <Pressable
         onPress={wink}
@@ -129,22 +138,31 @@ export function AppHeader({
         <VesperLogo variant="wordmark" twinkle={isWinking} />
       </Pressable>
 
-      <Pressable
-        ref={settingsRef}
-        onPress={onOpenSettings}
-        accessibilityRole="button"
-        accessibilityLabel="Настройки"
-        style={({ pressed }) => [
-          styles.side,
-          isMono && styles.plateMono,
-          isBwr && styles.plateBwr,
-          hasPlateChrome && styles.plateFramed,
-          isLightMinimal && styles.platePaper,
-          pressed && styles.pressed,
-        ]}
-      >
-        <Settings size={18} color={plateIcon} strokeWidth={2} />
-      </Pressable>
+      <View style={isLightMinimal ? styles.platePaperFrame : undefined}>
+        {isLightMinimal ? (
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.platePaperBackplate}
+          />
+        ) : null}
+        <Pressable
+          ref={settingsRef}
+          onPress={onOpenSettings}
+          accessibilityRole="button"
+          accessibilityLabel="Настройки"
+          style={({ pressed }) => [
+            styles.side,
+            isMono && styles.plateMono,
+            isBwr && styles.plateBwr,
+            hasPlateChrome && styles.plateFramed,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Settings size={18} color={plateIcon} strokeWidth={2} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -188,18 +206,21 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.headerPlate,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
-    /** Kraft notebook: ink plate with a tight 2 px solid offset shadow. */
-    platePaper: {
-      ...(Platform.OS === 'web'
-        ? {
-            boxShadow: `${PAPER_PLATE_SHADOW_OFFSET}px ${PAPER_PLATE_SHADOW_OFFSET}px 0 ${theme.colors.border}`,
-          }
-        : {
-            shadowColor: theme.colors.border,
-            shadowOffset: { width: PAPER_PLATE_SHADOW_OFFSET, height: PAPER_PLATE_SHADOW_OFFSET },
-            shadowOpacity: 1,
-            shadowRadius: 0,
-          }),
+    /** Kraft notebook: room for the 2 px solid ink backplate behind a plate. */
+    platePaperFrame: {
+      position: 'relative',
+      paddingRight: PAPER_PLATE_OFFSET,
+      paddingBottom: PAPER_PLATE_OFFSET,
+    },
+    /** Kraft notebook: solid ink duplicate shifted down-right behind a plate. */
+    platePaperBackplate: {
+      position: 'absolute',
+      top: PAPER_PLATE_OFFSET,
+      left: PAPER_PLATE_OFFSET,
+      right: 0,
+      bottom: 0,
+      borderRadius: radius.pill,
+      backgroundColor: theme.colors.border,
     },
     pressed: {
       opacity: 0.7,

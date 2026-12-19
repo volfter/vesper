@@ -1,5 +1,5 @@
 import { BarChart2, CalendarDays, Calculator, Pencil } from 'lucide-react-native';
-import { Pressable, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import type { Theme } from '@/theme';
 import { radius, glassBackdropFilter, spacing } from '@/theme';
@@ -14,8 +14,8 @@ import type { HintTarget } from './OnboardingTour';
  * narrower phone tightens it to 6 px, so the date line keeps its room.
  */
 const NARROW_WIDTH = 390;
-/** Kraft period plates carry a tighter hard shadow than the payment cards. */
-const PAPER_PLATE_SHADOW_OFFSET = 2;
+/** Kraft period plates carry a tighter ink backplate than the payment cards. */
+const PAPER_PLATE_OFFSET = 2;
 
 interface PeriodSummaryBarProps {
   startDate: string;
@@ -61,7 +61,7 @@ export function PeriodSummaryBar({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** Kraft notebook: ink plates with a subtle hard offset shadow. */
+  /** Kraft notebook: ink plates with a subtle solid offset backplate. */
   const isLightMinimal = theme.id === 'light-minimal';
   /** BWR keeps every round control of the plate actually round. */
   const isBwr = theme.id === 'bwr';
@@ -122,87 +122,114 @@ export function PeriodSummaryBar({
       </View>
 
       <View style={[styles.actions, isNarrow && styles.actionsNarrow]}>
-        <Pressable
-          ref={statsRef}
-          onPress={() => {
-            hapticSelection();
-            onOpenStats();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Статистика периода"
-          accessibilityHint="Открыть статистику по периодам и категориям"
-          hitSlop={3}
-          style={({ pressed }) => [
-            styles.iconButton,
-            isMono && styles.iconButtonMono,
-            isBwr && styles.iconButtonRound,
-            isBwr && styles.iconButtonBwr,
-            hasPlateChrome && styles.iconButtonFramed,
-            isLightMinimal && styles.iconButtonPaper,
-            pressed && styles.iconButtonPressed,
-          ]}
-        >
-          <BarChart2 size={18} color={plateIcon} strokeWidth={2} />
-        </Pressable>
+        <View style={isLightMinimal ? styles.iconPaperFrame : undefined}>
+          {isLightMinimal ? (
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={styles.iconPaperBackplate}
+            />
+          ) : null}
+          <Pressable
+            ref={statsRef}
+            onPress={() => {
+              hapticSelection();
+              onOpenStats();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Статистика периода"
+            accessibilityHint="Открыть статистику по периодам и категориям"
+            hitSlop={3}
+            style={({ pressed }) => [
+              styles.iconButton,
+              isMono && styles.iconButtonMono,
+              isBwr && styles.iconButtonRound,
+              isBwr && styles.iconButtonBwr,
+              hasPlateChrome && styles.iconButtonFramed,
+              pressed && styles.iconButtonPressed,
+            ]}
+          >
+            <BarChart2 size={18} color={plateIcon} strokeWidth={2} />
+          </Pressable>
+        </View>
 
-        <Pressable
-          ref={calculatorRef}
-          onPress={() => {
-            hapticSelection();
-            onOpenCalculator();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Калькулятор периода"
-          accessibilityHint="Открыть калькулятор с суммами периода"
-          hitSlop={3}
-          style={({ pressed }) => [
-            styles.iconButton,
-            isMono && styles.iconButtonMono,
-            isBwr && styles.iconButtonRound,
-            isBwr && styles.iconButtonBwr,
-            hasPlateChrome && styles.iconButtonFramed,
-            isLightMinimal && styles.iconButtonPaper,
-            pressed && styles.iconButtonPressed,
-          ]}
-        >
-          <Calculator size={18} color={plateIcon} strokeWidth={2} />
-        </Pressable>
+        <View style={isLightMinimal ? styles.iconPaperFrame : undefined}>
+          {isLightMinimal ? (
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={styles.iconPaperBackplate}
+            />
+          ) : null}
+          <Pressable
+            ref={calculatorRef}
+            onPress={() => {
+              hapticSelection();
+              onOpenCalculator();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Калькулятор периода"
+            accessibilityHint="Открыть калькулятор с суммами периода"
+            hitSlop={3}
+            style={({ pressed }) => [
+              styles.iconButton,
+              isMono && styles.iconButtonMono,
+              isBwr && styles.iconButtonRound,
+              isBwr && styles.iconButtonBwr,
+              hasPlateChrome && styles.iconButtonFramed,
+              pressed && styles.iconButtonPressed,
+            ]}
+          >
+            <Calculator size={18} color={plateIcon} strokeWidth={2} />
+          </Pressable>
+        </View>
 
-        <Pressable
-          ref={calendarRef}
-          onPress={() => {
-            hapticSelection();
-            onOpenCalendar();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={
-            isDayFiltered ? 'Календарь, есть фильтр по дню' : 'Календарь периода'
-          }
-          accessibilityHint="Открыть сетку месяца и выбрать день"
-          hitSlop={3}
-          style={({ pressed }) => [
-            styles.iconButton,
-            isMono && styles.iconButtonMono,
-            isBwr && styles.iconButtonRound,
-            isBwr && styles.iconButtonBwr,
-            hasPlateChrome && styles.iconButtonFramed,
-            isLightMinimal && styles.iconButtonPaper,
-            isDayFiltered &&
-              (isBwr
-                ? styles.iconButtonBwrActive
-                : isMono
-                  ? styles.iconButtonMonoActive
-                  : styles.iconButtonActive),
-            pressed && styles.iconButtonPressed,
-          ]}
-        >
-          <CalendarDays
-            size={18}
-            color={isDayFiltered ? activeIcon : plateIcon}
-            strokeWidth={2}
-          />
-          {isDayFiltered ? <View style={styles.filterDot} /> : null}
-        </Pressable>
+        <View style={isLightMinimal ? styles.iconPaperFrame : undefined}>
+          {isLightMinimal ? (
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={styles.iconPaperBackplate}
+            />
+          ) : null}
+          <Pressable
+            ref={calendarRef}
+            onPress={() => {
+              hapticSelection();
+              onOpenCalendar();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isDayFiltered ? 'Календарь, есть фильтр по дню' : 'Календарь периода'
+            }
+            accessibilityHint="Открыть сетку месяца и выбрать день"
+            hitSlop={3}
+            style={({ pressed }) => [
+              styles.iconButton,
+              isMono && styles.iconButtonMono,
+              isBwr && styles.iconButtonRound,
+              isBwr && styles.iconButtonBwr,
+              hasPlateChrome && styles.iconButtonFramed,
+              isDayFiltered &&
+                (isBwr
+                  ? styles.iconButtonBwrActive
+                  : isMono
+                    ? styles.iconButtonMonoActive
+                    : styles.iconButtonActive),
+              pressed && styles.iconButtonPressed,
+            ]}
+          >
+            <CalendarDays
+              size={18}
+              color={isDayFiltered ? activeIcon : plateIcon}
+              strokeWidth={2}
+            />
+            {isDayFiltered ? <View style={styles.filterDot} /> : null}
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -316,18 +343,21 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.headerPlate,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
-    /** Kraft notebook: ink plate with a tight 2 px solid offset shadow. */
-    iconButtonPaper: {
-      ...(Platform.OS === 'web'
-        ? {
-            boxShadow: `${PAPER_PLATE_SHADOW_OFFSET}px ${PAPER_PLATE_SHADOW_OFFSET}px 0 ${theme.colors.border}`,
-          }
-        : {
-            shadowColor: theme.colors.border,
-            shadowOffset: { width: PAPER_PLATE_SHADOW_OFFSET, height: PAPER_PLATE_SHADOW_OFFSET },
-            shadowOpacity: 1,
-            shadowRadius: 0,
-          }),
+    /** Kraft notebook: room for the 2 px solid ink backplate behind a plate. */
+    iconPaperFrame: {
+      position: 'relative',
+      paddingRight: PAPER_PLATE_OFFSET,
+      paddingBottom: PAPER_PLATE_OFFSET,
+    },
+    /** Kraft notebook: solid ink duplicate shifted down-right behind a plate. */
+    iconPaperBackplate: {
+      position: 'absolute',
+      top: PAPER_PLATE_OFFSET,
+      left: PAPER_PLATE_OFFSET,
+      right: 0,
+      bottom: 0,
+      borderRadius: radius.sm,
+      backgroundColor: theme.colors.border,
     },
     /** A day filter lights the plate with a crisp matte-silver edge. */
     iconButtonBwrActive: {

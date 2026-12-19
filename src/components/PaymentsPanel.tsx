@@ -37,6 +37,8 @@ const ARC_DOT_RADIUS = 1;
 /** First paint before the layout pass reports the real block size. */
 const FIELD_FALLBACK_WIDTH = 320;
 const FIELD_FALLBACK_HEIGHT = 168;
+/** Solid ink offset tucked behind the Kraft overdue bookmark strip. */
+const PAPER_PRIOR_OFFSET = 4;
 
 /** Local totals of the selected category tab (#47). */
 export interface CategorySummary {
@@ -518,30 +520,50 @@ export function PaymentsPanel({
             isLightMinimal && styles.priorBlockPaper,
           ]}
         >
-          <Pressable
-            onPress={togglePrior}
-            accessibilityRole="button"
-            accessibilityLabel={`Просрочено ранее: ${priorRows.length}. ${
-              isPriorOpen ? 'Скрыть платежи до начала периода' : 'Показать платежи до начала периода'
-            }`}
-            accessibilityState={{ expanded: isPriorOpen }}
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.priorToggle,
-              isVesper && styles.priorToggleVesper,
-              isLightMinimal && styles.priorTogglePaper,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.priorLabel}>Просрочено ранее: {priorRows.length}</Text>
-            <View style={styles.priorChevron}>
-              {isPriorOpen ? (
-                <ChevronUp size={12} color={overdueToggleInk} strokeWidth={2.6} />
-              ) : (
-                <ChevronDown size={12} color={overdueToggleInk} strokeWidth={2.6} />
-              )}
-            </View>
-          </Pressable>
+          <View style={isLightMinimal ? styles.priorBarFrame : undefined}>
+            {isLightMinimal ? (
+              <View
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={styles.priorBarBackplate}
+              />
+            ) : null}
+            <Pressable
+              onPress={togglePrior}
+              accessibilityRole="button"
+              accessibilityLabel={`Просрочено ранее: ${priorRows.length}. ${
+                isPriorOpen ? 'Скрыть платежи до начала периода' : 'Показать платежи до начала периода'
+              }`}
+              accessibilityState={{ expanded: isPriorOpen }}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.priorToggle,
+                isVesper && styles.priorToggleVesper,
+                isLightMinimal && styles.priorTogglePaper,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.priorLabel, isLightMinimal && styles.priorLabelPaper]}>
+                Просрочено ранее: {priorRows.length}
+              </Text>
+              <View style={styles.priorChevron}>
+                {isPriorOpen ? (
+                  <ChevronUp
+                    size={12}
+                    color={isLightMinimal ? theme.colors.textPrimary : overdueToggleInk}
+                    strokeWidth={2.6}
+                  />
+                ) : (
+                  <ChevronDown
+                    size={12}
+                    color={isLightMinimal ? theme.colors.textPrimary : overdueToggleInk}
+                    strokeWidth={2.6}
+                  />
+                )}
+              </View>
+            </Pressable>
+          </View>
           {isPriorOpen ? (
             <View style={[styles.priorList, isLightMinimal && styles.priorListPaper]}>
               {priorEntries.map((entry) => entry.node)}
@@ -826,23 +848,52 @@ const createStyles = (theme: Theme) =>
       backgroundColor: 'transparent',
     },
     /**
-     * Warm paper: the carried-over fold and its rows sit straight on the cream
-     * page with no outer card box — only delicate hairline rules between rows.
+     * Warm paper: carried-over rows sit straight on the cream page under one
+     * compact terracotta bookmark bar with a solid ink backplate.
      */
     priorBlockPaper: {
-      gap: 0,
+      gap: spacing.sm,
       paddingHorizontal: 0,
       paddingVertical: 0,
       borderRadius: 0,
       borderWidth: 0,
       borderColor: 'transparent',
       backgroundColor: theme.colors.background,
+      overflow: 'visible',
+    },
+    /** Kraft notebook: room for the 4 px ink backplate behind the bookmark bar. */
+    priorBarFrame: {
+      position: 'relative',
+      alignSelf: 'stretch',
+      paddingRight: PAPER_PRIOR_OFFSET,
+      paddingBottom: PAPER_PRIOR_OFFSET,
+      overflow: 'visible',
+    },
+    /** Kraft notebook: solid ink duplicate shifted down-right behind the bar. */
+    priorBarBackplate: {
+      position: 'absolute',
+      top: PAPER_PRIOR_OFFSET,
+      left: PAPER_PRIOR_OFFSET,
+      right: 0,
+      bottom: 0,
+      borderRadius: radius.sm,
+      backgroundColor: theme.colors.border,
     },
     priorTogglePaper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.xs,
       minHeight: MIN_TOUCH,
       paddingHorizontal: spacing.sm,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.divider,
+      borderRadius: radius.sm,
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.overdueSurface,
+    },
+    /** Kraft notebook: ink copy keeps strong contrast on the terracotta bar. */
+    priorLabelPaper: {
+      color: theme.colors.textPrimary,
     },
     /**
      * Vesper: the fold label becomes a full-width strip. A lone chip on the

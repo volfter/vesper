@@ -55,9 +55,16 @@ const VINE_LEAF_LIFT = 4.2;
 
 /** Kraft notebook: one continuous Z-shaped marker flourish under the remaining sum. */
 const KRAFT_UNDERLINE_PATH = 'M2,7 Q60,3.5 118,2.5 L26,10.5 Q62,8.5 96,11';
-/** Kraft notebook: Vesper 4-point star outline inside the decorative stamp ring. */
-const KRAFT_STAMP_STAR_PATH =
-  'M15 7.5 Q16.1 12.9 21.5 15 Q16.1 17.1 15 22.5 Q13.9 17.1 8.5 15 Q13.9 12.9 15 7.5 Z';
+/**
+ * Kraft notebook: the exact Vesper wordmark star pair (main + companion),
+ * kept in the logo's artwork units and centered inside the postmark ring.
+ */
+const KRAFT_STAMP_STAR_MAIN_PATH =
+  'M293.43,33.56c-3.64-7.86-9.53-11.35-17.94-13.31,3.1-.91,6.16-1.74,9-3.39,2.72-1.48,4.97-3.43,6.71-6,2.37-3.26,3.51-6.94,4.53-10.86,1.2,5.32,3.05,9.81,6.66,13.53,3.76,3.45,8.26,5.41,13.49,6.67-11.54,2.88-17.31,8.19-20.14,20.26L293.43,33.56Z';
+const KRAFT_STAMP_STAR_SMALL_PATH =
+  'M324.07,60.08c-.86-2.7-1.63-5.24-3.55-7.27-2.13-2.29-4.89-3.41-8.1-4.27,3.15-.74,6.15-1.89,8.32-4.37,1.78-1.96,2.5-4.34,3.36-7.04,1.76,7.01,5.03,9.68,11.65,11.46-3.31.76-6.11,1.97-8.26,4.34C325.64,54.87,324.97,57.24,324.07,60.08Z';
+/** Scales the 60 x 60 star pair to 0.29 and centers it on the stamp's (15, 15). */
+const KRAFT_STAMP_STAR_TRANSFORM = 'matrix(0.29 0 0 0.29 -73.63 6.29)';
 
 /** One minimalist leaf silhouette rooted on the stem, tilted up or down. */
 function vineLeafPath(x: number, up: boolean): string {
@@ -311,9 +318,20 @@ export function PeriodStatsCard({
                 fill="none"
               />
               <Path
-                d={KRAFT_STAMP_STAR_PATH}
+                d={KRAFT_STAMP_STAR_MAIN_PATH}
+                transform={KRAFT_STAMP_STAR_TRANSFORM}
                 stroke={theme.colors.textPrimary}
                 strokeWidth={1}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+              <Path
+                d={KRAFT_STAMP_STAR_SMALL_PATH}
+                transform={KRAFT_STAMP_STAR_TRANSFORM}
+                stroke={theme.colors.textPrimary}
+                strokeWidth={1}
+                strokeLinecap="round"
                 strokeLinejoin="round"
                 fill="none"
               />
@@ -503,7 +521,7 @@ export function PeriodStatsCard({
       </View>
 
       {/* Two standalone plates under it: charge facts left, money in right. */}
-      <View ref={summaryRef} style={styles.miniRow}>
+      <View ref={summaryRef} style={[styles.miniRow, isLightMinimal && styles.miniRowPaper]}>
         <View
           style={[styles.miniCard, isLightMinimal && styles.miniCardPaper]}
           /* The opener below is its own button: a merged plate would swallow it. */
@@ -648,6 +666,15 @@ export function PeriodStatsCard({
           </View>
         </View>
 
+        {isLightMinimal ? (
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.miniDividerPaper}
+          />
+        ) : null}
+
         <Pressable
           onPress={onViewIncomes}
           accessibilityRole="button"
@@ -755,13 +782,14 @@ const createStyles = (theme: Theme) => {
       /** The 12 px feed gap plus 4 here keeps 16 px before the section header. */
       marginBottom: spacing.xxs,
     },
-    /** Kraft notebook: postage-stamp frame around the open stats block. */
+    /** Kraft notebook: opaque postage-stamp frame around the stats block. */
     stackPaperStamp: {
       position: 'relative',
       padding: spacing.md,
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
       borderRadius: radius.sm,
+      backgroundColor: theme.colors.surface,
     },
     /** Kraft notebook: inset dashed hairline that evokes a printed stamp. */
     stampInnerFrame: {
@@ -971,6 +999,19 @@ const createStyles = (theme: Theme) => {
       flexDirection: 'row',
       alignItems: 'stretch',
       gap: 10,
+    },
+    /** Kraft notebook: balanced air on both sides of the dashed column rule. */
+    miniRowPaper: {
+      gap: spacing.xs,
+    },
+    /** Kraft notebook: soft dashed divider between the remaining and income columns. */
+    miniDividerPaper: {
+      alignSelf: 'stretch',
+      borderLeftWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: theme.colors.border,
+      opacity: 0.55,
+      marginVertical: spacing.xxs,
     },
     miniCard: {
       flex: 1,
