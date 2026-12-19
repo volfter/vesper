@@ -375,7 +375,11 @@ export function SwipeableStrip({
             accessibilityLabel={`Изменить ${entryLabel}`}
             style={({ pressed }) => [styles.actionEdit, pressed && styles.actionPressed]}
           >
-            <Pencil size={15} color={theme.colors.accent} strokeWidth={2.4} />
+            <Pencil
+              size={15}
+              color={theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent}
+              strokeWidth={2.4}
+            />
             <Text style={styles.actionEditText} numberOfLines={1}>
               Изменить
             </Text>
@@ -491,7 +495,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 10.5,
       fontWeight: '700',
       letterSpacing: 0.1,
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     /** Left swipe: two equal pills pinned open until the next gesture. */
     actionsPlate: {

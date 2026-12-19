@@ -319,7 +319,11 @@ export default function AccountScreen() {
 
                 <View style={styles.statusLine}>
                   {sync.status === 'synced' ? (
-                    <CloudCheck size={14} color={theme.colors.positive} strokeWidth={2.2} />
+                    <CloudCheck
+                      size={14}
+                      color={isLightMinimal ? theme.colors.textPrimary : theme.colors.positive}
+                      strokeWidth={2.2}
+                    />
                   ) : sync.status === 'syncing' ? (
                     <ActivityIndicator
                       size="small"
@@ -823,7 +827,12 @@ const createStyles = (theme: Theme) => {
     accentButtonText: {
       fontSize: 13,
       fontWeight: '700',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.accent,
+      color:
+        theme.variant === 'mono'
+          ? theme.colors.monoPrimaryInk
+          : isLightMinimal
+            ? theme.colors.textPrimary
+            : theme.colors.accent,
     },
     ghostButton: {
       height: 48,

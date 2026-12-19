@@ -991,7 +991,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textSecondary,
     },
     approxTextActive: {
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
       fontWeight: '700',
     },
     varianceShell: {
@@ -1070,7 +1070,7 @@ const createStyles = (theme: Theme) =>
     permissionButtonText: {
       fontSize: 12.5,
       fontWeight: '600',
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     /** A quiet accent line that fixes the global switch without leaving the form. */
     reminderLink: {
@@ -1080,7 +1080,7 @@ const createStyles = (theme: Theme) =>
       ...typography.caption,
       fontSize: 11.5,
       fontWeight: '600',
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     footer: {
       gap: spacing.xxs,

@@ -845,7 +845,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textSecondary,
     },
     statusChipTextActive: {
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     statusChipTextPlaceholder: {
       color: theme.colors.textMuted,

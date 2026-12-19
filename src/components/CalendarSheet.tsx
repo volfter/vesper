@@ -72,6 +72,7 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
   const isVesper = theme.id === 'vesper';
+  const isLightMinimal = theme.id === 'light-minimal';
 
   const { payment, occurrence } = row;
   const isIncome = payment.kind === 'income';
@@ -98,7 +99,7 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
       ? isMono
         ? theme.colors.monoRowDone
         : theme.colors.emerald
-      : isMono
+      : isMono || isLightMinimal
         ? theme.colors.textPrimary
         : theme.colors.skyBright;
   /**
@@ -124,11 +125,17 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
   /** Settled money in lands on the moon teal, the same cue the feed uses. */
   const barColor = brandCore ?? (isVesper && isIncome && isPaid ? theme.colors.paid : indicator);
   const amountInk = isIncome || isPaid
-    ? theme.colors.paid
+    ? isLightMinimal
+      ? theme.colors.textPrimary
+      : theme.colors.paid
     : isOverdue
       ? theme.colors.overdueText
       : theme.colors.textPrimary;
-  const statusInk = isOverdue ? theme.colors.overdueText : theme.colors.paid;
+  const statusInk = isOverdue
+    ? theme.colors.overdueText
+    : isLightMinimal
+      ? theme.colors.textSecondary
+      : theme.colors.paid;
 
   const open = () => {
     hapticSelection();
@@ -150,7 +157,14 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
       accessibilityHint={isIncome ? 'Открыть форму поступления' : 'Открыть форму платежа'}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <View style={[styles.indicator, { backgroundColor: barColor }, brandGlow]} />
+      <View
+        style={[
+          styles.indicator,
+          { backgroundColor: barColor },
+          isLightMinimal && (isPaid || isIncome) ? styles.indicatorOutline : null,
+          brandGlow,
+        ]}
+      />
       <View style={styles.rowText}>
         <Text
           style={[styles.rowTitle, isPaid ? styles.rowTitleDone : null]}
@@ -554,8 +568,10 @@ export function CalendarSheet({
   );
 }
 
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const isLightMinimal = theme.id === 'light-minimal';
+
+  return StyleSheet.create({
     overlay: {
       flex: 1,
       justifyContent: 'flex-end',
@@ -663,10 +679,10 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textSecondary,
     },
     pickerCellTextCurrent: {
-      color: theme.colors.accent,
+      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
     },
     pickerCellTextSelected: {
-      color: theme.colors.accent,
+      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
       fontWeight: '700',
     },
     legend: {
@@ -694,7 +710,12 @@ const createStyles = (theme: Theme) =>
     },
     /** Charge ahead keeps the open-row ink, never the debt red. */
     legendCharge: {
-      backgroundColor: theme.variant === 'mono' ? theme.colors.rowAccent : theme.colors.accent,
+      backgroundColor:
+        theme.variant === 'mono'
+          ? theme.colors.rowAccent
+          : isLightMinimal
+            ? theme.colors.textPrimary
+            : theme.colors.accent,
     },
     /** Paid charge: the same quiet neutral dot as under the day number. */
     legendPaid: {
@@ -708,7 +729,13 @@ const createStyles = (theme: Theme) =>
             borderColor: theme.colors.textPrimary,
             backgroundColor: 'transparent',
           }
-        : { backgroundColor: theme.colors.paid },
+        : isLightMinimal
+          ? {
+              backgroundColor: theme.colors.paid,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            }
+          : { backgroundColor: theme.colors.paid },
     legendText: {
       ...typography.caption,
       fontSize: 11,
@@ -755,7 +782,7 @@ const createStyles = (theme: Theme) =>
     filterLinkText: {
       fontSize: 12,
       fontWeight: '600',
-      color: theme.colors.accent,
+      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
     },
     /** The list owns whatever is left of the fixed section and scrolls. */
     dayScroll: {
@@ -786,6 +813,11 @@ const createStyles = (theme: Theme) =>
       width: 3,
       height: 22,
       borderRadius: 2,
+    },
+    /** Kraft: the pastel rail gets a dark hairline so it reads on the cream card. */
+    indicatorOutline: {
+      borderWidth: 1,
+      borderColor: theme.colors.border,
     },
     /**
      * Brand rail of the day list: a 3 px line still reads on the night plate
@@ -882,3 +914,4 @@ const createStyles = (theme: Theme) =>
       opacity: 0.7,
     },
   });
+};

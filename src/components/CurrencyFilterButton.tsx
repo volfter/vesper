@@ -173,7 +173,15 @@ export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilte
                     {item.label}
                   </Text>
                   {item.selected ? (
-                    <Check size={15} color={theme.colors.accent} strokeWidth={2.6} />
+                    <Check
+                      size={15}
+                      color={
+                        theme.id === 'light-minimal'
+                          ? theme.colors.textPrimary
+                          : theme.colors.accent
+                      }
+                      strokeWidth={2.6}
+                    />
                   ) : null}
                 </Pressable>
               ))}

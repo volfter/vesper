@@ -424,7 +424,13 @@ export function CalculatorSheet({
           accessibilityLabel={isCopied ? 'Итог скопирован' : 'Скопировать итог'}
           icon={
             isCopied ? (
-              <Check size={15} color={theme.colors.emerald} strokeWidth={2.6} />
+              <Check
+                size={15}
+                color={
+                  theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.emerald
+                }
+                strokeWidth={2.6}
+              />
             ) : (
               <Copy size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
             )
@@ -903,7 +909,7 @@ const createStyles = (theme: Theme) =>
     countText: {
       fontSize: 11,
       fontWeight: '700',
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     checklist: {
       borderTopWidth: 1,
@@ -1028,9 +1034,9 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.chipActiveText,
       fontWeight: '700',
     },
-    /** Operators read as the accent: carmine on BWR, the theme hue elsewhere. */
+    /** Operators read as the accent: carmine on BWR, ink on kraft, theme hue elsewhere. */
     keyLabelOperator: {
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
       fontWeight: '700',
     },
     keyLabelEqualsMono: {

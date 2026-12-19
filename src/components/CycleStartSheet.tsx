@@ -238,7 +238,7 @@ const createStyles = (theme: Theme) =>
     resetText: {
       fontSize: 13,
       fontWeight: '600',
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     pressed: {
       opacity: 0.7,

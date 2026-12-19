@@ -67,7 +67,11 @@ export function PeriodSummaryBar({
   /** Vesper and Obsidian: the icon plates read the dedicated header plate tokens. */
   const hasPlateChrome = theme.id === 'vesper' || theme.id === 'dark-minimal';
   const plateIcon = theme.colors.headerIcon;
-  const activeIcon = isMono ? theme.colors.monoPlateIcon : theme.colors.accent;
+  const activeIcon = isMono
+    ? theme.colors.monoPlateIcon
+    : isLightMinimal
+      ? theme.colors.textPrimary
+      : theme.colors.accent;
   /** Three plates next to the date: a 360 px phone needs the tighter step. */
   const isNarrow = useWindowDimensions().width < NARROW_WIDTH;
 

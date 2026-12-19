@@ -213,7 +213,11 @@ function RowActionsMenu({
                   style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
                 >
                   {isPaused ? (
-                    <Play size={15} color={theme.colors.paid} strokeWidth={2.2} />
+                    <Play
+                      size={15}
+                      color={theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.paid}
+                      strokeWidth={2.2}
+                    />
                   ) : (
                     <Pause size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
                   )}
@@ -527,7 +531,13 @@ export default function AllPaymentsScreen() {
           <View style={styles.summary}>
             <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
             <View style={styles.summaryIcon}>
-              <Wallet size={18} color={theme.colors.accent} strokeWidth={2.2} />
+              <Wallet
+                size={18}
+                color={
+                  theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent
+                }
+                strokeWidth={2.2}
+              />
             </View>
             <View style={styles.summaryText}>
               {/* One line on every tab, so the card keeps a single height. */}
@@ -700,7 +710,15 @@ export default function AllPaymentsScreen() {
                         legacyStyle={styles.iconButton}
                         icon={
                           isPaused ? (
-                            <Play size={16} color={theme.colors.paid} strokeWidth={2.2} />
+                            <Play
+                              size={16}
+                              color={
+                                theme.id === 'light-minimal'
+                                  ? theme.colors.textPrimary
+                                  : theme.colors.paid
+                              }
+                              strokeWidth={2.2}
+                            />
                           ) : (
                             <Pause size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
                           )
@@ -911,7 +929,7 @@ const createStyles = (theme: Theme) =>
       ...typography.caption,
       fontSize: 12,
       fontWeight: '700',
-      color: theme.colors.paid,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.paid,
     },
     /** Search and the currency filter share one row; nothing sits below it. */
     filterRow: {
@@ -999,7 +1017,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 10,
       fontWeight: '700',
       letterSpacing: 0.3,
-      color: theme.colors.paid,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.paid,
     },
     /** Line 3: the schedule keeps the full width, two lines at most. */
     compactMetaRow: {
@@ -1078,7 +1096,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 10,
       fontWeight: '700',
       letterSpacing: 0.3,
-      color: theme.colors.paid,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.paid,
     },
     /** The schedule fills whatever the badges leave on the second line. */
     meta: {
@@ -1107,7 +1125,7 @@ const createStyles = (theme: Theme) =>
       textAlign: 'right',
     },
     amountIncome: {
-      color: theme.colors.paid,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.paid,
     },
     /** Paused sums step back with the title instead of shouting the amount. */
     amountPaused: {

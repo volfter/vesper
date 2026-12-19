@@ -150,7 +150,13 @@ export function HintCard({
             >
               <Text style={styles.linkText}>Когда пригодится</Text>
               <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}>
-                <ChevronDown size={14} color={theme.colors.accent} strokeWidth={2.4} />
+                <ChevronDown
+                  size={14}
+                  color={
+                    theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent
+                  }
+                  strokeWidth={2.4}
+                />
               </View>
             </Pressable>
 
@@ -310,7 +316,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 13.5,
       lineHeight: 19,
       fontWeight: '500',
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     bulletText: {
       flex: 1,
@@ -326,7 +332,7 @@ const createStyles = (theme: Theme) =>
     linkText: {
       fontSize: 12.5,
       fontWeight: '700',
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     examples: {
       gap: spacing.xs,

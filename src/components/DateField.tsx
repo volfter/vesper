@@ -185,7 +185,15 @@ export function DateField({
             onPress={openPicker}
             hitSlop={4}
             accessibilityLabel={`Выбрать ${label.toLowerCase()} в календаре`}
-            icon={<Calendar size={18} color={theme.colors.accent} strokeWidth={2} />}
+            icon={
+              <Calendar
+                size={18}
+                color={
+                  theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent
+                }
+                strokeWidth={2}
+              />
+            }
           />
         ) : undefined
       }
@@ -412,6 +420,11 @@ const createStyles = (theme: Theme) =>
     pickerDoneText: {
       ...typography.label,
       fontSize: 13,
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.accent,
+      color:
+        theme.variant === 'mono'
+          ? theme.colors.monoPrimaryInk
+          : theme.id === 'light-minimal'
+            ? theme.colors.textPrimary
+            : theme.colors.accent,
     },
   });

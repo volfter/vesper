@@ -247,7 +247,12 @@ const createStyles = (theme: Theme) =>
     },
     daySelected: {
       borderWidth: 1.5,
-      borderColor: theme.variant === 'mono' ? theme.colors.monoRingArc : theme.colors.accent,
+      borderColor:
+        theme.variant === 'mono'
+          ? theme.colors.monoRingArc
+          : theme.id === 'light-minimal'
+            ? theme.colors.textPrimary
+            : theme.colors.accent,
       backgroundColor: theme.variant === 'mono' ? 'transparent' : theme.colors.accentSoft,
     },
     dayText: {
@@ -257,7 +262,10 @@ const createStyles = (theme: Theme) =>
     },
     dayTextSelected: {
       fontWeight: '800',
-      color: theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.accent,
+      color:
+        theme.variant === 'mono' || theme.id === 'light-minimal'
+          ? theme.colors.textPrimary
+          : theme.colors.accent,
     },
     dayTextDisabled: {
       color: theme.colors.textMuted,

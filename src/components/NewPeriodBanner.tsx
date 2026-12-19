@@ -58,7 +58,11 @@ export function NewPeriodBanner({ plan, onPress }: NewPeriodBannerProps) {
       style={({ pressed }) => [styles.plate, pressed && styles.pressed]}
     >
       <View style={styles.lead}>
-        <Icon size={15} color={theme.colors.accent} strokeWidth={2.2} />
+        <Icon
+          size={15}
+          color={theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent}
+          strokeWidth={2.2}
+        />
         <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>

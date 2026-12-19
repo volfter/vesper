@@ -36,6 +36,7 @@ interface AuthFormProps {
 export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const isLightMinimal = theme.id === 'light-minimal';
   const { signIn, signUp, isConfigured } = useAuth();
 
   const [{ mode, email, password }, setDraft, clearDraft] = useSessionDraft<{
@@ -50,9 +51,13 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
   const strengthColor = !passwordCheck.isValid
     ? theme.colors.danger
     : passwordCheck.score >= 3
-      ? theme.colors.positive
+      ? isLightMinimal
+        ? theme.colors.textPrimary
+        : theme.colors.positive
       : passwordCheck.score === 2
-        ? theme.colors.accent
+        ? isLightMinimal
+          ? theme.colors.textPrimary
+          : theme.colors.accent
         : theme.colors.warning;
 
   const handleSubmit = useCallback(async () => {
@@ -262,7 +267,7 @@ const createStyles = (theme: Theme) =>
       ...typography.caption,
       fontSize: 12,
       fontWeight: '600',
-      color: theme.colors.positive,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.positive,
     },
     hint: {
       ...typography.caption,

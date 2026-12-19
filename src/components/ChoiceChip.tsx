@@ -133,6 +133,9 @@ const createStyles = (theme: Theme) =>
       height: 6,
       borderRadius: radius.pill,
       backgroundColor: theme.colors.emerald,
+      ...(theme.id === 'light-minimal'
+        ? { borderWidth: 1, borderColor: theme.colors.border }
+        : null),
     },
     disabled: {
       opacity: 0.45,

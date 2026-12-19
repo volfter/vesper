@@ -354,7 +354,8 @@ const createStyles = (theme: Theme) =>
     /** Today stays a quiet accent ring while another day carries the list. */
     dayToday: {
       borderWidth: 1.5,
-      borderColor: theme.colors.accent,
+      borderColor:
+        theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     /** Open day of the sheet: a contrasting ring the eye lands on first. */
     daySelected: {
@@ -368,7 +369,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
     },
     dayTextToday: {
-      color: theme.colors.accent,
+      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
       fontWeight: '800',
     },
     dayTextSelected: {
@@ -394,7 +395,12 @@ const createStyles = (theme: Theme) =>
     },
     /** Charge still ahead: the open-money cue, never the debt red. */
     dotPending: {
-      backgroundColor: theme.variant === 'mono' ? theme.colors.rowAccent : theme.colors.accent,
+      backgroundColor:
+        theme.variant === 'mono'
+          ? theme.colors.rowAccent
+          : theme.id === 'light-minimal'
+            ? theme.colors.textPrimary
+            : theme.colors.accent,
     },
     /** Paid charge: a quiet neutral cue that reads even in a mixed day. */
     dotPaid: {
@@ -411,5 +417,11 @@ const createStyles = (theme: Theme) =>
             borderColor: theme.colors.textPrimary,
             backgroundColor: 'transparent',
           }
-        : { backgroundColor: theme.colors.paid },
+        : theme.id === 'light-minimal'
+          ? {
+              backgroundColor: theme.colors.paid,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+            }
+          : { backgroundColor: theme.colors.paid },
   });
