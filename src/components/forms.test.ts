@@ -269,7 +269,7 @@ describe('Vesper theme', () => {
         paid: ['#D4984A', '#D4984A'],
       },
       colors: {
-        background: '#0C101D', surface: 'rgba(14, 19, 34, 0.38)',
+        background: '#0C101D', surface: 'rgba(14, 19, 34, 0.66)',
         surfaceAlt: 'rgba(24, 33, 58, 0.56)',
         border: 'rgba(148, 175, 230, 0.14)', borderSubtle: 'rgba(148, 175, 230, 0.08)',
         textPrimary: '#F3F1ED', textSecondary: '#C2CADB', textMuted: '#98A4BE',
@@ -280,7 +280,7 @@ describe('Vesper theme', () => {
         progressFill: '#D4984A', progressTrack: 'rgba(243, 241, 237, 0.10)',
         switchTrackOn: '#D4984A', switchTrackOff: '#202B45',
         switchThumbOn: '#111625', switchThumbOff: '#9AA6C4',
-        headerPlate: 'rgba(14, 19, 34, 0.38)',
+        headerPlate: 'rgba(14, 19, 34, 0.66)',
         headerPlateBorder: 'rgba(148, 175, 230, 0.14)',
         sheetSurface: '#13192B', inputFill: 'rgba(24, 33, 58, 0.52)',
         overdueSurface: 'rgba(224, 82, 99, 0.14)',
