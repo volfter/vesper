@@ -16,7 +16,6 @@ import {
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -316,7 +315,10 @@ export default function AccountScreen() {
                   {sync.status === 'synced' ? (
                     <CloudCheck size={14} color={theme.colors.positive} strokeWidth={2.2} />
                   ) : sync.status === 'syncing' ? (
-                    <ActivityIndicator size="small" color={theme.colors.accent} />
+                    <ActivityIndicator
+                      size="small"
+                      color={isLightMinimal ? theme.colors.textSecondary : theme.colors.accent}
+                    />
                   ) : (
                     <CloudOff
                       size={14}
@@ -408,7 +410,13 @@ export default function AccountScreen() {
                       variant="ghost"
                       shape="rounded"
                       size="sm"
-                      icon={<Copy size={16} color={theme.colors.accent} strokeWidth={2.2} />}
+                      icon={
+                        <Copy
+                          size={16}
+                          color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                          strokeWidth={2.2}
+                        />
+                      }
                     />
                   </View>
                 ) : (
@@ -441,23 +449,34 @@ export default function AccountScreen() {
                     style={styles.joinInput}
                     onSubmitEditing={() => void handleJoin()}
                   />
-                  <Pressable
+                  <AppButton
+                    variant="primary"
+                    label={isJoining ? undefined : 'Войти'}
                     onPress={() => void handleJoin()}
-                    accessibilityRole="button"
                     disabled={isJoining || joinCode.trim() === ''}
-                    accessibilityState={{ disabled: isJoining || joinCode.trim() === '' }}
-                    style={({ pressed }) => [
+                    icon={
+                      isJoining
+                        ? (color) => (
+                            <ActivityIndicator
+                              size="small"
+                              color={
+                                isLightMinimal
+                                  ? color
+                                  : theme.variant === 'mono'
+                                    ? theme.colors.monoPrimaryInk
+                                    : theme.colors.textOnAccent
+                              }
+                            />
+                          )
+                        : undefined
+                    }
+                    legacyStyle={[
                       styles.joinButton,
                       (isJoining || joinCode.trim() === '') && styles.disabled,
-                      pressed && styles.pressed,
                     ]}
-                  >
-                    {isJoining ? (
-                      <ActivityIndicator size="small" color={theme.colors.textOnAccent} />
-                    ) : (
-                      <Text style={styles.joinButtonText}>Войти</Text>
-                    )}
-                  </Pressable>
+                    legacyTextStyle={styles.joinButtonText}
+                    legacyPressedOpacity={0.7}
+                  />
                 </View>
                 {joinError ? <Text style={styles.error}>{joinError}</Text> : null}
               </View>
@@ -471,13 +490,20 @@ export default function AccountScreen() {
 
                 {telegram.isLoading ? (
                   <View style={styles.statusLine}>
-                    <ActivityIndicator size="small" color={theme.colors.accent} />
+                    <ActivityIndicator
+                      size="small"
+                      color={isLightMinimal ? theme.colors.textSecondary : theme.colors.accent}
+                    />
                     <Text style={styles.metaLabel}>Проверяем подключение…</Text>
                   </View>
                 ) : telegram.isLinked ? (
                   <>
                     <View style={styles.statusLine}>
-                      <Send size={14} color={theme.colors.positive} strokeWidth={2.2} />
+                      <Send
+                        size={14}
+                        color={isLightMinimal ? theme.colors.textPrimary : theme.colors.positive}
+                        strokeWidth={2.2}
+                      />
                       <Text style={[styles.statusValue, styles.telegramHandle]} numberOfLines={1}>
                         {telegram.channel?.username
                           ? `@${telegram.channel.username}`
@@ -568,7 +594,13 @@ export default function AccountScreen() {
                         variant="ghost"
                         shape="rounded"
                         size="sm"
-                        icon={<Copy size={16} color={theme.colors.accent} strokeWidth={2.2} />}
+                        icon={
+                          <Copy
+                            size={16}
+                            color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                            strokeWidth={2.2}
+                          />
+                        }
                       />
                     </View>
                     <AppButton
@@ -646,8 +678,9 @@ export default function AccountScreen() {
   );
 }
 
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const isLightMinimal = theme.id === 'light-minimal';
+  return StyleSheet.create({
     root: {
       flex: 1,
       backgroundColor: theme.colors.background,
@@ -806,7 +839,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
       letterSpacing: 0.4,
       textTransform: 'uppercase',
-      color: theme.colors.accent,
+      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
     },
     codeRow: {
       flexDirection: 'row',
@@ -825,16 +858,17 @@ const createStyles = (theme: Theme) =>
       fontSize: 16,
       fontWeight: '800',
       letterSpacing: 2.5,
-      color: theme.colors.accent,
+      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
     },
     joinHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xxs,
     },
+    /** Top-aligned so the kraft backplate hangs below the plate line. */
     joinRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: spacing.xs,
     },
     joinInputShell: {
@@ -869,9 +903,6 @@ const createStyles = (theme: Theme) =>
     disabled: {
       opacity: 0.5,
     },
-    pressed: {
-      opacity: 0.7,
-    },
     /** Telegram card: two equal actions under one status line. */
     telegramRow: {
       flexDirection: 'row',
@@ -898,3 +929,4 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 1.2,
     },
   });
+};
