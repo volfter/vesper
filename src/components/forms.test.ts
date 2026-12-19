@@ -620,12 +620,13 @@ describe('Vellum theme', () => {
     expect(titleNode.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
     expect(StyleSheet.flatten(titleNode.parent!.props.style)).toMatchObject({ paddingRight: 8 });
     const row = controls().find((node) => String(node.props.accessibilityHint).startsWith('Открыть форму'))!.parent!;
-    expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+    const rowStyle = StyleSheet.flatten(row.props.style);
+    expect(rowStyle).toMatchObject({
       flexDirection: 'row', minHeight: 46, borderWidth: 1, backgroundColor: '#FFFFFF',
-      borderBottomColor: 'rgba(31, 33, 36, 0.08)',
     });
     if (kind === 'expense') {
-      expect(StyleSheet.flatten(row.props.style).borderColor).toBe('#9B968E');
+      expect(rowStyle.borderColor).toBe('#3C7462');
+      expect(rowStyle.borderBottomColor).toBe('#3C7462');
       expect(root.container.queryAll((node) => StyleSheet.flatten(node.props.style)?.backgroundColor === '#E4E3D7').length).toBeGreaterThan(0);
       const overdue = root.container.queryAll((node) => typeof node.props.children === 'string'
         && node.props.children.startsWith('Просрочено'))[0]!;
@@ -634,6 +635,8 @@ describe('Vellum theme', () => {
         marginLeft: 6, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6,
         fontSize: 11, fontWeight: '600', backgroundColor: '#E4E3D7', color: '#1C1E21',
       });
+    } else {
+      expect(rowStyle.borderBottomColor).toBe('rgba(31, 33, 36, 0.08)');
     }
     for (const control of controls()) await act(() => control.props.onPress());
     expect(onEdit).toHaveBeenCalledWith(entry);

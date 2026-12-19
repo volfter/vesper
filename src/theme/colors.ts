@@ -92,6 +92,8 @@ interface PaletteSpec {
   /** Optional matte chrome and secondary cues for editorial palettes. */
   borderSubtle?: string;
   chipBorder?: string;
+  /** Optional warmer scrim override; otherwise the mode default is used. */
+  overlay?: string;
   /** Active chip overrides for palettes that avoid a lifted accent plate. */
   chipActiveSurface?: string;
   chipActiveBorder?: string;
@@ -748,6 +750,8 @@ const SPECS: readonly PaletteSpec[] = [
     inputFill: '#EFECE4',
     divider: 'rgba(31, 33, 36, 0.08)',
     grabber: '#E4DFD4',
+    /** Warm olive-charcoal scrim: blends sheets into the cream paper. */
+    overlay: 'rgba(42, 40, 31, 0.56)',
   },
 ] as const;
 
@@ -1160,10 +1164,10 @@ function buildPalette(spec: PaletteSpec) {
 
     /**
      * One dense scrim under every modal, sheet and popover menu. Derived from
-     * the mode rather than per-theme values, so no palette can drift back to
-     * a weak dim that lets the feed dots and text glare through.
+     * the mode unless a theme supplies a warmer override, so no palette can
+     * drift back to a weak dim that lets the feed dots and text glare through.
      */
-    overlay: isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(15, 23, 42, 0.56)',
+    overlay: spec.overlay ?? (isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(15, 23, 42, 0.56)'),
     /** Opaque sheet surface (forms, period editor). */
     sheetSurface: spec.sheetSurface,
     /**
