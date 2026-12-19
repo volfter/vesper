@@ -22,13 +22,18 @@ interface ChannelRow {
   timezone: string;
 }
 
+const GENERIC_ERROR = 'Не удалось отправить тестовое сообщение. Попробуй ещё раз.';
+
 export default {
-  fetch: withSupabase({ auth: 'user' }, async (_request, ctx) => {
+  fetch: withSupabase({ auth: 'user' }, async (request, ctx) => {
+    if (request.method !== 'POST') {
+      return Response.json({ error: 'Method not allowed' }, { status: 405 });
+    }
     // Anything thrown below would otherwise crash the isolate and surface as an
     // opaque 502, so the whole handler answers with a readable JSON error.
     try {
       if (BOT_TOKEN === '') {
-        return Response.json({ error: 'TELEGRAM_BOT_TOKEN is not set' }, { status: 500 });
+        return Response.json({ error: 'Бот не настроен' }, { status: 500 });
       }
       const { data: auth, error: authError } = await ctx.supabase.auth.getUser();
       if (authError !== null || auth.user === null) {
@@ -41,7 +46,8 @@ export default {
         .eq('user_id', auth.user.id)
         .maybeSingle();
       if (error !== null) {
-        return Response.json({ error: error.message }, { status: 500 });
+        console.error('telegram-test channel load failed:', error.message);
+        return Response.json({ error: GENERIC_ERROR }, { status: 500 });
       }
       const channel = data as ChannelRow | null;
       const rawChatId = channel?.telegram_chat_id ?? null;
@@ -70,18 +76,16 @@ export default {
             .eq('user_id', auth.user.id);
           return Response.json({ error: 'not_linked' }, { status: 409 });
         }
-        return Response.json({ error: result.description }, { status: 502 });
+        console.error('telegram-test send failed:', result.description);
+        return Response.json({ error: GENERIC_ERROR }, { status: 502 });
       }
 
       return Response.json({ ok: true });
     } catch (err) {
       // `withSupabase` stamps the CORS headers on every response on its way
       // out, including this one, so only the payload is built here.
-      console.error('telegram-test error:', err);
-      return Response.json(
-        { error: err instanceof Error ? err.message : String(err) },
-        { status: 500 },
-      );
+      console.error('telegram-test error:', err instanceof Error ? err.message : String(err));
+      return Response.json({ error: GENERIC_ERROR }, { status: 500 });
     }
   }),
 };

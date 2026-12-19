@@ -15,6 +15,38 @@ const BOT_TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '';
 const WEBHOOK_SECRET = Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '';
 const LINK_CODE_PATTERN = /^[A-Z0-9]{4,32}$/;
 
+const encoder = new TextEncoder();
+
+async function sha256(value: string): Promise<Uint8Array> {
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(value));
+  return new Uint8Array(digest);
+}
+
+/** Constant-time equality for two equal-length byte arrays. */
+function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+/**
+ * Fails closed: a missing server secret or a missing/mismatched header is
+ * always rejected. Both sides are hashed first so the comparison runs over
+ * fixed-length buffers in constant time.
+ */
+async function hasValidSecret(header: string | null): Promise<boolean> {
+  if (WEBHOOK_SECRET === '' || header === null || header === '') {
+    return false;
+  }
+  const [expected, received] = await Promise.all([sha256(WEBHOOK_SECRET), sha256(header)]);
+  return timingSafeEqualBytes(expected, received);
+}
+
 const LINKED_TEXT =
   '✨ Vesper подключён! Напоминания о платежах и поступлениях теперь будут приходить сюда.';
 const UNLINKED_TEXT =
@@ -55,14 +87,20 @@ export default {
     if (request.method !== 'POST') {
       return new Response('Method not allowed', { status: 405 });
     }
-    if (WEBHOOK_SECRET !== '' && request.headers.get('x-telegram-bot-api-secret-token') !== WEBHOOK_SECRET) {
-      return new Response('Forbidden', { status: 401 });
+    const header = request.headers.get('x-telegram-bot-api-secret-token');
+    if (!(await hasValidSecret(header))) {
+      return new Response('Unauthorized', { status: 401 });
     }
 
     const update = (await request.json().catch(() => null)) as TelegramUpdate | null;
     const message = update?.message;
     const chatId = message?.chat?.id;
     if (typeof chatId !== 'number' || !Number.isFinite(chatId)) {
+      return new Response('ok');
+    }
+    // Reminders are private: ignore group and channel updates so `/start <code>`
+    // can never attach an account to a shared chat.
+    if (message?.chat?.type !== 'private') {
       return new Response('ok');
     }
     const username = message?.from?.username ?? message?.chat?.username ?? null;
@@ -101,24 +139,40 @@ export default {
       }
 
       // One Telegram chat belongs to one account: a re-link moves it over.
+      // This runs before the claim below because `telegram_chat_id` is unique.
       await db
         .from('user_notification_channels')
         .update({ telegram_chat_id: null, telegram_username: null })
         .eq('telegram_chat_id', chatId)
         .neq('user_id', channel.user_id);
-      const { error: linkError } = await db
+      // Consume the code atomically: the update only matches while the row still
+      // holds this exact code and it has not expired, so a concurrent request
+      // with the same code updates zero rows and is rejected below.
+      const nowIso = new Date().toISOString();
+      const { data: linked, error: linkError } = await db
         .from('user_notification_channels')
         .update({
           telegram_chat_id: chatId,
           telegram_username: username,
           link_code: null,
           link_code_expires_at: null,
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         })
-        .eq('user_id', channel.user_id);
+        .eq('user_id', channel.user_id)
+        .eq('link_code', code)
+        .gt('link_code_expires_at', nowIso)
+        .select('user_id');
       if (linkError !== null) {
         console.error('link update failed', linkError.message);
         await sendTelegramMessage(BOT_TOKEN, chatId, 'Не удалось подключить чат. Попробуй ещё раз.');
+        return new Response('ok');
+      }
+      if (!Array.isArray(linked) || linked.length === 0) {
+        await sendTelegramMessage(
+          BOT_TOKEN,
+          chatId,
+          'Код не найден или устарел. Открой «Аккаунт» → «Уведомления в Telegram» и сгенерируй новый.',
+        );
         return new Response('ok');
       }
       await sendTelegramMessage(BOT_TOKEN, chatId, LINKED_TEXT);
