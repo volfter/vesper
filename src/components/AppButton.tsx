@@ -21,7 +21,7 @@ const PAPER_BACKPLATE_OFFSET = 3;
 /** Pressed kraft stamp travel toward its offset backplate. */
 const PAPER_PRESS_SHIFT = 1.5;
 
-type AppButtonVariant = 'primary' | 'secondary';
+type AppButtonVariant = 'primary' | 'secondary' | 'destructive' | 'link';
 type AppButtonSize = 'md' | 'sm';
 
 interface AppButtonProps {
@@ -43,6 +43,8 @@ interface AppButtonProps {
   selfStart?: boolean;
   /** Leading icon, tinted with the resolved label ink. */
   icon?: (color: string) => ReactNode;
+  /** Trailing icon (for example a chevron on a quiet link). */
+  iconRight?: (color: string) => ReactNode;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   numberOfLines?: number;
@@ -58,6 +60,8 @@ interface AppButtonProps {
   legacyTextStyle?: StyleProp<TextStyle>;
   /** Pressed opacity of the migrated button on themes other than Kraft. */
   legacyPressedOpacity?: number;
+  /** Original pressed state of a migrated button on themes other than Kraft. */
+  legacyPressedStyle?: StyleProp<ViewStyle>;
 }
 
 /**
@@ -77,6 +81,7 @@ export function AppButton({
   iconOnly = false,
   selfStart = false,
   icon,
+  iconRight,
   accessibilityLabel,
   accessibilityHint,
   numberOfLines,
@@ -86,29 +91,40 @@ export function AppButton({
   legacyStyle,
   legacyTextStyle,
   legacyPressedOpacity,
+  legacyPressedStyle,
 }: AppButtonProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isLightMinimal = theme.id === 'light-minimal';
-  const hasPaperBackplate = isLightMinimal && !disabled;
+  const hasPaperBackplate = isLightMinimal && !disabled && variant !== 'link';
   const usesLegacy = !isLightMinimal && legacyStyle !== undefined;
 
-  const labelColor =
-    variant === 'primary'
-      ? isLightMinimal
-        ? disabled
-          ? theme.colors.textSecondary
-          : theme.colors.surface
-        : size === 'sm'
-          ? theme.colors.accent
-          : theme.variant === 'mono'
-            ? theme.colors.monoPrimaryInk
-            : theme.colors.accent
-      : isLightMinimal
-        ? disabled
-          ? theme.colors.textSecondary
-          : theme.colors.textPrimary
-        : theme.colors.textSecondary;
+  let labelColor: string;
+  if (variant === 'primary') {
+    labelColor = isLightMinimal
+      ? disabled
+        ? theme.colors.textSecondary
+        : theme.colors.surface
+      : size === 'sm'
+        ? theme.colors.accent
+        : theme.variant === 'mono'
+          ? theme.colors.monoPrimaryInk
+          : theme.colors.accent;
+  } else if (variant === 'secondary') {
+    labelColor = isLightMinimal
+      ? disabled
+        ? theme.colors.textSecondary
+        : theme.colors.textPrimary
+      : theme.colors.textSecondary;
+  } else if (variant === 'destructive') {
+    labelColor = isLightMinimal && disabled ? theme.colors.textSecondary : theme.colors.danger;
+  } else {
+    labelColor = isLightMinimal
+      ? disabled
+        ? theme.colors.textSecondary
+        : theme.colors.textPrimary
+      : theme.colors.accent;
+  }
 
   const button = (
     <Pressable
@@ -119,23 +135,40 @@ export function AppButton({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={omitDisabledState ? undefined : { disabled }}
-      hitSlop={size === 'sm' ? { top: 3, bottom: 3 } : undefined}
+      hitSlop={
+        variant === 'link'
+          ? { top: 10, bottom: 10 }
+          : size === 'sm'
+            ? { top: 3, bottom: 3 }
+            : undefined
+      }
       style={({ pressed }) => {
         if (usesLegacy) {
           return [
             legacyStyle,
             flex && styles.flex,
-            pressed && { opacity: legacyPressedOpacity ?? 0.75 },
+            pressed && (legacyPressedStyle ?? { opacity: legacyPressedOpacity ?? 0.75 }),
+          ];
+        }
+        if (variant === 'link') {
+          return [
+            styles.link,
+            selfStart && styles.buttonSelfStart,
+            flex && styles.flex,
+            pressed && styles.linkPressed,
           ];
         }
         return [
           styles.base,
           size === 'sm' && styles.baseSm,
-          variant === 'primary' ? styles.primary : styles.secondary,
+          variant === 'primary' && styles.primary,
+          variant === 'secondary' && styles.secondary,
+          variant === 'destructive' && styles.destructive,
           size === 'sm' && variant === 'primary' && styles.primarySm,
           isLightMinimal && styles.paperBase,
           isLightMinimal && variant === 'primary' && styles.paperPrimary,
           isLightMinimal && variant === 'secondary' && styles.paperSecondary,
+          isLightMinimal && variant === 'destructive' && styles.paperDestructive,
           isLightMinimal && size === 'sm' && styles.paperSm,
           isLightMinimal && iconOnly && styles.paperIconOnly,
           isLightMinimal && disabled && styles.paperDisabled,
@@ -160,10 +193,15 @@ export function AppButton({
               ? [styles.label, legacyTextStyle]
               : [
                   styles.label,
-                  variant === 'primary' ? styles.labelPrimary : styles.labelSecondary,
+                  variant === 'primary' && styles.labelPrimary,
+                  variant === 'secondary' && styles.labelSecondary,
+                  variant === 'destructive' && styles.labelDestructive,
+                  variant === 'link' && styles.labelLink,
                   size === 'sm' && variant === 'primary' && styles.labelPrimarySm,
                   isLightMinimal && variant === 'primary' && styles.labelPaperPrimary,
                   isLightMinimal && variant === 'secondary' && styles.labelPaperSecondary,
+                  isLightMinimal && variant === 'destructive' && styles.labelPaperDestructive,
+                  isLightMinimal && variant === 'link' && styles.labelPaperLink,
                   isLightMinimal && disabled && styles.labelPaperDisabled,
                 ]
           }
@@ -171,10 +209,11 @@ export function AppButton({
           {label}
         </Text>
       ) : null}
+      {iconRight ? iconRight(labelColor) : null}
     </Pressable>
   );
 
-  if (!isLightMinimal) {
+  if (!isLightMinimal || variant === 'link') {
     return button;
   }
 
@@ -237,6 +276,22 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.cardRadius,
       ...cardSurface(theme),
     },
+    destructive: {
+      borderWidth: 1,
+      borderColor: theme.colors.dangerBorder,
+      backgroundColor: theme.colors.dangerSoft,
+    },
+    link: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3,
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: spacing.xs,
+    },
+    linkPressed: {
+      opacity: 0.65,
+    },
     label: {
       textAlign: 'center',
     },
@@ -254,6 +309,18 @@ const createStyles = (theme: Theme) =>
       ...typography.label,
       fontSize: 13,
       color: theme.colors.textSecondary,
+      textAlign: 'center',
+    },
+    labelDestructive: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: theme.colors.danger,
+      textAlign: 'center',
+    },
+    labelLink: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.colors.accent,
       textAlign: 'center',
     },
     /**
@@ -292,6 +359,10 @@ const createStyles = (theme: Theme) =>
     paperSecondary: {
       backgroundColor: theme.colors.surface,
     },
+    paperDestructive: {
+      borderColor: theme.colors.danger,
+      backgroundColor: theme.colors.surface,
+    },
     paperSm: {
       height: 38,
       minHeight: 38,
@@ -321,6 +392,12 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.surface,
     },
     labelPaperSecondary: {
+      color: theme.colors.textPrimary,
+    },
+    labelPaperDestructive: {
+      color: theme.colors.danger,
+    },
+    labelPaperLink: {
       color: theme.colors.textPrimary,
     },
     labelPaperDisabled: {

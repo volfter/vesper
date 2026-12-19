@@ -116,17 +116,18 @@ export function ConfirmDialog({
           />
 
           {tone === 'destructive' ? (
-            <Pressable
+            <AppButton
+              variant="destructive"
+              label={confirmLabel}
               onPress={() => {
                 hapticImpactLight();
                 onConfirm();
               }}
-              accessibilityRole="button"
               accessibilityLabel={confirmLabel}
-              style={({ pressed }) => [styles.dangerAction, pressed && styles.pressed]}
-            >
-              <Text style={styles.dangerText}>{confirmLabel}</Text>
-            </Pressable>
+              legacyStyle={styles.dangerAction}
+              legacyTextStyle={styles.dangerText}
+              legacyPressedOpacity={0.75}
+            />
           ) : (
             <AppButton
               variant="primary"
@@ -236,8 +237,5 @@ const createStyles = (theme: Theme) =>
       fontSize: 14,
       fontWeight: '700',
       color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
-    },
-    pressed: {
-      opacity: 0.75,
     },
   });

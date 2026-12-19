@@ -354,37 +354,33 @@ export default function AccountScreen() {
 
                 {sync.error ? <Text style={styles.error}>{sync.error}</Text> : null}
 
-                <Pressable
+                <AppButton
+                  label={sync.isSyncing ? 'Синхронизация…' : 'Синхронизировать сейчас'}
                   onPress={() => {
                     hapticSelection();
                     sync.syncNow();
                   }}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: sync.isSyncing || sync.status === 'offline' }}
-                  style={({ pressed }) => [
+                  disabled={sync.isSyncing || sync.status === 'offline'}
+                  icon={(color) => (
+                    <RefreshCw size={15} color={color} strokeWidth={2.2} />
+                  )}
+                  legacyStyle={[
                     styles.accentButton,
                     (sync.isSyncing || sync.status === 'offline') && styles.disabled,
-                    pressed && styles.pressed,
                   ]}
-                >
-                  <RefreshCw
-                    size={15}
-                    color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
-                    strokeWidth={2.2}
-                  />
-                  <Text style={styles.accentButtonText}>
-                    {sync.isSyncing ? 'Синхронизация…' : 'Синхронизировать сейчас'}
-                  </Text>
-                </Pressable>
+                  legacyTextStyle={styles.accentButtonText}
+                  legacyPressedOpacity={0.7}
+                />
 
                 {isDemoData ? (
-                  <Pressable
+                  <AppButton
+                    variant="link"
+                    label="Перенести локальные платежи в облако"
                     onPress={handleMigrate}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.ghostText}>Перенести локальные платежи в облако</Text>
-                  </Pressable>
+                    legacyStyle={styles.ghostButton}
+                    legacyTextStyle={styles.ghostText}
+                    legacyPressedOpacity={0.7}
+                  />
                 ) : null}
               </View>
 
@@ -493,62 +489,59 @@ export default function AccountScreen() {
                         : 'Напоминания выключены в Настройках — Telegram будет молчать.'}
                     </Text>
                     <View style={styles.telegramRow}>
-                      <Pressable
+                      <AppButton
+                        flex
+                        label={telegram.action === 'test' ? undefined : 'Тест'}
                         onPress={() => void handleTelegramTest()}
-                        accessibilityRole="button"
                         accessibilityLabel="Отправить тестовое сообщение"
-                        accessibilityState={{ disabled: telegram.action !== null }}
-                        style={({ pressed }) => [
+                        disabled={telegram.action !== null}
+                        icon={(color) =>
+                          telegram.action === 'test' ? (
+                            <ActivityIndicator size="small" color={color} />
+                          ) : (
+                            <Send size={15} color={color} strokeWidth={2.2} />
+                          )
+                        }
+                        legacyStyle={[
                           styles.accentButton,
                           styles.telegramGrow,
                           telegram.action !== null && styles.disabled,
-                          pressed && styles.pressed,
                         ]}
-                      >
-                        {telegram.action === 'test' ? (
-                          <ActivityIndicator
-                            size="small"
-                            color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
-                          />
-                        ) : (
-                          <>
-                            <Send
-                              size={15}
-                              color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
-                              strokeWidth={2.2}
-                            />
-                            <Text style={styles.accentButtonText}>Тест</Text>
-                          </>
-                        )}
-                      </Pressable>
-                      <Pressable
+                        legacyTextStyle={styles.accentButtonText}
+                        legacyPressedOpacity={0.7}
+                      />
+                      <AppButton
+                        variant="link"
+                        flex
+                        label={telegram.action === 'unlink' ? undefined : 'Отключить'}
                         onPress={() => {
                           hapticSelection();
                           setPendingAction('telegram');
                         }}
-                        accessibilityRole="button"
                         accessibilityLabel="Отключить Telegram"
-                        accessibilityState={{ disabled: telegram.action !== null }}
-                        style={({ pressed }) => [
+                        disabled={telegram.action !== null}
+                        icon={(color) =>
+                          telegram.action === 'unlink' ? (
+                            <ActivityIndicator
+                              size="small"
+                              color={isLightMinimal ? color : theme.colors.textSecondary}
+                            />
+                          ) : (
+                            <Unlink
+                              size={14}
+                              color={isLightMinimal ? color : theme.colors.textSecondary}
+                              strokeWidth={2.2}
+                            />
+                          )
+                        }
+                        legacyStyle={[
                           styles.ghostButton,
                           styles.telegramGhost,
                           telegram.action !== null && styles.disabled,
-                          pressed && styles.pressed,
                         ]}
-                      >
-                        {telegram.action === 'unlink' ? (
-                          <ActivityIndicator size="small" color={theme.colors.textSecondary} />
-                        ) : (
-                          <>
-                            <Unlink
-                              size={14}
-                              color={theme.colors.textSecondary}
-                              strokeWidth={2.2}
-                            />
-                            <Text style={styles.ghostText}>Отключить</Text>
-                          </>
-                        )}
-                      </Pressable>
+                        legacyTextStyle={styles.ghostText}
+                        legacyPressedOpacity={0.7}
+                      />
                     </View>
                   </>
                 ) : telegram.linkCode !== null ? (
@@ -575,17 +568,14 @@ export default function AccountScreen() {
                         <Copy size={16} color={theme.colors.accent} strokeWidth={2.2} />
                       </Pressable>
                     </View>
-                    <Pressable
+                    <AppButton
+                      variant="link"
+                      label="Проверить подключение"
                       onPress={telegram.refresh}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [
-                        styles.ghostButton,
-                        styles.telegramRefresh,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.ghostText}>Проверить подключение</Text>
-                    </Pressable>
+                      legacyStyle={[styles.ghostButton, styles.telegramRefresh]}
+                      legacyTextStyle={styles.ghostText}
+                      legacyPressedOpacity={0.7}
+                    />
                   </>
                 ) : (
                   <>
@@ -596,34 +586,24 @@ export default function AccountScreen() {
                         } до срока, в ${settings.reminderTime}`
                         : ''} — даже если приложение закрыто.
                     </Text>
-                    <Pressable
+                    <AppButton
+                      label={telegram.action === 'link' ? undefined : 'Подключить Telegram'}
                       onPress={() => void handleTelegramConnect()}
-                      accessibilityRole="button"
-                      accessibilityState={{
-                        disabled: telegram.action !== null || telegram.botUsername === '',
-                      }}
-                      style={({ pressed }) => [
+                      disabled={telegram.action !== null || telegram.botUsername === ''}
+                      icon={(color) =>
+                        telegram.action === 'link' ? (
+                          <ActivityIndicator size="small" color={color} />
+                        ) : (
+                          <Send size={15} color={color} strokeWidth={2.2} />
+                        )
+                      }
+                      legacyStyle={[
                         styles.accentButton,
                         (telegram.action !== null || telegram.botUsername === '') && styles.disabled,
-                        pressed && styles.pressed,
                       ]}
-                    >
-                      {telegram.action === 'link' ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
-                        />
-                      ) : (
-                        <>
-                          <Send
-                            size={15}
-                            color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
-                            strokeWidth={2.2}
-                          />
-                          <Text style={styles.accentButtonText}>Подключить Telegram</Text>
-                        </>
-                      )}
-                    </Pressable>
+                      legacyTextStyle={styles.accentButtonText}
+                      legacyPressedOpacity={0.7}
+                    />
                     {telegram.botUsername === '' ? (
                       <Text style={styles.hint}>
                         Бот не настроен: задай EXPO_PUBLIC_TELEGRAM_BOT_USERNAME.

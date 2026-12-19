@@ -769,19 +769,22 @@ export function IncomeFormSheet({
               />
 
               {onDelete ? (
-                <Pressable
+                <AppButton
+                  variant="destructive"
+                  label="Удалить поступление"
                   onPress={() => {
                     hapticImpactLight();
                     Keyboard.dismiss();
                     setDeleteConfirmOpen(true);
                   }}
-                  accessibilityRole="button"
                   accessibilityLabel="Удалить поступление"
-                  style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
-                >
-                  <Trash2 size={14} color={theme.colors.danger} strokeWidth={2.2} />
-                  <Text style={styles.deleteText}>Удалить поступление</Text>
-                </Pressable>
+                  icon={(color) => (
+                    <Trash2 size={14} color={color} strokeWidth={2.2} />
+                  )}
+                  legacyStyle={styles.deleteButton}
+                  legacyTextStyle={styles.deleteText}
+                  legacyPressedOpacity={0.75}
+                />
               ) : null}
             </View>
           </AnimatedSheet>

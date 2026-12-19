@@ -484,19 +484,21 @@ export function CalendarSheet({
                 {formatDayMonthLong(day)} · <Text style={styles.dayCount}>{countLabel}</Text>
               </Text>
               {dayRows.length > 0 ? (
-                <Pressable
+                <AppButton
+                  variant="link"
+                  label="Показать в списке"
                   onPress={() => {
                     hapticSelection();
                     onFilterDate(day);
                   }}
-                  hitSlop={10}
-                  accessibilityRole="button"
                   accessibilityLabel={`Показать ${formatDayMonthLong(day)} в списке`}
-                  style={({ pressed }) => [styles.filterLink, pressed && styles.pressed]}
-                >
-                  <Text style={styles.filterLinkText}>Показать в списке</Text>
-                  <ChevronRight size={13} color={theme.colors.accent} strokeWidth={2.4} />
-                </Pressable>
+                  iconRight={(color) => (
+                    <ChevronRight size={13} color={color} strokeWidth={2.4} />
+                  )}
+                  legacyStyle={styles.filterLink}
+                  legacyTextStyle={styles.filterLinkText}
+                  legacyPressedOpacity={0.7}
+                />
               ) : null}
             </View>
 

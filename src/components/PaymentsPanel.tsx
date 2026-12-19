@@ -22,6 +22,7 @@ import { groupRowsByPayment, sortFeedRows, type PaymentRowGroup } from '@/utils/
 import { formatDayMonth } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AppButton } from './AppButton';
 import { ConfirmDialog } from './ConfirmDialog';
 import type { HintTarget } from './OnboardingTour';
 import { OverdueGroupRow } from './OverdueGroupRow';
@@ -419,17 +420,18 @@ export function PaymentsPanel({
         <View style={styles.demoBanner}>
           <Info size={13} color={theme.colors.warning} strokeWidth={2.4} />
           <Text style={styles.demoText}>Это примеры данных</Text>
-          <Pressable
+          <AppButton
+            variant="link"
+            label="Очистить"
             onPress={() => {
               hapticSelection();
               setClearDemoOpen(true);
             }}
-            accessibilityRole="button"
             accessibilityLabel="Очистить примеры данных"
-            style={({ pressed }) => [styles.demoAction, pressed && styles.pressed]}
-          >
-            <Text style={styles.demoActionText}>Очистить</Text>
-          </Pressable>
+            legacyStyle={styles.demoAction}
+            legacyTextStyle={styles.demoActionText}
+            legacyPressedOpacity={0.65}
+          />
         </View>
       ) : null}
 
@@ -492,22 +494,19 @@ export function PaymentsPanel({
         </View>
 
         <View style={styles.headerActions}>
-          <Pressable
-            ref={allPaymentsRef}
+          <AppButton
+            variant="link"
+            buttonRef={allPaymentsRef}
+            label="Все записи"
             onPress={onOpenAllPayments}
-            accessibilityRole="button"
             accessibilityLabel="Все записи"
-            style={({ pressed }) => [styles.allButton, pressed && styles.pressed]}
-          >
-            <Text style={[styles.allButtonText, isLightMinimal && styles.allButtonTextPaper]}>
-              Все записи
-            </Text>
-            <ChevronRight
-              size={14}
-              color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
-              strokeWidth={2.2}
-            />
-          </Pressable>
+            iconRight={(color) => (
+              <ChevronRight size={14} color={color} strokeWidth={2.2} />
+            )}
+            legacyStyle={styles.allButton}
+            legacyTextStyle={styles.allButtonText}
+            legacyPressedOpacity={0.65}
+          />
         </View>
       </View>
 
@@ -584,52 +583,38 @@ export function PaymentsPanel({
               <Text style={styles.emptyTitle}>{emptyTitle}</Text>
               <Text style={styles.emptyHint}>{emptyHint}</Text>
               <View style={styles.emptyActions}>
-                <Pressable
+                <AppButton
+                  label="Добавить платёж"
                   onPress={() => onAddPayment(categorySummary?.category)}
-                  accessibilityRole="button"
                   accessibilityLabel="Добавить платёж"
-                  style={({ pressed }) => [
-                    styles.emptyAction,
-                    isLightMinimal && styles.emptyActionPaper,
-                    pressed && styles.emptyActionPressed,
-                  ]}
-                >
-                  <Plus
-                    size={14}
-                    color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
-                    strokeWidth={2.8}
-                  />
-                  <Text style={[styles.emptyActionText, isLightMinimal && styles.emptyActionTextPaper]}>
-                    Добавить платёж
-                  </Text>
-                </Pressable>
-                {isCategoryFeed ? null : (
-                  <Pressable
-                    onPress={onAddIncome}
-                    accessibilityRole="button"
-                    accessibilityLabel="Добавить поступление"
-                    style={({ pressed }) => [
-                      styles.emptyAction,
-                      styles.emptyActionQuiet,
-                      isLightMinimal && styles.emptyActionQuietPaper,
-                      pressed && styles.emptyActionPressed,
-                    ]}
-                  >
+                  icon={(color) => (
                     <Plus
                       size={14}
-                      color={isLightMinimal ? theme.colors.textPrimary : theme.colors.paid}
+                      color={isLightMinimal ? color : theme.colors.accent}
                       strokeWidth={2.8}
                     />
-                    <Text
-                      style={[
-                        styles.emptyActionText,
-                        styles.emptyActionTextQuiet,
-                        isLightMinimal && styles.emptyActionTextPaper,
-                      ]}
-                    >
-                      Добавить поступление
-                    </Text>
-                  </Pressable>
+                  )}
+                  legacyStyle={styles.emptyAction}
+                  legacyTextStyle={styles.emptyActionText}
+                  legacyPressedStyle={styles.emptyActionPressed}
+                />
+                {isCategoryFeed ? null : (
+                  <AppButton
+                    variant="secondary"
+                    label="Добавить поступление"
+                    onPress={onAddIncome}
+                    accessibilityLabel="Добавить поступление"
+                    icon={(color) => (
+                      <Plus
+                        size={14}
+                        color={isLightMinimal ? color : theme.colors.paid}
+                        strokeWidth={2.8}
+                      />
+                    )}
+                    legacyStyle={[styles.emptyAction, styles.emptyActionQuiet]}
+                    legacyTextStyle={[styles.emptyActionText, styles.emptyActionTextQuiet]}
+                    legacyPressedStyle={styles.emptyActionPressed}
+                  />
                 )}
               </View>
             </View>
@@ -947,10 +932,6 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.accent,
     },
-    /** Kraft notebook: the feed link reads as ink, never pastel text. */
-    allButtonTextPaper: {
-      color: theme.colors.textPrimary,
-    },
     list: {
       gap: spacing.xs,
       /* Clears the floating "+" so the closing quote stays tappable. */
@@ -1049,24 +1030,6 @@ const createStyles = (theme: Theme) =>
     },
     emptyActionTextQuiet: {
       color: theme.colors.paid,
-    },
-    /** Kraft notebook: pastel sticker fills with ink copy; no soft halo. */
-    emptyActionPaper: {
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.accent,
-      shadowOpacity: 0,
-      shadowRadius: 0,
-      elevation: 0,
-    },
-    emptyActionQuietPaper: {
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.paid,
-      shadowOpacity: 0,
-      shadowRadius: 0,
-      elevation: 0,
-    },
-    emptyActionTextPaper: {
-      color: theme.colors.textPrimary,
     },
     pressed: {
       opacity: 0.65,

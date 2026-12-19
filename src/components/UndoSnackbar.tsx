@@ -8,6 +8,8 @@ import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AppButton } from './AppButton';
+
 /** Long enough to notice the change and still change your mind. */
 const UNDO_TIMEOUT_MS = 5000;
 /** Shift of the ink duplicate tucked behind a Kraft notebook toast card. */
@@ -57,17 +59,18 @@ export function UndoSnackbar({ message, actionLabel, onAction, onDismiss }: Undo
         <Text style={styles.message} numberOfLines={2}>
           {message}
         </Text>
-        <Pressable
+        <AppButton
+          variant="link"
+          label={actionLabel}
           onPress={() => {
             onAction();
             onDismiss();
           }}
-          accessibilityRole="button"
           accessibilityLabel={actionLabel}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-        >
-          <Text style={styles.actionText}>{actionLabel}</Text>
-        </Pressable>
+          legacyStyle={styles.action}
+          legacyTextStyle={styles.actionText}
+          legacyPressedOpacity={0.7}
+        />
         <Pressable
           onPress={() => {
             hapticSelection();
