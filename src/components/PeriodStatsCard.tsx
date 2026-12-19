@@ -53,9 +53,8 @@ const VINE_LEAF_SPACING = 36;
 const VINE_LEAF_TIP = 3.4;
 const VINE_LEAF_LIFT = 4.2;
 
-/** Kraft notebook: two confident marker passes under the remaining sum. */
-const KRAFT_UNDERLINE_TOP_PATH = 'M 2 7 C 28 6.6 64 5.2 98 3.8';
-const KRAFT_UNDERLINE_BOTTOM_PATH = 'M 21 9.5 Q 50 10.1 79 9.3';
+/** Kraft notebook: one continuous Z-shaped marker flourish under the remaining sum. */
+const KRAFT_UNDERLINE_PATH = 'M2,7 Q60,3.5 118,2.5 L26,10.5 Q62,8.5 96,11';
 
 /** One minimalist leaf silhouette rooted on the stem, tilted up or down. */
 function vineLeafPath(x: number, up: boolean): string {
@@ -488,21 +487,15 @@ export function PeriodStatsCard({
                   <Svg
                     width="100%"
                     height="100%"
-                    viewBox="0 0 100 12"
+                    viewBox="0 0 120 14"
                     preserveAspectRatio="none"
                   >
                     <Path
-                      d={KRAFT_UNDERLINE_TOP_PATH}
+                      d={KRAFT_UNDERLINE_PATH}
                       stroke={theme.colors.textPrimary}
                       strokeWidth={2.4}
                       strokeLinecap="round"
-                      fill="none"
-                    />
-                    <Path
-                      d={KRAFT_UNDERLINE_BOTTOM_PATH}
-                      stroke={theme.colors.textPrimary}
-                      strokeWidth={1.7}
-                      strokeLinecap="round"
+                      strokeLinejoin="round"
                       fill="none"
                     />
                   </Svg>
@@ -927,12 +920,12 @@ const createStyles = (theme: Theme) => {
       position: 'relative',
       paddingBottom: 5,
     },
-    /** Kraft notebook: double hand-drawn marker underline under the remaining sum. */
+    /** Kraft notebook: continuous Z-shaped marker underline under the remaining sum. */
     remainingUnderline: {
       position: 'absolute',
       left: -4,
       right: -4,
-      bottom: -4,
+      bottom: -6,
       height: 10,
     },
     /** Both plates pin their anchor to the same bottom line. */
