@@ -249,7 +249,11 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
       ) : null}
 
       <Animated.View
-        style={[isLightMinimal && styles.labelWrapPaper, { transform: [{ scale: press }] }]}
+        style={[
+          styles.labelWrap,
+          isLightMinimal && styles.labelWrapPaper,
+          { transform: [{ scale: press }] },
+        ]}
       >
         {isBwr ? (
           /* Outline switch: the idle chip reserves no dot, so both horizontal
@@ -264,7 +268,6 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
             <View>
               <Animated.Text
                 style={[styles.label, idleInk, { opacity: idleFade }]}
-                numberOfLines={1}
               >
                 {tab.label}
               </Animated.Text>
@@ -276,7 +279,6 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
                   styles.labelOverlay,
                   { opacity: active },
                 ]}
-                numberOfLines={1}
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
@@ -292,7 +294,6 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
                 active one arrives. */}
             <Animated.Text
               style={[styles.label, idleInk, alignInk, activeInk, { opacity: active }]}
-              numberOfLines={1}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
@@ -306,18 +307,18 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
                 styles.labelOverlayPaper,
                 { opacity: idleFade },
               ]}
-              numberOfLines={1}
             >
               {tab.label}
             </Animated.Text>
           </>
         ) : isPill ? (
           <>
-            {/* The idle copy sizes the box; the active one lies over it and
-                takes turns with it, so no double contour is left behind. */}
+            {/* The bold active copy sizes the box, so the idle ink and the
+                active ink share the widest measure and never wrap or clip.
+                The idle copy lies on top and steps aside as the active one
+                arrives. */}
             <Animated.Text
-              style={[styles.label, idleInk, alignInk, { opacity: idleFade }]}
-              numberOfLines={1}
+              style={[styles.label, idleInk, alignInk, activeInk, { opacity: active }]}
             >
               {tab.label}
             </Animated.Text>
@@ -326,11 +327,9 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
                 styles.label,
                 idleInk,
                 alignInk,
-                activeInk,
                 styles.labelOverlay,
-                { opacity: active },
+                { opacity: idleFade },
               ]}
-              numberOfLines={1}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
@@ -340,7 +339,6 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
         ) : (
           <Text
             style={[styles.label, isActive ? styles.labelActive : null]}
-            numberOfLines={1}
           >
             {tab.label}
           </Text>
@@ -372,12 +370,9 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
 }
 
 /**
- * Web: `numberOfLines={1}` clamps the label to the very same fractional glyph
- * measure Yoga used, while Chrome rounds `clientWidth` down and `scrollWidth`
- * up — half a pixel was enough to turn «Все» into «В…». A tab carries 14 px of
- * inset on each side to absorb the spill, so the clamp is switched off instead
- * of shaving the last glyph. Native keeps its ellipsis: there the measure and
- * the drawing agree.
+ * Web: without a one-line clamp every tab keeps its natural glyph width, so
+ * Chrome rounding can no longer turn «Все» into «В…». The overflow guard
+ * keeps the fractional glyph spill visible instead of clipping the last glyph.
  */
 const NO_ELLIPSIS: TextStyle =
   Platform.OS === 'web'
@@ -419,10 +414,10 @@ const createStyles = (theme: Theme) =>
       paddingRight: spacing.lg,
       paddingVertical: 2,
     },
-    /** Vesper: the capsule supplies the padding, so the row only keeps the gap. */
+    /** Vesper: the capsule supplies the padding symmetrically on both edges. */
     contentVesper: {
       gap: 6,
-      paddingRight: 5,
+      paddingHorizontal: 0,
       paddingVertical: 0,
     },
     /**
@@ -447,15 +442,16 @@ const createStyles = (theme: Theme) =>
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
       backgroundColor: 'transparent',
-      overflow: 'hidden',
     },
     tab: {
       minHeight: 40,
       justifyContent: 'center',
       gap: 6,
       paddingTop: spacing.xxs,
-      /** Never squeezed by the scroll content: «Все» keeps its full label. */
+      /** Pure intrinsic width: «Все» keeps every glyph. */
+      flexGrow: 0,
       flexShrink: 0,
+      flexBasis: 'auto',
     },
     /** Monochrome pill geometry; the indicator line is gone in this variant.
         Active and idle share one box, so the row never reflows on a tap. */
@@ -557,6 +553,7 @@ const createStyles = (theme: Theme) =>
       opacity: 0.6,
     },
     label: {
+      flexShrink: 0,
       fontSize: 14.5,
       fontWeight: '600',
       letterSpacing: -0.1,
@@ -631,6 +628,7 @@ const createStyles = (theme: Theme) =>
     labelOverlay: {
       position: 'absolute',
       top: 0,
+      right: 0,
       left: 0,
     },
     /** Kraft idle ink: full-width centred overlay under the active copy. */
@@ -639,6 +637,10 @@ const createStyles = (theme: Theme) =>
       top: 0,
       left: 0,
       right: 0,
+    },
+    /** Tab label wrapper: pure intrinsic width, never squeezed by the row. */
+    labelWrap: {
+      flexShrink: 0,
     },
     /** Kraft label wrapper: never squeezed by the tab row. */
     labelWrapPaper: {

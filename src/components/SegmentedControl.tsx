@@ -12,12 +12,7 @@ import {
 
 import type { Theme } from '@/theme';
 import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
-import {
-  MIN_TOUCH,
-  radius,
-  spacing,
-  useResponsive,
-} from '@/theme';
+import { MIN_TOUCH, radius, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
@@ -34,8 +29,8 @@ export interface SegmentOption<T extends string> {
 interface SegmentedControlProps<T extends string> {
   compact?: boolean;
   /**
-   * Equal cells on a phone too, on the softer surface track: three long names
-   * («Ожидаемые / Фактические / Поступления») keep one row inside a card.
+   * Equal cells on the softer surface track: short labels share the row evenly
+   * with comfortable padding while keeping their full text width.
    */
   equal?: boolean;
   accessibilityLabel?: string;
@@ -53,10 +48,11 @@ interface SegmentBox {
 /**
  * Pill switch used for amount type, schedule type and the record kind.
  *
- * A phone sizes every tab to its own label and spreads the row, so
- * «Поступления» is never truncated; a wide bar keeps equal thirds. The active
- * pill is a flat plate pinned to the measured box of the selected tab: a tap
- * repaints the row in one frame, with no sliding and no cross-fade.
+ * Every tab sizes to its own label and the row spreads the free space, so
+ * «Поступления» is never truncated on any screen; the equal mode shares the
+ * row evenly between its short labels. The active pill is a flat plate pinned
+ * to the measured box of the selected tab: a tap repaints the row in one frame,
+ * with no sliding and no cross-fade.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -70,21 +66,10 @@ export function SegmentedControl<T extends string>({
   const theme = useTheme();
   /** Compact chips float on their own fill; the bar pins one plate. */
   const isSliding = !compact;
-  /** Phones size every tab to its label; wide bars keep equal thirds. */
-  const isWide = useResponsive().isWide;
-  /**
-   * Vesper: a two-way switch («Вход / Регистрация») reads as one control only
-   * when both halves are equal — content-width tabs pin the labels to the edges
-   * and the active plate jumps between two islands. Longer bars keep the
-   * measured, content-width tabs so «Поступления» is never truncated, and the
-   * other themes keep their original geometry.
-   */
-  const isVesper = theme.id === 'vesper';
   /** Warm paper: one outer ink frame with a bold-only active label. */
   const isLightMinimal = theme.id === 'light-minimal';
   /** Vellum: active segment is a clean pine outline over the bare track. */
   const isVellum = theme.id === 'vellum';
-  const isEqualWidth = isWide || equal || ((isVesper || isLightMinimal) && options.length <= 2);
 
   const [boxes, setBoxes] = useState<Record<string, SegmentBox>>({});
   /** The plate has no state of its own: it copies the selected tab's box. */
@@ -113,7 +98,7 @@ export function SegmentedControl<T extends string>({
       <View
         style={[
           styles.trackRow,
-          isSliding && !isEqualWidth && styles.trackRowSpread,
+          isSliding && styles.trackRowSpread,
           compact && styles.trackRowCompact,
         ]}
       >
@@ -143,7 +128,7 @@ export function SegmentedControl<T extends string>({
               aria-selected={isActive}
               style={[
                 styles.segment,
-                isEqualWidth ? styles.segmentEqual : styles.segmentContent,
+                equal ? styles.segmentEqual : styles.segmentContent,
                 equal && styles.segmentEqualTight,
                 compact && styles.segmentCompact,
                 isLightMinimal && styles.segmentPaper,
@@ -159,13 +144,9 @@ export function SegmentedControl<T extends string>({
                     style={[
                       styles.segmentLabel,
                       styles.segmentLabelPaper,
-                      equal && styles.segmentLabelEqual,
                       compact && styles.segmentLabelCompact,
                       isActive && styles.segmentLabelActivePaper,
                     ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit={equal}
-                    minimumFontScale={0.82}
                   >
                     {option.label}
                   </Text>
@@ -178,14 +159,10 @@ export function SegmentedControl<T extends string>({
                   style={[
                     styles.segmentLabel,
                     isVellum && styles.segmentLabelVellum,
-                    equal && styles.segmentLabelEqual,
                     compact && styles.segmentLabelCompact,
                     isActive && styles.segmentLabelActive,
                     isActive && isVellum && styles.segmentLabelActiveVellum,
                   ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit={equal}
-                  minimumFontScale={0.82}
                 >
                   {option.label}
                 </Text>
@@ -370,8 +347,6 @@ const createStyles = (theme: Theme) =>
       ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     segment: {
-      /** The layout mode below decides whether a cell grows or sizes to its label. */
-      minWidth: 0,
       height: 36,
       minHeight: 36,
       paddingHorizontal: spacing.xs,
@@ -379,17 +354,16 @@ const createStyles = (theme: Theme) =>
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      overflow: 'hidden',
     },
-    /** Wide bar: three equal thirds, whatever the labels. */
+    /** Equal cells of the card bar: each tab gets an equal share of the row. */
     segmentEqual: {
       flex: 1,
     },
-    /** Equal cells of the card bar: a lower plate and a tighter label gutter. */
+    /** Equal cells of the card bar: a lower plate and a comfortable label gutter. */
     segmentEqualTight: {
       height: 32,
       minHeight: 32,
-      paddingHorizontal: 4,
+      paddingHorizontal: spacing.sm,
     },
     /** Phone bar: a tab is exactly its label plus 14 px of air on both sides. */
     segmentContent: {
@@ -499,10 +473,6 @@ const createStyles = (theme: Theme) =>
       height: 2,
       borderRadius: radius.pill,
       backgroundColor: theme.colors.textPrimary,
-    },
-    /** Card bar speaks one point quieter: three long names hold one row. */
-    segmentLabelEqual: {
-      fontSize: 12,
     },
     /** Compact chips speak one point quieter: three readings hold one row from 390 px. */
     segmentLabelCompact: {

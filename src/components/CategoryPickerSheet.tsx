@@ -282,7 +282,6 @@ export function CategoryPickerSheet({
                       >
                         <Text
                           style={[styles.optionLabel, isActive && styles.optionLabelActive]}
-                          numberOfLines={2}
                         >
                           {option.label}
                         </Text>
@@ -378,15 +377,14 @@ const createStyles = (theme: Theme) =>
     content: {
       gap: spacing.sm,
     },
-    /** Two columns of clean pills: every category is one tap away. */
+    /** Wrapping pills sized to their label: every category is one tap away. */
     grid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      justifyContent: 'space-between',
       gap: spacing.xs,
     },
     option: {
-      width: '48%',
+      maxWidth: '100%',
       minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
@@ -407,8 +405,7 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
     },
     optionLabel: {
-      flex: 1,
-      minWidth: 0,
+      flexShrink: 1,
       fontSize: 13,
       fontWeight: '600',
       color: theme.colors.chipText,

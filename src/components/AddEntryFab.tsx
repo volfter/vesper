@@ -150,7 +150,7 @@ export function AddEntryFab({ onSelect, fabRef }: AddEntryFabProps) {
                           pressed && styles.labelPillPressed,
                         ]}
                       >
-                        <Text style={styles.labelText} numberOfLines={1}>
+                        <Text style={styles.labelText}>
                           {option.title}
                         </Text>
                       </View>
@@ -241,7 +241,6 @@ const createStyles = (theme: Theme) =>
     },
     /** Dark compact caption; the circle on the right carries the icon. */
     labelPill: {
-      maxWidth: 220,
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: radius.pill,

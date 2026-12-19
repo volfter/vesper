@@ -258,13 +258,13 @@ export function StatsBreakdownCard({
     () =>
       stats.incomeCount > 0
         ? [
-            { value: 'expected', label: 'Ожидаемые' },
-            { value: 'actual', label: 'Фактические' },
-            { value: 'income', label: 'Поступления' },
+            { value: 'expected', label: 'План' },
+            { value: 'actual', label: 'Факт' },
+            { value: 'income', label: 'Доход' },
           ]
         : [
-            { value: 'expected', label: 'Ожидаемые' },
-            { value: 'actual', label: 'Фактические' },
+            { value: 'expected', label: 'План' },
+            { value: 'actual', label: 'Факт' },
           ],
     [stats.incomeCount],
   );

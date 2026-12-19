@@ -38,6 +38,8 @@ const VISIBLE_COLUMNS = 5;
 const COLUMN_MIN = 44;
 /** Air between two columns; the width of one column is measured from it. */
 const COLUMN_GAP = 6;
+/** Side breathing room in the chart viewport so edge captions frame cleanly. */
+const CHART_EDGE_PAD = spacing.xxs;
 /** Below this width the summary figures step down, so no sum meets an ellipsis. */
 const NARROW_CARD = 420;
 /** Below this window width the payroll pill drops «числа» to keep one line. */
@@ -97,8 +99,6 @@ export function StatsBarChart({
   }, [attachScroll]);
   /** Measured width of the chart viewport: columns share it instead of a fixed seat. */
   const [trackWidth, setTrackWidth] = useState(0);
-  /** Measured width of the whole strip: its right edge is derived from it. */
-  const [stripWidth, setStripWidth] = useState(0);
   const isMono = theme.variant === 'mono';
   const windowWidth = useWindowDimensions().width;
   /** Phones step the summary figures down: 20 px three-up clips a long sum. */
@@ -127,9 +127,15 @@ export function StatsBarChart({
     trackWidth > 0
       ? Math.max(
           COLUMN_MIN,
-          Math.floor((trackWidth - COLUMN_GAP * (VISIBLE_COLUMNS - 1)) / VISIBLE_COLUMNS),
+          (trackWidth - CHART_EDGE_PAD * 2 - COLUMN_GAP * (VISIBLE_COLUMNS - 1)) /
+            VISIBLE_COLUMNS,
         )
       : COLUMN_MIN;
+  /** Exact strip width from the render geometry, including both edge gutters. */
+  const stripBox =
+    series.length > 0
+      ? series.length * columnWidth + (series.length - 1) * COLUMN_GAP + CHART_EDGE_PAD * 2
+      : 0;
   const canStepBack = selectedIndex > 0;
   const canStepForward = selectedIndex >= 0 && selectedIndex < series.length - 1;
 
@@ -150,8 +156,8 @@ export function StatsBarChart({
   }, []);
 
   useEffect(() => {
-    pinToEnd(stripWidth, trackWidth);
-  }, [pinToEnd, stripWidth, trackWidth]);
+    pinToEnd(stripBox, trackWidth);
+  }, [pinToEnd, stripBox, trackWidth]);
 
   /** Scrolls a column into the middle of the viewport as the arrows walk. */
   const revealColumn = (index: number) => {
@@ -159,9 +165,9 @@ export function StatsBarChart({
       return;
     }
     const pitch = columnWidth + COLUMN_GAP;
-    const stripBox = series.length * pitch - COLUMN_GAP;
     const maxX = Math.max(0, stripBox - trackWidth);
-    const centered = index * pitch - (trackWidth - columnWidth) / 2;
+    const centered =
+      CHART_EDGE_PAD + index * pitch + columnWidth / 2 - trackWidth / 2;
     scrollRef.current?.scrollTo({
       x: Math.min(Math.max(centered, 0), maxX),
       animated: true,
@@ -517,11 +523,8 @@ export function StatsBarChart({
         nestedScrollEnabled={true}
         decelerationRate="normal"
         showsHorizontalScrollIndicator={false}
-        onLayout={(event) => setTrackWidth(Math.round(event.nativeEvent.layout.width))}
-        onContentSizeChange={(width) => {
-          setStripWidth(width);
-          pinToEnd(width, trackWidth);
-        }}
+        onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
+        onContentSizeChange={() => pinToEnd(stripBox, trackWidth)}
         contentContainerStyle={styles.chartRow}
       >
         {series.map((entry) => {
@@ -828,6 +831,7 @@ const createStyles = (theme: Theme) => {
       flexDirection: 'row',
       alignItems: 'flex-end',
       gap: COLUMN_GAP,
+      paddingHorizontal: CHART_EDGE_PAD,
       marginTop: spacing.xxs,
     },
     column: {

@@ -150,7 +150,6 @@ export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilte
             accessibilityViewIsModal
           >
             <ScrollView
-              style={styles.menuScroll}
               showsVerticalScrollIndicator={false}
               nestedScrollEnabled
             >
@@ -170,7 +169,6 @@ export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilte
                 >
                   <Text
                     style={[styles.menuItemLabel, item.selected ? styles.menuItemLabelSelected : null]}
-                    numberOfLines={1}
                   >
                     {item.label}
                   </Text>
@@ -208,12 +206,10 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
       ...theme.shadows.card,
     },
-    menuScroll: {
-      flexShrink: 1,
-    },
     menuItem: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'space-between',
       gap: spacing.xs,
       minHeight: MIN_TOUCH,
       paddingHorizontal: spacing.xs + 2,
@@ -232,7 +228,6 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surfaceAlt,
     },
     menuItemLabel: {
-      flex: 1,
       fontSize: 13.5,
       fontWeight: '500',
       color: theme.colors.textPrimary,
