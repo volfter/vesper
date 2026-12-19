@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, cardSurface, radius, spacing } from '@/theme';
+import { MIN_TOUCH, cardSurface, radius, spacing, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
 import type { Currency } from '@/types';
@@ -100,6 +100,7 @@ export function StatsBarChart({
 }: StatsBarChartProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { isWide } = useResponsive();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const attachScroll = useWebScrollEnhancements('horizontal');
   const setScrollRef = useCallback((instance: ScrollViewInstance | null) => {
@@ -291,6 +292,12 @@ export function StatsBarChart({
       ? `−${formatMoney(money.expense, currency)}`
       : formatMoney(0, currency);
   const balanceValue = money === null ? formatMoney(0, currency) : signedMoney(money.balance, currency);
+  const balanceTone =
+    money !== null && money.balance > 0
+      ? styles.incomeInk
+      : money !== null && money.balance < 0
+        ? styles.expenseInk
+        : null;
 
   return (
     <View style={styles.card}>
@@ -485,38 +492,55 @@ export function StatsBarChart({
         )
       ) : null}
 
-      <View style={styles.figures}>
-        <View style={styles.figureRow}>
-          <Text style={styles.figureLabel}>Поступления</Text>
-          <Text style={[styles.figureValue, styles.incomeInk]}>{incomeValue}</Text>
-        </View>
-        <View style={styles.figureDivider} />
-        <View style={styles.figureRow}>
-          <View style={styles.figureLabelGroup}>
+      {isWide ? (
+        <View style={styles.figuresWide}>
+          <View style={styles.figureBlock}>
+            <Text style={styles.figureLabel}>Поступления</Text>
+            <Text style={[styles.figureValue, styles.figureValueWide, styles.incomeInk]}>
+              {incomeValue}
+            </Text>
+          </View>
+          <View style={styles.figureDividerWide} />
+          <View style={styles.figureBlock}>
             <Text style={styles.figureLabel}>Расходы</Text>
+            <Text style={[styles.figureValue, styles.figureValueWide, styles.expenseInk]}>
+              {expenseValue}
+            </Text>
             {money !== null && money.expense > 0 ? (
               <Text style={styles.figureNote}>{`оплачено ${formatMoney(paid, currency)}`}</Text>
             ) : null}
           </View>
-          <Text style={[styles.figureValue, styles.expenseInk]}>{expenseValue}</Text>
+          <View style={styles.figureDividerWide} />
+          <View style={styles.figureBlock}>
+            <Text style={styles.figureLabel}>Остаток</Text>
+            <Text style={[styles.figureValue, styles.figureValueWide, balanceTone]}>
+              {balanceValue}
+            </Text>
+          </View>
         </View>
-        <View style={styles.figureDivider} />
-        <View style={styles.figureRow}>
-          <Text style={styles.figureLabel}>Остаток</Text>
-          <Text
-            style={[
-              styles.figureValue,
-              money !== null && money.balance > 0
-                ? styles.incomeInk
-                : money !== null && money.balance < 0
-                  ? styles.expenseInk
-                  : null,
-            ]}
-          >
-            {balanceValue}
-          </Text>
+      ) : (
+        <View style={styles.figures}>
+          <View style={styles.figureRow}>
+            <Text style={styles.figureLabel}>Поступления</Text>
+            <Text style={[styles.figureValue, styles.incomeInk]}>{incomeValue}</Text>
+          </View>
+          <View style={styles.figureDivider} />
+          <View style={styles.figureRow}>
+            <View style={styles.figureLabelGroup}>
+              <Text style={styles.figureLabel}>Расходы</Text>
+              {money !== null && money.expense > 0 ? (
+                <Text style={styles.figureNote}>{`оплачено ${formatMoney(paid, currency)}`}</Text>
+              ) : null}
+            </View>
+            <Text style={[styles.figureValue, styles.expenseInk]}>{expenseValue}</Text>
+          </View>
+          <View style={styles.figureDivider} />
+          <View style={styles.figureRow}>
+            <Text style={styles.figureLabel}>Остаток</Text>
+            <Text style={[styles.figureValue, balanceTone]}>{balanceValue}</Text>
+          </View>
         </View>
-      </View>
+      )}
 
       {deltaText !== null ? (
         <Text style={styles.deltaNote} numberOfLines={2}>
@@ -793,8 +817,24 @@ const createStyles = (theme: Theme) => {
       color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
       fontWeight: '700',
     },
+    /** Narrow phones: full-width stacked lines keep long sums readable. */
     figures: {
       gap: spacing.xs,
+    },
+    /** Wide screens: three summary columns side by side in one row. */
+    figuresWide: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      gap: spacing.md,
+    },
+    figureBlock: {
+      flex: 1,
+      minWidth: 0,
+      gap: spacing.xxs,
+    },
+    figureDividerWide: {
+      width: 1,
+      backgroundColor: hairline,
     },
     /** Full-width figure line: label on the left, tabular sum on the right. */
     figureRow: {
@@ -825,6 +865,12 @@ const createStyles = (theme: Theme) => {
       letterSpacing: -0.6,
       fontVariant: ['tabular-nums'],
       color: theme.colors.textPrimary,
+    },
+    /** Wide seat: three roomy columns, so the sums grow instead of hugging a seam. */
+    figureValueWide: {
+      textAlign: 'left',
+      fontSize: 22,
+      letterSpacing: -0.5,
     },
     /** Quiet facts under a figure: the settled part of the charges. */
     figureNote: {

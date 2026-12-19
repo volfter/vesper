@@ -9,6 +9,7 @@ import {
   cardSurface,
   radius,
   spacing,
+  useResponsive,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Currency } from '@/types';
@@ -239,6 +240,7 @@ export function StatsBreakdownCard({
 }: StatsBreakdownCardProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { isWide } = useResponsive();
   const [reveal] = useState(() => new Animated.Value(0));
   const [openKeys, setOpenKeys] = useState<Record<string, boolean>>({});
   const stats = useMemo(() => buildStats(rows), [rows]);
@@ -313,7 +315,7 @@ export function StatsBreakdownCard({
         </Text>
       ) : (
         <>
-          <View style={styles.donutBlock}>
+          <View style={[styles.donutBlock, isWide && styles.donutBlockWide]}>
             <CategoryDonut
               slices={slices}
               total={breakdown.total}
@@ -321,7 +323,7 @@ export function StatsBreakdownCard({
               caption={CAPTION_BY_TAB[tab]}
             />
             {/* Full-width legend rows: names never fight their figures for space. */}
-            <View style={styles.legend}>
+            <View style={[styles.legend, isWide && styles.legendWide]}>
               {breakdown.categories.map((slice) => (
                 <View key={slice.category} style={styles.legendRow}>
                   <View style={styles.legendIdentity}>
@@ -431,9 +433,23 @@ const createStyles = (theme: Theme) => {
       gap: spacing.md,
       marginVertical: spacing.sm,
     },
+    /** Wide screens: ring on the left, its bounded legend list next to it. */
+    donutBlockWide: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-start',
+      gap: isVellum ? spacing.lg : spacing.xl,
+    },
     legend: {
       alignSelf: 'stretch',
       gap: isVellum ? 7 : 6,
+    },
+    legendWide: {
+      alignSelf: 'center',
+      flexBasis: 280,
+      flexGrow: 0,
+      flexShrink: 1,
+      maxWidth: 320,
     },
     legendRow: {
       width: '100%',
