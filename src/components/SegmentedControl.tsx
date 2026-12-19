@@ -151,23 +151,45 @@ export function SegmentedControl<T extends string>({
                 compact && isActive && isVellum && styles.segmentActiveVellum,
               ]}
             >
-              <Text
-                style={[
-                  styles.segmentLabel,
-                  isLightMinimal && styles.segmentLabelPaper,
-                  isVellum && styles.segmentLabelVellum,
-                  equal && styles.segmentLabelEqual,
-                  compact && styles.segmentLabelCompact,
-                  isActive && styles.segmentLabelActive,
-                  isActive && isVellum && styles.segmentLabelActiveVellum,
-                  isActive && isLightMinimal && styles.segmentLabelActivePaper,
-                ]}
-                numberOfLines={1}
-                adjustsFontSizeToFit={equal}
-                minimumFontScale={0.82}
-              >
-                {option.label}
-              </Text>
+              {isLightMinimal ? (
+                /* Kraft notebook: the selected tab wears a crisp ink underline
+                   sized to its label; the outer ink frame stays the only border. */
+                <View style={styles.paperLabelStack}>
+                  <Text
+                    style={[
+                      styles.segmentLabel,
+                      styles.segmentLabelPaper,
+                      equal && styles.segmentLabelEqual,
+                      compact && styles.segmentLabelCompact,
+                      isActive && styles.segmentLabelActivePaper,
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit={equal}
+                    minimumFontScale={0.82}
+                  >
+                    {option.label}
+                  </Text>
+                  <View
+                    style={[styles.paperUnderline, !isActive && styles.paperUnderlineIdle]}
+                  />
+                </View>
+              ) : (
+                <Text
+                  style={[
+                    styles.segmentLabel,
+                    isVellum && styles.segmentLabelVellum,
+                    equal && styles.segmentLabelEqual,
+                    compact && styles.segmentLabelCompact,
+                    isActive && styles.segmentLabelActive,
+                    isActive && isVellum && styles.segmentLabelActiveVellum,
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit={equal}
+                  minimumFontScale={0.82}
+                >
+                  {option.label}
+                </Text>
+              )}
             </Pressable>
           );
         })}
@@ -450,18 +472,34 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
       fontWeight: '700',
     },
-    /** Kraft notebook: upright ink idle label centered inside its cell. */
-    segmentLabelPaper: {
-      alignSelf: 'stretch',
-      textAlign: 'center',
-      fontWeight: '600',
-      color: theme.colors.textPrimary,
+    /** Kraft notebook: centred label above its reserved underline slot. */
+    paperLabelStack: {
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    /** Kraft notebook: heavier ink label is the only active cue. */
+    /** Kraft notebook: calm secondary ink idle label centered inside its cell. */
+    segmentLabelPaper: {
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+    },
+    /** Kraft notebook: bold ink label for the selected tab. */
     segmentLabelActivePaper: {
       color: theme.colors.textPrimary,
       fontWeight: '800',
       textAlign: 'center',
+    },
+    /** Kraft notebook: crisp ink underline sized to the label above it. */
+    paperUnderline: {
+      alignSelf: 'stretch',
+      height: 2,
+      marginTop: 3,
+      borderRadius: radius.pill,
+      backgroundColor: theme.colors.textPrimary,
+    },
+    /** Kraft notebook: inactive tabs keep the slot empty, so labels stay level. */
+    paperUnderlineIdle: {
+      opacity: 0,
     },
     /** Card bar speaks one point quieter: three long names hold one row. */
     segmentLabelEqual: {
