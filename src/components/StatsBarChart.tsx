@@ -8,6 +8,7 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type LayoutChangeEvent,
   type ScrollViewInstance,
 } from 'react-native';
 
@@ -43,6 +44,8 @@ const COLUMN_GAP = 6;
 const CHART_EDGE_PAD = spacing.xxs;
 /** Below this window width the payroll pill drops «числа» to keep one line. */
 const COMPACT_CYCLE_WIDTH = 380;
+/** Three ~125 px tabular columns plus gaps and dividers need this much width. */
+const FIGURE_COLUMNS_MIN = 440;
 /** Week spans offered inside the chart period dropdown. */
 const WEEK_SPAN_OPTIONS: readonly { value: WeekSpan; label: string }[] = [
   { value: 'week', label: '1 неделя' },
@@ -100,7 +103,7 @@ export function StatsBarChart({
 }: StatsBarChartProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { isWide } = useResponsive();
+  const responsive = useResponsive();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const attachScroll = useWebScrollEnhancements('horizontal');
   const setScrollRef = useCallback((instance: ScrollViewInstance | null) => {
@@ -111,6 +114,19 @@ export function StatsBarChart({
   const [trackWidth, setTrackWidth] = useState(0);
   const isMono = theme.variant === 'mono';
   const windowWidth = useWindowDimensions().width;
+  const [summaryWidth, setSummaryWidth] = useState<number | null>(null);
+  /** Before the first layout the window minus gutters stands in for the card. */
+  const fallbackSummaryWidth = Math.max(
+    0,
+    Math.min(windowWidth, responsive.contentMaxWidth) - responsive.gutter * 2,
+  );
+  const showFigureColumns = (summaryWidth ?? fallbackSummaryWidth) >= FIGURE_COLUMNS_MIN;
+  const handleSummaryLayout = (event: LayoutChangeEvent) => {
+    const { width } = event.nativeEvent.layout;
+    if (width > 0) {
+      setSummaryWidth(width);
+    }
+  };
   const isCompactCycle = windowWidth < COMPACT_CYCLE_WIDTH;
   const cycleLabel = isCompactCycle
     ? `С ${cycleStartDay}-го`
@@ -492,55 +508,57 @@ export function StatsBarChart({
         )
       ) : null}
 
-      {isWide ? (
-        <View style={styles.figuresWide}>
-          <View style={styles.figureBlock}>
-            <Text style={styles.figureLabel}>Поступления</Text>
-            <Text style={[styles.figureValue, styles.figureValueWide, styles.incomeInk]}>
-              {incomeValue}
-            </Text>
-          </View>
-          <View style={styles.figureDividerWide} />
-          <View style={styles.figureBlock}>
-            <Text style={styles.figureLabel}>Расходы</Text>
-            <Text style={[styles.figureValue, styles.figureValueWide, styles.expenseInk]}>
-              {expenseValue}
-            </Text>
-            {money !== null && money.expense > 0 ? (
-              <Text style={styles.figureNote}>{`оплачено ${formatMoney(paid, currency)}`}</Text>
-            ) : null}
-          </View>
-          <View style={styles.figureDividerWide} />
-          <View style={styles.figureBlock}>
-            <Text style={styles.figureLabel}>Остаток</Text>
-            <Text style={[styles.figureValue, styles.figureValueWide, balanceTone]}>
-              {balanceValue}
-            </Text>
-          </View>
-        </View>
-      ) : (
-        <View style={styles.figures}>
-          <View style={styles.figureRow}>
-            <Text style={styles.figureLabel}>Поступления</Text>
-            <Text style={[styles.figureValue, styles.incomeInk]}>{incomeValue}</Text>
-          </View>
-          <View style={styles.figureDivider} />
-          <View style={styles.figureRow}>
-            <View style={styles.figureLabelGroup}>
+      <View onLayout={handleSummaryLayout}>
+        {showFigureColumns ? (
+          <View style={styles.figuresWide}>
+            <View style={styles.figureBlock}>
+              <Text style={styles.figureLabel}>Поступления</Text>
+              <Text style={[styles.figureValue, styles.figureValueWide, styles.incomeInk]}>
+                {incomeValue}
+              </Text>
+            </View>
+            <View style={styles.figureDividerWide} />
+            <View style={styles.figureBlock}>
               <Text style={styles.figureLabel}>Расходы</Text>
+              <Text style={[styles.figureValue, styles.figureValueWide, styles.expenseInk]}>
+                {expenseValue}
+              </Text>
               {money !== null && money.expense > 0 ? (
                 <Text style={styles.figureNote}>{`оплачено ${formatMoney(paid, currency)}`}</Text>
               ) : null}
             </View>
-            <Text style={[styles.figureValue, styles.expenseInk]}>{expenseValue}</Text>
+            <View style={styles.figureDividerWide} />
+            <View style={styles.figureBlock}>
+              <Text style={styles.figureLabel}>Остаток</Text>
+              <Text style={[styles.figureValue, styles.figureValueWide, balanceTone]}>
+                {balanceValue}
+              </Text>
+            </View>
           </View>
-          <View style={styles.figureDivider} />
-          <View style={styles.figureRow}>
-            <Text style={styles.figureLabel}>Остаток</Text>
-            <Text style={[styles.figureValue, balanceTone]}>{balanceValue}</Text>
+        ) : (
+          <View style={styles.figures}>
+            <View style={styles.figureRow}>
+              <Text style={styles.figureLabel}>Поступления</Text>
+              <Text style={[styles.figureValue, styles.incomeInk]}>{incomeValue}</Text>
+            </View>
+            <View style={styles.figureDivider} />
+            <View style={styles.figureRow}>
+              <View style={styles.figureLabelGroup}>
+                <Text style={styles.figureLabel}>Расходы</Text>
+                {money !== null && money.expense > 0 ? (
+                  <Text style={styles.figureNote}>{`оплачено ${formatMoney(paid, currency)}`}</Text>
+                ) : null}
+              </View>
+              <Text style={[styles.figureValue, styles.expenseInk]}>{expenseValue}</Text>
+            </View>
+            <View style={styles.figureDivider} />
+            <View style={styles.figureRow}>
+              <Text style={styles.figureLabel}>Остаток</Text>
+              <Text style={[styles.figureValue, balanceTone]}>{balanceValue}</Text>
+            </View>
           </View>
-        </View>
-      )}
+        )}
+      </View>
 
       {deltaText !== null ? (
         <Text style={styles.deltaNote} numberOfLines={2}>

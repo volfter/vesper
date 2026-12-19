@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native';
 
 import type { Theme } from '@/theme';
 import {
@@ -31,6 +38,9 @@ import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 
 /** Three readings of the stretch: planned charges, settled ones or receipts. */
 type BreakdownTab = 'expected' | 'actual' | 'income';
+
+/** Donut diameter + gap + widest legend row need this much card width. */
+const BREAKDOWN_SIDE_MIN = 440;
 
 /** Flow each tab sums. */
 const FLOW_BY_TAB: Record<BreakdownTab, FlowKind> = {
@@ -240,7 +250,21 @@ export function StatsBreakdownCard({
 }: StatsBreakdownCardProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { isWide } = useResponsive();
+  const responsive = useResponsive();
+  const windowWidth = useWindowDimensions().width;
+  const [cardWidth, setCardWidth] = useState<number | null>(null);
+  /** Before the first layout the window minus gutters stands in for the card. */
+  const fallbackCardWidth = Math.max(
+    0,
+    Math.min(windowWidth, responsive.contentMaxWidth) - responsive.gutter * 2,
+  );
+  const sideBySide = (cardWidth ?? fallbackCardWidth) >= BREAKDOWN_SIDE_MIN;
+  const handleCardLayout = (event: LayoutChangeEvent) => {
+    const { width } = event.nativeEvent.layout;
+    if (width > 0) {
+      setCardWidth(width);
+    }
+  };
   const [reveal] = useState(() => new Animated.Value(0));
   const [openKeys, setOpenKeys] = useState<Record<string, boolean>>({});
   const stats = useMemo(() => buildStats(rows), [rows]);
@@ -315,15 +339,18 @@ export function StatsBreakdownCard({
         </Text>
       ) : (
         <>
-          <View style={[styles.donutBlock, isWide && styles.donutBlockWide]}>
+          <View
+            style={[styles.donutBlock, sideBySide && styles.donutBlockWide]}
+            onLayout={handleCardLayout}
+          >
             <CategoryDonut
               slices={slices}
               total={breakdown.total}
               currency={currency}
               caption={CAPTION_BY_TAB[tab]}
             />
-            {/* Full-width legend rows: names never fight their figures for space. */}
-            <View style={[styles.legend, isWide && styles.legendWide]}>
+            {/* Legend rows keep their figures close: bounded beside, stretched below. */}
+            <View style={[styles.legend, sideBySide && styles.legendWide]}>
               {breakdown.categories.map((slice) => (
                 <View key={slice.category} style={styles.legendRow}>
                   <View style={styles.legendIdentity}>
