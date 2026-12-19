@@ -1,10 +1,12 @@
 import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
 import { radius, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+
+import { AppIconButton } from './AppIconButton';
 
 interface ScreenHeaderProps {
   title: string;
@@ -34,28 +36,32 @@ export function ScreenHeader({
   return (
     <View style={responsive.screen}>
       <View style={[styles.row, { paddingHorizontal: responsive.gutter }]}>
-        <Pressable
+        <AppIconButton
           onPress={onBack}
           hitSlop={2}
-          accessibilityRole="button"
           accessibilityLabel="Назад"
-          style={({ pressed }) => [styles.plate, pressed && styles.pressed]}
-        >
-          <ChevronLeft size={18} color={theme.colors.headerIcon} strokeWidth={2} />
-        </Pressable>
+          size={40}
+          shape="circle"
+          variant="default"
+          legacyStyle={styles.plate}
+          legacyPressedOpacity={0.7}
+          icon={<ChevronLeft size={18} color={theme.colors.headerIcon} strokeWidth={2} />}
+        />
         <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>
         {right !== undefined && onOpenRight !== undefined ? (
-          <Pressable
+          <AppIconButton
             onPress={onOpenRight}
             hitSlop={2}
-            accessibilityRole="button"
             accessibilityLabel={rightLabel}
-            style={({ pressed }) => [styles.plate, pressed && styles.pressed]}
-          >
-            {right}
-          </Pressable>
+            size={40}
+            shape="circle"
+            variant="default"
+            legacyStyle={styles.plate}
+            legacyPressedOpacity={0.7}
+            icon={right}
+          />
         ) : (
           <View style={styles.spacer} />
         )}
@@ -96,8 +102,5 @@ const createStyles = (theme: Theme) =>
     spacer: {
       width: 40,
       height: 40,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });
