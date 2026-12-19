@@ -164,8 +164,6 @@ export function StatsBarChart({
     }
   };
   const isCompactCycle = windowWidth < COMPACT_CYCLE_WIDTH;
-  /** Tightest handsets trim pill padding so four week labels stay on one line. */
-  const isNarrowWeekRow = windowWidth < 360;
   const cycleLabel = isCompactCycle
     ? `С ${cycleStartDay}-го`
     : `С ${cycleStartDay}-го числа`;
@@ -358,8 +356,10 @@ export function StatsBarChart({
     <View style={styles.card}>
       <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
       {weekSpan !== null ? (
-        <View
-          style={[styles.weekSpanRow, isNarrowWeekRow ? styles.weekSpanRowNarrow : undefined]}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.weekSpanRow}
         >
           {WEEK_SPAN_OPTIONS.map((option) => (
             <ChoiceChip
@@ -370,13 +370,9 @@ export function StatsBarChart({
               onPress={() => onWeekSpanChange(option.value)}
               accessibilityLabel={option.label}
               accessibilityHint="Пересчитать график с этой длиной периода"
-              style={[
-                styles.weekSpanChip,
-                isNarrowWeekRow ? styles.weekSpanChipNarrow : undefined,
-              ]}
             />
           ))}
-        </View>
+        </ScrollView>
       ) : null}
 
       {isPastPick || showCycleControl ? (
@@ -739,23 +735,14 @@ const createStyles = (theme: Theme) => {
           }
         : cardSurface(theme)),
     },
+    /** Week-span pills sit in one tight centred row; tiny screens scroll sideways. */
     weekSpanRow: {
+      flexGrow: 1,
       flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
       flexWrap: 'nowrap',
-      gap: spacing.xxs,
-    },
-    weekSpanRowNarrow: {
-      gap: 2,
-    },
-    /** Compact horizontal padding keeps four labels on one line. */
-    weekSpanChip: {
-      paddingHorizontal: 6,
-      flexShrink: 0,
-    },
-    weekSpanChipNarrow: {
-      paddingHorizontal: 3,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.xs,
     },
     cardHeadRow: {
       flexDirection: 'row',
