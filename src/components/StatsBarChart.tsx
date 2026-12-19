@@ -100,7 +100,6 @@ export function StatsBarChart({
   /** Measured width of the whole strip: its right edge is derived from it. */
   const [stripWidth, setStripWidth] = useState(0);
   const isMono = theme.variant === 'mono';
-  const isVellum = theme.id === 'vellum';
   const windowWidth = useWindowDimensions().width;
   /** Phones step the summary figures down: 20 px three-up clips a long sum. */
   const isNarrow = windowWidth < NARROW_CARD;
@@ -299,19 +298,12 @@ export function StatsBarChart({
               label={cycleLabel}
               onPress={onCyclePress}
               leading={
-                <CalendarDays
-                  size={13}
-                  color={isVellum ? theme.colors.accent : theme.colors.textSecondary}
-                  strokeWidth={2.2}
-                />
+                <CalendarDays size={13} color={theme.colors.textSecondary} strokeWidth={2.2} />
               }
               accessibilityLabel={`Начало расчётного месяца: ${cycleLabel}`}
               accessibilityHint="Открыть выбор дня начала расчётного месяца"
-              style={[styles.cyclePill, isVellum && styles.cyclePillVellum]}
-              labelStyle={[
-                isCompactCycle ? styles.cyclePillTextCompact : undefined,
-                isVellum && styles.cyclePillTextVellum,
-              ]}
+              style={styles.cyclePill}
+              labelStyle={isCompactCycle ? styles.cyclePillTextCompact : undefined}
             />
           ) : null}
         </View>
@@ -640,18 +632,9 @@ const createStyles = (theme: Theme) => {
     cyclePill: {
       flexShrink: 0,
     },
-    /** Vellum: outlined paper pill instead of a heavier well plate. */
-    cyclePillVellum: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-    },
     /** On phones the payroll label steps down so the compact caption never clips. */
     cyclePillTextCompact: {
       fontSize: 11.5,
-    },
-    /** Vellum: pine label echoes the selected outline on the stats bars. */
-    cyclePillTextVellum: {
-      color: theme.colors.accent,
     },
     /** Date of the picked stretch framed by the two history arrows. */
     headNav: {
