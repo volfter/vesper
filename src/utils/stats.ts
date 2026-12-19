@@ -227,14 +227,20 @@ export function balanceLabel(stats: StatsSlice): string {
   return labels.length > 0 ? labels.join(' · ') : formatMoney(0);
 }
 
-/** Scale of the dashboard: calendar weeks, two-week blocks, months or years. */
-export type StatsScale = 'week' | 'twoWeeks' | 'month' | 'year';
+/** Scale of the dashboard: one to four calendar weeks, months or years. */
+export type StatsScale =
+  | 'week'
+  | 'twoWeeks'
+  | 'threeWeeks'
+  | 'fourWeeks'
+  | 'month'
+  | 'year';
 
 /** Top-level period scales offered by the stats switcher. */
 export type StatsPeriodScale = 'week' | 'month' | 'year';
 
-/** Week-mode span picked in the period dropdown: one week or a two-week block. */
-export type WeekSpan = 'week' | 'twoWeeks';
+/** Week-mode span picked in the chart header: one to four weeks per column. */
+export type WeekSpan = 'week' | 'twoWeeks' | 'threeWeeks' | 'fourWeeks';
 
 /** Effective chart scale: week mode applies its picked span, others pass through. */
 export function resolveStatsScale(period: StatsPeriodScale, weekSpan: WeekSpan): StatsScale {
@@ -296,7 +302,23 @@ function dayRangeCaption(first: string, last: string): string {
     : `${start.date()}.${String(start.month() + 1).padStart(2, '0')}`;
 }
 
-/** A stretch of `length` days: one calendar week or a two-week block. */
+/** Monday-first weeks a week scale covers, or `null` for month and year. */
+function weekScaleCount(scale: StatsScale): number | null {
+  switch (scale) {
+    case 'week':
+      return 1;
+    case 'twoWeeks':
+      return 2;
+    case 'threeWeeks':
+      return 3;
+    case 'fourWeeks':
+      return 4;
+    default:
+      return null;
+  }
+}
+
+/** A stretch of `length` days: one calendar week or a multi-week block. */
 function dayRangeStretch(start: string, length: number): ChartStretch {
   const end = shiftISODate(start, length - 1);
   return {
@@ -400,10 +422,11 @@ function cycleHalfStretch(cycleStart: string, half: 0 | 1): ChartStretch {
 
 /**
  * Stretches of the chosen scale, oldest first, the last one holding `today`:
- * calendar weeks (Пн–Вс), two-week blocks ending with the current week,
- * calendar months or calendar years. With `cycleStartDay > 1` the month and
- * two-week scales follow the payroll month instead; weeks and years stay
- * calendar-bound. `count` is the number of columns.
+ * week blocks of one to four calendar weeks ending with the current week,
+ * calendar months or calendar years. With
+ * `cycleStartDay > 1` the month and two-week scales follow the payroll month
+ * instead; single weeks, three/four-week blocks and years stay calendar-bound.
+ * `count` is the number of columns.
  */
 export function buildStretches(
   scale: StatsScale,
@@ -433,26 +456,22 @@ export function buildStretches(
       monthStretch(toISODate(current.subtract(ago(index), 'month'))),
     );
   }
-  if (scale === 'twoWeeks') {
-    if (cycleDay > 1) {
-      const current = cycleHalfOf(today, cycleDay);
-      return Array.from({ length: limit }, (_, index) => {
-        const stepsBack = ago(index);
-        const shift = current.half - stepsBack;
-        const delta = Math.floor(shift / 2);
-        const half = (((shift % 2) + 2) % 2) === 0 ? 0 : 1;
-        return cycleHalfStretch(addCycleMonths(current.start, delta), half);
-      });
-    }
-    // The block ends with the current week, so it never reaches into the future.
-    const anchor = shiftISODate(mondayOf(today), -7);
-    return Array.from({ length: limit }, (_, index) =>
-      dayRangeStretch(shiftISODate(anchor, -14 * ago(index)), 14),
-    );
+  if (scale === 'twoWeeks' && cycleDay > 1) {
+    const current = cycleHalfOf(today, cycleDay);
+    return Array.from({ length: limit }, (_, index) => {
+      const stepsBack = ago(index);
+      const shift = current.half - stepsBack;
+      const delta = Math.floor(shift / 2);
+      const half = (((shift % 2) + 2) % 2) === 0 ? 0 : 1;
+      return cycleHalfStretch(addCycleMonths(current.start, delta), half);
+    });
   }
-  const current = mondayOf(today);
+  // The block ends with the current week, so it never reaches into the future.
+  const weeks = weekScaleCount(scale) ?? 1;
+  const span = weeks * 7;
+  const anchor = shiftISODate(mondayOf(today), -7 * (weeks - 1));
   return Array.from({ length: limit }, (_, index) =>
-    dayRangeStretch(shiftISODate(current, -7 * ago(index)), 7),
+    dayRangeStretch(shiftISODate(anchor, -span * ago(index)), span),
   );
 }
 
@@ -460,6 +479,8 @@ export function buildStretches(
 export const MIN_STRETCHES: Record<StatsScale, number> = {
   week: 12,
   twoWeeks: 12,
+  threeWeeks: 12,
+  fourWeeks: 12,
   month: 12,
   year: 5,
 };
@@ -519,7 +540,7 @@ export function historyCount(
   }
   // Weeks run Пн–Вс, so the span counts whole weeks from the earliest Monday.
   const weeks = Math.floor(dayjs(mondayOf(today)).diff(dayjs(mondayOf(earliest)), 'day') / 7) + 1;
-  return Math.max(floor, scale === 'week' ? weeks : Math.ceil(weeks / 2));
+  return Math.max(floor, Math.ceil(weeks / (weekScaleCount(scale) ?? 1)));
 }
 
 /** Money of the chosen flow inside one currency. */

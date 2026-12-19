@@ -17,7 +17,7 @@ import { MIN_TOUCH, cardSurface, radius, spacing, useResponsive } from '@/theme'
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
 import type { Currency } from '@/types';
-import { MONTHS_PICKER, formatMoney } from '@/utils/format';
+import { MONTHS_PICKER, formatMoney, pluralRu } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 import { GlassBackdrop } from './GlassSurface';
 import { ChoiceChip } from './ChoiceChip';
@@ -60,10 +60,17 @@ function amountWidthEm(text: string): number {
   }
   return em;
 }
-/** Week spans offered inside the chart period dropdown. */
+/** «1 неделя», «2 недели», «3 недели», «4 недели»: count with its noun. */
+function weekSpanLabelFor(count: number): string {
+  return `${count} ${pluralRu(count, ['неделя', 'недели', 'недель'])}`;
+}
+
+/** Week spans offered inside the chart header dropdown. */
 const WEEK_SPAN_OPTIONS: readonly { value: WeekSpan; label: string }[] = [
-  { value: 'week', label: '1 неделя' },
-  { value: 'twoWeeks', label: '2 недели' },
+  { value: 'week', label: weekSpanLabelFor(1) },
+  { value: 'twoWeeks', label: weekSpanLabelFor(2) },
+  { value: 'threeWeeks', label: weekSpanLabelFor(3) },
+  { value: 'fourWeeks', label: weekSpanLabelFor(4) },
 ];
 
 interface StatsBarChartProps {
@@ -78,7 +85,7 @@ interface StatsBarChartProps {
   /** Week span when the top scale is week; `null` on month and year. */
   weekSpan: WeekSpan | null;
   onWeekSpanChange: (span: WeekSpan) => void;
-  /** Payroll pill shows only on payroll-aware scales (month / two weeks). */
+  /** Payroll pill shows on the month scale; week mode owns the header slot. */
   showCycleControl: boolean;
   /** Saved payroll start day (1..28) shown inside the pill. */
   cycleStartDay: number;
@@ -160,6 +167,10 @@ export function StatsBarChart({
   const cycleLabel = isCompactCycle
     ? `С ${cycleStartDay}-го`
     : `С ${cycleStartDay}-го числа`;
+  const weekSpanLabel =
+    weekSpan === null
+      ? ''
+      : (WEEK_SPAN_OPTIONS.find((option) => option.value === weekSpan)?.label ?? '');
 
   const selected =
     series.find((entry) => entry.stretch.key === selectedKey) ??
@@ -235,6 +246,7 @@ export function StatsBarChart({
     }
     hapticSelection();
     setPickerOpen(false);
+    setWeekPickerOpen(false);
     onSelect(next.stretch.key);
     revealColumn(selectedIndex + delta);
   };
@@ -242,12 +254,14 @@ export function StatsBarChart({
   /** Any pick but the newest one keeps the «Сегодня» pill on the header. */
   const isPastPick = selectedIndex >= 0 && selectedIndex < series.length - 1;
 
-  /** Compact period dropdown: week span or the 3×4 month wheel. */
+  /** Compact pickers: 3×4 month wheel under the date, week span under the header pill. */
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [weekPickerOpen, setWeekPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => dayjs().year());
-  /** Switching between week and month/year changes what the dropdown picks. */
+  /** Switching scale rebuilds the history, so both popovers close. */
   useEffect(() => {
     setPickerOpen(false);
+    setWeekPickerOpen(false);
   }, [weekSpan]);
   const firstStretch = series[0]?.stretch ?? null;
   const lastStretch = series[series.length - 1]?.stretch ?? null;
@@ -286,6 +300,14 @@ export function StatsBarChart({
       setPickerYear(pickedYear);
     }
     setPickerOpen((current) => !current);
+    setWeekPickerOpen(false);
+  };
+
+  /** Header week-count pill: opens the compact 1–4 weeks picker. */
+  const toggleWeekPicker = () => {
+    hapticSelection();
+    setWeekPickerOpen((current) => !current);
+    setPickerOpen(false);
   };
 
   const shiftPickerYear = (delta: number) => {
@@ -301,6 +323,7 @@ export function StatsBarChart({
     }
     hapticSelection();
     setPickerOpen(false);
+    setWeekPickerOpen(false);
     onSelect(entry.stretch.key);
     revealColumn(target);
   };
@@ -312,6 +335,7 @@ export function StatsBarChart({
     }
     hapticSelection();
     setPickerOpen(false);
+    setWeekPickerOpen(false);
     onSelect(lastStretch.key);
     scrollRef.current?.scrollToEnd({ animated: true });
   };
@@ -364,7 +388,16 @@ export function StatsBarChart({
               accessibilityHint="Вернуть выбор на текущий отрезок"
             />
           ) : null}
-          {showCycleControl ? (
+          {weekSpan !== null ? (
+            <SelectTrigger
+              label={weekSpanLabel}
+              onPress={toggleWeekPicker}
+              expanded={weekPickerOpen}
+              accessibilityLabel={`Длина периода: ${weekSpanLabel}`}
+              accessibilityHint="Открыть выбор количества недель"
+              style={styles.cyclePill}
+            />
+          ) : showCycleControl ? (
             <SelectTrigger
               label={cycleLabel}
               onPress={onCyclePress}
@@ -402,14 +435,8 @@ export function StatsBarChart({
           onPress={openPicker}
           hitSlop={{ top: 8, bottom: 8 }}
           accessibilityRole="button"
-          accessibilityLabel={
-            weekSpan !== null
-              ? `${selected?.stretch.label ?? ''}, выбрать длину периода`
-              : `${selected?.stretch.label ?? ''}, выбрать месяц и год`
-          }
-          accessibilityHint={
-            weekSpan !== null ? 'Открыть выбор длины периода' : 'Открыть выбор месяца и года'
-          }
+          accessibilityLabel={`${selected?.stretch.label ?? ''}, выбрать месяц и год`}
+          accessibilityHint="Открыть выбор месяца и года"
           accessibilityState={{ expanded: pickerOpen }}
           style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}
         >
@@ -437,106 +464,106 @@ export function StatsBarChart({
         </Pressable>
       </View>
 
-      {pickerOpen ? (
-        weekSpan !== null ? (
-          <View style={styles.picker}>
-            <Text style={styles.pickerSpanTitle}>Длина периода</Text>
-            <View style={styles.pickerSpanRow}>
-              {WEEK_SPAN_OPTIONS.map((option) => (
-                <ChoiceChip
-                  key={option.value}
-                  label={option.label}
-                  selected={option.value === weekSpan}
-                  onPress={() => {
-                    setPickerOpen(false);
-                    onWeekSpanChange(option.value);
-                  }}
-                  accessibilityLabel={option.label}
-                  accessibilityHint="Пересчитать график с этой длиной периода"
-                />
-              ))}
-            </View>
+      {weekPickerOpen && weekSpan !== null ? (
+        <View style={styles.picker}>
+          <Text style={styles.pickerSpanTitle}>Длина периода</Text>
+          <View style={styles.pickerSpanRow}>
+            {WEEK_SPAN_OPTIONS.map((option) => (
+              <ChoiceChip
+                key={option.value}
+                label={option.label}
+                selected={option.value === weekSpan}
+                onPress={() => {
+                  setWeekPickerOpen(false);
+                  onWeekSpanChange(option.value);
+                }}
+                accessibilityLabel={option.label}
+                accessibilityHint="Пересчитать график с этой длиной периода"
+              />
+            ))}
           </View>
-        ) : (
-          <View style={styles.picker}>
-            <View style={styles.pickerYearRow}>
-              <Pressable
-                onPress={() => shiftPickerYear(-1)}
-                disabled={wheelYear <= minYear}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel="Предыдущий год"
-                accessibilityState={{ disabled: wheelYear <= minYear }}
-                style={({ pressed }) => [
-                  styles.pickerNav,
-                  wheelYear <= minYear && styles.stepButtonOff,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <ChevronLeft size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-              </Pressable>
-              <Text style={styles.pickerYear} numberOfLines={1}>
-                {wheelYear}
-              </Text>
-              <Pressable
-                onPress={() => shiftPickerYear(1)}
-                disabled={wheelYear >= maxYear}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel="Следующий год"
-                accessibilityState={{ disabled: wheelYear >= maxYear }}
-                style={({ pressed }) => [
-                  styles.pickerNav,
-                  wheelYear >= maxYear && styles.stepButtonOff,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <ChevronRight size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-              </Pressable>
-            </View>
+        </View>
+      ) : null}
 
-            <View style={styles.pickerGrid}>
-              {monthCells.map((row, rowIndex) => (
-                <View key={`month-row-${rowIndex}`} style={styles.pickerRow}>
-                  {row.map((cell) => {
-                    const isSelected = pickedYear === wheelYear && pickedMonth === cell.index;
-                    const isCurrent = currentYear === wheelYear && currentMonth === cell.index;
-                    /** Months older than the built history have nowhere to jump. */
-                    const isCovered = cell.target >= 0;
-                    return (
-                      <Pressable
-                        key={cell.label}
-                        onPress={() => pickMonth(cell.target)}
-                        disabled={!isCovered}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${cell.label}, ${wheelYear}`}
-                        accessibilityState={{ selected: isSelected, disabled: !isCovered }}
-                        style={({ pressed }) => [
-                          styles.pickerCell,
-                          isCurrent && styles.pickerCellCurrent,
-                          isSelected && styles.pickerCellSelected,
-                          !isCovered && styles.pickerCellOff,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.pickerCellText,
-                            isCurrent && styles.pickerCellTextCurrent,
-                            isSelected && styles.pickerCellTextSelected,
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {cell.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ))}
-            </View>
+      {pickerOpen ? (
+        <View style={styles.picker}>
+          <View style={styles.pickerYearRow}>
+            <Pressable
+              onPress={() => shiftPickerYear(-1)}
+              disabled={wheelYear <= minYear}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Предыдущий год"
+              accessibilityState={{ disabled: wheelYear <= minYear }}
+              style={({ pressed }) => [
+                styles.pickerNav,
+                wheelYear <= minYear && styles.stepButtonOff,
+                pressed && styles.pressed,
+              ]}
+            >
+              <ChevronLeft size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
+            </Pressable>
+            <Text style={styles.pickerYear} numberOfLines={1}>
+              {wheelYear}
+            </Text>
+            <Pressable
+              onPress={() => shiftPickerYear(1)}
+              disabled={wheelYear >= maxYear}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Следующий год"
+              accessibilityState={{ disabled: wheelYear >= maxYear }}
+              style={({ pressed }) => [
+                styles.pickerNav,
+                wheelYear >= maxYear && styles.stepButtonOff,
+                pressed && styles.pressed,
+              ]}
+            >
+              <ChevronRight size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
+            </Pressable>
           </View>
-        )
+
+          <View style={styles.pickerGrid}>
+            {monthCells.map((row, rowIndex) => (
+              <View key={`month-row-${rowIndex}`} style={styles.pickerRow}>
+                {row.map((cell) => {
+                  const isSelected = pickedYear === wheelYear && pickedMonth === cell.index;
+                  const isCurrent = currentYear === wheelYear && currentMonth === cell.index;
+                  /** Months older than the built history have nowhere to jump. */
+                  const isCovered = cell.target >= 0;
+                  return (
+                    <Pressable
+                      key={cell.label}
+                      onPress={() => pickMonth(cell.target)}
+                      disabled={!isCovered}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${cell.label}, ${wheelYear}`}
+                      accessibilityState={{ selected: isSelected, disabled: !isCovered }}
+                      style={({ pressed }) => [
+                        styles.pickerCell,
+                        isCurrent && styles.pickerCellCurrent,
+                        isSelected && styles.pickerCellSelected,
+                        !isCovered && styles.pickerCellOff,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.pickerCellText,
+                          isCurrent && styles.pickerCellTextCurrent,
+                          isSelected && styles.pickerCellTextSelected,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {cell.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </View>
       ) : null}
 
       <View onLayout={handleSummaryLayout}>
@@ -653,6 +680,7 @@ export function StatsBarChart({
               onPress={() => {
                 hapticSelection();
                 setPickerOpen(false);
+                setWeekPickerOpen(false);
                 onSelect(entry.stretch.key);
               }}
               accessibilityRole="button"

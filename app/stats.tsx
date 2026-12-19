@@ -31,7 +31,7 @@ import {
 
 /**
  * Calendar scales of the chart. Three equal segments of one shared control:
- * the week span lives in the chart's period picker instead of a fourth tab.
+ * the week span lives in the chart header pill instead of a fourth tab.
  */
 const SCALE_OPTIONS: readonly { value: StatsPeriodScale; label: string }[] = [
   { value: 'week', label: 'Неделя' },
@@ -47,8 +47,8 @@ function currencyList(currencies: readonly Currency[]): string {
 /**
  * Extended statistics of the money flow: the dynamics of the chosen calendar
  * scale and the structure of one stretch. The scale picks the stretch itself —
- * a week (or a two-week block picked in the chart header), a month or a year —
- * and a tap on a column moves the breakdown below to that stretch.
+ * one to four weeks picked in the chart header, a month or a year — and a tap
+ * on a column moves the breakdown below to that stretch.
  */
 export default function StatsScreen() {
   const styles = useThemedStyles(createStyles);
@@ -58,14 +58,14 @@ export default function StatsScreen() {
   const cycleStartDay = settings.cycleStartDay;
 
   const [scale, setScale] = useState<StatsPeriodScale>('month');
-  /** Week span picked inside the «Динамика» period picker. */
+  /** Week count picked in the «Динамика» header pill. */
   const [weekSpan, setWeekSpan] = useState<WeekSpan>('week');
   /** Manual column of the chart; `null` keeps the stretch holding today. */
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [cycleSheetOpen, setCycleSheetOpen] = useState(false);
   const chartScale = resolveStatsScale(scale, weekSpan);
-  /** Payroll month shifts only the month and two-week scales. */
-  const usesCycle = chartScale === 'month' || chartScale === 'twoWeeks';
+  /** Payroll pill belongs to the month scale; week mode owns the header slot. */
+  const usesCycle = chartScale === 'month';
 
   /** Oldest active record: the chart reaches as far back as the book itself. */
   const earliest = useMemo(() => earliestActiveDate(payments), [payments]);
