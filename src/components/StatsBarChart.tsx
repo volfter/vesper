@@ -65,7 +65,7 @@ function weekSpanLabelFor(count: number): string {
   return `${count} ${pluralRu(count, ['неделя', 'недели', 'недель'])}`;
 }
 
-/** Week spans offered inside the chart header dropdown. */
+/** Week spans offered as the pill row atop the chart card. */
 const WEEK_SPAN_OPTIONS: readonly { value: WeekSpan; label: string }[] = [
   { value: 'week', label: weekSpanLabelFor(1) },
   { value: 'twoWeeks', label: weekSpanLabelFor(2) },
@@ -164,14 +164,11 @@ export function StatsBarChart({
     }
   };
   const isCompactCycle = windowWidth < COMPACT_CYCLE_WIDTH;
+  /** Tightest handsets trim pill padding so four week labels stay on one line. */
+  const isNarrowWeekRow = windowWidth < 360;
   const cycleLabel = isCompactCycle
     ? `С ${cycleStartDay}-го`
     : `С ${cycleStartDay}-го числа`;
-  const weekSpanLabel =
-    weekSpan === null
-      ? ''
-      : (WEEK_SPAN_OPTIONS.find((option) => option.value === weekSpan)?.label ?? '');
-
   const selected =
     series.find((entry) => entry.stretch.key === selectedKey) ??
     series[series.length - 1] ??
@@ -246,7 +243,6 @@ export function StatsBarChart({
     }
     hapticSelection();
     setPickerOpen(false);
-    setWeekPickerOpen(false);
     onSelect(next.stretch.key);
     revealColumn(selectedIndex + delta);
   };
@@ -254,14 +250,12 @@ export function StatsBarChart({
   /** Any pick but the newest one keeps the «Сегодня» pill on the header. */
   const isPastPick = selectedIndex >= 0 && selectedIndex < series.length - 1;
 
-  /** Compact pickers: 3×4 month wheel under the date, week span under the header pill. */
+  /** Compact picker: 3×4 month wheel under the date. */
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [weekPickerOpen, setWeekPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => dayjs().year());
-  /** Switching scale rebuilds the history, so both popovers close. */
+  /** Switching scale rebuilds the history, so the month wheel closes. */
   useEffect(() => {
     setPickerOpen(false);
-    setWeekPickerOpen(false);
   }, [weekSpan]);
   const firstStretch = series[0]?.stretch ?? null;
   const lastStretch = series[series.length - 1]?.stretch ?? null;
@@ -300,14 +294,6 @@ export function StatsBarChart({
       setPickerYear(pickedYear);
     }
     setPickerOpen((current) => !current);
-    setWeekPickerOpen(false);
-  };
-
-  /** Header week-count pill: opens the compact 1–4 weeks picker. */
-  const toggleWeekPicker = () => {
-    hapticSelection();
-    setWeekPickerOpen((current) => !current);
-    setPickerOpen(false);
   };
 
   const shiftPickerYear = (delta: number) => {
@@ -323,7 +309,6 @@ export function StatsBarChart({
     }
     hapticSelection();
     setPickerOpen(false);
-    setWeekPickerOpen(false);
     onSelect(entry.stretch.key);
     revealColumn(target);
   };
@@ -335,7 +320,6 @@ export function StatsBarChart({
     }
     hapticSelection();
     setPickerOpen(false);
-    setWeekPickerOpen(false);
     onSelect(lastStretch.key);
     scrollRef.current?.scrollToEnd({ animated: true });
   };
@@ -373,45 +357,57 @@ export function StatsBarChart({
   return (
     <View style={styles.card}>
       <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-      <View style={styles.cardHeadRow}>
-        <Text style={styles.cardTitle} numberOfLines={1}>
-          Динамика
-        </Text>
-        <View style={styles.cardHeadActions}>
-          {isPastPick ? (
+      {weekSpan !== null ? (
+        <View
+          style={[styles.weekSpanRow, isNarrowWeekRow ? styles.weekSpanRowNarrow : undefined]}
+        >
+          {WEEK_SPAN_OPTIONS.map((option) => (
             <ChoiceChip
-              label="Сегодня"
-              size="md"
-              haptic={false}
-              onPress={goToday}
-              accessibilityLabel="Сегодня"
-              accessibilityHint="Вернуть выбор на текущий отрезок"
+              key={option.value}
+              label={option.label}
+              size="sm"
+              selected={option.value === weekSpan}
+              onPress={() => onWeekSpanChange(option.value)}
+              accessibilityLabel={option.label}
+              accessibilityHint="Пересчитать график с этой длиной периода"
+              style={[
+                styles.weekSpanChip,
+                isNarrowWeekRow ? styles.weekSpanChipNarrow : undefined,
+              ]}
             />
-          ) : null}
-          {weekSpan !== null ? (
-            <SelectTrigger
-              label={weekSpanLabel}
-              onPress={toggleWeekPicker}
-              expanded={weekPickerOpen}
-              accessibilityLabel={`Длина периода: ${weekSpanLabel}`}
-              accessibilityHint="Открыть выбор количества недель"
-              style={styles.cyclePill}
-            />
-          ) : showCycleControl ? (
-            <SelectTrigger
-              label={cycleLabel}
-              onPress={onCyclePress}
-              leading={
-                <CalendarDays size={13} color={theme.colors.textSecondary} strokeWidth={2.2} />
-              }
-              accessibilityLabel={`Начало расчётного месяца: ${cycleLabel}`}
-              accessibilityHint="Открыть выбор дня начала расчётного месяца"
-              style={styles.cyclePill}
-              labelStyle={isCompactCycle ? styles.cyclePillTextCompact : undefined}
-            />
-          ) : null}
+          ))}
         </View>
-      </View>
+      ) : null}
+
+      {isPastPick || showCycleControl ? (
+        <View style={styles.cardHeadRow}>
+          <View style={styles.cardHeadActions}>
+            {isPastPick ? (
+              <ChoiceChip
+                label="Сегодня"
+                size="md"
+                haptic={false}
+                onPress={goToday}
+                accessibilityLabel="Сегодня"
+                accessibilityHint="Вернуть выбор на текущий отрезок"
+              />
+            ) : null}
+            {showCycleControl ? (
+              <SelectTrigger
+                label={cycleLabel}
+                onPress={onCyclePress}
+                leading={
+                  <CalendarDays size={13} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                }
+                accessibilityLabel={`Начало расчётного месяца: ${cycleLabel}`}
+                accessibilityHint="Открыть выбор дня начала расчётного месяца"
+                style={styles.cyclePill}
+                labelStyle={isCompactCycle ? styles.cyclePillTextCompact : undefined}
+              />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.headNav}>
         <Pressable
@@ -463,27 +459,6 @@ export function StatsBarChart({
           <ChevronRight size={17} color={theme.colors.textSecondary} strokeWidth={2.4} />
         </Pressable>
       </View>
-
-      {weekPickerOpen && weekSpan !== null ? (
-        <View style={styles.picker}>
-          <Text style={styles.pickerSpanTitle}>Длина периода</Text>
-          <View style={styles.pickerSpanRow}>
-            {WEEK_SPAN_OPTIONS.map((option) => (
-              <ChoiceChip
-                key={option.value}
-                label={option.label}
-                selected={option.value === weekSpan}
-                onPress={() => {
-                  setWeekPickerOpen(false);
-                  onWeekSpanChange(option.value);
-                }}
-                accessibilityLabel={option.label}
-                accessibilityHint="Пересчитать график с этой длиной периода"
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
 
       {pickerOpen ? (
         <View style={styles.picker}>
@@ -680,7 +655,6 @@ export function StatsBarChart({
               onPress={() => {
                 hapticSelection();
                 setPickerOpen(false);
-                setWeekPickerOpen(false);
                 onSelect(entry.stretch.key);
               }}
               accessibilityRole="button"
@@ -765,21 +739,31 @@ const createStyles = (theme: Theme) => {
           }
         : cardSurface(theme)),
     },
-    cardHeadRow: {
+    weekSpanRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      flexWrap: 'nowrap',
+      gap: spacing.xxs,
+    },
+    weekSpanRowNarrow: {
+      gap: 2,
+    },
+    /** Compact horizontal padding keeps four labels on one line. */
+    weekSpanChip: {
+      paddingHorizontal: 6,
+      flexShrink: 0,
+    },
+    weekSpanChipNarrow: {
+      paddingHorizontal: 3,
+    },
+    cardHeadRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
       gap: spacing.xs,
       /** Pills fit without moving the nav row below. */
       minHeight: 32,
-    },
-    cardTitle: {
-      flexShrink: 1,
-      minWidth: 0,
-      fontSize: 13,
-      fontWeight: '600',
-      letterSpacing: 0.1,
-      color: theme.colors.textSecondary,
     },
     /** Right-aligned actions keep their intrinsic width, pinned to the edge. */
     cardHeadActions: {
@@ -789,7 +773,7 @@ const createStyles = (theme: Theme) => {
       gap: 6,
       flexShrink: 0,
     },
-    /** Payroll anchor pill keeps its intrinsic width beside the chart title. */
+    /** Payroll anchor pill keeps its intrinsic width in the action row. */
     cyclePill: {
       flexShrink: 0,
     },
@@ -846,17 +830,6 @@ const createStyles = (theme: Theme) => {
     picker: {
       gap: spacing.xs,
       paddingTop: spacing.xxs,
-    },
-    pickerSpanTitle: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: theme.colors.textMuted,
-    },
-    pickerSpanRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'center',
-      gap: spacing.xs,
     },
     pickerYearRow: {
       flexDirection: 'row',
