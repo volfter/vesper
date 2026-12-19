@@ -45,6 +45,14 @@ const NEON_OFFSETS = ['0%', '50%', '100%'] as const;
 const SPARKLE_PATH =
   'M12 2c.5 5 4.5 9 9.5 9.5-5 .5-9 4.5-9.5 9.5-.5-5-4.5-9-9.5-9.5C7.5 11 11.5 7 12 2Z';
 
+/**
+ * Reference width the desktop corner stars were drawn for. Narrow screens
+ * scale the artwork down proportionally so it stays a delicate edge accent.
+ */
+const VESPER_STAR_REFERENCE_WIDTH = 900;
+const VESPER_STAR_MIN_SCALE = 0.34;
+const VESPER_STAR_MAX_SCALE = 0.46;
+
 /** One corner leaf PNG of the vellum backdrop with its natural proportions. */
 interface VellumLeafAsset {
   corner: VellumLeafCorner;
@@ -173,17 +181,19 @@ interface DotMatrixProps {
   cy: number;
   color: string;
   peakOpacity: number;
+  /** Shrinks the grid pitch and dot radius together on narrow screens. */
+  scale?: number;
 }
 
-function DotMatrix({ cx, cy, color, peakOpacity }: DotMatrixProps) {
+function DotMatrix({ cx, cy, color, peakOpacity, scale = 1 }: DotMatrixProps) {
   return (
     <>
       {MICRO_DOTS.map((dot, index) => (
         <Circle
           key={index}
-          cx={cx + dot.dx}
-          cy={cy + dot.dy}
-          r={DOT_GRID.radius}
+          cx={cx + dot.dx * scale}
+          cy={cy + dot.dy * scale}
+          r={DOT_GRID.radius * scale}
           fill={color}
           opacity={peakOpacity * dot.falloff}
         />
@@ -712,6 +722,7 @@ export function AmbientBackdrop() {
   /** Neon styling lives in the scene; without it the arcs stay hair-thin. */
   const neon = backdropScene?.neon ?? null;
   const hasViewport = width > 0 && height > 0;
+  const layout = getResponsiveLayout(width);
   const columnWidth = Math.min(width, CONTENT_MAX_WIDE);
   const contentLeft = (width - columnWidth) / 2;
   const contentRight = contentLeft + columnWidth;
@@ -720,7 +731,7 @@ export function AmbientBackdrop() {
   /** Vellum only: four watermark-style leaf PNGs in the outer viewport corners. */
   const vellumLeaves = theme.id === 'vellum' ? buildVellumLeaves(width) : [];
   /** Dashed margin rule sits half a gutter inside the reading column edge. */
-  const kraftMarginX = isKraft ? contentLeft + getResponsiveLayout(width).gutter / 2 : 0;
+  const kraftMarginX = isKraft ? contentLeft + layout.gutter / 2 : 0;
   /** Night city exists only on the nocturnal glass theme. */
   const nightCity = theme.id === 'dark-glass' ? (backdropScene?.nightCity ?? null) : null;
   /** Three tonal layers; their bases put the average mass near the bottom third. */
@@ -739,12 +750,29 @@ export function AmbientBackdrop() {
       ]
     : [];
   const viewBox = `0 0 ${width} ${height}`;
-  /** Upper-left and lower-right sparkle clusters mirror each other across the column. */
-  const upperCluster = { x: Math.max(120, contentLeft - 40), y: 220 };
-  const lowerCluster = {
-    x: Math.min(width - 120, contentRight + 40),
-    y: height - 240,
-  };
+  /**
+   * Upper-left and lower-right sparkle clusters mirror each other across the
+   * column. On wide screens they keep their generous framing; on phones they
+   * shrink with the viewport and tuck into the outer corners as quiet accents.
+   */
+  const starScale = layout.isWide
+    ? 1
+    : Math.max(
+        VESPER_STAR_MIN_SCALE,
+        Math.min(VESPER_STAR_MAX_SCALE, width / VESPER_STAR_REFERENCE_WIDTH),
+      );
+  const upperCluster = layout.isWide
+    ? { x: Math.max(120, contentLeft - 40), y: 220 }
+    : { x: Math.max(44, width * 0.12), y: 150 };
+  const lowerCluster = layout.isWide
+    ? { x: Math.min(width - 120, contentRight + 40), y: height - 240 }
+    : { x: width - Math.max(44, width * 0.12), y: height - 190 };
+  const upperLargeSize = 380 * starScale;
+  const upperSmallSize = 150 * starScale;
+  const upperOffset = { x: 170 * starScale, y: 150 * starScale };
+  const lowerLargeSize = 420 * starScale;
+  const lowerSmallSize = 170 * starScale;
+  const lowerOffset = { x: 180 * starScale, y: 160 * starScale };
 
   return (
     <View
@@ -984,20 +1012,21 @@ export function AmbientBackdrop() {
               cy={upperCluster.y}
               color="#F3F1ED"
               peakOpacity={0.18}
+              scale={starScale}
             />
             <StarGlyph
               cx={upperCluster.x}
               cy={upperCluster.y}
-              size={380}
+              size={upperLargeSize}
               stroke="#FBBF24"
               strokeOpacity={0.20}
               strokeWidth={1.6}
               fill="rgba(229, 169, 92, 0.035)"
             />
             <StarGlyph
-              cx={upperCluster.x + 170}
-              cy={upperCluster.y + 150}
-              size={150}
+              cx={upperCluster.x + upperOffset.x}
+              cy={upperCluster.y + upperOffset.y}
+              size={upperSmallSize}
               stroke="#8B98D8"
               strokeOpacity={0.22}
               strokeWidth={1.4}
@@ -1011,20 +1040,21 @@ export function AmbientBackdrop() {
               cy={lowerCluster.y}
               color="#8B98D8"
               peakOpacity={0.18}
+              scale={starScale}
             />
             <StarGlyph
               cx={lowerCluster.x}
               cy={lowerCluster.y}
-              size={420}
+              size={lowerLargeSize}
               stroke="#8B98D8"
               strokeOpacity={0.20}
               strokeWidth={1.6}
               fill="rgba(139, 152, 216, 0.035)"
             />
             <StarGlyph
-              cx={lowerCluster.x - 180}
-              cy={lowerCluster.y - 160}
-              size={170}
+              cx={lowerCluster.x - lowerOffset.x}
+              cy={lowerCluster.y - lowerOffset.y}
+              size={lowerSmallSize}
               stroke="#FBBF24"
               strokeOpacity={0.22}
               strokeWidth={1.4}

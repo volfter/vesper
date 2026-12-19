@@ -238,7 +238,7 @@ describe('Vesper theme', () => {
   it('registers the brand palette first among the dark themes and as the default', () => {
     expect(THEME_META[0]?.id).toBe('vesper');
     expect(THEME_META.filter((meta) => meta.group === 'Тёмные').map((meta) => meta.name)).toEqual([
-      'Vesper', 'Обсидиан', 'Ночное стекло', 'B&W', 'BWR',
+      'Vesper', 'Обсидиан', 'Ночь', 'B&W', 'BWR',
     ]);
     expect(THEME_META.find((meta) => meta.id === 'vesper')).toMatchObject({
       name: 'Vesper', group: 'Тёмные', isDark: true,

@@ -201,17 +201,17 @@ const SPECS: readonly PaletteSpec[] = [
     background: '#0C101D',
     backgroundElevated: '#0E1322',
     /**
-     * Evening glass: the plate stays light enough for the vector ribbons to
-     * read through it while the ink inside the cards stays crisp.
+     * Evening glass: a denser dusk plate so the stars and glowing arcs halo
+     * around the cards instead of bleeding through numbers and labels.
      */
-    surface: 'rgba(14, 19, 34, 0.38)',
+    surface: 'rgba(14, 19, 34, 0.66)',
     surfaceStrong: '#202B45',
     surfaceAlt: 'rgba(24, 33, 58, 0.56)',
     border: 'rgba(148, 175, 230, 0.14)',
     borderStrong: 'rgba(148, 175, 230, 0.16)',
     borderSubtle: 'rgba(148, 175, 230, 0.08)',
     headerIcon: '#F3F1ED',
-    headerPlate: 'rgba(14, 19, 34, 0.38)',
+    headerPlate: 'rgba(14, 19, 34, 0.66)',
     headerPlateBorder: 'rgba(148, 175, 230, 0.14)',
     textPrimary: '#F3F1ED',
     /**
@@ -335,7 +335,7 @@ const SPECS: readonly PaletteSpec[] = [
      * keep the note readable without neon.
      */
     id: 'dark-glass',
-    name: 'Ночное стекло',
+    name: 'Ночь',
     group: 'Тёмные',
     glass: true,
     controlFill: 'rgba(255, 255, 255, 0.06)',
