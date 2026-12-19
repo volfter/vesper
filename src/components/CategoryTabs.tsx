@@ -345,6 +345,15 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
             {tab.label}
           </Text>
         )}
+
+        {/* Kraft notebook: the active tab wears the same crisp ink underline as
+            the segmented control, out of flow so labels share one midline. */}
+        {isLightMinimal ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.underlinePaper, { opacity: active }]}
+          />
+        ) : null}
       </Animated.View>
 
       {/* The plain variants keep the gradient rule instead of a pill. */}
@@ -615,7 +624,7 @@ const createStyles = (theme: Theme) =>
     },
     labelPaperActive: {
       color: theme.colors.textPrimary,
-      fontWeight: '700',
+      fontWeight: '800',
       flexShrink: 0,
     },
     /** The active ink lies exactly over the idle one while it fades in. */
@@ -635,6 +644,16 @@ const createStyles = (theme: Theme) =>
     labelWrapPaper: {
       flexShrink: 0,
       alignItems: 'center',
+    },
+    /** Kraft active underline: crisp ink bar out of flow, sized to the label. */
+    underlinePaper: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: -4,
+      height: 2,
+      borderRadius: radius.pill,
+      backgroundColor: theme.colors.textPrimary,
     },
     indicator: {
       height: 2.5,

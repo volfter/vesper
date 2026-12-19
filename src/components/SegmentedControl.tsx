@@ -153,7 +153,7 @@ export function SegmentedControl<T extends string>({
             >
               {isLightMinimal ? (
                 /* Kraft notebook: the selected tab wears a crisp ink underline
-                   sized to its label; the outer ink frame stays the only border. */
+                   layered under its label; the outer ink frame stays the only border. */
                 <View style={styles.paperLabelStack}>
                   <Text
                     style={[
@@ -169,9 +169,9 @@ export function SegmentedControl<T extends string>({
                   >
                     {option.label}
                   </Text>
-                  <View
-                    style={[styles.paperUnderline, !isActive && styles.paperUnderlineIdle]}
-                  />
+                  {isActive ? (
+                    <View pointerEvents="none" style={styles.paperUnderline} />
+                  ) : null}
                 </View>
               ) : (
                 <Text
@@ -472,7 +472,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
       fontWeight: '700',
     },
-    /** Kraft notebook: centred label above its reserved underline slot. */
+    /** Kraft notebook: strictly centred label hosting the underline layer. */
     paperLabelStack: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -489,17 +489,16 @@ const createStyles = (theme: Theme) =>
       fontWeight: '800',
       textAlign: 'center',
     },
-    /** Kraft notebook: crisp ink underline sized to the label above it. */
+    /** Kraft notebook: crisp ink underline sized to the label above it. Out of
+        layout flow, so active and idle labels share the exact same midline. */
     paperUnderline: {
-      alignSelf: 'stretch',
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: -4,
       height: 2,
-      marginTop: 3,
       borderRadius: radius.pill,
       backgroundColor: theme.colors.textPrimary,
-    },
-    /** Kraft notebook: inactive tabs keep the slot empty, so labels stay level. */
-    paperUnderlineIdle: {
-      opacity: 0,
     },
     /** Card bar speaks one point quieter: three long names hold one row. */
     segmentLabelEqual: {
