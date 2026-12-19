@@ -100,6 +100,7 @@ export function StatsBarChart({
   /** Measured width of the whole strip: its right edge is derived from it. */
   const [stripWidth, setStripWidth] = useState(0);
   const isMono = theme.variant === 'mono';
+  const isVellum = theme.id === 'vellum';
   const windowWidth = useWindowDimensions().width;
   /** Phones step the summary figures down: 20 px three-up clips a long sum. */
   const isNarrow = windowWidth < NARROW_CARD;
@@ -298,12 +299,19 @@ export function StatsBarChart({
               label={cycleLabel}
               onPress={onCyclePress}
               leading={
-                <CalendarDays size={13} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                <CalendarDays
+                  size={13}
+                  color={isVellum ? theme.colors.accent : theme.colors.textSecondary}
+                  strokeWidth={2.2}
+                />
               }
               accessibilityLabel={`Начало расчётного месяца: ${cycleLabel}`}
               accessibilityHint="Открыть выбор дня начала расчётного месяца"
-              style={styles.cyclePill}
-              labelStyle={isCompactCycle ? styles.cyclePillTextCompact : undefined}
+              style={[styles.cyclePill, isVellum && styles.cyclePillVellum]}
+              labelStyle={[
+                isCompactCycle ? styles.cyclePillTextCompact : undefined,
+                isVellum && styles.cyclePillTextVellum,
+              ]}
             />
           ) : null}
         </View>
@@ -594,10 +602,13 @@ const createStyles = (theme: Theme) => {
   /** Mono themes keep plain ink for money in; the accent marks money out. */
   const incomeInk = theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.emerald;
   const expenseInk = theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.danger;
+  const isVellum = theme.id === 'vellum';
+  /** Vellum hairlines stay finer and neutral inside white paper cards. */
+  const hairline = isVellum ? theme.colors.divider : theme.colors.border;
 
   return StyleSheet.create({
     card: {
-      gap: spacing.xs,
+      gap: isVellum ? spacing.sm : spacing.xs,
       padding: spacing.md,
       ...cardSurface(theme),
     },
@@ -629,9 +640,18 @@ const createStyles = (theme: Theme) => {
     cyclePill: {
       flexShrink: 0,
     },
+    /** Vellum: outlined paper pill instead of a heavier well plate. */
+    cyclePillVellum: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.border,
+    },
     /** On phones the payroll label steps down so the compact caption never clips. */
     cyclePillTextCompact: {
       fontSize: 11.5,
+    },
+    /** Vellum: pine label echoes the selected outline on the stats bars. */
+    cyclePillTextVellum: {
+      color: theme.colors.accent,
     },
     /** Date of the picked stretch framed by the two history arrows. */
     headNav: {
@@ -765,7 +785,7 @@ const createStyles = (theme: Theme) => {
     },
     figureDivider: {
       width: 1,
-      backgroundColor: theme.colors.border,
+      backgroundColor: hairline,
     },
     figureLabel: {
       fontSize: 10.5,

@@ -82,6 +82,8 @@ export function SegmentedControl<T extends string>({
   const isVesper = theme.id === 'vesper';
   /** Warm paper: the active tab is an ink outline, not a dark filled pill. */
   const isLightMinimal = theme.id === 'light-minimal';
+  /** Vellum: active segment is a clean pine outline over the bare track. */
+  const isVellum = theme.id === 'vellum';
   const isEqualWidth = isWide || equal || (isVesper && options.length <= 2);
 
   const [boxes, setBoxes] = useState<Record<string, SegmentBox>>({});
@@ -115,6 +117,7 @@ export function SegmentedControl<T extends string>({
             pointerEvents="none"
             style={[
               styles.plate,
+              isVellum && styles.plateVellum,
               isLightMinimal && styles.platePaper,
               { left: activeBox.x, width: activeBox.width },
             ]}
@@ -140,15 +143,18 @@ export function SegmentedControl<T extends string>({
                 equal && styles.segmentEqualTight,
                 compact && styles.segmentCompact,
                 compact && isActive && styles.segmentActive,
+                compact && isActive && isVellum && styles.segmentActiveVellum,
                 compact && isActive && isLightMinimal && styles.segmentActivePaper,
               ]}
             >
               <Text
                 style={[
                   styles.segmentLabel,
+                  isVellum && styles.segmentLabelVellum,
                   equal && styles.segmentLabelEqual,
                   compact && styles.segmentLabelCompact,
                   isActive && styles.segmentLabelActive,
+                  isActive && isVellum && styles.segmentLabelActiveVellum,
                   isActive && isLightMinimal && styles.segmentLabelActivePaper,
                 ]}
                 numberOfLines={1}
@@ -399,8 +405,20 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1.5,
       borderColor: theme.colors.accent,
     },
+    /** Vellum: unfilled active segment framed by a crisp pine hairline. */
+    plateVellum: {
+      backgroundColor: 'transparent',
+      borderWidth: 1.5,
+      borderColor: theme.colors.accent,
+    },
     segmentActivePaper: {
       backgroundColor: theme.colors.surface,
+      borderWidth: 1.5,
+      borderColor: theme.colors.accent,
+    },
+    /** Vellum: compact chip mirrors the outline-only active segment. */
+    segmentActiveVellum: {
+      backgroundColor: 'transparent',
       borderWidth: 1.5,
       borderColor: theme.colors.accent,
     },
@@ -414,6 +432,14 @@ const createStyles = (theme: Theme) =>
     },
     segmentLabelActive: {
       color: theme.colors.textOnAccent,
+    },
+    /** Vellum: quiet muted labels at rest, pine ink on the active outline. */
+    segmentLabelVellum: {
+      color: theme.colors.textMuted,
+    },
+    segmentLabelActiveVellum: {
+      color: theme.colors.accent,
+      fontWeight: '700',
     },
     /** Warm paper: active label stays dark ink on the outlined capsule. */
     segmentLabelActivePaper: {

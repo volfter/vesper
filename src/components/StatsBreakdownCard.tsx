@@ -393,10 +393,13 @@ export function StatsBreakdownCard({
 
 const createStyles = (theme: Theme) => {
   const positiveInk = theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.emerald;
+  const isVellum = theme.id === 'vellum';
+  /** Vellum hairlines stay finer and neutral inside white paper cards. */
+  const hairline = isVellum ? theme.colors.divider : theme.colors.border;
 
   return StyleSheet.create({
     card: {
-      gap: spacing.xs,
+      gap: isVellum ? spacing.sm : spacing.xs,
       padding: spacing.md,
       ...cardSurface(theme),
     },
@@ -483,7 +486,7 @@ const createStyles = (theme: Theme) => {
     },
     separator: {
       height: 1,
-      backgroundColor: theme.colors.border,
+      backgroundColor: hairline,
     },
     categoryDot: {
       width: 8,
@@ -562,7 +565,7 @@ const createStyles = (theme: Theme) => {
     },
     paySeparator: {
       height: 1,
-      backgroundColor: theme.colors.border,
+      backgroundColor: hairline,
     },
     /** Amountless occurrences: one quiet line that unfolds its titles and dates. */
     unpricedLabel: {
