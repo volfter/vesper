@@ -1,5 +1,5 @@
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react-native';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useCategoryEditor } from '@/hooks/useCategoryEditor';
 import type { Theme } from '@/theme';
@@ -7,6 +7,9 @@ import { glassBackdropFilter, radius, sheetFrame, spacing, typography, useRespon
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 import { AnimatedDialog } from './AnimatedSheet';
+import { AppButton } from './AppButton';
+import { AppIconButton } from './AppIconButton';
+import { AppTextInput } from './AppTextInput';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GlassBackdrop } from './GlassSurface';
 import { KeyboardAwareView } from './KeyboardAwareView';
@@ -38,6 +41,7 @@ export function CategoryManagerSheet({
   const responsive = useResponsive();
   /** BWR and dark-mono: the inverse plus plate would glare on the void. */
   const isDarkMono = theme.variant === 'mono' && theme.isDark;
+  const isLightMinimal = theme.id === 'light-minimal';
 
   const {
     draft,
@@ -80,36 +84,41 @@ export function CategoryManagerSheet({
             />
 
             <View style={styles.addRow}>
-              <View style={[styles.inputShell, error ? styles.inputError : null]}>
-                <TextInput
-                  value={draft}
-                  onChangeText={changeDraft}
-                  onSubmitEditing={submitAdd}
-                  placeholder="Новая категория"
-                  placeholderTextColor={theme.colors.textMuted}
-                  maxLength={32}
-                  autoCorrect={false}
-                  returnKeyType="done"
-                  accessibilityLabel="Название новой категории"
-                  style={styles.input}
-                />
-              </View>
-              <Pressable
+              <AppTextInput
+                value={draft}
+                onChangeText={changeDraft}
+                onSubmitEditing={submitAdd}
+                placeholder="Новая категория"
+                placeholderTextColor={theme.colors.textMuted}
+                maxLength={32}
+                autoCorrect={false}
+                returnKeyType="done"
+                accessibilityLabel="Название новой категории"
+                hasError={Boolean(error)}
+                shape="sm"
+                containerStyle={styles.inputGrow}
+                style={styles.input}
+              />
+              <AppButton
+                iconOnly
                 onPress={submitAdd}
-                accessibilityRole="button"
                 accessibilityLabel="Добавить категорию"
-                style={({ pressed }) => [
-                  styles.addButton,
-                  isDarkMono ? styles.addButtonMono : null,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Plus
-                  size={18}
-                  color={isDarkMono ? theme.colors.textPrimary : theme.colors.textOnAccent}
-                  strokeWidth={3}
-                />
-              </Pressable>
+                icon={(color) => (
+                  <Plus
+                    size={18}
+                    color={
+                      isLightMinimal
+                        ? color
+                        : isDarkMono
+                          ? theme.colors.textPrimary
+                          : theme.colors.textOnAccent
+                    }
+                    strokeWidth={3}
+                  />
+                )}
+                legacyStyle={[styles.addButton, isDarkMono ? styles.addButtonMono : null]}
+                legacyPressedOpacity={0.65}
+              />
             </View>
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -132,64 +141,75 @@ export function CategoryManagerSheet({
                         <View style={styles.row}>
                           {isEditing ? (
                             <>
-                              <View
-                                style={[styles.inputShell, styles.rowInput, editError ? styles.inputError : null]}
-                              >
-                                <TextInput
-                                  value={editDraft}
-                                  onChangeText={changeEditDraft}
-                                  onSubmitEditing={submitEdit}
-                                  autoFocus
-                                  maxLength={32}
-                                  autoCorrect={false}
-                                  returnKeyType="done"
-                                  accessibilityLabel={`Новое название категории ${name}`}
-                                  onFocus={onInputFocus}
-                                  style={styles.input}
-                                />
-                              </View>
-                              <Pressable
+                              <AppTextInput
+                                value={editDraft}
+                                onChangeText={changeEditDraft}
+                                onSubmitEditing={submitEdit}
+                                autoFocus
+                                maxLength={32}
+                                autoCorrect={false}
+                                returnKeyType="done"
+                                accessibilityLabel={`Новое название категории ${name}`}
+                                onFocus={onInputFocus}
+                                hasError={Boolean(editError)}
+                                shape="sm"
+                                containerStyle={styles.inputGrow}
+                                style={styles.input}
+                              />
+                              <AppIconButton
                                 onPress={submitEdit}
                                 hitSlop={6}
-                                accessibilityRole="button"
                                 accessibilityLabel="Сохранить название"
-                                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                              >
-                                <Check size={16} color={theme.colors.accent} strokeWidth={2.6} />
-                              </Pressable>
-                              <Pressable
+                                variant="ghost"
+                                shape="rounded"
+                                size="sm"
+                                pressedOpacity={0.65}
+                                icon={
+                                  <Check
+                                    size={16}
+                                    color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                                    strokeWidth={2.6}
+                                  />
+                                }
+                              />
+                              <AppIconButton
                                 onPress={cancelEdit}
                                 hitSlop={6}
-                                accessibilityRole="button"
                                 accessibilityLabel="Отменить переименование"
-                                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                              >
-                                <X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-                              </Pressable>
+                                variant="ghost"
+                                shape="rounded"
+                                size="sm"
+                                pressedOpacity={0.65}
+                                icon={<X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />}
+                              />
                             </>
                           ) : (
                             <>
                               <Text style={styles.rowTitle} numberOfLines={1}>
                                 {name}
                               </Text>
-                              <Pressable
+                              <AppIconButton
                                 onPress={() => startEdit(name)}
                                 hitSlop={6}
-                                accessibilityRole="button"
                                 accessibilityLabel={`Переименовать категорию ${name}`}
-                                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                              >
-                                <Pencil size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                              </Pressable>
-                              <Pressable
+                                variant="ghost"
+                                shape="rounded"
+                                size="sm"
+                                pressedOpacity={0.65}
+                                icon={
+                                  <Pencil size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                                }
+                              />
+                              <AppIconButton
                                 onPress={() => requestDelete(name)}
                                 hitSlop={6}
-                                accessibilityRole="button"
                                 accessibilityLabel={`Удалить категорию ${name}`}
-                                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                              >
-                                <Trash2 size={15} color={theme.colors.danger} strokeWidth={2.2} />
-                              </Pressable>
+                                variant="ghost"
+                                shape="rounded"
+                                size="sm"
+                                pressedOpacity={0.65}
+                                icon={<Trash2 size={15} color={theme.colors.danger} strokeWidth={2.2} />}
+                              />
                             </>
                           )}
                         </View>
@@ -275,18 +295,9 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
     },
-    inputShell: {
+    inputGrow: {
       flex: 1,
-      minHeight: 44,
-      justifyContent: 'center',
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-    },
-    inputError: {
-      borderColor: theme.colors.danger,
+      minWidth: 0,
     },
     input: {
       paddingVertical: spacing.xs,
@@ -358,19 +369,5 @@ const createStyles = (theme: Theme) =>
       fontSize: 13.5,
       fontWeight: '500',
       color: theme.colors.textPrimary,
-    },
-    rowInput: {
-      minWidth: 0,
-    },
-    /** Plain icon with a 36×36 finger target — no frames, no grey plates. */
-    iconButton: {
-      width: 36,
-      height: 36,
-      borderRadius: radius.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    pressed: {
-      opacity: 0.65,
     },
   });

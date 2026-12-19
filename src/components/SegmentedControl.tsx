@@ -80,11 +80,11 @@ export function SegmentedControl<T extends string>({
    * other themes keep their original geometry.
    */
   const isVesper = theme.id === 'vesper';
-  /** Warm paper: the active tab is an ink outline, not a dark filled pill. */
+  /** Warm paper: one outer ink frame with a bold-only active label. */
   const isLightMinimal = theme.id === 'light-minimal';
   /** Vellum: active segment is a clean pine outline over the bare track. */
   const isVellum = theme.id === 'vellum';
-  const isEqualWidth = isWide || equal || (isVesper && options.length <= 2);
+  const isEqualWidth = isWide || equal || ((isVesper || isLightMinimal) && options.length <= 2);
 
   const [boxes, setBoxes] = useState<Record<string, SegmentBox>>({});
   /** The plate has no state of its own: it copies the selected tab's box. */
@@ -101,7 +101,12 @@ export function SegmentedControl<T extends string>({
 
   return (
     <View
-      style={[styles.track, compact && styles.trackCompact, equal && styles.trackEqual]}
+      style={[
+        styles.track,
+        compact && styles.trackCompact,
+        equal && styles.trackEqual,
+        isLightMinimal && !compact && styles.trackPaper,
+      ]}
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
     >
@@ -112,13 +117,12 @@ export function SegmentedControl<T extends string>({
           compact && styles.trackRowCompact,
         ]}
       >
-        {isSliding && activeBox ? (
+        {isSliding && activeBox && !isLightMinimal ? (
           <View
             pointerEvents="none"
             style={[
               styles.plate,
               isVellum && styles.plateVellum,
-              isLightMinimal && styles.platePaper,
               { left: activeBox.x, width: activeBox.width },
             ]}
           />
@@ -142,27 +146,50 @@ export function SegmentedControl<T extends string>({
                 isEqualWidth ? styles.segmentEqual : styles.segmentContent,
                 equal && styles.segmentEqualTight,
                 compact && styles.segmentCompact,
-                compact && isActive && styles.segmentActive,
+                isLightMinimal && styles.segmentPaper,
+                compact && isActive && !isLightMinimal && styles.segmentActive,
                 compact && isActive && isVellum && styles.segmentActiveVellum,
-                compact && isActive && isLightMinimal && styles.segmentActivePaper,
               ]}
             >
-              <Text
-                style={[
-                  styles.segmentLabel,
-                  isVellum && styles.segmentLabelVellum,
-                  equal && styles.segmentLabelEqual,
-                  compact && styles.segmentLabelCompact,
-                  isActive && styles.segmentLabelActive,
-                  isActive && isVellum && styles.segmentLabelActiveVellum,
-                  isActive && isLightMinimal && styles.segmentLabelActivePaper,
-                ]}
-                numberOfLines={1}
-                adjustsFontSizeToFit={equal}
-                minimumFontScale={0.82}
-              >
-                {option.label}
-              </Text>
+              {isLightMinimal ? (
+                /* Kraft notebook: the selected tab wears a crisp ink underline
+                   layered under its label; the outer ink frame stays the only border. */
+                <View style={styles.paperLabelStack}>
+                  <Text
+                    style={[
+                      styles.segmentLabel,
+                      styles.segmentLabelPaper,
+                      equal && styles.segmentLabelEqual,
+                      compact && styles.segmentLabelCompact,
+                      isActive && styles.segmentLabelActivePaper,
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit={equal}
+                    minimumFontScale={0.82}
+                  >
+                    {option.label}
+                  </Text>
+                  {isActive ? (
+                    <View pointerEvents="none" style={styles.paperUnderline} />
+                  ) : null}
+                </View>
+              ) : (
+                <Text
+                  style={[
+                    styles.segmentLabel,
+                    isVellum && styles.segmentLabelVellum,
+                    equal && styles.segmentLabelEqual,
+                    compact && styles.segmentLabelCompact,
+                    isActive && styles.segmentLabelActive,
+                    isActive && isVellum && styles.segmentLabelActiveVellum,
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit={equal}
+                  minimumFontScale={0.82}
+                >
+                  {option.label}
+                </Text>
+              )}
             </Pressable>
           );
         })}
@@ -399,22 +426,26 @@ const createStyles = (theme: Theme) =>
       /* Amber halo of the compact chip. */
       ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
-    /** Warm paper: outlined active capsule on the card/paper track. */
-    platePaper: {
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1.5,
-      borderColor: theme.colors.accent,
-    },
     /** Vellum: unfilled active segment framed by a crisp pine hairline. */
     plateVellum: {
       backgroundColor: 'transparent',
       borderWidth: 1.5,
       borderColor: theme.colors.accent,
     },
-    segmentActivePaper: {
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1.5,
-      borderColor: theme.colors.accent,
+    /** Kraft notebook: one open rounded border around the whole switcher, with
+        an 8 px inner edge so the outer labels never press the rounded border. */
+    trackPaper: {
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: 'transparent',
+      paddingHorizontal: spacing.xs,
+    },
+    /** Kraft notebook: bare centered cells inside the shared outer frame. */
+    segmentPaper: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 0,
+      backgroundColor: 'transparent',
     },
     /** Vellum: compact chip mirrors the outline-only active segment. */
     segmentActiveVellum: {
@@ -441,10 +472,33 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
       fontWeight: '700',
     },
-    /** Warm paper: active label stays dark ink on the outlined capsule. */
+    /** Kraft notebook: strictly centred label hosting the underline layer. */
+    paperLabelStack: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    /** Kraft notebook: calm secondary ink idle label centered inside its cell. */
+    segmentLabelPaper: {
+      fontWeight: '500',
+      color: theme.colors.textSecondary,
+      textAlign: 'center',
+    },
+    /** Kraft notebook: bold ink label for the selected tab. */
     segmentLabelActivePaper: {
       color: theme.colors.textPrimary,
-      fontWeight: '600',
+      fontWeight: '800',
+      textAlign: 'center',
+    },
+    /** Kraft notebook: crisp ink underline sized to the label above it. Out of
+        layout flow, so active and idle labels share the exact same midline. */
+    paperUnderline: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: -4,
+      height: 2,
+      borderRadius: radius.pill,
+      backgroundColor: theme.colors.textPrimary,
     },
     /** Card bar speaks one point quieter: three long names hold one row. */
     segmentLabelEqual: {

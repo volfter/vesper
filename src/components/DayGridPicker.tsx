@@ -4,13 +4,14 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing } from '@/theme';
+import { radius, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { buildMonthWeeks, type CalendarDay } from '@/utils/calendar';
 import { toISODate } from '@/utils/dateEngine';
 import { formatMonthTitle, WEEKDAYS_SHORT } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AppIconButton } from './AppIconButton';
 import { ChoiceChip } from './ChoiceChip';
 
 /** A one-tap day below the grid; the caller resolves the offsets it wants. */
@@ -110,29 +111,33 @@ export function DayGridPicker({
   return (
     <View>
       <View style={styles.header}>
-        <Pressable
+        <AppIconButton
           onPress={() => setMonth((current) => current.subtract(1, 'month'))}
           disabled={!canGoBack}
-          accessibilityRole="button"
           accessibilityLabel="Предыдущий месяц"
           accessibilityState={{ disabled: !canGoBack }}
-          style={({ pressed }) => [styles.monthButton, pressed && styles.pressed]}
-        >
-          <ChevronLeft
-            size={18}
-            color={canGoBack ? theme.colors.textPrimary : theme.colors.textMuted}
-            strokeWidth={2.4}
-          />
-        </Pressable>
+          variant="ghost"
+          shape="circle"
+          size="md"
+          pressedOpacity={0.65}
+          icon={
+            <ChevronLeft
+              size={18}
+              color={canGoBack ? theme.colors.textPrimary : theme.colors.textMuted}
+              strokeWidth={2.4}
+            />
+          }
+        />
         <Text style={styles.monthTitle}>{formatMonthTitle(monthIso)}</Text>
-        <Pressable
+        <AppIconButton
           onPress={() => setMonth((current) => current.add(1, 'month'))}
-          accessibilityRole="button"
           accessibilityLabel="Следующий месяц"
-          style={({ pressed }) => [styles.monthButton, pressed && styles.pressed]}
-        >
-          <ChevronRight size={18} color={theme.colors.textPrimary} strokeWidth={2.4} />
-        </Pressable>
+          variant="ghost"
+          shape="circle"
+          size="md"
+          pressedOpacity={0.65}
+          icon={<ChevronRight size={18} color={theme.colors.textPrimary} strokeWidth={2.4} />}
+        />
       </View>
 
       <View style={styles.weekdays}>
@@ -204,13 +209,6 @@ const createStyles = (theme: Theme) =>
       gap: 8,
       marginTop: spacing.sm,
     },
-    monthButton: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
-    },
     monthTitle: {
       fontSize: 14,
       fontWeight: '800',
@@ -264,8 +262,5 @@ const createStyles = (theme: Theme) =>
     dayTextDisabled: {
       color: theme.colors.textMuted,
       opacity: 0.5,
-    },
-    pressed: {
-      opacity: 0.65,
     },
   });

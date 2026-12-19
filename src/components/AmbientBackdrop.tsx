@@ -14,14 +14,16 @@ import Svg, {
   Defs,
   Ellipse,
   G,
+  Line,
   LinearGradient as SvgLinearGradient,
   Path,
+  Pattern,
   RadialGradient,
   Rect,
   Stop,
 } from 'react-native-svg';
 
-import { CONTENT_MAX_WIDE } from '@/theme';
+import { CONTENT_MAX_WIDE, getResponsiveLayout } from '@/theme';
 import { withAlpha } from '@/theme/colors';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -138,6 +140,17 @@ function buildVellumLeaves(width: number): VellumLeafPlacement[] {
 
 /** 9 × 7 micro-dot grid: 56px steps fading radially from the centre. */
 const DOT_GRID = { cols: 9, rows: 7, step: 56, radius: 2.2 } as const;
+
+/**
+ * Kraft notebook (light-minimal): a quiet 20 px dot-grid texture over the kraft
+ * page and one dashed margin rule centred in the content column's left gutter.
+ */
+const KRAFT_DOT_STEP = 20;
+const KRAFT_DOT_RADIUS = 1;
+const KRAFT_DOT_OPACITY = 0.16;
+const KRAFT_MARGIN_STROKE_WIDTH = 1;
+const KRAFT_MARGIN_DASH = '4,4';
+const KRAFT_MARGIN_OPACITY = 0.45;
 
 const MICRO_DOTS = Array.from(
   { length: DOT_GRID.cols * DOT_GRID.rows },
@@ -702,8 +715,12 @@ export function AmbientBackdrop() {
   const columnWidth = Math.min(width, CONTENT_MAX_WIDE);
   const contentLeft = (width - columnWidth) / 2;
   const contentRight = contentLeft + columnWidth;
+  /** Kraft paper paints a dot grid and margin rule; other themes keep none. */
+  const isKraft = theme.id === 'light-minimal';
   /** Vellum only: four watermark-style leaf PNGs in the outer viewport corners. */
   const vellumLeaves = theme.id === 'vellum' ? buildVellumLeaves(width) : [];
+  /** Dashed margin rule sits half a gutter inside the reading column edge. */
+  const kraftMarginX = isKraft ? contentLeft + getResponsiveLayout(width).gutter / 2 : 0;
   /** Night city exists only on the nocturnal glass theme. */
   const nightCity = theme.id === 'dark-glass' ? (backdropScene?.nightCity ?? null) : null;
   /** Three tonal layers; their bases put the average mass near the bottom third. */
@@ -743,6 +760,61 @@ export function AmbientBackdrop() {
           end={{ x: 0.85, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
+      ) : null}
+
+      {/* Kraft notebook (light-minimal): a full-viewport dot grid in soft ink
+          plus one dashed terracotta margin rule down the left reading gutter.
+          Pure paint pinned to the screen box, never in the layout flow. */}
+      {isKraft && hasViewport ? (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={StyleSheet.absoluteFill}
+        >
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={viewBox}
+            style={StyleSheet.absoluteFill}
+          >
+            <Defs>
+              <Pattern
+                id={`${uid}-kraft-dots`}
+                x={0}
+                y={0}
+                width={KRAFT_DOT_STEP}
+                height={KRAFT_DOT_STEP}
+                patternUnits="userSpaceOnUse"
+              >
+                <Circle
+                  cx={KRAFT_DOT_STEP / 2}
+                  cy={KRAFT_DOT_STEP / 2}
+                  r={KRAFT_DOT_RADIUS}
+                  fill={colors.textPrimary}
+                  opacity={KRAFT_DOT_OPACITY}
+                />
+              </Pattern>
+            </Defs>
+            <Rect
+              x={0}
+              y={0}
+              width={width}
+              height={height}
+              fill={`url(#${uid}-kraft-dots)`}
+            />
+            <Line
+              x1={kraftMarginX}
+              y1={0}
+              x2={kraftMarginX}
+              y2={height}
+              stroke={colors.danger}
+              strokeWidth={KRAFT_MARGIN_STROKE_WIDTH}
+              strokeDasharray={KRAFT_MARGIN_DASH}
+              strokeOpacity={KRAFT_MARGIN_OPACITY}
+            />
+          </Svg>
+        </View>
       ) : null}
 
       {/* Vesper: the decorative orbits glow. Each arc is drawn three times and

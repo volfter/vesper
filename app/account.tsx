@@ -16,17 +16,18 @@ import {
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AppButton } from '@/components/AppButton';
+import { AppIconButton } from '@/components/AppIconButton';
 import { AppSwitch } from '@/components/AppSwitch';
+import { AppTextInput } from '@/components/AppTextInput';
 import { AuthForm } from '@/components/AuthForm';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GlassBackdrop } from '@/components/GlassSurface';
@@ -48,6 +49,12 @@ import { notifyAction } from '@/utils/confirm';
 import { formatDayMonth, pluralRu } from '@/utils/format';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
+
+/**
+ * Shared-access card is parked until future multi-budget support returns.
+ * Workspace APIs, handlers and state stay intact so re-enabling is one flag.
+ */
+const SHOW_SHARED_ACCESS = false;
 
 const STATUS_TEXT: Record<SyncStatus, string> = {
   synced: 'Синхронизировано',
@@ -77,6 +84,7 @@ export default function AccountScreen() {
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
+  const isLightMinimal = theme.id === 'light-minimal';
   const { user, signOut } = useAuth();
   const { settings, updateSettings } = useSettings();
   const { sync, migrateLocalToCloud, isDemoData } = usePeriodPayments();
@@ -244,7 +252,13 @@ export default function AccountScreen() {
                   <View style={styles.avatar}>
                     <UserRound
                       size={18}
-                      color={isMono ? theme.colors.monoPlateIcon : theme.colors.accent}
+                      color={
+                        isLightMinimal
+                          ? theme.colors.textPrimary
+                          : isMono
+                            ? theme.colors.monoPlateIcon
+                            : theme.colors.accent
+                      }
                       strokeWidth={2.1}
                     />
                   </View>
@@ -256,14 +270,11 @@ export default function AccountScreen() {
                 <AuthForm onInputFocus={onInputFocus} />
               </View>
 
-              <Pressable
+              <AppButton
+                variant="secondary"
+                label="Продолжить без аккаунта"
                 onPress={goBackOrHome}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.continueCard, pressed && styles.pressed]}
-              >
-                <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-                <Text style={styles.ghostText}>Продолжить без аккаунта</Text>
-              </Pressable>
+              />
             </>
           ) : (
             <>
@@ -310,7 +321,10 @@ export default function AccountScreen() {
                   {sync.status === 'synced' ? (
                     <CloudCheck size={14} color={theme.colors.positive} strokeWidth={2.2} />
                   ) : sync.status === 'syncing' ? (
-                    <ActivityIndicator size="small" color={theme.colors.accent} />
+                    <ActivityIndicator
+                      size="small"
+                      color={isLightMinimal ? theme.colors.textSecondary : theme.colors.accent}
+                    />
                   ) : (
                     <CloudOff
                       size={14}
@@ -349,114 +363,131 @@ export default function AccountScreen() {
 
                 {sync.error ? <Text style={styles.error}>{sync.error}</Text> : null}
 
-                <Pressable
+                <AppButton
+                  label={sync.isSyncing ? 'Синхронизация…' : 'Синхронизировать сейчас'}
                   onPress={() => {
                     hapticSelection();
                     sync.syncNow();
                   }}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: sync.isSyncing || sync.status === 'offline' }}
-                  style={({ pressed }) => [
+                  disabled={sync.isSyncing || sync.status === 'offline'}
+                  icon={(color) => (
+                    <RefreshCw size={15} color={color} strokeWidth={2.2} />
+                  )}
+                  legacyStyle={[
                     styles.accentButton,
                     (sync.isSyncing || sync.status === 'offline') && styles.disabled,
-                    pressed && styles.pressed,
                   ]}
-                >
-                  <RefreshCw
-                    size={15}
-                    color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
-                    strokeWidth={2.2}
-                  />
-                  <Text style={styles.accentButtonText}>
-                    {sync.isSyncing ? 'Синхронизация…' : 'Синхронизировать сейчас'}
-                  </Text>
-                </Pressable>
+                  legacyTextStyle={styles.accentButtonText}
+                  legacyPressedOpacity={0.7}
+                />
 
                 {isDemoData ? (
-                  <Pressable
+                  <AppButton
+                    variant="link"
+                    label="Перенести локальные платежи в облако"
                     onPress={handleMigrate}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.ghostText}>Перенести локальные платежи в облако</Text>
-                  </Pressable>
+                    legacyStyle={styles.ghostButton}
+                    legacyTextStyle={styles.ghostText}
+                    legacyPressedOpacity={0.7}
+                  />
                 ) : null}
               </View>
 
-              <View style={styles.card}>
-                <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-                <View style={styles.cardTitleRow}>
-                  <Text style={styles.cardTitle}>Совместный доступ</Text>
-                  {sync.role ? (
-                    <Text style={styles.roleBadge}>
-                      {sync.role === 'owner' ? 'Владелец' : 'Участник'}
-                    </Text>
-                  ) : null}
-                </View>
-
-                {sync.inviteCode ? (
-                  <View style={styles.codeRow}>
-                    <Text style={styles.codeText} selectable numberOfLines={1}>
-                      {sync.inviteCode}
-                    </Text>
-                    <Pressable
-                      onPress={() => void handleCopyCode()}
-                      hitSlop={6}
-                      accessibilityRole="button"
-                      accessibilityLabel="Скопировать код приглашения"
-                      style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                    >
-                      <Copy size={16} color={theme.colors.accent} strokeWidth={2.2} />
-                    </Pressable>
+              {SHOW_SHARED_ACCESS ? (
+                <View style={styles.card}>
+                  <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
+                  <View style={styles.cardTitleRow}>
+                    <Text style={styles.cardTitle}>Совместный доступ</Text>
+                    {sync.role ? (
+                      <Text style={styles.roleBadge}>
+                        {sync.role === 'owner' ? 'Владелец' : 'Участник'}
+                      </Text>
+                    ) : null}
                   </View>
-                ) : (
-                  <Text style={styles.hint}>Код появится после первой синхронизации.</Text>
-                )}
 
-                <View style={styles.separator} />
+                  {sync.inviteCode ? (
+                    <View style={styles.codeRow}>
+                      <Text style={styles.codeText} selectable numberOfLines={1}>
+                        {sync.inviteCode}
+                      </Text>
+                      <AppIconButton
+                        onPress={() => void handleCopyCode()}
+                        hitSlop={6}
+                        accessibilityLabel="Скопировать код приглашения"
+                        variant="ghost"
+                        shape="rounded"
+                        size="sm"
+                        icon={
+                          <Copy
+                            size={16}
+                            color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                            strokeWidth={2.2}
+                          />
+                        }
+                      />
+                    </View>
+                  ) : (
+                    <Text style={styles.hint}>Код появится после первой синхронизации.</Text>
+                  )}
 
-                <View style={styles.joinHeader}>
-                  <Users size={14} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                  <Text style={styles.hint}>Код партнёра переключит на его бюджет</Text>
+                  <View style={styles.separator} />
+
+                  <View style={styles.joinHeader}>
+                    <Users size={14} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                    <Text style={styles.hint}>Код партнёра переключит на его бюджет</Text>
+                  </View>
+                  <View style={styles.joinRow}>
+                    <AppTextInput
+                      value={joinCode}
+                      onChangeText={(text) => {
+                        setJoinCode(text.toUpperCase());
+                        setJoinError(null);
+                      }}
+                      placeholder="Код партнёра"
+                      placeholderTextColor={theme.colors.textMuted}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      maxLength={12}
+                      editable={!isJoining}
+                      accessibilityLabel="Код приглашения партнёра"
+                      onFocus={onInputFocus}
+                      surface={isMono ? 'mono' : 'field'}
+                      containerStyle={styles.joinInputShell}
+                      style={styles.joinInput}
+                      onSubmitEditing={() => void handleJoin()}
+                    />
+                    <AppButton
+                      variant="primary"
+                      label={isJoining ? undefined : 'Войти'}
+                      onPress={() => void handleJoin()}
+                      disabled={isJoining || joinCode.trim() === ''}
+                      icon={
+                        isJoining
+                          ? (color) => (
+                              <ActivityIndicator
+                                size="small"
+                                color={
+                                  isLightMinimal
+                                    ? color
+                                    : theme.variant === 'mono'
+                                      ? theme.colors.monoPrimaryInk
+                                      : theme.colors.textOnAccent
+                                }
+                              />
+                            )
+                          : undefined
+                      }
+                      legacyStyle={[
+                        styles.joinButton,
+                        (isJoining || joinCode.trim() === '') && styles.disabled,
+                      ]}
+                      legacyTextStyle={styles.joinButtonText}
+                      legacyPressedOpacity={0.7}
+                    />
+                  </View>
+                  {joinError ? <Text style={styles.error}>{joinError}</Text> : null}
                 </View>
-                <View style={styles.joinRow}>
-                  <TextInput
-                    value={joinCode}
-                    onChangeText={(text) => {
-                      setJoinCode(text.toUpperCase());
-                      setJoinError(null);
-                    }}
-                    placeholder="Код партнёра"
-                    placeholderTextColor={theme.colors.textMuted}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    maxLength={12}
-                    editable={!isJoining}
-                    accessibilityLabel="Код приглашения партнёра"
-                    onFocus={onInputFocus}
-                    style={styles.joinInput}
-                    onSubmitEditing={() => void handleJoin()}
-                  />
-                  <Pressable
-                    onPress={() => void handleJoin()}
-                    accessibilityRole="button"
-                    disabled={isJoining || joinCode.trim() === ''}
-                    accessibilityState={{ disabled: isJoining || joinCode.trim() === '' }}
-                    style={({ pressed }) => [
-                      styles.joinButton,
-                      (isJoining || joinCode.trim() === '') && styles.disabled,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    {isJoining ? (
-                      <ActivityIndicator size="small" color={theme.colors.textOnAccent} />
-                    ) : (
-                      <Text style={styles.joinButtonText}>Войти</Text>
-                    )}
-                  </Pressable>
-                </View>
-                {joinError ? <Text style={styles.error}>{joinError}</Text> : null}
-              </View>
+              ) : null}
 
               <View style={styles.card}>
                 <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
@@ -467,13 +498,20 @@ export default function AccountScreen() {
 
                 {telegram.isLoading ? (
                   <View style={styles.statusLine}>
-                    <ActivityIndicator size="small" color={theme.colors.accent} />
+                    <ActivityIndicator
+                      size="small"
+                      color={isLightMinimal ? theme.colors.textSecondary : theme.colors.accent}
+                    />
                     <Text style={styles.metaLabel}>Проверяем подключение…</Text>
                   </View>
                 ) : telegram.isLinked ? (
                   <>
                     <View style={styles.statusLine}>
-                      <Send size={14} color={theme.colors.positive} strokeWidth={2.2} />
+                      <Send
+                        size={14}
+                        color={isLightMinimal ? theme.colors.textPrimary : theme.colors.positive}
+                        strokeWidth={2.2}
+                      />
                       <Text style={[styles.statusValue, styles.telegramHandle]} numberOfLines={1}>
                         {telegram.channel?.username
                           ? `@${telegram.channel.username}`
@@ -488,62 +526,59 @@ export default function AccountScreen() {
                         : 'Напоминания выключены в Настройках — Telegram будет молчать.'}
                     </Text>
                     <View style={styles.telegramRow}>
-                      <Pressable
+                      <AppButton
+                        flex
+                        label={telegram.action === 'test' ? undefined : 'Тест'}
                         onPress={() => void handleTelegramTest()}
-                        accessibilityRole="button"
                         accessibilityLabel="Отправить тестовое сообщение"
-                        accessibilityState={{ disabled: telegram.action !== null }}
-                        style={({ pressed }) => [
+                        disabled={telegram.action !== null}
+                        icon={(color) =>
+                          telegram.action === 'test' ? (
+                            <ActivityIndicator size="small" color={color} />
+                          ) : (
+                            <Send size={15} color={color} strokeWidth={2.2} />
+                          )
+                        }
+                        legacyStyle={[
                           styles.accentButton,
                           styles.telegramGrow,
                           telegram.action !== null && styles.disabled,
-                          pressed && styles.pressed,
                         ]}
-                      >
-                        {telegram.action === 'test' ? (
-                          <ActivityIndicator
-                            size="small"
-                            color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
-                          />
-                        ) : (
-                          <>
-                            <Send
-                              size={15}
-                              color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
-                              strokeWidth={2.2}
-                            />
-                            <Text style={styles.accentButtonText}>Тест</Text>
-                          </>
-                        )}
-                      </Pressable>
-                      <Pressable
+                        legacyTextStyle={styles.accentButtonText}
+                        legacyPressedOpacity={0.7}
+                      />
+                      <AppButton
+                        variant="link"
+                        flex
+                        label={telegram.action === 'unlink' ? undefined : 'Отключить'}
                         onPress={() => {
                           hapticSelection();
                           setPendingAction('telegram');
                         }}
-                        accessibilityRole="button"
                         accessibilityLabel="Отключить Telegram"
-                        accessibilityState={{ disabled: telegram.action !== null }}
-                        style={({ pressed }) => [
+                        disabled={telegram.action !== null}
+                        icon={(color) =>
+                          telegram.action === 'unlink' ? (
+                            <ActivityIndicator
+                              size="small"
+                              color={isLightMinimal ? color : theme.colors.textSecondary}
+                            />
+                          ) : (
+                            <Unlink
+                              size={14}
+                              color={isLightMinimal ? color : theme.colors.textSecondary}
+                              strokeWidth={2.2}
+                            />
+                          )
+                        }
+                        legacyStyle={[
                           styles.ghostButton,
                           styles.telegramGhost,
                           telegram.action !== null && styles.disabled,
-                          pressed && styles.pressed,
                         ]}
-                      >
-                        {telegram.action === 'unlink' ? (
-                          <ActivityIndicator size="small" color={theme.colors.textSecondary} />
-                        ) : (
-                          <>
-                            <Unlink
-                              size={14}
-                              color={theme.colors.textSecondary}
-                              strokeWidth={2.2}
-                            />
-                            <Text style={styles.ghostText}>Отключить</Text>
-                          </>
-                        )}
-                      </Pressable>
+                        legacyTextStyle={styles.ghostText}
+                        legacyPressedOpacity={0.7}
+                      />
                     </View>
                   </>
                 ) : telegram.linkCode !== null ? (
@@ -560,27 +595,30 @@ export default function AccountScreen() {
                       >
                         /start {telegram.linkCode}
                       </Text>
-                      <Pressable
+                      <AppIconButton
                         onPress={() => void handleTelegramCopy()}
                         hitSlop={6}
-                        accessibilityRole="button"
                         accessibilityLabel="Скопировать команду подключения"
-                        style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                      >
-                        <Copy size={16} color={theme.colors.accent} strokeWidth={2.2} />
-                      </Pressable>
+                        variant="ghost"
+                        shape="rounded"
+                        size="sm"
+                        icon={
+                          <Copy
+                            size={16}
+                            color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                            strokeWidth={2.2}
+                          />
+                        }
+                      />
                     </View>
-                    <Pressable
+                    <AppButton
+                      variant="link"
+                      label="Проверить подключение"
                       onPress={telegram.refresh}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [
-                        styles.ghostButton,
-                        styles.telegramRefresh,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.ghostText}>Проверить подключение</Text>
-                    </Pressable>
+                      legacyStyle={[styles.ghostButton, styles.telegramRefresh]}
+                      legacyTextStyle={styles.ghostText}
+                      legacyPressedOpacity={0.7}
+                    />
                   </>
                 ) : (
                   <>
@@ -591,34 +629,24 @@ export default function AccountScreen() {
                         } до срока, в ${settings.reminderTime}`
                         : ''} — даже если приложение закрыто.
                     </Text>
-                    <Pressable
+                    <AppButton
+                      label={telegram.action === 'link' ? undefined : 'Подключить Telegram'}
                       onPress={() => void handleTelegramConnect()}
-                      accessibilityRole="button"
-                      accessibilityState={{
-                        disabled: telegram.action !== null || telegram.botUsername === '',
-                      }}
-                      style={({ pressed }) => [
+                      disabled={telegram.action !== null || telegram.botUsername === ''}
+                      icon={(color) =>
+                        telegram.action === 'link' ? (
+                          <ActivityIndicator size="small" color={color} />
+                        ) : (
+                          <Send size={15} color={color} strokeWidth={2.2} />
+                        )
+                      }
+                      legacyStyle={[
                         styles.accentButton,
                         (telegram.action !== null || telegram.botUsername === '') && styles.disabled,
-                        pressed && styles.pressed,
                       ]}
-                    >
-                      {telegram.action === 'link' ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
-                        />
-                      ) : (
-                        <>
-                          <Send
-                            size={15}
-                            color={isMono ? theme.colors.monoPrimaryInk : theme.colors.accent}
-                            strokeWidth={2.2}
-                          />
-                          <Text style={styles.accentButtonText}>Подключить Telegram</Text>
-                        </>
-                      )}
-                    </Pressable>
+                      legacyTextStyle={styles.accentButtonText}
+                      legacyPressedOpacity={0.7}
+                    />
                     {telegram.botUsername === '' ? (
                       <Text style={styles.hint}>
                         Бот не настроен: задай EXPO_PUBLIC_TELEGRAM_BOT_USERNAME.
@@ -658,8 +686,9 @@ export default function AccountScreen() {
   );
 }
 
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const isLightMinimal = theme.id === 'light-minimal';
+  return StyleSheet.create({
     root: {
       flex: 1,
       backgroundColor: theme.colors.background,
@@ -674,14 +703,6 @@ const createStyles = (theme: Theme) =>
     card: {
       gap: spacing.sm,
       padding: spacing.md,
-      ...cardSurface(theme),
-    },
-    /** Standalone "continue as guest" plate: the same card surface as the sections. */
-    continueCard: {
-      minHeight: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: spacing.md,
       ...cardSurface(theme),
     },
     cardTitleRow: {
@@ -826,7 +847,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
       letterSpacing: 0.4,
       textTransform: 'uppercase',
-      color: theme.colors.accent,
+      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
     },
     codeRow: {
       flexDirection: 'row',
@@ -845,36 +866,25 @@ const createStyles = (theme: Theme) =>
       fontSize: 16,
       fontWeight: '800',
       letterSpacing: 2.5,
-      color: theme.colors.accent,
-    },
-    iconButton: {
-      width: 36,
-      height: 36,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.controlRadius,
+      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
     },
     joinHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xxs,
     },
+    /** Top-aligned so the kraft backplate hangs below the plate line. */
     joinRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       gap: spacing.xs,
     },
-    joinInput: {
+    joinInputShell: {
       flex: 1,
       height: 48,
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.fieldFill,
-      color: theme.colors.textPrimary,
+      minHeight: 48,
+    },
+    joinInput: {
       fontSize: 14,
       fontWeight: '700',
       letterSpacing: 1.5,
@@ -900,9 +910,6 @@ const createStyles = (theme: Theme) =>
     },
     disabled: {
       opacity: 0.5,
-    },
-    pressed: {
-      opacity: 0.7,
     },
     /** Telegram card: two equal actions under one status line. */
     telegramRow: {
@@ -930,3 +937,4 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 1.2,
     },
   });
+};

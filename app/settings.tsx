@@ -17,7 +17,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type LayoutChangeEvent,
   type ScrollViewInstance,
@@ -26,7 +25,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AnimatedDialog } from '@/components/AnimatedSheet';
+import { AppButton } from '@/components/AppButton';
 import { AppSwitch } from '@/components/AppSwitch';
+import { AppTextInput } from '@/components/AppTextInput';
 import { CategoryManagerSheet } from '@/components/CategoryManagerSheet';
 import { ChoiceChip } from '@/components/ChoiceChip';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -109,6 +110,7 @@ export default function SettingsScreen() {
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
+  const isLightMinimal = theme.id === 'light-minimal';
   const { settings, updateSettings } = useSettings();
   const { user } = useAuth();
   const { payments, applyBundle, reloadFromStorage } = usePeriodPayments();
@@ -314,9 +316,9 @@ export default function SettingsScreen() {
 
   const renderThemeCard = (meta: ThemeMeta) => {
     const isActive = settings.themeId === meta.id;
-    return (
+    const card = (
       <Pressable
-        key={meta.id}
+        key={isLightMinimal ? undefined : meta.id}
         onPress={() => {
           hapticSelection();
           applySettings({ themeId: meta.id });
@@ -326,7 +328,9 @@ export default function SettingsScreen() {
         accessibilityLabel={meta.name}
         style={({ pressed }) => [
           styles.themeCard,
-          isActive && styles.themeCardActive,
+          isLightMinimal && styles.themeCardPaper,
+          isActive && !isLightMinimal && styles.themeCardActive,
+          isLightMinimal && isActive && styles.themeCardPaperActive,
           pressed && styles.pressed,
         ]}
       >
@@ -343,11 +347,35 @@ export default function SettingsScreen() {
         {isActive ? (
           <Check
             size={14}
-            color={isMono ? theme.colors.monoTabActiveInk : theme.colors.accent}
+            color={
+              isLightMinimal
+                ? theme.colors.textPrimary
+                : isMono
+                  ? theme.colors.monoTabActiveInk
+                  : theme.colors.accent
+            }
             strokeWidth={3}
           />
         ) : null}
       </Pressable>
+    );
+
+    if (!isLightMinimal) {
+      return card;
+    }
+
+    return (
+      <View key={meta.id} style={styles.themeCardPaperFrame}>
+        {isActive ? (
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.themeCardPaperBackplate}
+          />
+        ) : null}
+        {card}
+      </View>
     );
   };
 
@@ -537,7 +565,7 @@ export default function SettingsScreen() {
               showsVerticalScrollIndicator={false}
             >
               <Text style={styles.hint}>Вставь текст резервной копии. Текущие платежи будут заменены.</Text>
-              <TextInput
+              <AppTextInput
                 value={importText}
                 onChangeText={(text) => {
                   setImportText(text);
@@ -547,25 +575,31 @@ export default function SettingsScreen() {
                 placeholder="Текст резервной копии"
                 placeholderTextColor={theme.colors.textMuted}
                 accessibilityLabel="Текст резервной копии"
+                surface={isMono ? 'mono' : 'field'}
+                containerStyle={styles.importInputShell}
                 style={styles.importInput}
               />
               {importError ? <Text style={styles.error}>{importError}</Text> : null}
             </ScrollView>
             <View style={styles.promptActions}>
-              <Pressable
+              <AppButton
+                variant="secondary"
+                flex
+                label="Отмена"
                 onPress={() => setImportOpen(false)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.ghostText}>Отмена</Text>
-              </Pressable>
-              <Pressable
+                legacyStyle={styles.ghostButton}
+                legacyTextStyle={styles.ghostText}
+                legacyPressedOpacity={0.75}
+              />
+              <AppButton
+                variant="primary"
+                flex
+                label="Восстановить"
                 onPress={handleImport}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.applyButtonText}>Восстановить</Text>
-              </Pressable>
+                legacyStyle={styles.applyButton}
+                legacyTextStyle={styles.applyButtonText}
+                legacyPressedOpacity={0.75}
+              />
             </View>
           </AnimatedDialog>
         </KeyboardAvoidingView>
@@ -604,7 +638,7 @@ export default function SettingsScreen() {
               ))}
             </View>
             <Text style={styles.subLabel}>Свои дни</Text>
-            <TextInput
+            <AppTextInput
               value={daysPrompt ?? ''}
               onChangeText={(text) => {
                 setDaysPrompt(text);
@@ -617,24 +651,30 @@ export default function SettingsScreen() {
               accessibilityLabel="Количество дней"
               accessibilityHint="Своё количество дней от 1 до 30"
               onSubmitEditing={submitPrompt}
+              surface={isMono ? 'mono' : 'field'}
+              containerStyle={styles.promptInputShell}
               style={styles.promptInput}
             />
             {promptError ? <Text style={styles.error}>{promptError}</Text> : null}
             <View style={styles.promptActions}>
-              <Pressable
+              <AppButton
+                variant="secondary"
+                flex
+                label="Отмена"
                 onPress={closePrompt}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.ghostText}>Отмена</Text>
-              </Pressable>
-              <Pressable
+                legacyStyle={styles.ghostButton}
+                legacyTextStyle={styles.ghostText}
+                legacyPressedOpacity={0.75}
+              />
+              <AppButton
+                variant="primary"
+                flex
+                label="Сохранить"
                 onPress={submitPrompt}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.applyButtonText}>Сохранить</Text>
-              </Pressable>
+                legacyStyle={styles.applyButton}
+                legacyTextStyle={styles.applyButtonText}
+                legacyPressedOpacity={0.75}
+              />
             </View>
           </AnimatedDialog>
         </KeyboardAvoidingView>
@@ -790,6 +830,37 @@ const createStyles = (theme: Theme) =>
       /* Amber halo of the applied palette. */
       ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
+    /** Kraft notebook: room for the 3 px ink backplate behind the active card. */
+    themeCardPaperFrame: {
+      width: '48.5%',
+      position: 'relative',
+      paddingRight: 3,
+      paddingBottom: 3,
+      overflow: 'visible',
+    },
+    /** Kraft notebook: solid ink duplicate shifted down-right behind the active card. */
+    themeCardPaperBackplate: {
+      position: 'absolute',
+      top: 3,
+      left: 3,
+      right: 0,
+      bottom: 0,
+      borderRadius: theme.controlRadius,
+      backgroundColor: theme.colors.border,
+    },
+    /** Kraft notebook: framed paper swatch inside the offset frame. */
+    themeCardPaper: {
+      width: 'auto',
+      alignSelf: 'stretch',
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.fieldFill,
+    },
+    /** Kraft notebook: active swatch lifts to light paper with an ink checkmark. */
+    themeCardPaperActive: {
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+    },
     themePreview: {
       width: 34,
       height: 34,
@@ -891,17 +962,15 @@ const createStyles = (theme: Theme) =>
       fontSize: 18,
       color: theme.colors.textPrimary,
     },
-    importInput: {
+    importInputShell: {
       minHeight: 120,
       maxHeight: 220,
+      paddingHorizontal: 0,
+    },
+    importInput: {
+      minHeight: 118,
+      maxHeight: 218,
       padding: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.fieldFill,
-      color: theme.colors.textPrimary,
       fontSize: 12,
       textAlignVertical: 'top',
     },
@@ -938,16 +1007,11 @@ const createStyles = (theme: Theme) =>
       fontSize: 16,
       color: theme.colors.textPrimary,
     },
-    promptInput: {
+    promptInputShell: {
       height: 48,
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.fieldFill,
-      color: theme.colors.textPrimary,
+      minHeight: 48,
+    },
+    promptInput: {
       fontSize: 16,
       fontWeight: '600',
       letterSpacing: 1,

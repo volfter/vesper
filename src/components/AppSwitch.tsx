@@ -33,13 +33,16 @@ export function AppSwitch({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
+  const isLightMinimal = theme.id === 'light-minimal';
 
   const trackOn =
     tone === 'warning'
       ? theme.colors.warning
       : isMono
         ? theme.colors.monoSwitchOn
-        : theme.colors.switchTrackOn;
+        : isLightMinimal
+          ? theme.colors.textPrimary
+          : theme.colors.switchTrackOn;
   const trackColor = value
     ? trackOn
     : isMono
@@ -49,9 +52,13 @@ export function AppSwitch({
     ? value
       ? theme.colors.monoSwitchThumbOn
       : theme.colors.monoSwitchThumbOff
-    : value
-      ? theme.colors.switchThumbOn
-      : theme.colors.switchThumbOff;
+    : isLightMinimal
+      ? value
+        ? theme.colors.surface
+        : theme.colors.switchThumbOff
+      : value
+        ? theme.colors.switchThumbOn
+        : theme.colors.switchThumbOff;
 
   return (
     <Pressable

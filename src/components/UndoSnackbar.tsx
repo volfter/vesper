@@ -1,6 +1,6 @@
 import { X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
@@ -8,8 +8,13 @@ import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AppButton } from './AppButton';
+import { AppIconButton } from './AppIconButton';
+
 /** Long enough to notice the change and still change your mind. */
 const UNDO_TIMEOUT_MS = 5000;
+/** Shift of the ink duplicate tucked behind a Kraft notebook toast card. */
+const PAPER_SHADOW_OFFSET = 4;
 
 interface UndoSnackbarProps {
   message: string;
@@ -55,36 +60,38 @@ export function UndoSnackbar({ message, actionLabel, onAction, onDismiss }: Undo
         <Text style={styles.message} numberOfLines={2}>
           {message}
         </Text>
-        <Pressable
+        <AppButton
+          variant="link"
+          label={actionLabel}
           onPress={() => {
             onAction();
             onDismiss();
           }}
-          accessibilityRole="button"
           accessibilityLabel={actionLabel}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-        >
-          <Text style={styles.actionText}>{actionLabel}</Text>
-        </Pressable>
-        <Pressable
+          legacyStyle={styles.action}
+          legacyTextStyle={styles.actionText}
+          legacyPressedOpacity={0.7}
+        />
+        <AppIconButton
+          variant="ghost"
+          shape="rounded"
+          size="md"
           onPress={() => {
             hapticSelection();
             onDismiss();
           }}
           hitSlop={spacing.xs}
-          accessibilityRole="button"
           accessibilityLabel="Закрыть уведомление"
-          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-        >
-          <X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />
-        </Pressable>
+          icon={<X size={16} color={theme.colors.textMuted} strokeWidth={2.4} />}
+        />
       </View>
     </View>
   );
 }
 
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const isLightMinimal = theme.id === 'light-minimal';
+  return StyleSheet.create({
     wrap: {
       position: 'absolute',
       left: 0,
@@ -100,10 +107,29 @@ const createStyles = (theme: Theme) =>
       paddingLeft: spacing.md,
       paddingRight: spacing.xs,
       borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorderStrong,
-      backgroundColor: theme.colors.backgroundElevated,
-      ...theme.shadows.card,
+      ...(isLightMinimal
+        ? {
+            /** Kraft notebook: opaque cream toast with the payment-card ink duplicate. */
+            borderWidth: theme.borderWidth,
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.surface,
+            ...(Platform.OS === 'web'
+              ? {
+                  boxShadow: `${PAPER_SHADOW_OFFSET}px ${PAPER_SHADOW_OFFSET}px 0 ${theme.colors.border}`,
+                }
+              : {
+                  shadowColor: theme.colors.border,
+                  shadowOffset: { width: PAPER_SHADOW_OFFSET, height: PAPER_SHADOW_OFFSET },
+                  shadowOpacity: 1,
+                  shadowRadius: 0,
+                }),
+          }
+        : {
+            borderWidth: 1,
+            borderColor: theme.colors.glassBorderStrong,
+            backgroundColor: theme.colors.backgroundElevated,
+            ...theme.shadows.card,
+          }),
     },
     message: {
       ...typography.body,
@@ -120,16 +146,7 @@ const createStyles = (theme: Theme) =>
     actionText: {
       fontSize: 13,
       fontWeight: '800',
-      color: theme.colors.accent,
-    },
-    close: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.md,
-    },
-    pressed: {
-      opacity: 0.7,
+      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
     },
   });
+};

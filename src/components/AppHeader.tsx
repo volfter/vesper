@@ -9,6 +9,8 @@ import type { Theme } from '@/theme';
 import { radius, glassBackdropFilter, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
+import { AppIconButton } from './AppIconButton';
+
 /** Length of the one-off wink a tap on the wordmark triggers. */
 const WINK_MS = 1300;
 
@@ -46,6 +48,8 @@ export function AppHeader({
   const isMono = theme.variant === 'mono';
   /** BWR: the plates sink into the void, leaving a quiet contour only. */
   const isBwr = theme.id === 'bwr';
+  /** Kraft notebook: the cream plate needs ink, not pale blue, for the cloud. */
+  const isLightMinimal = theme.id === 'light-minimal';
   /** Vesper and Obsidian: round discs that read the dedicated plate tokens. */
   const hasPlateChrome = theme.id === 'vesper' || theme.id === 'dark-minimal';
 
@@ -80,9 +84,11 @@ export function AppHeader({
    * follows the theme. Normal sync keeps the plain outline — a tick inside
    * the 18 px cloud smears into its own lower edge. Mono chrome keeps that
    * cloud in plain ink: its accent is the brand red (BWR) or pure black
-   * (Swiss), never "all good".
+   * (Swiss), never "all good". Kraft keeps crisp ink on its cream plate,
+   * where the pale blue accent barely reads.
    */
-  const syncedColor = isMono ? theme.colors.textPrimary : theme.colors.accent;
+  const syncedColor =
+    isMono || isLightMinimal ? theme.colors.textPrimary : theme.colors.accent;
   const syncMark =
     syncStatus === 'error'
       ? { Icon: CloudOff, color: theme.colors.danger, opacity: 1 }
@@ -92,28 +98,31 @@ export function AppHeader({
           // stepped back, so a missing cloud never shouts.
           { Icon: CloudOff, color: theme.colors.textMuted, opacity: 0.65 };
   const { Icon: SyncMark, color: syncColor, opacity: syncOpacity } = syncMark;
+  const plateStyle = [
+    styles.side,
+    isMono && styles.plateMono,
+    isBwr && styles.plateBwr,
+    hasPlateChrome && styles.plateFramed,
+  ];
 
   return (
     <View style={styles.root}>
-      <Pressable
+      <AppIconButton
         ref={accountRef}
         onPress={onOpenAccount}
-        accessibilityRole="button"
         accessibilityLabel={isSignedIn ? 'Аккаунт и синхронизация' : 'Войти в аккаунт'}
-        style={({ pressed }) => [
-          styles.side,
-          isMono && styles.plateMono,
-          isBwr && styles.plateBwr,
-          hasPlateChrome && styles.plateFramed,
-          pressed && styles.pressed,
-        ]}
-      >
-        {isSignedIn ? (
-          <SyncMark size={18} color={syncColor} strokeWidth={2} opacity={syncOpacity} />
-        ) : (
-          <LogIn size={18} color={theme.colors.textSecondary} strokeWidth={2} />
-        )}
-      </Pressable>
+        size={40}
+        shape="circle"
+        legacyStyle={plateStyle}
+        legacyPressedOpacity={0.7}
+        icon={
+          isSignedIn ? (
+            <SyncMark size={18} color={syncColor} strokeWidth={2} opacity={syncOpacity} />
+          ) : (
+            <LogIn size={18} color={theme.colors.textSecondary} strokeWidth={2} />
+          )
+        }
+      />
 
       <Pressable
         onPress={wink}
@@ -124,21 +133,16 @@ export function AppHeader({
         <VesperLogo variant="wordmark" twinkle={isWinking} />
       </Pressable>
 
-      <Pressable
+      <AppIconButton
         ref={settingsRef}
         onPress={onOpenSettings}
-        accessibilityRole="button"
         accessibilityLabel="Настройки"
-        style={({ pressed }) => [
-          styles.side,
-          isMono && styles.plateMono,
-          isBwr && styles.plateBwr,
-          hasPlateChrome && styles.plateFramed,
-          pressed && styles.pressed,
-        ]}
-      >
-        <Settings size={18} color={plateIcon} strokeWidth={2} />
-      </Pressable>
+        size={40}
+        shape="circle"
+        legacyStyle={plateStyle}
+        legacyPressedOpacity={0.7}
+        icon={<Settings size={18} color={plateIcon} strokeWidth={2} />}
+      />
     </View>
   );
 }
@@ -181,9 +185,6 @@ const createStyles = (theme: Theme) =>
       borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
       backgroundColor: theme.colors.headerPlate,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
-    },
-    pressed: {
-      opacity: 0.7,
     },
     brand: {
       flex: 1,

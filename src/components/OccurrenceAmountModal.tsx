@@ -8,7 +8,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +21,8 @@ import { currencySymbol, formatMoney, formatMoneyInput, parseMoneyInput } from '
 import { hapticImpactLight } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
+import { AppButton } from './AppButton';
+import { AppTextInput } from './AppTextInput';
 import { ConfirmDialog } from './ConfirmDialog';
 import { SheetHeader } from './SheetHeader';
 
@@ -49,6 +50,7 @@ export function OccurrenceAmountModal({
   const responsive = useResponsive();
   const insets = useSafeAreaInsets();
   const isMono = theme.variant === 'mono';
+  const isLightMinimal = theme.id === 'light-minimal';
 
   const amount = useMoneyInput(
     actualAmount !== null ? formatMoneyInput(actualAmount) : '',
@@ -113,24 +115,25 @@ export function OccurrenceAmountModal({
           >
             <SheetHeader title={payment.title} overline="Сумма оплаты" onClose={onClose} />
 
-            <View style={styles.inputShell}>
-              <TextInput
-                value={amount.value}
-                selection={amount.selection}
-                onSelectionChange={amount.onSelectionChange}
-                onChangeText={(next) => {
-                  amount.onChangeText(next);
-                  setError(null);
-                }}
-                placeholder={fallback !== null ? formatMoneyInput(fallback) : '0'}
-                placeholderTextColor={theme.colors.textMuted}
-                keyboardType="decimal-pad"
-                autoFocus
-                accessibilityLabel="Фактическая сумма этой оплаты"
-                style={styles.input}
-              />
-              <Text style={styles.suffix}>{currencySymbol(payment.currency)}</Text>
-            </View>
+            <AppTextInput
+              value={amount.value}
+              selection={amount.selection}
+              onSelectionChange={amount.onSelectionChange}
+              onChangeText={(next) => {
+                amount.onChangeText(next);
+                setError(null);
+              }}
+              placeholder={fallback !== null ? formatMoneyInput(fallback) : '0'}
+              placeholderTextColor={theme.colors.textMuted}
+              keyboardType="decimal-pad"
+              autoFocus
+              accessibilityLabel="Фактическая сумма этой оплаты"
+              rightSlot={<Text style={styles.suffix}>{currencySymbol(payment.currency)}</Text>}
+              surface={isMono ? 'mono' : 'glass'}
+              shape="md"
+              containerStyle={styles.amountField}
+              style={styles.input}
+            />
             {error ? (
               <Text style={styles.error}>{error}</Text>
             ) : (
@@ -142,37 +145,54 @@ export function OccurrenceAmountModal({
             )}
 
             <View style={styles.actions}>
-              <Pressable
-                onPress={() => {
-                  hapticImpactLight();
-                  Keyboard.dismiss();
-                  setResetConfirmOpen(true);
-                }}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
-              >
-                <Text style={styles.resetText}>Сбросить</Text>
-              </Pressable>
-              <Pressable
-                onPress={handleSave}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.saveWrap, pressed && styles.pressed]}
-              >
-                {isMono ? (
-                  <View style={[styles.save, styles.saveMono]}>
-                    <Text style={styles.saveText}>Сохранить</Text>
-                  </View>
-                ) : (
-                  <LinearGradient
-                    colors={theme.gradients.accent}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.save}
+              {isLightMinimal ? (
+                <>
+                  <AppButton
+                    variant="secondary"
+                    label="Сбросить"
+                    onPress={() => {
+                      hapticImpactLight();
+                      Keyboard.dismiss();
+                      setResetConfirmOpen(true);
+                    }}
+                  />
+                  <AppButton variant="primary" flex label="Сохранить" onPress={handleSave} />
+                </>
+              ) : (
+                <>
+                  <Pressable
+                    onPress={() => {
+                      hapticImpactLight();
+                      Keyboard.dismiss();
+                      setResetConfirmOpen(true);
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
                   >
-                    <Text style={styles.saveText}>Сохранить</Text>
-                  </LinearGradient>
-                )}
-              </Pressable>
+                    <Text style={styles.resetText}>Сбросить</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleSave}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.saveWrap, pressed && styles.pressed]}
+                  >
+                    {isMono ? (
+                      <View style={[styles.save, styles.saveMono]}>
+                        <Text style={styles.saveText}>Сохранить</Text>
+                      </View>
+                    ) : (
+                      <LinearGradient
+                        colors={theme.gradients.accent}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={styles.save}
+                      >
+                        <Text style={styles.saveText}>Сохранить</Text>
+                      </LinearGradient>
+                    )}
+                  </Pressable>
+                </>
+              )}
             </View>
           </AnimatedDialog>
         </KeyboardAvoidingView>
@@ -220,17 +240,8 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.monoInputBorder,
       backgroundColor: theme.colors.monoSheet,
     },
-    inputShell: {
+    amountField: {
       minHeight: MIN_TOUCH + 4,
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
     },
     input: {
       flex: 1,

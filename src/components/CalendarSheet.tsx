@@ -28,6 +28,8 @@ import {
 import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedSheet } from './AnimatedSheet';
+import { AppButton } from './AppButton';
+import { AppIconButton } from './AppIconButton';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHint } from './HintCard';
 import { PeriodCalendar, CalendarMarkGlyph, type MarkTone } from './PeriodCalendar';
@@ -349,34 +351,31 @@ export function CalendarSheet({
           <View style={styles.monthRow}>
             {isPicking ? (
               <>
-                <Pressable
+                <AppIconButton
                   onPress={() => shiftPickerYear(-1)}
-                  accessibilityRole="button"
                   accessibilityLabel="Предыдущий год"
-                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-                >
-                  <ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-                </Pressable>
+                  size="md"
+                  shape="circle"
+                  icon={<ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+                />
                 <Text style={styles.yearTitle}>{pickerYear}</Text>
-                <Pressable
+                <AppIconButton
                   onPress={() => shiftPickerYear(1)}
-                  accessibilityRole="button"
                   accessibilityLabel="Следующий год"
-                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-                >
-                  <ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-                </Pressable>
+                  size="md"
+                  shape="circle"
+                  icon={<ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+                />
               </>
             ) : (
               <>
-                <Pressable
+                <AppIconButton
                   onPress={() => changeMonth(-1)}
-                  accessibilityRole="button"
                   accessibilityLabel="Предыдущий месяц"
-                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-                >
-                  <ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-                </Pressable>
+                  size="md"
+                  shape="circle"
+                  icon={<ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+                />
                 <Pressable
                   onPress={openPicker}
                   accessibilityRole="button"
@@ -391,14 +390,13 @@ export function CalendarSheet({
                     strokeWidth={2.4}
                   />
                 </Pressable>
-                <Pressable
+                <AppIconButton
                   onPress={() => changeMonth(1)}
-                  accessibilityRole="button"
                   accessibilityLabel="Следующий месяц"
-                  style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-                >
-                  <ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />
-                </Pressable>
+                  size="md"
+                  shape="circle"
+                  icon={<ChevronRight size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />}
+                />
               </>
             )}
           </View>
@@ -483,19 +481,21 @@ export function CalendarSheet({
                 {formatDayMonthLong(day)} · <Text style={styles.dayCount}>{countLabel}</Text>
               </Text>
               {dayRows.length > 0 ? (
-                <Pressable
+                <AppButton
+                  variant="link"
+                  label="Показать в списке"
                   onPress={() => {
                     hapticSelection();
                     onFilterDate(day);
                   }}
-                  hitSlop={10}
-                  accessibilityRole="button"
                   accessibilityLabel={`Показать ${formatDayMonthLong(day)} в списке`}
-                  style={({ pressed }) => [styles.filterLink, pressed && styles.pressed]}
-                >
-                  <Text style={styles.filterLinkText}>Показать в списке</Text>
-                  <ChevronRight size={13} color={theme.colors.accent} strokeWidth={2.4} />
-                </Pressable>
+                  iconRight={(color) => (
+                    <ChevronRight size={13} color={color} strokeWidth={2.4} />
+                  )}
+                  legacyStyle={styles.filterLink}
+                  legacyTextStyle={styles.filterLinkText}
+                  legacyPressedOpacity={0.7}
+                />
               ) : null}
             </View>
 
@@ -504,19 +504,17 @@ export function CalendarSheet({
                 <Text style={styles.dayEmptyText}>
                   На этот день платежей и поступлений нет
                 </Text>
-                <Pressable
+                <AppButton
+                  variant="primary"
+                  size="sm"
+                  label="Добавить на этот день"
+                  icon={(color) => <Plus size={14} color={color} strokeWidth={2.8} />}
                   onPress={() => {
                     hapticSelection();
                     onAddForDate(day);
                   }}
-                  hitSlop={{ top: 3, bottom: 3 }}
-                  accessibilityRole="button"
                   accessibilityLabel={`Добавить запись на ${formatDayMonthLong(day)}`}
-                  style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
-                >
-                  <Plus size={14} color={theme.colors.accent} strokeWidth={2.8} />
-                  <Text style={styles.addButtonText}>Добавить на этот день</Text>
-                </Pressable>
+                />
               </View>
             ) : (
               <ScrollView
@@ -595,16 +593,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.md,
-    },
-    navButton: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
     },
     /**
      * Fixed seat of the month title: the arrows keep the same x on every
@@ -889,24 +877,6 @@ const createStyles = (theme: Theme) =>
       ...typography.caption,
       fontSize: 12,
       color: theme.colors.textMuted,
-    },
-    addButton: {
-      width: '100%',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      height: 38,
-      paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
-    },
-    addButtonText: {
-      fontSize: 12.5,
-      fontWeight: '700',
-      color: theme.colors.accent,
     },
     pressed: {
       opacity: 0.7,

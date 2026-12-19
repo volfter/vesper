@@ -392,16 +392,28 @@ export function StatsBreakdownCard({
 }
 
 const createStyles = (theme: Theme) => {
-  const positiveInk = theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.emerald;
+  const isLightMinimal = theme.id === 'light-minimal';
+  const positiveInk =
+    theme.variant === 'mono' || isLightMinimal ? theme.colors.textPrimary : theme.colors.emerald;
   const isVellum = theme.id === 'vellum';
-  /** Vellum hairlines stay finer and neutral inside white paper cards. */
-  const hairline = isVellum ? theme.colors.divider : theme.colors.border;
+  /** Vellum and kraft hairlines stay finer and neutral over the bare page. */
+  const hairline = isVellum || isLightMinimal ? theme.colors.divider : theme.colors.border;
 
   return StyleSheet.create({
     card: {
       gap: isVellum ? spacing.sm : spacing.xs,
       padding: spacing.md,
-      ...cardSurface(theme),
+      ...(isLightMinimal
+        ? {
+            /** Kraft notebook: open block sitting straight on the page, closed by a hairline. */
+            paddingHorizontal: 0,
+            paddingTop: 0,
+            paddingBottom: spacing.sm,
+            backgroundColor: 'transparent',
+            borderBottomWidth: 1,
+            borderBottomColor: hairline,
+          }
+        : cardSurface(theme)),
     },
     cardHeadRow: {
       flexDirection: 'row',

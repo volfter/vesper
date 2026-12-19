@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import type { NextIncome, PeriodIncome } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
@@ -52,6 +52,19 @@ const VINE_LEAF_INSET = 14;
 const VINE_LEAF_SPACING = 36;
 const VINE_LEAF_TIP = 3.4;
 const VINE_LEAF_LIFT = 4.2;
+
+/** Kraft notebook: one continuous Z-shaped marker flourish under the remaining sum. */
+const KRAFT_UNDERLINE_PATH = 'M2,7 Q60,3.5 118,2.5 L26,10.5 Q62,8.5 96,11';
+/**
+ * Kraft notebook: the exact Vesper wordmark star pair (main + companion),
+ * kept in the logo's artwork units and centered inside the postmark ring.
+ */
+const KRAFT_STAMP_STAR_MAIN_PATH =
+  'M293.43,33.56c-3.64-7.86-9.53-11.35-17.94-13.31,3.1-.91,6.16-1.74,9-3.39,2.72-1.48,4.97-3.43,6.71-6,2.37-3.26,3.51-6.94,4.53-10.86,1.2,5.32,3.05,9.81,6.66,13.53,3.76,3.45,8.26,5.41,13.49,6.67-11.54,2.88-17.31,8.19-20.14,20.26L293.43,33.56Z';
+const KRAFT_STAMP_STAR_SMALL_PATH =
+  'M324.07,60.08c-.86-2.7-1.63-5.24-3.55-7.27-2.13-2.29-4.89-3.41-8.1-4.27,3.15-.74,6.15-1.89,8.32-4.37,1.78-1.96,2.5-4.34,3.36-7.04,1.76,7.01,5.03,9.68,11.65,11.46-3.31.76-6.11,1.97-8.26,4.34C325.64,54.87,324.97,57.24,324.07,60.08Z';
+/** Scales the 60 x 60 star pair to 0.29 and centers it on the stamp's (15, 15). */
+const KRAFT_STAMP_STAR_TRANSFORM = 'matrix(0.29 0 0 0.29 -73.63 6.29)';
 
 /** One minimalist leaf silhouette rooted on the stem, tilted up or down. */
 function vineLeafPath(x: number, up: boolean): string {
@@ -186,6 +199,8 @@ export function PeriodStatsCard({
   const isDarkMinimal = theme.id === 'dark-minimal';
   /** Vellum: a slim editorial hairline bar instead of a heavy progress rail. */
   const isVellum = theme.id === 'vellum';
+  /** Kraft notebook: open statistics sitting straight on the kraft page. */
+  const isLightMinimal = theme.id === 'light-minimal';
   const labels = describePeriodSummary(summary);
   const overdueLabels = describePeriodSummary(overdueSummary ?? summary);
   const isMixed = summary.byCurrency.length > 1;
@@ -206,15 +221,20 @@ export function PeriodStatsCard({
 
   // The fill travels by transform alone, so a changing share never re-lays out
   // the card. It starts at rest and only moves when the share itself changes.
+  // Native-driven scale and Vellum's JS-driven width interpolation must never
+  // share a value: once a node is attached to one driver it rejects the other.
   const [paidBar] = useState(() => new Animated.Value(paidShare / 100));
+  /** Vellum-only JS-driven value: its width interpolation needs the JS driver. */
+  const [paidVineBar] = useState(() => new Animated.Value(paidShare / 100));
   /** Vellum fills the vine by clipping its width; other themes scale the fill. */
-  const paidVineWidth = paidBar.interpolate({
+  const paidVineWidth = paidVineBar.interpolate({
     inputRange: [0, 1],
     outputRange: [0, vineWidth],
   });
 
   useEffect(() => {
-    const animation = Animated.timing(paidBar, {
+    const value = isVellum ? paidVineBar : paidBar;
+    const animation = Animated.timing(value, {
       toValue: paidShare / 100,
       duration: MOTION_DURATION.progress,
       easing: MOTION_EASING_PROGRESS,
@@ -222,7 +242,7 @@ export function PeriodStatsCard({
     });
     animation.start();
     return () => animation.stop();
-  }, [isVellum, paidBar, paidShare]);
+  }, [isVellum, paidBar, paidVineBar, paidShare]);
 
   // Bottom anchor of "Осталось": one fact line, one figure line. Overdue money
   // only exists for priced charges: unpriced overdue rows live in the list.
@@ -273,10 +293,55 @@ export function PeriodStatsCard({
   };
 
   return (
-    <View style={styles.stack}>
+    <View style={[styles.stack, isLightMinimal && styles.stackPaperStamp]}>
+      {isLightMinimal ? (
+        <>
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.stampInnerFrame}
+          />
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.stampMark}
+          >
+            <Svg width="100%" height="100%" viewBox="0 0 30 30">
+              <Circle
+                cx={15}
+                cy={15}
+                r={13.2}
+                stroke={theme.colors.textPrimary}
+                strokeWidth={1}
+                fill="none"
+              />
+              <Path
+                d={KRAFT_STAMP_STAR_MAIN_PATH}
+                transform={KRAFT_STAMP_STAR_TRANSFORM}
+                stroke={theme.colors.textPrimary}
+                strokeWidth={1}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+              <Path
+                d={KRAFT_STAMP_STAR_SMALL_PATH}
+                transform={KRAFT_STAMP_STAR_TRANSFORM}
+                stroke={theme.colors.textPrimary}
+                strokeWidth={1}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </Svg>
+          </View>
+        </>
+      ) : null}
       {/* Card 1: the editable period and the money it sums up. The evening
           colour lives in the backdrop scene and reads through this glass. */}
-      <View style={styles.card}>
+      <View style={[styles.card, isLightMinimal && styles.cardPaper]}>
         <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
         {theme.cardGlow ? (
           <CardGlow colors={theme.cardGlow} radius={theme.cardRadius} />
@@ -296,7 +361,27 @@ export function PeriodStatsCard({
           calendarRef={calendarRef}
         />
 
-        <View style={styles.rule} />
+        <View style={[styles.rule, isLightMinimal && styles.rulePaper]}>
+          {isLightMinimal ? (
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 100 1"
+              preserveAspectRatio="none"
+            >
+              <Line
+                x1={0}
+                y1={0.5}
+                x2={100}
+                y2={0.5}
+                stroke={theme.colors.border}
+                strokeWidth={1}
+                strokeDasharray="2,2"
+                strokeOpacity={0.55}
+              />
+            </Svg>
+          ) : null}
+        </View>
 
         {/* Full-width total: the one figure that owns the card. */}
         <View
@@ -353,6 +438,7 @@ export function PeriodStatsCard({
                 styles.progressTrack,
                 isDarkMinimal && styles.progressTrackObsidian,
                 isVellum && styles.progressTrackVellum,
+                isLightMinimal && styles.progressTrackPaper,
                 theme.progressRamp !== null ? styles.progressTrackVesper : null,
               ]}
               pointerEvents={isVellum ? 'none' : undefined}
@@ -382,6 +468,7 @@ export function PeriodStatsCard({
                     style={[
                       styles.progressFill,
                       isDarkMinimal && styles.progressFillObsidian,
+                      isLightMinimal && styles.progressFillPaper,
                       theme.progressRamp !== null ? styles.progressFillGlow : null,
                       { transform: [{ scaleX: paidBar }] },
                     ]}
@@ -419,7 +506,11 @@ export function PeriodStatsCard({
             </View>
           )}
           <Text
-            style={[styles.paidNote, isMono && styles.paidNoteMono]}
+            style={[
+              styles.paidNote,
+              isMono && styles.paidNoteMono,
+              isLightMinimal && styles.paidNotePaper,
+            ]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.85}
@@ -430,9 +521,9 @@ export function PeriodStatsCard({
       </View>
 
       {/* Two standalone plates under it: charge facts left, money in right. */}
-      <View ref={summaryRef} style={styles.miniRow}>
+      <View ref={summaryRef} style={[styles.miniRow, isLightMinimal && styles.miniRowPaper]}>
         <View
-          style={styles.miniCard}
+          style={[styles.miniCard, isLightMinimal && styles.miniCardPaper]}
           /* The opener below is its own button: a merged plate would swallow it. */
           accessible={!hasUnpriced}
           accessibilityLabel={hasUnpriced ? undefined : remainingSpoken}
@@ -452,14 +543,49 @@ export function PeriodStatsCard({
                 Осталось
               </Text>
             </View>
-            <Text
-              style={styles.miniValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-            >
-              {labels.remainingLabel}
-            </Text>
+            {isLightMinimal ? (
+              <View style={styles.remainingValueWrap}>
+                <Text
+                  style={styles.miniValue}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  {labels.remainingLabel}
+                </Text>
+                <View
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={styles.remainingUnderline}
+                >
+                  <Svg
+                    width="100%"
+                    height="100%"
+                    viewBox="0 0 120 14"
+                    preserveAspectRatio="none"
+                  >
+                    <Path
+                      d={KRAFT_UNDERLINE_PATH}
+                      stroke={theme.colors.textPrimary}
+                      strokeWidth={2.4}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
+                  </Svg>
+                </View>
+              </View>
+            ) : (
+              <Text
+                style={styles.miniValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {labels.remainingLabel}
+              </Text>
+            )}
           </View>
           {/* Two lines, never four: an overdue sum and the unpriced tail share
               one clickable figure line, so both plates keep the same floor. */}
@@ -540,12 +666,25 @@ export function PeriodStatsCard({
           </View>
         </View>
 
+        {isLightMinimal ? (
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.miniDividerPaper}
+          />
+        ) : null}
+
         <Pressable
           onPress={onViewIncomes}
           accessibilityRole="button"
           accessibilityLabel="Поступления"
           accessibilityHint="Открыть список поступлений"
-          style={({ pressed }) => [styles.miniCard, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.miniCard,
+            isLightMinimal && styles.miniCardPaper,
+            pressed && styles.pressed,
+          ]}
         >
           <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
           {theme.cardGlow ? (
@@ -606,7 +745,11 @@ export function PeriodStatsCard({
                 style={({ pressed }) => [styles.addIncome, pressed && styles.pressed]}
               >
                 <Text
-                  style={[styles.addIncomeText, isMono && styles.addIncomeTextMono]}
+                  style={[
+                    styles.addIncomeText,
+                    isMono && styles.addIncomeTextMono,
+                    isLightMinimal && styles.addIncomeTextPaper,
+                  ]}
                   numberOfLines={1}
                 >
                   + Добавить
@@ -621,13 +764,16 @@ export function PeriodStatsCard({
 }
 
 const createStyles = (theme: Theme) => {
+  const isLightMinimal = theme.id === 'light-minimal';
   /** One fill, hairline, top bevel and glass optics shared by all three plates. */
-  const plateChrome = {
-    ...cardSurface(theme),
-    ...(theme.id === 'dark-minimal'
-      ? { borderTopColor: theme.colors.cardTopHighlight }
-      : {}),
-  };
+  const plateChrome = isLightMinimal
+    ? { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0 }
+    : {
+        ...cardSurface(theme),
+        ...(theme.id === 'dark-minimal'
+          ? { borderTopColor: theme.colors.cardTopHighlight }
+          : {}),
+      };
 
   return StyleSheet.create({
     /** Card 1, then the two plates of the lower row as its siblings. */
@@ -636,10 +782,45 @@ const createStyles = (theme: Theme) => {
       /** The 12 px feed gap plus 4 here keeps 16 px before the section header. */
       marginBottom: spacing.xxs,
     },
+    /** Kraft notebook: opaque postage-stamp frame around the stats block. */
+    stackPaperStamp: {
+      position: 'relative',
+      padding: spacing.md,
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      borderRadius: radius.sm,
+      backgroundColor: theme.colors.surface,
+    },
+    /** Kraft notebook: inset dashed hairline that evokes a printed stamp. */
+    stampInnerFrame: {
+      position: 'absolute',
+      top: spacing.xxs,
+      right: spacing.xxs,
+      bottom: spacing.xxs,
+      left: spacing.xxs,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: theme.colors.border,
+      borderRadius: radius.xs,
+      opacity: 0.4,
+    },
+    /** Kraft notebook: low-opacity postmark ring in the bottom-right corner. */
+    stampMark: {
+      position: 'absolute',
+      right: spacing.xs,
+      bottom: spacing.xs,
+      width: 30,
+      height: 30,
+      opacity: 0.18,
+    },
     /** Card 1: the editable period and the total it sums up. */
     card: {
       padding: 18,
       ...plateChrome,
+    },
+    /** Kraft notebook: the stamp frame supplies the outer air around the block. */
+    cardPaper: {
+      padding: spacing.xs,
     },
     /** Hairline between the period header and the money block. */
     rule: {
@@ -647,6 +828,10 @@ const createStyles = (theme: Theme) => {
       marginTop: 14,
       marginBottom: 12,
       backgroundColor: theme.colors.border,
+    },
+    /** Kraft notebook: the divider is painted as a dashed ink line instead. */
+    rulePaper: {
+      backgroundColor: 'transparent',
     },
     totalBlock: {
       gap: 6,
@@ -743,6 +928,18 @@ const createStyles = (theme: Theme) => {
       borderRadius: 0,
       backgroundColor: 'transparent',
     },
+    /** Kraft notebook: open ink-outlined rail over the bare kraft page. */
+    progressTrackPaper: {
+      height: 6,
+      borderRadius: 3,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: 'transparent',
+    },
+    progressFillPaper: {
+      borderRadius: 2,
+      backgroundColor: theme.colors.progressFill,
+    },
     /** Vellum: full-width canvas for the stem and its evenly spaced leaves. */
     vineLayer: {
       width: '100%',
@@ -793,11 +990,28 @@ const createStyles = (theme: Theme) => {
       color: theme.colors.textSecondary,
       letterSpacing: 0.2,
     },
+    /** Kraft notebook: the paid caption stays ink instead of pastel mint. */
+    paidNotePaper: {
+      color: theme.colors.textPrimary,
+    },
     /** Two standalone plates under the card, one bottom anchor in each. */
     miniRow: {
       flexDirection: 'row',
       alignItems: 'stretch',
       gap: 10,
+    },
+    /** Kraft notebook: balanced air on both sides of the dashed column rule. */
+    miniRowPaper: {
+      gap: spacing.xs,
+    },
+    /** Kraft notebook: soft dashed divider between the remaining and income columns. */
+    miniDividerPaper: {
+      alignSelf: 'stretch',
+      borderLeftWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: theme.colors.border,
+      opacity: 0.55,
+      marginVertical: spacing.xxs,
     },
     miniCard: {
       flex: 1,
@@ -806,6 +1020,10 @@ const createStyles = (theme: Theme) => {
       gap: spacing.xs,
       padding: 14,
       ...plateChrome,
+    },
+    /** Kraft notebook: compact gutters inside the stamp frame keep sums readable. */
+    miniCardPaper: {
+      padding: spacing.xs,
     },
     miniHead: {
       gap: 4,
@@ -838,6 +1056,21 @@ const createStyles = (theme: Theme) => {
       fontWeight: '700',
       letterSpacing: -0.5,
       color: theme.colors.textPrimary,
+    },
+    /** Kraft notebook: self-sized wrapper so the pen stroke hugs the sum. */
+    remainingValueWrap: {
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
+      position: 'relative',
+      paddingBottom: 5,
+    },
+    /** Kraft notebook: continuous Z-shaped marker underline under the remaining sum. */
+    remainingUnderline: {
+      position: 'absolute',
+      left: -4,
+      right: -4,
+      bottom: -6,
+      height: 10,
     },
     /** Both plates pin their anchor to the same bottom line. */
     miniBottom: {
@@ -945,6 +1178,9 @@ const createStyles = (theme: Theme) => {
     },
     addIncomeTextMono: {
       color: theme.colors.monoRingArc,
+    },
+    addIncomeTextPaper: {
+      color: theme.colors.textPrimary,
     },
     pressed: {
       opacity: 0.65,

@@ -18,6 +18,7 @@ import { useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
+import { AppButton } from './AppButton';
 
 /**
  * `destructive` paints the confirmation in the danger tone of the theme;
@@ -100,35 +101,47 @@ export function ConfirmDialog({
             </ScrollView>
           ) : null}
 
-          <Pressable
-            ref={safeAction}
+          <AppButton
+            variant="secondary"
+            buttonRef={safeAction}
+            label={cancelLabel}
             onPress={() => {
               hapticSelection();
               onCancel();
             }}
-            accessibilityRole="button"
             accessibilityLabel={cancelLabel}
-            style={({ pressed }) => [styles.safeAction, pressed && styles.pressed]}
-          >
-            <Text style={styles.safeText}>{cancelLabel}</Text>
-          </Pressable>
+            legacyStyle={styles.safeAction}
+            legacyTextStyle={styles.safeText}
+            legacyPressedOpacity={0.75}
+          />
 
-          <Pressable
-            onPress={() => {
-              hapticImpactLight();
-              onConfirm();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={confirmLabel}
-            style={({ pressed }) => [
-              tone === 'destructive' ? styles.dangerAction : styles.neutralAction,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={tone === 'destructive' ? styles.dangerText : styles.neutralText}>
-              {confirmLabel}
-            </Text>
-          </Pressable>
+          {tone === 'destructive' ? (
+            <AppButton
+              variant="destructive"
+              label={confirmLabel}
+              onPress={() => {
+                hapticImpactLight();
+                onConfirm();
+              }}
+              accessibilityLabel={confirmLabel}
+              legacyStyle={styles.dangerAction}
+              legacyTextStyle={styles.dangerText}
+              legacyPressedOpacity={0.75}
+            />
+          ) : (
+            <AppButton
+              variant="primary"
+              label={confirmLabel}
+              onPress={() => {
+                hapticImpactLight();
+                onConfirm();
+              }}
+              accessibilityLabel={confirmLabel}
+              legacyStyle={styles.neutralAction}
+              legacyTextStyle={styles.neutralText}
+              legacyPressedOpacity={0.75}
+            />
+          )}
         </AnimatedDialog>
       </View>
     </Modal>
@@ -224,8 +237,5 @@ const createStyles = (theme: Theme) =>
       fontSize: 14,
       fontWeight: '700',
       color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
-    },
-    pressed: {
-      opacity: 0.75,
     },
   });

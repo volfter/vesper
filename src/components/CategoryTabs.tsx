@@ -37,10 +37,12 @@ interface CategoryTabsProps {
  * label. The row never wraps, so a long category list stays one swipe away.
  * The monochrome themes drop the indicator for inverse pills instead — white
  * on graphite for the OLED theme, ink on paper for the Swiss one — and vellum
- * floats card-coloured pills instead of the hairline indicator. BWR swaps
- * the filled pill for a quiet outline switch with a carmine dot beside it.
- * Vesper keeps the pills but seats the whole row in one glass capsule, and
- * the glass themes float frosted capsule pills instead of the underline.
+ * floats card-coloured pills instead of the hairline indicator. Kraft paper
+ * wraps the whole row in one open ink outline and bolds only the active label.
+ * BWR swaps the filled pill for a quiet outline switch with a carmine dot
+ * beside it. Vesper keeps the pills but seats the whole row in one glass
+ * capsule, and the glass themes float frosted capsule pills instead of the
+ * underline.
  */
 export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsProps) {
   const styles = useThemedStyles(createStyles);
@@ -50,7 +52,9 @@ export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsPro
   const isGlass = theme.variant === 'glass';
   /** Vesper wears the same pill row as vellum, filled with the amber accent. */
   const isVesper = theme.id === 'vesper';
-  const isPillRow = isVellum || isVesper || isGlass;
+  /** Kraft notebook: one outer ink frame with a bold-only active label. */
+  const isLightMinimal = theme.id === 'light-minimal';
+  const isPillRow = isVellum || isVesper || isGlass || isLightMinimal;
   const attachScroll = useWebScrollEnhancements('horizontal');
 
   const row = (
@@ -64,11 +68,13 @@ export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsPro
         styles.content,
         isMono
           ? styles.contentMono
-          : isVesper
-            ? styles.contentVesper
-            : isPillRow
-              ? styles.contentPill
-              : null,
+          : isLightMinimal
+            ? styles.contentPaper
+            : isVesper
+              ? styles.contentVesper
+              : isPillRow
+                ? styles.contentPill
+                : null,
       ]}
       accessibilityRole="tablist"
     >
@@ -84,8 +90,13 @@ export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsPro
   );
 
   if (!isVesper) {
-    /* The plain variants have no plate of their own: the row itself is the plate. */
-    return <View ref={tabsRef}>{row}</View>;
+    /* The plain variants have no plate of their own: the row itself is the plate.
+       Kraft frames the whole row in one outer rounded ink outline. */
+    return (
+      <View ref={tabsRef} style={isLightMinimal ? styles.paperStrip : undefined}>
+        {row}
+      </View>
+    );
   }
   return (
     <View ref={tabsRef} style={styles.capsule}>
@@ -114,14 +125,12 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
   const isGlass = theme.variant === 'glass';
   /** Vesper: gold-filled active pill with the deep night ink on top. */
   const isVesper = theme.id === 'vesper';
-  /** Warm paper: calm slate idle labels and a solid ink underline. */
+  /** Warm paper: bare labels inside one outer strip; the active one is bold. */
   const isLightMinimal = theme.id === 'light-minimal';
   /** BWR: an outline switch instead of the inverse filled pill. */
   const isBwr = theme.id === 'bwr';
-  const isPill = isMono || isVellum || isVesper || isGlass;
-  const indicatorColors = isLightMinimal
-    ? ([theme.colors.accent, theme.colors.accent] as const)
-    : theme.gradients.accent;
+  const isPill = isMono || isVellum || isVesper || isGlass || isLightMinimal;
+  const indicatorColors = theme.gradients.accent;
   /** `1` for the active tab: the plate and the active ink fade by it. */
   const [active] = useState(() => new Animated.Value(isActive ? 1 : 0));
   /**
@@ -166,20 +175,26 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
     }).start();
   };
 
-  const idleInk = isMono
-    ? styles.labelMono
-    : isVesper || isVellum || isGlass
-      ? styles.labelPill
-      : null;
+  const idleInk = isLightMinimal
+    ? styles.labelPaper
+    : isMono
+      ? styles.labelMono
+      : isVesper || isVellum || isGlass
+        ? styles.labelPill
+        : null;
   /** Pill themes: both copies of the ink share one centred, fixed line box. */
-  const alignInk = isVesper || isGlass || isVellum ? styles.labelPillCenter : null;
+  const alignInk = isVesper || isGlass || isVellum || isLightMinimal
+    ? styles.labelPillCenter
+    : null;
   const activeInk = isBwr
     ? styles.labelBwrActive
     : isMono
       ? styles.labelMonoActive
-      : isVesper || isVellum || isGlass
-        ? styles.labelPillActive
-        : styles.labelActive;
+      : isLightMinimal
+        ? styles.labelPaperActive
+        : isVesper || isVellum || isGlass
+          ? styles.labelPillActive
+          : styles.labelActive;
   /** The idle ink steps aside exactly as fast as the active one steps in. */
   const idleFade = active.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   /** BWR: the dot opens the chip, so the label slides instead of jumping. */
@@ -206,28 +221,36 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
           ? styles.tabMono
           : isGlass
             ? styles.tabPillGlass
-            : isVesper || isVellum
-              ? styles.tabPill
-              : null,
+            : isLightMinimal
+              ? styles.tabPaperPill
+              : isVesper || isVellum
+                ? styles.tabPill
+                : null,
         isVesper ? styles.tabPillVesper : null,
         isBwr ? styles.tabBwr : null,
         pressed && styles.pressed,
       ]}
     >
       {/* Covers the whole pill box, its hairline included: the idle border
-          fades out only as the active one fades in. */}
-      {isPill ? (
+          fades out only as the active one fades in. Kraft keeps the row bare. */}
+      {isPill && !isLightMinimal ? (
         <Animated.View
           pointerEvents="none"
           style={[
             styles.plate,
-            isBwr ? styles.plateBwr : isMono ? styles.plateMono : styles.platePill,
+            isBwr
+              ? styles.plateBwr
+              : isMono
+                ? styles.plateMono
+                : styles.platePill,
             { opacity: active, transform: [{ scale: press }] },
           ]}
         />
       ) : null}
 
-      <Animated.View style={{ transform: [{ scale: press }] }}>
+      <Animated.View
+        style={[isLightMinimal && styles.labelWrapPaper, { transform: [{ scale: press }] }]}
+      >
         {isBwr ? (
           /* Outline switch: the idle chip reserves no dot, so both horizontal
              insets stay 14 px and the label sits dead centre. */
@@ -261,6 +284,33 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
               </Animated.Text>
             </View>
           </View>
+        ) : isLightMinimal ? (
+          <>
+            {/* Kraft sizes the box from the bold active copy, so the winning
+                tab always reserves its full ink width and never truncates.
+                The medium idle copy lies centred over it and steps aside as the
+                active one arrives. */}
+            <Animated.Text
+              style={[styles.label, idleInk, alignInk, activeInk, { opacity: active }]}
+              numberOfLines={1}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {tab.label}
+            </Animated.Text>
+            <Animated.Text
+              style={[
+                styles.label,
+                idleInk,
+                alignInk,
+                styles.labelOverlayPaper,
+                { opacity: idleFade },
+              ]}
+              numberOfLines={1}
+            >
+              {tab.label}
+            </Animated.Text>
+          </>
         ) : isPill ? (
           <>
             {/* The idle copy sizes the box; the active one lies over it and
@@ -289,17 +339,21 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
           </>
         ) : (
           <Text
-            style={[
-              styles.label,
-              isLightMinimal
-                ? (isActive ? styles.labelPaperActive : styles.labelPaper)
-                : (isActive ? styles.labelActive : null),
-            ]}
+            style={[styles.label, isActive ? styles.labelActive : null]}
             numberOfLines={1}
           >
             {tab.label}
           </Text>
         )}
+
+        {/* Kraft notebook: the active tab wears the same crisp ink underline as
+            the segmented control, out of flow so labels share one midline. */}
+        {isLightMinimal ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.underlinePaper, { opacity: active }]}
+          />
+        ) : null}
       </Animated.View>
 
       {/* The plain variants keep the gradient rule instead of a pill. */}
@@ -309,7 +363,7 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
             colors={indicatorColors}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
-            style={[styles.indicator, isLightMinimal ? styles.indicatorPaper : null]}
+            style={styles.indicator}
           />
         </Animated.View>
       )}
@@ -352,6 +406,14 @@ const createStyles = (theme: Theme) =>
       paddingRight: spacing.lg,
       paddingVertical: 2,
     },
+    /** Kraft notebook: one outlined strip holds the whole row. */
+    contentPaper: {
+      gap: spacing.xxs,
+      paddingHorizontal: spacing.xs,
+      paddingRight: spacing.xs,
+      paddingVertical: 2,
+      alignItems: 'center',
+    },
     contentPill: {
       gap: 8,
       paddingRight: spacing.lg,
@@ -377,6 +439,15 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 5,
       paddingVertical: 3,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
+    },
+    /** Kraft notebook: one open rounded outline around the whole tab row. */
+    paperStrip: {
+      alignSelf: 'stretch',
+      borderRadius: radius.pill,
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: 'transparent',
+      overflow: 'hidden',
     },
     tab: {
       minHeight: 40,
@@ -425,6 +496,17 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       borderColor: theme.colors.borderSubtle,
       backgroundColor: theme.colors.surfaceAlt,
+    },
+    /** Kraft notebook: bare tab boxes inside the shared outer outline. */
+    tabPaperPill: {
+      height: 36,
+      minHeight: 36,
+      gap: 0,
+      paddingTop: 0,
+      paddingHorizontal: 14,
+      /** Never squeezed by the strip: «Все» keeps its full label. */
+      flexGrow: 0,
+      flexShrink: 0,
     },
     /**
      * Glass themes: clean frosted capsule pills instead of an underline. Idle
@@ -530,29 +612,48 @@ const createStyles = (theme: Theme) =>
       fontWeight: '800',
     },
     /**
-     * Warm paper tabs: quiet warm-slate idle labels that never shrink into an
-     * ellipsis on narrow screens, and full ink for the active category.
+     * Warm paper tabs: medium bare labels inside one outer ink strip that never
+     * shrink into an ellipsis, and a bold ink label on the active tab.
      */
     labelPaper: {
-      color: theme.colors.textSecondary,
+      fontSize: 13,
       fontWeight: '500',
+      letterSpacing: 0.1,
+      color: theme.colors.textSecondary,
       flexShrink: 0,
     },
     labelPaperActive: {
-      color: theme.colors.accent,
-      fontWeight: '700',
+      color: theme.colors.textPrimary,
+      fontWeight: '800',
       flexShrink: 0,
-    },
-    /** Crisp 2 px ink underline instead of a luminous gradient rule. */
-    indicatorPaper: {
-      height: 2,
-      backgroundColor: theme.colors.accent,
     },
     /** The active ink lies exactly over the idle one while it fades in. */
     labelOverlay: {
       position: 'absolute',
       top: 0,
       left: 0,
+    },
+    /** Kraft idle ink: full-width centred overlay under the active copy. */
+    labelOverlayPaper: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+    },
+    /** Kraft label wrapper: never squeezed by the tab row. */
+    labelWrapPaper: {
+      flexShrink: 0,
+      alignItems: 'center',
+    },
+    /** Kraft active underline: crisp ink bar out of flow, sized to the label. */
+    underlinePaper: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: -4,
+      height: 2,
+      borderRadius: radius.pill,
+      backgroundColor: theme.colors.textPrimary,
     },
     indicator: {
       height: 2.5,

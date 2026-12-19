@@ -49,6 +49,8 @@ export function AddEntryFab({ onSelect, fabRef }: AddEntryFabProps) {
   const insets = useSafeAreaInsets();
   const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
+  /** Kraft notebook: dark ink icons over the cream circles. */
+  const isLightMinimal = theme.id === 'light-minimal';
   /** Vesper: the amber-gold disc with the deep night cross on top. */
   const isVesper = theme.id === 'vesper';
 
@@ -164,9 +166,11 @@ export function AddEntryFab({ onSelect, fabRef }: AddEntryFabProps) {
                           color={
                             isMono
                               ? theme.colors.monoPlateIcon
-                              : isIncome
-                                ? theme.colors.emerald
-                                : theme.colors.accent
+                              : isLightMinimal
+                                ? theme.colors.textPrimary
+                                : isIncome
+                                  ? theme.colors.emerald
+                                  : theme.colors.accent
                           }
                           strokeWidth={isMono ? 2 : 2.2}
                         />

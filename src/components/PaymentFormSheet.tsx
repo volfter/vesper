@@ -10,7 +10,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   useWindowDimensions,
   View,
   type TextInputInstance,
@@ -33,7 +32,6 @@ import {
   spacing,
   typography,
   useResponsive,
-  webInputReset,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment, PaymentFormValues, RepeatMode } from '@/types';
@@ -58,6 +56,8 @@ import {
 } from '@/utils/reminders';
 
 import { AnimatedSheet } from './AnimatedSheet';
+import { AppButton } from './AppButton';
+import { AppTextInput } from './AppTextInput';
 import { CategoryPickerSheet } from './CategoryPickerSheet';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DateField } from './DateField';
@@ -595,7 +595,7 @@ export function PaymentFormSheet({
                     collapsable={false}
                     style={[styles.heroField, errors.title ? styles.heroFieldInvalid : null]}
                   >
-                    <TextInput
+                    <AppTextInput
                       value={title}
                       onChangeText={(text) => {
                         setTitle(text);
@@ -610,6 +610,8 @@ export function PaymentFormSheet({
                       autoCorrect={false}
                       accessibilityLabel="Название платежа"
                       onFocus={onInputFocus}
+                      surface="bare"
+                      containerStyle={styles.heroTitleShell}
                       style={styles.heroTitleInput}
                     />
                   </View>
@@ -629,7 +631,7 @@ export function PaymentFormSheet({
                       style={styles.amountHit}
                       accessible={false}
                     >
-                      <TextInput
+                      <AppTextInput
                         ref={amountInputRef}
                         value={amount.value}
                         selection={amount.selection}
@@ -649,6 +651,8 @@ export function PaymentFormSheet({
                           onInputFocus(event);
                         }}
                         onLayout={(event) => setAmountWidth(event.nativeEvent.layout.width)}
+                        surface="bare"
+                        containerStyle={styles.heroAmountShell}
                         style={[styles.heroAmountInput, { fontSize: amountFontSize }]}
                       />
                     </Pressable>
@@ -707,29 +711,28 @@ export function PaymentFormSheet({
                   {isApproximate ? (
                     <View>
                       <View ref={varianceFieldRef} collapsable={false} style={styles.varianceBlock}>
-                        <View
-                          style={[styles.varianceShell, errors.variance ? styles.inputError : null]}
-                        >
-                          <Text style={styles.inputPrefix}>±</Text>
-                          <TextInput
-                            value={variance.value}
-                            selection={variance.selection}
-                            onSelectionChange={variance.onSelectionChange}
-                            onChangeText={(text) => {
-                              variance.onChangeText(text);
-                              if (errors.variance) {
-                                setErrors((current) => ({ ...current, variance: undefined }));
-                              }
-                            }}
-                            placeholder="0"
-                            placeholderTextColor={theme.colors.textMuted}
-                            keyboardType="decimal-pad"
-                            accessibilityLabel={`Вилка отклонения, ${currency}`}
-                            onFocus={onInputFocus}
-                            style={[styles.input, styles.inputBare]}
-                          />
-                          <Text style={styles.inputSuffix}>{currencySymbol(currency)}</Text>
-                        </View>
+                        <AppTextInput
+                          value={variance.value}
+                          selection={variance.selection}
+                          onSelectionChange={variance.onSelectionChange}
+                          onChangeText={(text) => {
+                            variance.onChangeText(text);
+                            if (errors.variance) {
+                              setErrors((current) => ({ ...current, variance: undefined }));
+                            }
+                          }}
+                          placeholder="0"
+                          placeholderTextColor={theme.colors.textMuted}
+                          keyboardType="decimal-pad"
+                          accessibilityLabel={`Вилка отклонения, ${currency}`}
+                          onFocus={onInputFocus}
+                          hasError={Boolean(errors.variance)}
+                          leftIcon={<Text style={styles.inputPrefix}>±</Text>}
+                          rightSlot={
+                            <Text style={styles.inputSuffix}>{currencySymbol(currency)}</Text>
+                          }
+                          style={styles.inputBare}
+                        />
                         {errors.variance ? (
                           <Text style={styles.error}>{errors.variance}</Text>
                         ) : null}
@@ -886,17 +889,17 @@ export function PaymentFormSheet({
                             {reminderNotice}
                           </Text>
                           {permissionDenied && Platform.OS !== 'web' ? (
-                            <Pressable
+                            <AppButton
+                              variant="secondary"
+                              size="sm"
+                              selfStart
+                              label="Открыть настройки"
                               onPress={() => void Linking.openSettings()}
-                              accessibilityRole="button"
                               accessibilityLabel="Открыть настройки системы"
-                              style={({ pressed }) => [
-                                styles.permissionButton,
-                                pressed && styles.pressed,
-                              ]}
-                            >
-                              <Text style={styles.permissionButtonText}>Открыть настройки</Text>
-                            </Pressable>
+                              legacyStyle={styles.permissionButton}
+                              legacyTextStyle={styles.permissionButtonText}
+                              legacyPressedOpacity={0.75}
+                            />
                           ) : null}
                         </View>
                       ) : remindersOff ? (
@@ -932,29 +935,32 @@ export function PaymentFormSheet({
             </ScrollView>
 
             <View style={styles.footer}>
-              <Pressable
+              <AppButton
+                label={isEditing ? 'Сохранить' : 'Добавить платёж'}
                 onPress={handleSave}
-                accessibilityRole="button"
                 accessibilityLabel={isEditing ? 'Сохранить платёж' : 'Добавить платёж'}
-                style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.saveText}>{isEditing ? 'Сохранить' : 'Добавить платёж'}</Text>
-              </Pressable>
+                legacyStyle={styles.saveButton}
+                legacyTextStyle={styles.saveText}
+                legacyPressedOpacity={0.75}
+              />
 
               {onDelete ? (
-                <Pressable
+                <AppButton
+                  variant="destructive"
+                  label="Удалить платёж"
                   onPress={() => {
                     hapticImpactLight();
                     Keyboard.dismiss();
                     setDeleteConfirmOpen(true);
                   }}
-                  accessibilityRole="button"
                   accessibilityLabel="Удалить платёж"
-                  style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
-                >
-                  <Trash2 size={14} color={theme.colors.danger} strokeWidth={2.2} />
-                  <Text style={styles.deleteText}>Удалить платёж</Text>
-                </Pressable>
+                  icon={(color) => (
+                    <Trash2 size={14} color={color} strokeWidth={2.2} />
+                  )}
+                  legacyStyle={styles.deleteButton}
+                  legacyTextStyle={styles.deleteText}
+                  legacyPressedOpacity={0.75}
+                />
               ) : null}
             </View>
           </AnimatedSheet>
@@ -1106,17 +1112,22 @@ const createStyles = (theme: Theme) =>
     heroFieldInvalid: {
       borderBottomColor: theme.colors.danger,
     },
-    heroTitleInput: {
+    heroTitleShell: {
       flex: 1,
       minWidth: 0,
+    },
+    heroTitleInput: {
       paddingHorizontal: 0,
       paddingVertical: 10,
       fontSize: 16,
       fontWeight: '500',
-      color: theme.colors.textPrimary,
-      ...webInputReset,
     },
     /** The sum keeps a real hit width, so the caret is never squeezed to "0". */
+    heroAmountShell: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+    },
     heroAmountInput: {
       flex: 1,
       flexShrink: 1,
@@ -1126,8 +1137,6 @@ const createStyles = (theme: Theme) =>
       fontSize: AMOUNT_FONT_MAX,
       fontWeight: '700',
       letterSpacing: -0.4,
-      color: theme.colors.textPrimary,
-      ...webInputReset,
     },
     amountControls: {
       flexDirection: 'row',
@@ -1200,36 +1209,10 @@ const createStyles = (theme: Theme) =>
       flexShrink: 1,
       maxWidth: 200,
     },
-    input: {
-      minHeight: 44,
-      paddingHorizontal: spacing.sm,
-      paddingVertical: spacing.xs,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.colors.fieldEdge,
-      backgroundColor: theme.colors.fieldFill,
-      color: theme.colors.textPrimary,
-      fontSize: 15,
-      fontWeight: '600',
-      ...webInputReset,
-    },
-    inputError: {
-      borderColor: theme.colors.danger,
-    },
     varianceBlock: {
       maxWidth: 180,
       width: '100%',
       gap: spacing.xs,
-    },
-    varianceShell: {
-      minHeight: MIN_TOUCH,
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
     },
     inputBare: {
       flex: 1,
@@ -1239,9 +1222,8 @@ const createStyles = (theme: Theme) =>
       minHeight: 42,
       paddingHorizontal: spacing.xxs,
       paddingVertical: 0,
-      borderWidth: 0,
-      backgroundColor: 'transparent',
       fontSize: 16,
+      fontWeight: '600',
     },
     inputPrefix: {
       fontSize: 14,

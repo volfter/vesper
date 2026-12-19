@@ -536,72 +536,81 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     /**
-     * Warm paper: a cream sheet (#F5F4F0) with clean white plates, calm
-     * warm-ink heads, soft sage for settled money and muted terracotta for
-     * debts. The ink accent and sepia star pair give the palette its own
-     * stationery character instead of a light copy of Obsidian.
+     * Kraft notebook: warm kraft paper (#DAC3A1) with dark sepia ink
+     * (#2A1C12), crisp 1.5 px ink outlines and pastel stationery accents —
+     * sky blue for upcoming charges, mint for settled money, butter, peach,
+     * dusty rose and lilac for categories and debts.
      */
     id: 'light-minimal',
     name: 'Тёплая бумага',
     group: 'Светлые',
-    background: '#F5F4F0',
-    backgroundElevated: '#FFFFFF',
-    surface: '#FFFFFF',
-    surfaceStrong: '#EFEDE7',
-    surfaceAlt: 'rgba(59, 55, 50, 0.05)',
-    border: '#E9E7E1',
-    borderStrong: '#D8D4CB',
-    borderSubtle: 'rgba(59, 55, 50, 0.08)',
-    /** Calm warm charcoal ink instead of harsh near-black. */
-    textPrimary: '#3B3732',
-    textSecondary: '#5C564E',
-    textMuted: '#857F75',
-    textOnAccent: '#FCFBF8',
-    /** Primary controls speak the ink of the sheet, never a sky blue. */
-    accent: '#4E4841',
-    /** Settled cue of the paper: a muted sage that stays readable on cream. */
-    paid: '#56735F',
-    /** Debts and expenses: warm terracotta brick, not a generic alarm red. */
-    danger: '#AA553C',
-    /**
-     * Chart shades of the stationery: ink, sage, slate, terracotta, slate
-     * blue, plum and olive — calm hues that stay crisp on cream.
-     */
-    chart: ['#3A3631', '#56735F', '#6B7280', '#AA553C', '#5E7188', '#7A5C7E', '#7F7D45'],
-    warning: '#9A6227',
-    /** Wax-seal star pair of the wordmark: terracotta seal and sepia spark. */
-    sparkle: '#AA553C',
-    sparkleSoft: '#7C6A55',
-    previewAccent: '#4E4841',
-    previewSurface: '#FFFFFF',
-    previewPaid: '#56735F',
-    /** Open-row marker: a calm slate ink bar; settled rows sink to sage. */
-    rowAccent: '#7A7266',
-    rowAccentBright: '#9C9386',
-    rowAccentDeep: '#5C564E',
-    incomeAccentBright: '#6E917B',
-    incomeAccentDeep: '#4A6654',
-    rowSettledAccent: '#56735F',
-    overdueSurface: 'rgba(170, 85, 60, 0.18)',
-    overdueBorder: 'rgba(170, 85, 60, 0.30)',
-    overdueBadgeSurface: 'rgba(170, 85, 60, 0.12)',
-    overdueAccent: '#AA553C',
-    overdueText: '#9A4A33',
-    checkboxBorder: '#8C8579',
-    checkFill: '#56735F',
-    checkInk: '#FCFBF8',
-    /** Active chips wear a warm ink wash, an ink hairline and ink ink. */
-    chipActiveSurface: 'rgba(78, 72, 65, 0.08)',
-    chipActiveBorder: '#4E4841',
-    chipActiveText: '#3B3732',
-    /** Paid share of the period: sage fill over a warm paper rail. */
-    progressTrack: '#E7E2D8',
-    progressFill: '#56735F',
-    sheetSurface: '#FFFFFF',
-    inputFill: '#F1F0EB',
-    /** Hairline paper rules: delicate on white cards, never heavy outlines. */
-    divider: '#EFEDE7',
-    grabber: 'rgba(59, 55, 50, 0.20)',
+    background: '#DAC3A1',
+    backgroundElevated: '#E9D8BC',
+    surface: '#F0E1C6',
+    surfaceStrong: '#E4D0AF',
+    surfaceAlt: 'rgba(42, 28, 18, 0.08)',
+    border: '#2A1C12',
+    borderStrong: '#2A1C12',
+    borderSubtle: 'rgba(42, 28, 18, 0.20)',
+    /** Dark sepia ink of the kraft page. */
+    textPrimary: '#2A1C12',
+    /** Warm sepia companions derived from the ink, readable on kraft. */
+    textSecondary: '#4A3524',
+    textMuted: '#5A3F27',
+    textOnAccent: '#2A1C12',
+    /** Pastel sky blue marks upcoming charges and primary controls. */
+    accent: '#9CCBF5',
+    /** Pastel mint marks settled money and receipts. */
+    paid: '#A6E3C4',
+    /** Deep terracotta marks debts and expenses on kraft. */
+    danger: '#8E3B25',
+    /** Pastel stationery shades: sky, mint, butter, peach, rose, lilac, aqua. */
+    chart: ['#9CCBF5', '#A6E3C4', '#F2CE8B', '#E8A18C', '#D9A7C7', '#C9B8E6', '#8FD4CB'],
+    warning: '#7A4A12',
+    /** Wax-seal star pair of the notebook: terracotta seal and sepia spark. */
+    sparkle: '#8E3B25',
+    sparkleSoft: '#5A3F27',
+    previewAccent: '#9CCBF5',
+    previewSurface: '#F0E1C6',
+    previewPaid: '#A6E3C4',
+    /** Row markers: pastel sky for open charges, mint for settled ones. */
+    rowAccent: '#9CCBF5',
+    rowAccentBright: '#9CCBF5',
+    rowAccentDeep: '#2A1C12',
+    incomeAccentBright: '#A6E3C4',
+    incomeAccentDeep: '#2A1C12',
+    rowSettledAccent: '#A6E3C4',
+    /** Late rows: a dusty terracotta card with the shared ink outline. */
+    overdueSurface: '#E7B3A1',
+    overdueBorder: '#2A1C12',
+    overdueBadgeSurface: '#E7B3A1',
+    badgeSurface: '#E7B3A1',
+    badgeText: '#2A1C12',
+    overdueAccent: '#8E3B25',
+    overdueText: '#7E2F1E',
+    checkboxBorder: '#2A1C12',
+    checkFill: '#A6E3C4',
+    checkInk: '#2A1C12',
+    /** Active chips wear a pastel sky plate, an ink hairline and ink label. */
+    chipActiveSurface: 'rgba(156, 203, 245, 0.70)',
+    chipActiveBorder: '#2A1C12',
+    chipActiveText: '#2A1C12',
+    /** Paid share of the period: mint fill over a quiet ink wash rail. */
+    progressTrack: 'rgba(42, 28, 18, 0.16)',
+    progressFill: '#A6E3C4',
+    switchTrackOff: 'rgba(42, 28, 18, 0.18)',
+    switchThumbOn: '#2A1C12',
+    switchThumbOff: '#F0E1C6',
+    sheetSurface: '#F0E1C6',
+    inputFill: '#E4D0AF',
+    wellFill: '#E4D0AF',
+    wellEdge: '#2A1C12',
+    fieldFill: '#E4D0AF',
+    fieldEdge: '#2A1C12',
+    overlay: 'rgba(42, 28, 18, 0.56)',
+    /** Hairline rules ruled in sepia ink: visible on kraft, never heavy. */
+    divider: 'rgba(42, 28, 18, 0.28)',
+    grabber: 'rgba(42, 28, 18, 0.45)',
   },
   {
     id: 'light-glass',

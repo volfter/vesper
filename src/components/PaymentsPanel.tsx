@@ -22,6 +22,7 @@ import { groupRowsByPayment, sortFeedRows, type PaymentRowGroup } from '@/utils/
 import { formatDayMonth } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AppButton } from './AppButton';
 import { ConfirmDialog } from './ConfirmDialog';
 import type { HintTarget } from './OnboardingTour';
 import { OverdueGroupRow } from './OverdueGroupRow';
@@ -37,6 +38,10 @@ const ARC_DOT_RADIUS = 1;
 /** First paint before the layout pass reports the real block size. */
 const FIELD_FALLBACK_WIDTH = 320;
 const FIELD_FALLBACK_HEIGHT = 168;
+/** Solid ink offset tucked behind the Kraft overdue bookmark strip. */
+const PAPER_PRIOR_OFFSET = 4;
+/** Pressed Kraft sticker travel toward its offset backplate. */
+const PAPER_PRIOR_PRESS_SHIFT = 1.5;
 
 /** Local totals of the selected category tab (#47). */
 export interface CategorySummary {
@@ -415,17 +420,18 @@ export function PaymentsPanel({
         <View style={styles.demoBanner}>
           <Info size={13} color={theme.colors.warning} strokeWidth={2.4} />
           <Text style={styles.demoText}>Это примеры данных</Text>
-          <Pressable
+          <AppButton
+            variant="link"
+            label="Очистить"
             onPress={() => {
               hapticSelection();
               setClearDemoOpen(true);
             }}
-            accessibilityRole="button"
             accessibilityLabel="Очистить примеры данных"
-            style={({ pressed }) => [styles.demoAction, pressed && styles.pressed]}
-          >
-            <Text style={styles.demoActionText}>Очистить</Text>
-          </Pressable>
+            legacyStyle={styles.demoAction}
+            legacyTextStyle={styles.demoActionText}
+            legacyPressedOpacity={0.65}
+          />
         </View>
       ) : null}
 
@@ -435,8 +441,20 @@ export function PaymentsPanel({
             <Text style={styles.overline} numberOfLines={1}>
               {selectedDate ? 'ДЕНЬ' : 'ПЛАТЕЖИ ПЕРИОДА'}
             </Text>
-            <View style={[styles.countPill, isBwr && styles.countPillBwr]}>
-              <Text style={[styles.countText, isBwr && styles.countTextBwr]}>
+            <View
+              style={[
+                styles.countPill,
+                isBwr && styles.countPillBwr,
+                isLightMinimal && styles.countPillPaper,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.countText,
+                  isBwr && styles.countTextBwr,
+                  isLightMinimal && styles.countTextPaper,
+                ]}
+              >
                 {listRows.length}
               </Text>
             </View>
@@ -455,31 +473,40 @@ export function PaymentsPanel({
               accessibilityLabel={`Показать весь период, сейчас выбран день ${formatDayMonth(
                 selectedDate,
               )}`}
-              style={({ pressed }) => [styles.filterChip, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.filterChip,
+                isLightMinimal && styles.filterChipPaper,
+                pressed && styles.pressed,
+              ]}
             >
-              <Text style={styles.filterChipText}>
+              <Text style={[styles.filterChipText, isLightMinimal && styles.filterChipTextPaper]}>
                 {formatDayMonth(selectedDate)}
               </Text>
               <View style={styles.filterClose}>
-                <X size={10} color={theme.colors.accent} strokeWidth={3} />
+                <X
+                  size={10}
+                  color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                  strokeWidth={3}
+                />
               </View>
             </Pressable>
           ) : null}
         </View>
 
         <View style={styles.headerActions}>
-          <Pressable
-            ref={allPaymentsRef}
+          <AppButton
+            variant="link"
+            buttonRef={allPaymentsRef}
+            label="Все записи"
             onPress={onOpenAllPayments}
-            accessibilityRole="button"
             accessibilityLabel="Все записи"
-            style={({ pressed }) => [styles.allButton, pressed && styles.pressed]}
-          >
-            <Text style={styles.allButtonText}>
-              Все записи
-            </Text>
-            <ChevronRight size={14} color={theme.colors.accent} strokeWidth={2.2} />
-          </Pressable>
+            iconRight={(color) => (
+              <ChevronRight size={14} color={color} strokeWidth={2.2} />
+            )}
+            legacyStyle={styles.allButton}
+            legacyTextStyle={styles.allButtonText}
+            legacyPressedOpacity={0.65}
+          />
         </View>
       </View>
 
@@ -494,44 +521,54 @@ export function PaymentsPanel({
             isLightMinimal && styles.priorBlockPaper,
           ]}
         >
-          <Pressable
-            onPress={togglePrior}
-            accessibilityRole="button"
-            accessibilityLabel={`Просрочено ранее: ${priorRows.length}. ${
-              isPriorOpen ? 'Скрыть платежи до начала периода' : 'Показать платежи до начала периода'
-            }`}
-            accessibilityState={{ expanded: isPriorOpen }}
-            hitSlop={8}
-            style={({ pressed }) => [
-              styles.priorToggle,
-              isVesper && styles.priorToggleVesper,
-              isLightMinimal && styles.priorTogglePaper,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.priorLabel}>Просрочено ранее: {priorRows.length}</Text>
-            <View style={styles.priorChevron}>
-              {isPriorOpen ? (
-                <ChevronUp size={12} color={overdueToggleInk} strokeWidth={2.6} />
-              ) : (
-                <ChevronDown size={12} color={overdueToggleInk} strokeWidth={2.6} />
-              )}
-            </View>
-          </Pressable>
+          <View style={isLightMinimal ? styles.priorBarFrame : undefined}>
+            {isLightMinimal ? (
+              <View
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={styles.priorBarBackplate}
+              />
+            ) : null}
+            <Pressable
+              onPress={togglePrior}
+              accessibilityRole="button"
+              accessibilityLabel={`Просрочено ранее: ${priorRows.length}. ${
+                isPriorOpen ? 'Скрыть платежи до начала периода' : 'Показать платежи до начала периода'
+              }`}
+              accessibilityState={{ expanded: isPriorOpen }}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.priorToggle,
+                isVesper && styles.priorToggleVesper,
+                isLightMinimal && styles.priorTogglePaper,
+                pressed && !isLightMinimal && styles.pressed,
+                pressed && isLightMinimal && styles.priorTogglePaperPressed,
+              ]}
+            >
+              <Text style={[styles.priorLabel, isLightMinimal && styles.priorLabelPaper]}>
+                Просрочено ранее: {priorRows.length}
+              </Text>
+              <View style={styles.priorChevron}>
+                {isPriorOpen ? (
+                  <ChevronUp
+                    size={12}
+                    color={isLightMinimal ? theme.colors.textPrimary : overdueToggleInk}
+                    strokeWidth={2.6}
+                  />
+                ) : (
+                  <ChevronDown
+                    size={12}
+                    color={isLightMinimal ? theme.colors.textPrimary : overdueToggleInk}
+                    strokeWidth={2.6}
+                  />
+                )}
+              </View>
+            </Pressable>
+          </View>
           {isPriorOpen ? (
             <View style={[styles.priorList, isLightMinimal && styles.priorListPaper]}>
-              {priorEntries.map((entry, index) => (
-                isLightMinimal ? (
-                  <View
-                    key={entry.key}
-                    style={index < priorEntries.length - 1 ? styles.paperRowDivider : null}
-                  >
-                    {entry.node}
-                  </View>
-                ) : (
-                  entry.node
-                )
-              ))}
+              {priorEntries.map((entry) => entry.node)}
             </View>
           ) : null}
         </View>
@@ -546,36 +583,38 @@ export function PaymentsPanel({
               <Text style={styles.emptyTitle}>{emptyTitle}</Text>
               <Text style={styles.emptyHint}>{emptyHint}</Text>
               <View style={styles.emptyActions}>
-                <Pressable
+                <AppButton
+                  label="Добавить платёж"
                   onPress={() => onAddPayment(categorySummary?.category)}
-                  accessibilityRole="button"
                   accessibilityLabel="Добавить платёж"
-                  style={({ pressed }) => [
-                    styles.emptyAction,
-                    pressed && styles.emptyActionPressed,
-                  ]}
-                >
-                  <Plus size={14} color={theme.colors.accent} strokeWidth={2.8} />
-                  <Text style={styles.emptyActionText}>
-                    Добавить платёж
-                  </Text>
-                </Pressable>
+                  icon={(color) => (
+                    <Plus
+                      size={14}
+                      color={isLightMinimal ? color : theme.colors.accent}
+                      strokeWidth={2.8}
+                    />
+                  )}
+                  legacyStyle={styles.emptyAction}
+                  legacyTextStyle={styles.emptyActionText}
+                  legacyPressedStyle={styles.emptyActionPressed}
+                />
                 {isCategoryFeed ? null : (
-                  <Pressable
+                  <AppButton
+                    variant="secondary"
+                    label="Добавить поступление"
                     onPress={onAddIncome}
-                    accessibilityRole="button"
                     accessibilityLabel="Добавить поступление"
-                    style={({ pressed }) => [
-                      styles.emptyAction,
-                      styles.emptyActionQuiet,
-                      pressed && styles.emptyActionPressed,
-                    ]}
-                  >
-                    <Plus size={14} color={theme.colors.paid} strokeWidth={2.8} />
-                    <Text style={[styles.emptyActionText, styles.emptyActionTextQuiet]}>
-                      Добавить поступление
-                    </Text>
-                  </Pressable>
+                    icon={(color) => (
+                      <Plus
+                        size={14}
+                        color={isLightMinimal ? color : theme.colors.paid}
+                        strokeWidth={2.8}
+                      />
+                    )}
+                    legacyStyle={[styles.emptyAction, styles.emptyActionQuiet]}
+                    legacyTextStyle={[styles.emptyActionText, styles.emptyActionTextQuiet]}
+                    legacyPressedStyle={styles.emptyActionPressed}
+                  />
                 )}
               </View>
             </View>
@@ -586,14 +625,7 @@ export function PaymentsPanel({
         <Animated.View style={[styles.list, feedMotion]}>
           {isLightMinimal ? (
             <View style={styles.paperSheet}>
-              {feedEntries.map((entry, index) => (
-                <View
-                  key={entry.key}
-                  style={index < feedEntries.length - 1 ? styles.paperRowDivider : null}
-                >
-                  {entry.node}
-                </View>
-              ))}
+              {feedEntries.map((entry) => entry.node)}
             </View>
           ) : (
             feedEntries.map((entry) => entry.node)
@@ -712,6 +744,15 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
       letterSpacing: 0.2,
     },
+    /** Kraft notebook: the day filter becomes a blue sticker with ink copy. */
+    filterChipPaper: {
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.accent,
+    },
+    filterChipTextPaper: {
+      color: theme.colors.textPrimary,
+    },
     filterClose: {
       width: 18,
       height: 18,
@@ -747,6 +788,15 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.monoPlate,
     },
     countTextBwr: {
+      color: theme.colors.textPrimary,
+    },
+    /** Kraft notebook: ink counter framed as a small paper pill. */
+    countPillPaper: {
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+    },
+    countTextPaper: {
       color: theme.colors.textPrimary,
     },
     /** Carried-over debts: one quiet plate folded above the period feed. */
@@ -786,23 +836,60 @@ const createStyles = (theme: Theme) =>
       backgroundColor: 'transparent',
     },
     /**
-     * Warm paper: the carried-over fold and its rows sit straight on the cream
-     * page with no outer card box — only delicate hairline rules between rows.
+     * Warm paper: carried-over rows sit straight on the cream page under one
+     * compact terracotta bookmark bar with a solid ink backplate.
      */
     priorBlockPaper: {
-      gap: 0,
+      gap: spacing.sm,
       paddingHorizontal: 0,
       paddingVertical: 0,
       borderRadius: 0,
       borderWidth: 0,
       borderColor: 'transparent',
       backgroundColor: theme.colors.background,
+      overflow: 'visible',
+    },
+    /** Kraft notebook: room for the 4 px ink backplate behind the bookmark bar. */
+    priorBarFrame: {
+      position: 'relative',
+      alignSelf: 'stretch',
+      paddingRight: PAPER_PRIOR_OFFSET,
+      paddingBottom: PAPER_PRIOR_OFFSET,
+      overflow: 'visible',
+    },
+    /** Kraft notebook: solid ink duplicate shifted down-right behind the bar. */
+    priorBarBackplate: {
+      position: 'absolute',
+      top: PAPER_PRIOR_OFFSET,
+      left: PAPER_PRIOR_OFFSET,
+      right: 0,
+      bottom: 0,
+      borderRadius: radius.sm,
+      backgroundColor: theme.colors.border,
     },
     priorTogglePaper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.xs,
       minHeight: MIN_TOUCH,
       paddingHorizontal: spacing.sm,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.divider,
+      borderRadius: radius.sm,
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.overdueSurface,
+    },
+    /** Kraft notebook: press down toward the backplate without dimming the bar. */
+    priorTogglePaperPressed: {
+      backgroundColor: theme.colors.overdueSurface,
+      transform: [
+        { translateX: PAPER_PRIOR_PRESS_SHIFT },
+        { translateY: PAPER_PRIOR_PRESS_SHIFT },
+      ],
+    },
+    /** Kraft notebook: ink copy keeps strong contrast on the terracotta bar. */
+    priorLabelPaper: {
+      color: theme.colors.textPrimary,
     },
     /**
      * Vesper: the fold label becomes a full-width strip. A lone chip on the
@@ -830,7 +917,7 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
     },
     priorListPaper: {
-      gap: 0,
+      gap: spacing.sm,
     },
     allButton: {
       minHeight: MIN_TOUCH,
@@ -851,15 +938,12 @@ const createStyles = (theme: Theme) =>
       paddingBottom: 104,
     },
     /**
-     * Warm paper feed: rows sit directly on the cream page with no outer card
-     * box; only delicate hairline rules divide adjacent rows.
+     * Warm paper feed: rows sit directly on the kraft page as independent cards
+     * with clear vertical air for their offset hard shadows.
      */
     paperSheet: {
+      gap: spacing.sm,
       backgroundColor: theme.colors.background,
-    },
-    paperRowDivider: {
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.divider,
     },
     /** Empty state sits straight on the feed background: no card, no noise. */
     empty: {

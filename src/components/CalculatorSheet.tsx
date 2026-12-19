@@ -41,6 +41,7 @@ import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/hapti
 
 import { AccordionRow } from './AccordionRow';
 import { AnimatedSheet } from './AnimatedSheet';
+import { AppIconButton } from './AppIconButton';
 import { ChoiceChip } from './ChoiceChip';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
@@ -413,20 +414,22 @@ export function CalculatorSheet({
             {displayResult}
           </Text>
         </View>
-        <Pressable
+        <AppIconButton
+          variant="ghost"
+          shape="rounded"
+          size={32}
           onPress={() => void copyTotal()}
           disabled={total === null}
           hitSlop={8}
-          accessibilityRole="button"
           accessibilityLabel={isCopied ? 'Итог скопирован' : 'Скопировать итог'}
-          style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
-        >
-          {isCopied ? (
-            <Check size={15} color={theme.colors.emerald} strokeWidth={2.6} />
-          ) : (
-            <Copy size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
-          )}
-        </Pressable>
+          icon={
+            isCopied ? (
+              <Check size={15} color={theme.colors.emerald} strokeWidth={2.6} />
+            ) : (
+              <Copy size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
+            )
+          }
+        />
       </View>
 
       <View style={styles.keypad}>
@@ -831,13 +834,6 @@ const createStyles = (theme: Theme) =>
     },
     resultNegative: {
       color: theme.colors.coral,
-    },
-    copyButton: {
-      width: 32,
-      height: 32,
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     /** Content-driven height: a missing income pill leaves no empty row behind. */
     pills: {

@@ -1,14 +1,16 @@
 import { Lock, Mail } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { AppButton } from '@/components/AppButton';
+import { AppTextInput } from '@/components/AppTextInput';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
 import type { InputFocusHandler } from '@/hooks/useKeyboardScroll';
 import { useAuth } from '@/hooks/useAuth';
 import { useSessionDraft } from '@/hooks/useSessionDraft';
 import { describeError } from '@/lib/errors';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSuccess, hapticWarning } from '@/utils/haptics';
 import { assessPassword, MIN_PASSWORD_LENGTH } from '@/utils/password';
@@ -92,6 +94,7 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
     }
   }, [clearDraft, email, isBusy, mode, onSignedIn, password, passwordCheck, setDraft, signIn, signUp]);
 
+  const isSubmitDisabled = isBusy || !isConfigured;
   const submitLabel =
     mode === 'signIn' ? (isBusy ? 'Входим…' : 'Войти') : isBusy ? 'Создаём…' : 'Создать аккаунт';
 
@@ -110,53 +113,55 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
 
       <View style={styles.field}>
         <Text style={styles.label}>E-mail</Text>
-        <View style={[styles.inputWrap, error ? styles.inputWrapError : null]}>
-          <Mail size={15} color={theme.colors.textMuted} strokeWidth={2.2} />
-          <TextInput
-            value={email}
-            onChangeText={(text) => {
-              setDraft((draft) => ({ ...draft, email: text }));
-              setError(null);
-            }}
-            placeholder="name@example.com"
-            placeholderTextColor={theme.colors.textMuted}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!isBusy}
-            autoComplete="email"
-            textContentType="emailAddress"
-            accessibilityLabel="E-mail"
-            onFocus={onInputFocus}
-            style={styles.input}
-          />
-        </View>
+        <AppTextInput
+          value={email}
+          onChangeText={(text) => {
+            setDraft((draft) => ({ ...draft, email: text }));
+            setError(null);
+          }}
+          placeholder="name@example.com"
+          placeholderTextColor={theme.colors.textMuted}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!isBusy}
+          autoComplete="email"
+          textContentType="emailAddress"
+          accessibilityLabel="E-mail"
+          onFocus={onInputFocus}
+          leftIcon={<Mail size={15} color={theme.colors.textMuted} strokeWidth={2.2} />}
+          surface="field"
+          hasError={Boolean(error)}
+          containerStyle={styles.inputRow}
+          style={styles.input}
+        />
       </View>
 
       <View style={styles.field}>
         <Text style={styles.label}>Пароль</Text>
-        <View style={[styles.inputWrap, passwordInvalid ? styles.inputWrapError : null]}>
-          <Lock size={15} color={theme.colors.textMuted} strokeWidth={2.2} />
-          <TextInput
-            value={password}
-            onChangeText={(text) => {
-              setDraft((draft) => ({ ...draft, password: text }));
-              setError(null);
-            }}
-            placeholder={mode === 'signIn' ? 'Пароль' : 'Не короче 8 символов'}
-            placeholderTextColor={theme.colors.textMuted}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!isBusy}
-            autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
-            textContentType={mode === 'signIn' ? 'password' : 'newPassword'}
-            accessibilityLabel="Пароль"
-            onFocus={onInputFocus}
-            style={styles.input}
-            onSubmitEditing={() => void handleSubmit()}
-          />
-        </View>
+        <AppTextInput
+          value={password}
+          onChangeText={(text) => {
+            setDraft((draft) => ({ ...draft, password: text }));
+            setError(null);
+          }}
+          placeholder={mode === 'signIn' ? 'Пароль' : 'Не короче 8 символов'}
+          placeholderTextColor={theme.colors.textMuted}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!isBusy}
+          autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
+          textContentType={mode === 'signIn' ? 'password' : 'newPassword'}
+          accessibilityLabel="Пароль"
+          onFocus={onInputFocus}
+          leftIcon={<Lock size={15} color={theme.colors.textMuted} strokeWidth={2.2} />}
+          surface="field"
+          hasError={passwordInvalid}
+          containerStyle={styles.inputRow}
+          style={styles.input}
+          onSubmitEditing={() => void handleSubmit()}
+        />
 
         {mode === 'signUp' && password.length > 0 ? (
           <View
@@ -187,15 +192,12 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
-      <Pressable
+      <AppButton
+        variant="primary"
+        label={submitLabel}
         onPress={() => void handleSubmit()}
-        accessibilityRole="button"
-        disabled={isBusy || !isConfigured}
-        accessibilityState={{ disabled: isBusy || !isConfigured }}
-        style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-      >
-        <Text style={styles.primaryText}>{submitLabel}</Text>
-      </Pressable>
+        disabled={isSubmitDisabled}
+      />
 
       <Text style={styles.hint}>
         {isConfigured
@@ -222,19 +224,8 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.6,
       color: theme.colors.textSecondary,
     },
-    inputWrap: {
-      flexDirection: 'row',
-      alignItems: 'center',
+    inputRow: {
       gap: spacing.xxs,
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      borderWidth: theme.borderWidth,
-      borderColor: theme.colors.fieldEdge,
-      backgroundColor: theme.colors.inputFill,
-    },
-    inputWrapError: {
-      borderColor: theme.colors.danger,
     },
     input: {
       flex: 1,
@@ -273,29 +264,10 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.positive,
     },
-    primary: {
-      minHeight: MIN_TOUCH + 4,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentSoft,
-    },
-    primaryText: {
-      fontSize: 14,
-      fontWeight: '800',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.accent,
-    },
     hint: {
       ...typography.caption,
       fontSize: 11.5,
       lineHeight: 16,
       color: theme.colors.textMuted,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });

@@ -15,13 +15,14 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddEntryFab, type AddEntryChoice } from '@/components/AddEntryFab';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AppIconButton } from '@/components/AppIconButton';
+import { AppTextInput } from '@/components/AppTextInput';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CurrencyFilterButton } from '@/components/CurrencyFilterButton';
 import { GlassBackdrop } from '@/components/GlassSurface';
@@ -551,17 +552,18 @@ export default function AllPaymentsScreen() {
           </View>
 
           <View style={styles.filterRow}>
-            <View style={styles.searchShell}>
-              <Search size={16} color={theme.colors.textMuted} strokeWidth={2.2} />
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Поиск"
-                placeholderTextColor={theme.colors.textMuted}
-                accessibilityLabel="Поиск по названию платежа"
-                style={styles.searchInput}
-              />
-            </View>
+            <AppTextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Поиск"
+              placeholderTextColor={theme.colors.textMuted}
+              accessibilityLabel="Поиск по названию платежа"
+              leftIcon={<Search size={16} color={theme.colors.textMuted} strokeWidth={2.2} />}
+              surface="glass"
+              shape="pill"
+              containerStyle={styles.searchShell}
+              style={styles.searchInput}
+            />
             <CurrencyFilterButton
               value={currencyFilter}
               options={CURRENCY_OPTIONS}
@@ -685,33 +687,36 @@ export default function AllPaymentsScreen() {
                     </Pressable>
 
                     <View style={styles.actions}>
-                      <Pressable
+                      <AppIconButton
                         onPress={() => togglePause(payment)}
                         hitSlop={6}
-                        accessibilityRole="button"
                         accessibilityLabel={
                           isPaused
                             ? `Возобновить ${payment.title}`
                             : `Приостановить ${payment.title}`
                         }
-                        style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                      >
-                        {isPaused ? (
-                          <Play size={16} color={theme.colors.paid} strokeWidth={2.2} />
-                        ) : (
-                          <Pause size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                        )}
-                      </Pressable>
+                        size={34}
+                        shape="circle"
+                        legacyStyle={styles.iconButton}
+                        icon={
+                          isPaused ? (
+                            <Play size={16} color={theme.colors.paid} strokeWidth={2.2} />
+                          ) : (
+                            <Pause size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                          )
+                        }
+                      />
 
-                      <Pressable
+                      <AppIconButton
                         onPress={() => requestDelete(payment)}
                         hitSlop={6}
-                        accessibilityRole="button"
                         accessibilityLabel={`Удалить ${payment.title}`}
-                        style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-                      >
-                        <Trash2 size={16} color={theme.colors.danger} strokeWidth={2.2} />
-                      </Pressable>
+                        variant="destructive"
+                        size={34}
+                        shape="circle"
+                        legacyStyle={styles.iconButton}
+                        icon={<Trash2 size={16} color={theme.colors.danger} strokeWidth={2.2} />}
+                      />
                     </View>
                   </View>
                 );
@@ -917,21 +922,11 @@ const createStyles = (theme: Theme) =>
     searchShell: {
       flex: 1,
       minWidth: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
       gap: spacing.xs,
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
     },
     searchInput: {
       flex: 1,
       minWidth: 0,
-      minHeight: MIN_TOUCH - 2,
-      color: theme.colors.textPrimary,
       fontSize: 14,
     },
     /** Each record is its own plate: an 8 px breather instead of hairlines. */
