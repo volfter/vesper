@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 import type { NextIncome, PeriodIncome } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
@@ -55,6 +55,9 @@ const VINE_LEAF_LIFT = 4.2;
 
 /** Kraft notebook: one continuous Z-shaped marker flourish under the remaining sum. */
 const KRAFT_UNDERLINE_PATH = 'M2,7 Q60,3.5 118,2.5 L26,10.5 Q62,8.5 96,11';
+/** Kraft notebook: Vesper 4-point star outline inside the decorative stamp ring. */
+const KRAFT_STAMP_STAR_PATH =
+  'M15 7.5 Q16.1 12.9 21.5 15 Q16.1 17.1 15 22.5 Q13.9 17.1 8.5 15 Q13.9 12.9 15 7.5 Z';
 
 /** One minimalist leaf silhouette rooted on the stem, tilted up or down. */
 function vineLeafPath(x: number, up: boolean): string {
@@ -283,10 +286,44 @@ export function PeriodStatsCard({
   };
 
   return (
-    <View style={styles.stack}>
+    <View style={[styles.stack, isLightMinimal && styles.stackPaperStamp]}>
+      {isLightMinimal ? (
+        <>
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.stampInnerFrame}
+          />
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.stampMark}
+          >
+            <Svg width="100%" height="100%" viewBox="0 0 30 30">
+              <Circle
+                cx={15}
+                cy={15}
+                r={13.2}
+                stroke={theme.colors.textPrimary}
+                strokeWidth={1}
+                fill="none"
+              />
+              <Path
+                d={KRAFT_STAMP_STAR_PATH}
+                stroke={theme.colors.textPrimary}
+                strokeWidth={1}
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </Svg>
+          </View>
+        </>
+      ) : null}
       {/* Card 1: the editable period and the money it sums up. The evening
           colour lives in the backdrop scene and reads through this glass. */}
-      <View style={styles.card}>
+      <View style={[styles.card, isLightMinimal && styles.cardPaper]}>
         <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
         {theme.cardGlow ? (
           <CardGlow colors={theme.cardGlow} radius={theme.cardRadius} />
@@ -306,7 +343,27 @@ export function PeriodStatsCard({
           calendarRef={calendarRef}
         />
 
-        <View style={styles.rule} />
+        <View style={[styles.rule, isLightMinimal && styles.rulePaper]}>
+          {isLightMinimal ? (
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 100 1"
+              preserveAspectRatio="none"
+            >
+              <Line
+                x1={0}
+                y1={0.5}
+                x2={100}
+                y2={0.5}
+                stroke={theme.colors.border}
+                strokeWidth={1}
+                strokeDasharray="2,2"
+                strokeOpacity={0.55}
+              />
+            </Svg>
+          ) : null}
+        </View>
 
         {/* Full-width total: the one figure that owns the card. */}
         <View
@@ -448,7 +505,7 @@ export function PeriodStatsCard({
       {/* Two standalone plates under it: charge facts left, money in right. */}
       <View ref={summaryRef} style={styles.miniRow}>
         <View
-          style={styles.miniCard}
+          style={[styles.miniCard, isLightMinimal && styles.miniCardPaper]}
           /* The opener below is its own button: a merged plate would swallow it. */
           accessible={!hasUnpriced}
           accessibilityLabel={hasUnpriced ? undefined : remainingSpoken}
@@ -596,7 +653,11 @@ export function PeriodStatsCard({
           accessibilityRole="button"
           accessibilityLabel="Поступления"
           accessibilityHint="Открыть список поступлений"
-          style={({ pressed }) => [styles.miniCard, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.miniCard,
+            isLightMinimal && styles.miniCardPaper,
+            pressed && styles.pressed,
+          ]}
         >
           <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
           {theme.cardGlow ? (
@@ -694,17 +755,55 @@ const createStyles = (theme: Theme) => {
       /** The 12 px feed gap plus 4 here keeps 16 px before the section header. */
       marginBottom: spacing.xxs,
     },
+    /** Kraft notebook: postage-stamp frame around the open stats block. */
+    stackPaperStamp: {
+      position: 'relative',
+      padding: spacing.md,
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      borderRadius: radius.sm,
+    },
+    /** Kraft notebook: inset dashed hairline that evokes a printed stamp. */
+    stampInnerFrame: {
+      position: 'absolute',
+      top: spacing.xxs,
+      right: spacing.xxs,
+      bottom: spacing.xxs,
+      left: spacing.xxs,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: theme.colors.border,
+      borderRadius: radius.xs,
+      opacity: 0.4,
+    },
+    /** Kraft notebook: low-opacity postmark ring in the bottom-right corner. */
+    stampMark: {
+      position: 'absolute',
+      right: spacing.xs,
+      bottom: spacing.xs,
+      width: 30,
+      height: 30,
+      opacity: 0.18,
+    },
     /** Card 1: the editable period and the total it sums up. */
     card: {
       padding: 18,
       ...plateChrome,
+    },
+    /** Kraft notebook: the stamp frame supplies the outer air around the block. */
+    cardPaper: {
+      padding: spacing.xs,
     },
     /** Hairline between the period header and the money block. */
     rule: {
       height: 1,
       marginTop: 14,
       marginBottom: 12,
-      backgroundColor: isLightMinimal ? theme.colors.divider : theme.colors.border,
+      backgroundColor: theme.colors.border,
+    },
+    /** Kraft notebook: the divider is painted as a dashed ink line instead. */
+    rulePaper: {
+      backgroundColor: 'transparent',
     },
     totalBlock: {
       gap: 6,
@@ -880,6 +979,10 @@ const createStyles = (theme: Theme) => {
       gap: spacing.xs,
       padding: 14,
       ...plateChrome,
+    },
+    /** Kraft notebook: compact gutters inside the stamp frame keep sums readable. */
+    miniCardPaper: {
+      padding: spacing.xs,
     },
     miniHead: {
       gap: 4,
