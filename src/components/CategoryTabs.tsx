@@ -38,7 +38,7 @@ interface CategoryTabsProps {
  * The monochrome themes drop the indicator for inverse pills instead — white
  * on graphite for the OLED theme, ink on paper for the Swiss one — and vellum
  * floats card-coloured pills instead of the hairline indicator. Kraft paper
- * draws ink-outlined pills and fills the active one with pastel sky. BWR swaps
+ * draws ink-outlined pills and bolds the active label without filling it. BWR swaps
  * the filled pill for a quiet outline switch with a carmine dot beside it.
  * Vesper keeps the pills but seats the whole row in one glass capsule, and
  * the glass themes float frosted capsule pills instead of the underline.
@@ -51,7 +51,7 @@ export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsPro
   const isGlass = theme.variant === 'glass';
   /** Vesper wears the same pill row as vellum, filled with the amber accent. */
   const isVesper = theme.id === 'vesper';
-  /** Kraft notebook: ink-outlined pills with a pastel sky active plate. */
+  /** Kraft notebook: ink-outlined pills with a bold-only active label. */
   const isLightMinimal = theme.id === 'light-minimal';
   const isPillRow = isVellum || isVesper || isGlass || isLightMinimal;
   const attachScroll = useWebScrollEnhancements('horizontal');
@@ -117,7 +117,7 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
   const isGlass = theme.variant === 'glass';
   /** Vesper: gold-filled active pill with the deep night ink on top. */
   const isVesper = theme.id === 'vesper';
-  /** Warm paper: ink idle labels and a pastel sky active pill with ink ink. */
+  /** Warm paper: ink labels in ink-outlined pills; the active one is bold. */
   const isLightMinimal = theme.id === 'light-minimal';
   /** BWR: an outline switch instead of the inverse filled pill. */
   const isBwr = theme.id === 'bwr';
@@ -488,7 +488,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.accent,
       backgroundColor: theme.colors.accent,
     },
-    /** Kraft notebook: pastel sky plate behind an ink outline, ink label on top. */
+    /** Kraft notebook: transparent active overlay keeps the ink outline unfilled. */
     platePaper: {
       top: -theme.borderWidth,
       right: -theme.borderWidth,
@@ -496,7 +496,7 @@ const createStyles = (theme: Theme) =>
       left: -theme.borderWidth,
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
-      backgroundColor: theme.colors.accent,
+      backgroundColor: 'transparent',
     },
     /** BWR: deep graphite plate under a matte silver hairline. */
     plateBwr: {
@@ -562,12 +562,12 @@ const createStyles = (theme: Theme) =>
       fontWeight: '800',
     },
     /**
-     * Warm paper tabs: ink pills with sepia idle labels that never shrink into
-     * an ellipsis on narrow screens, and ink ink on the pastel sky active pill.
+     * Warm paper tabs: outlined ink pills with medium idle labels that never
+     * shrink into an ellipsis, and a bold ink label on the active tab.
      */
     labelPaper: {
       fontSize: 13,
-      fontWeight: '600',
+      fontWeight: '500',
       letterSpacing: 0.1,
       color: theme.colors.textSecondary,
       flexShrink: 0,

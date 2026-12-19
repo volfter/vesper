@@ -1,5 +1,5 @@
 import { BarChart2, CalendarDays, Calculator, Pencil } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import type { Theme } from '@/theme';
 import { radius, glassBackdropFilter, spacing } from '@/theme';
@@ -14,6 +14,8 @@ import type { HintTarget } from './OnboardingTour';
  * narrower phone tightens it to 6 px, so the date line keeps its room.
  */
 const NARROW_WIDTH = 390;
+/** Kraft period plates carry a tighter hard shadow than the payment cards. */
+const PAPER_PLATE_SHADOW_OFFSET = 2;
 
 interface PeriodSummaryBarProps {
   startDate: string;
@@ -59,6 +61,8 @@ export function PeriodSummaryBar({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
+  /** Kraft notebook: ink plates with a subtle hard offset shadow. */
+  const isLightMinimal = theme.id === 'light-minimal';
   /** BWR keeps every round control of the plate actually round. */
   const isBwr = theme.id === 'bwr';
   /** Vesper and Obsidian: the icon plates read the dedicated header plate tokens. */
@@ -134,6 +138,7 @@ export function PeriodSummaryBar({
             isBwr && styles.iconButtonRound,
             isBwr && styles.iconButtonBwr,
             hasPlateChrome && styles.iconButtonFramed,
+            isLightMinimal && styles.iconButtonPaper,
             pressed && styles.iconButtonPressed,
           ]}
         >
@@ -156,6 +161,7 @@ export function PeriodSummaryBar({
             isBwr && styles.iconButtonRound,
             isBwr && styles.iconButtonBwr,
             hasPlateChrome && styles.iconButtonFramed,
+            isLightMinimal && styles.iconButtonPaper,
             pressed && styles.iconButtonPressed,
           ]}
         >
@@ -180,6 +186,7 @@ export function PeriodSummaryBar({
             isBwr && styles.iconButtonRound,
             isBwr && styles.iconButtonBwr,
             hasPlateChrome && styles.iconButtonFramed,
+            isLightMinimal && styles.iconButtonPaper,
             isDayFiltered &&
               (isBwr
                 ? styles.iconButtonBwrActive
@@ -308,6 +315,19 @@ const createStyles = (theme: Theme) =>
       borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
       backgroundColor: theme.colors.headerPlate,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
+    },
+    /** Kraft notebook: ink plate with a tight 2 px solid offset shadow. */
+    iconButtonPaper: {
+      ...(Platform.OS === 'web'
+        ? {
+            boxShadow: `${PAPER_PLATE_SHADOW_OFFSET}px ${PAPER_PLATE_SHADOW_OFFSET}px 0 ${theme.colors.border}`,
+          }
+        : {
+            shadowColor: theme.colors.border,
+            shadowOffset: { width: PAPER_PLATE_SHADOW_OFFSET, height: PAPER_PLATE_SHADOW_OFFSET },
+            shadowOpacity: 1,
+            shadowRadius: 0,
+          }),
     },
     /** A day filter lights the plate with a crisp matte-silver edge. */
     iconButtonBwrActive: {

@@ -1,6 +1,6 @@
 import { Cloud, CloudOff, LogIn, Settings } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, Platform, StyleSheet, View } from 'react-native';
 
 import type { HintTarget } from '@/components/OnboardingTour';
 import { VesperLogo } from '@/components/VesperLogo';
@@ -11,6 +11,8 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 /** Length of the one-off wink a tap on the wordmark triggers. */
 const WINK_MS = 1300;
+/** Kraft header plates carry a tighter hard shadow than the payment cards. */
+const PAPER_PLATE_SHADOW_OFFSET = 2;
 
 interface AppHeaderProps {
   /** Guest plates show the sign-in arrow, signed-in ones the cloud state. */
@@ -44,6 +46,8 @@ export function AppHeader({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
+  /** Kraft notebook: ink plates with a subtle hard offset shadow. */
+  const isLightMinimal = theme.id === 'light-minimal';
   /** BWR: the plates sink into the void, leaving a quiet contour only. */
   const isBwr = theme.id === 'bwr';
   /** Vesper and Obsidian: round discs that read the dedicated plate tokens. */
@@ -105,6 +109,7 @@ export function AppHeader({
           isMono && styles.plateMono,
           isBwr && styles.plateBwr,
           hasPlateChrome && styles.plateFramed,
+          isLightMinimal && styles.platePaper,
           pressed && styles.pressed,
         ]}
       >
@@ -134,6 +139,7 @@ export function AppHeader({
           isMono && styles.plateMono,
           isBwr && styles.plateBwr,
           hasPlateChrome && styles.plateFramed,
+          isLightMinimal && styles.platePaper,
           pressed && styles.pressed,
         ]}
       >
@@ -181,6 +187,19 @@ const createStyles = (theme: Theme) =>
       borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
       backgroundColor: theme.colors.headerPlate,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
+    },
+    /** Kraft notebook: ink plate with a tight 2 px solid offset shadow. */
+    platePaper: {
+      ...(Platform.OS === 'web'
+        ? {
+            boxShadow: `${PAPER_PLATE_SHADOW_OFFSET}px ${PAPER_PLATE_SHADOW_OFFSET}px 0 ${theme.colors.border}`,
+          }
+        : {
+            shadowColor: theme.colors.border,
+            shadowOffset: { width: PAPER_PLATE_SHADOW_OFFSET, height: PAPER_PLATE_SHADOW_OFFSET },
+            shadowOpacity: 1,
+            shadowRadius: 0,
+          }),
     },
     pressed: {
       opacity: 0.7,

@@ -80,7 +80,7 @@ export function SegmentedControl<T extends string>({
    * other themes keep their original geometry.
    */
   const isVesper = theme.id === 'vesper';
-  /** Warm paper: the active tab is an ink outline, not a dark filled pill. */
+  /** Warm paper: outlined ink segments with a bold-only active label. */
   const isLightMinimal = theme.id === 'light-minimal';
   /** Vellum: active segment is a clean pine outline over the bare track. */
   const isVellum = theme.id === 'vellum';
@@ -112,13 +112,12 @@ export function SegmentedControl<T extends string>({
           compact && styles.trackRowCompact,
         ]}
       >
-        {isSliding && activeBox ? (
+        {isSliding && activeBox && !isLightMinimal ? (
           <View
             pointerEvents="none"
             style={[
               styles.plate,
               isVellum && styles.plateVellum,
-              isLightMinimal && styles.platePaper,
               { left: activeBox.x, width: activeBox.width },
             ]}
           />
@@ -142,14 +141,15 @@ export function SegmentedControl<T extends string>({
                 isEqualWidth ? styles.segmentEqual : styles.segmentContent,
                 equal && styles.segmentEqualTight,
                 compact && styles.segmentCompact,
-                compact && isActive && styles.segmentActive,
+                isLightMinimal && styles.segmentPaper,
+                compact && isActive && !isLightMinimal && styles.segmentActive,
                 compact && isActive && isVellum && styles.segmentActiveVellum,
-                compact && isActive && isLightMinimal && styles.segmentActivePaper,
               ]}
             >
               <Text
                 style={[
                   styles.segmentLabel,
+                  isLightMinimal && styles.segmentLabelPaper,
                   isVellum && styles.segmentLabelVellum,
                   equal && styles.segmentLabelEqual,
                   compact && styles.segmentLabelCompact,
@@ -399,22 +399,17 @@ const createStyles = (theme: Theme) =>
       /* Amber halo of the compact chip. */
       ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
-    /** Warm paper: outlined active capsule on the card/paper track. */
-    platePaper: {
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1.5,
-      borderColor: theme.colors.accent,
-    },
     /** Vellum: unfilled active segment framed by a crisp pine hairline. */
     plateVellum: {
       backgroundColor: 'transparent',
       borderWidth: 1.5,
       borderColor: theme.colors.accent,
     },
-    segmentActivePaper: {
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1.5,
-      borderColor: theme.colors.accent,
+    /** Kraft notebook: every segment keeps the same 1.5 px ink outline. */
+    segmentPaper: {
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: 'transparent',
     },
     /** Vellum: compact chip mirrors the outline-only active segment. */
     segmentActiveVellum: {
@@ -441,10 +436,14 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
       fontWeight: '700',
     },
-    /** Warm paper: active label stays dark ink on the outlined capsule. */
+    /** Kraft notebook: medium idle labels on every outlined segment. */
+    segmentLabelPaper: {
+      fontWeight: '500',
+    },
+    /** Kraft notebook: bold ink label is the only active cue. */
     segmentLabelActivePaper: {
       color: theme.colors.textPrimary,
-      fontWeight: '600',
+      fontWeight: '700',
     },
     /** Card bar speaks one point quieter: three long names hold one row. */
     segmentLabelEqual: {
