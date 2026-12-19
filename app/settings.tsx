@@ -26,6 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
 import { AnimatedDialog } from '@/components/AnimatedSheet';
+import { AppButton } from '@/components/AppButton';
 import { AppSwitch } from '@/components/AppSwitch';
 import { CategoryManagerSheet } from '@/components/CategoryManagerSheet';
 import { ChoiceChip } from '@/components/ChoiceChip';
@@ -579,20 +580,24 @@ export default function SettingsScreen() {
               {importError ? <Text style={styles.error}>{importError}</Text> : null}
             </ScrollView>
             <View style={styles.promptActions}>
-              <Pressable
+              <AppButton
+                variant="secondary"
+                flex
+                label="Отмена"
                 onPress={() => setImportOpen(false)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.ghostText}>Отмена</Text>
-              </Pressable>
-              <Pressable
+                legacyStyle={styles.ghostButton}
+                legacyTextStyle={styles.ghostText}
+                legacyPressedOpacity={0.75}
+              />
+              <AppButton
+                variant="primary"
+                flex
+                label="Восстановить"
                 onPress={handleImport}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.applyButtonText}>Восстановить</Text>
-              </Pressable>
+                legacyStyle={styles.applyButton}
+                legacyTextStyle={styles.applyButtonText}
+                legacyPressedOpacity={0.75}
+              />
             </View>
           </AnimatedDialog>
         </KeyboardAvoidingView>
@@ -648,20 +653,24 @@ export default function SettingsScreen() {
             />
             {promptError ? <Text style={styles.error}>{promptError}</Text> : null}
             <View style={styles.promptActions}>
-              <Pressable
+              <AppButton
+                variant="secondary"
+                flex
+                label="Отмена"
                 onPress={closePrompt}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.ghostText}>Отмена</Text>
-              </Pressable>
-              <Pressable
+                legacyStyle={styles.ghostButton}
+                legacyTextStyle={styles.ghostText}
+                legacyPressedOpacity={0.75}
+              />
+              <AppButton
+                variant="primary"
+                flex
+                label="Сохранить"
                 onPress={submitPrompt}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.applyButtonText}>Сохранить</Text>
-              </Pressable>
+                legacyStyle={styles.applyButton}
+                legacyTextStyle={styles.applyButtonText}
+                legacyPressedOpacity={0.75}
+              />
             </View>
           </AnimatedDialog>
         </KeyboardAvoidingView>

@@ -17,6 +17,8 @@ import { MIN_TOUCH, radius, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AppButton } from './AppButton';
+
 /** Widest the help card grows on a desktop window. */
 const CARD_MAX_WIDTH = 420;
 
@@ -167,47 +169,45 @@ export function HintCard({
       </ScrollView>
 
       <View style={styles.actions}>
-        <Pressable
+        <AppButton
+          variant="primary"
+          flex
+          label="Понятно"
           onPress={() => {
             hapticSelection();
             onClose();
           }}
-          accessibilityRole="button"
           accessibilityLabel="Понятно, закрыть подсказку"
-          style={({ pressed }) => [
+          legacyStyle={[
             styles.primaryButton,
             isMono ? styles.primaryButtonMono : null,
             styles.action,
-            pressed && styles.pressed,
           ]}
-        >
-          <Text style={styles.primaryText}>Понятно</Text>
-        </Pressable>
+          legacyTextStyle={styles.primaryText}
+          legacyPressedOpacity={0.75}
+        />
 
         {onExit === undefined ? null : (
-          <Pressable
+          <AppButton
+            variant="secondary"
+            flex
+            label="Выйти из подсказок"
             onPress={() => {
               hapticSelection();
               onExit();
             }}
-            accessibilityRole="button"
             accessibilityLabel="Выйти из подсказок"
-            style={({ pressed }) => [
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            legacyStyle={[
               styles.ghostButton,
               isMono ? styles.ghostButtonMono : null,
               styles.action,
-              pressed && styles.pressed,
             ]}
-          >
-            <Text
-              style={styles.ghostText}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-            >
-              Выйти из подсказок
-            </Text>
-          </Pressable>
+            legacyTextStyle={styles.ghostText}
+            legacyPressedOpacity={0.75}
+          />
         )}
       </View>
     </View>

@@ -14,6 +14,7 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedSheet } from './AnimatedSheet';
+import { AppButton } from './AppButton';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHeader } from './SheetHeader';
 
@@ -136,16 +137,16 @@ export function CycleStartSheet({ visible, value, onSelect, onClose }: CycleStar
             </View>
 
             {value > 1 ? (
-              <Pressable
+              <AppButton
+                variant="secondary"
+                label="Сбросить на 1-е число"
                 onPress={() => pick(1)}
-                accessibilityRole="button"
                 accessibilityLabel="Сбросить на 1-е число"
-                style={({ pressed }) => [styles.resetButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.resetText} numberOfLines={1}>
-                  Сбросить на 1-е число
-                </Text>
-              </Pressable>
+                numberOfLines={1}
+                legacyStyle={styles.resetButton}
+                legacyTextStyle={styles.resetText}
+                legacyPressedOpacity={0.7}
+              />
             ) : null}
           </ScrollView>
         </AnimatedSheet>

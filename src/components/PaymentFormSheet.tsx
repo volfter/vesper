@@ -58,6 +58,7 @@ import {
 } from '@/utils/reminders';
 
 import { AnimatedSheet } from './AnimatedSheet';
+import { AppButton } from './AppButton';
 import { CategoryPickerSheet } from './CategoryPickerSheet';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DateField } from './DateField';
@@ -886,17 +887,17 @@ export function PaymentFormSheet({
                             {reminderNotice}
                           </Text>
                           {permissionDenied && Platform.OS !== 'web' ? (
-                            <Pressable
+                            <AppButton
+                              variant="secondary"
+                              size="sm"
+                              selfStart
+                              label="Открыть настройки"
                               onPress={() => void Linking.openSettings()}
-                              accessibilityRole="button"
                               accessibilityLabel="Открыть настройки системы"
-                              style={({ pressed }) => [
-                                styles.permissionButton,
-                                pressed && styles.pressed,
-                              ]}
-                            >
-                              <Text style={styles.permissionButtonText}>Открыть настройки</Text>
-                            </Pressable>
+                              legacyStyle={styles.permissionButton}
+                              legacyTextStyle={styles.permissionButtonText}
+                              legacyPressedOpacity={0.75}
+                            />
                           ) : null}
                         </View>
                       ) : remindersOff ? (
@@ -932,14 +933,14 @@ export function PaymentFormSheet({
             </ScrollView>
 
             <View style={styles.footer}>
-              <Pressable
+              <AppButton
+                label={isEditing ? 'Сохранить' : 'Добавить платёж'}
                 onPress={handleSave}
-                accessibilityRole="button"
                 accessibilityLabel={isEditing ? 'Сохранить платёж' : 'Добавить платёж'}
-                style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}
-              >
-                <Text style={styles.saveText}>{isEditing ? 'Сохранить' : 'Добавить платёж'}</Text>
-              </Pressable>
+                legacyStyle={styles.saveButton}
+                legacyTextStyle={styles.saveText}
+                legacyPressedOpacity={0.75}
+              />
 
               {onDelete ? (
                 <Pressable

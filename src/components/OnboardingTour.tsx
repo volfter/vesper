@@ -25,6 +25,7 @@ import {
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
+import { AppButton } from './AppButton';
 import { HintCard } from './HintCard';
 
 /** Plate a badge points at: every one of them lives on the home screen. */
@@ -557,18 +558,14 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
         <Text style={styles.panelText} numberOfLines={2}>
           Нажми на любой «?», чтобы узнать о кнопке
         </Text>
-        <Pressable
+        <AppButton
+          label="Готово"
           onPress={handleFinish}
-          accessibilityRole="button"
           accessibilityLabel="Готово, закрыть подсказки"
-          style={({ pressed }) => [
-            styles.panelButton,
-            isMono ? styles.panelButtonMono : null,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.panelButtonText}>Готово</Text>
-        </Pressable>
+          legacyStyle={[styles.panelButton, isMono ? styles.panelButtonMono : null]}
+          legacyTextStyle={styles.panelButtonText}
+          legacyPressedOpacity={0.75}
+        />
       </View>
     </Animated.View>
   );
@@ -607,37 +604,30 @@ export function OnboardingWelcome({ onStart, onDismiss }: OnboardingWelcomeProps
           чем полезен.
         </Text>
 
-        <Pressable
+        <AppButton
+          label="Показать подсказки"
           onPress={() => {
             hapticImpactLight();
             onStart();
           }}
-          accessibilityRole="button"
           accessibilityLabel="Показать подсказки"
-          style={({ pressed }) => [
-            styles.primaryButton,
-            isMono ? styles.primaryButtonMono : null,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.primaryText}>Показать подсказки</Text>
-        </Pressable>
+          legacyStyle={[styles.primaryButton, isMono ? styles.primaryButtonMono : null]}
+          legacyTextStyle={styles.primaryText}
+          legacyPressedOpacity={0.75}
+        />
 
-        <Pressable
+        <AppButton
+          variant="secondary"
+          label="Позже"
           onPress={() => {
             hapticSelection();
             onDismiss();
           }}
-          accessibilityRole="button"
           accessibilityLabel="Позже"
-          style={({ pressed }) => [
-            styles.ghostButton,
-            isMono ? styles.ghostButtonMono : null,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.ghostText}>Позже</Text>
-        </Pressable>
+          legacyStyle={[styles.ghostButton, isMono ? styles.ghostButtonMono : null]}
+          legacyTextStyle={styles.ghostText}
+          legacyPressedOpacity={0.75}
+        />
       </View>
     </View>
   );

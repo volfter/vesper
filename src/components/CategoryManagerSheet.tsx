@@ -7,6 +7,7 @@ import { glassBackdropFilter, radius, sheetFrame, spacing, typography, useRespon
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 import { AnimatedDialog } from './AnimatedSheet';
+import { AppButton } from './AppButton';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GlassBackdrop } from './GlassSurface';
 import { KeyboardAwareView } from './KeyboardAwareView';
@@ -38,6 +39,7 @@ export function CategoryManagerSheet({
   const responsive = useResponsive();
   /** BWR and dark-mono: the inverse plus plate would glare on the void. */
   const isDarkMono = theme.variant === 'mono' && theme.isDark;
+  const isLightMinimal = theme.id === 'light-minimal';
 
   const {
     draft,
@@ -94,22 +96,26 @@ export function CategoryManagerSheet({
                   style={styles.input}
                 />
               </View>
-              <Pressable
+              <AppButton
+                iconOnly
                 onPress={submitAdd}
-                accessibilityRole="button"
                 accessibilityLabel="Добавить категорию"
-                style={({ pressed }) => [
-                  styles.addButton,
-                  isDarkMono ? styles.addButtonMono : null,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Plus
-                  size={18}
-                  color={isDarkMono ? theme.colors.textPrimary : theme.colors.textOnAccent}
-                  strokeWidth={3}
-                />
-              </Pressable>
+                icon={(color) => (
+                  <Plus
+                    size={18}
+                    color={
+                      isLightMinimal
+                        ? color
+                        : isDarkMono
+                          ? theme.colors.textPrimary
+                          : theme.colors.textOnAccent
+                    }
+                    strokeWidth={3}
+                  />
+                )}
+                legacyStyle={[styles.addButton, isDarkMono ? styles.addButtonMono : null]}
+                legacyPressedOpacity={0.65}
+              />
             </View>
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -155,7 +161,11 @@ export function CategoryManagerSheet({
                                 accessibilityLabel="Сохранить название"
                                 style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
                               >
-                                <Check size={16} color={theme.colors.accent} strokeWidth={2.6} />
+                                <Check
+                                  size={16}
+                                  color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                                  strokeWidth={2.6}
+                                />
                               </Pressable>
                               <Pressable
                                 onPress={cancelEdit}

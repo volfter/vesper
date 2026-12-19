@@ -9,6 +9,7 @@ import { useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedDialog } from './AnimatedSheet';
+import { AppButton } from './AppButton';
 import { ChoiceChip } from './ChoiceChip';
 import { SheetHeader } from './SheetHeader';
 
@@ -249,21 +250,25 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
           </ScrollView>
 
           <View style={styles.actions}>
-            <Pressable
+            <AppButton
+              variant="secondary"
+              flex
+              label="Отмена"
               onPress={onCancel}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.ghostText}>Отмена</Text>
-            </Pressable>
-            <Pressable
+              legacyStyle={styles.ghostButton}
+              legacyTextStyle={styles.ghostText}
+              legacyPressedOpacity={0.7}
+            />
+            <AppButton
+              variant="primary"
+              flex
+              label="Готово"
               onPress={submit}
-              accessibilityRole="button"
               accessibilityLabel="Готово"
-              style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.applyButtonText}>Готово</Text>
-            </Pressable>
+              legacyStyle={styles.applyButton}
+              legacyTextStyle={styles.applyButtonText}
+              legacyPressedOpacity={0.7}
+            />
           </View>
         </AnimatedDialog>
       </View>

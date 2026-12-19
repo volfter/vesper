@@ -28,6 +28,7 @@ import {
 import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedSheet } from './AnimatedSheet';
+import { AppButton } from './AppButton';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
 import { SheetHint } from './HintCard';
@@ -578,14 +579,20 @@ export function PeriodSheet({
             </View>
             <View style={styles.footerDivider} />
             <View style={styles.footerActions}>
-              <Pressable
+              <AppButton
+                variant="secondary"
+                flex
+                omitDisabledState
+                label="Отмена"
                 onPress={onClose}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}
-              >
-                <Text style={styles.cancelText}>Отмена</Text>
-              </Pressable>
-              <Pressable
+                legacyStyle={styles.cancel}
+                legacyTextStyle={styles.cancelText}
+                legacyPressedOpacity={0.75}
+              />
+              <AppButton
+                variant="primary"
+                flex
+                label="Применить"
                 onPress={() => {
                   if (draftEnd === null) {
                     return;
@@ -594,16 +601,10 @@ export function PeriodSheet({
                   onApply(draftStart, draftEnd);
                 }}
                 disabled={draftEnd === null}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: draftEnd === null }}
-                style={({ pressed }) => [
-                  styles.apply,
-                  draftEnd === null && styles.applyDisabled,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.applyText}>Применить</Text>
-              </Pressable>
+                legacyStyle={[styles.apply, draftEnd === null && styles.applyDisabled]}
+                legacyTextStyle={styles.applyText}
+                legacyPressedOpacity={0.75}
+              />
             </View>
           </View>
         </AnimatedSheet>
