@@ -200,7 +200,8 @@ const createStyles = (theme: Theme) =>
       flex: 1,
     },
     content: {
-      gap: spacing.sm,
+      /** Vellum: matte cards breathe on the same 16 px step as their padding. */
+      gap: theme.id === 'vellum' ? spacing.md : spacing.sm,
       paddingTop: spacing.xxs,
       paddingBottom: spacing.xxxl,
     },

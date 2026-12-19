@@ -272,6 +272,9 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
     cardHighlight: null,
+    /** Paper stays flat and matte: no icy wash, sheen or halo. */
+    cardGlow: null,
+    controlGlow: null,
     backdropGradient: null,
     backdropScene: null,
     progressRamp: null,

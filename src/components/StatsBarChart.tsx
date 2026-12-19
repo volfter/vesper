@@ -594,10 +594,13 @@ const createStyles = (theme: Theme) => {
   /** Mono themes keep plain ink for money in; the accent marks money out. */
   const incomeInk = theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.emerald;
   const expenseInk = theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.danger;
+  const isVellum = theme.id === 'vellum';
+  /** Vellum hairlines stay finer and neutral inside white paper cards. */
+  const hairline = isVellum ? theme.colors.divider : theme.colors.border;
 
   return StyleSheet.create({
     card: {
-      gap: spacing.xs,
+      gap: isVellum ? spacing.sm : spacing.xs,
       padding: spacing.md,
       ...cardSurface(theme),
     },
@@ -765,7 +768,7 @@ const createStyles = (theme: Theme) => {
     },
     figureDivider: {
       width: 1,
-      backgroundColor: theme.colors.border,
+      backgroundColor: hairline,
     },
     figureLabel: {
       fontSize: 10.5,

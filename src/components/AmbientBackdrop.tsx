@@ -1,6 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useId } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  Image,
+  Platform,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ImageSourcePropType,
+  type ImageStyle,
+} from 'react-native';
 import Svg, {
   Circle,
   Defs,
@@ -34,6 +42,99 @@ const NEON_OFFSETS = ['0%', '50%', '100%'] as const;
 /** Concave four-point Vesper star glyph (24 × 24 artwork box). */
 const SPARKLE_PATH =
   'M12 2c.5 5 4.5 9 9.5 9.5-5 .5-9 4.5-9.5 9.5-.5-5-4.5-9-9.5-9.5C7.5 11 11.5 7 12 2Z';
+
+/** One corner leaf PNG of the vellum backdrop with its natural proportions. */
+interface VellumLeafAsset {
+  corner: VellumLeafCorner;
+  source: ImageSourcePropType;
+  /** Natural width / height of the artwork, so `contain` never stretches. */
+  aspect: number;
+  /** Visual-mass multiplier balancing narrow and wide sprigs. */
+  scale: number;
+}
+
+interface VellumLeafPlacement {
+  corner: VellumLeafCorner;
+  source: ImageSourcePropType;
+  style: ImageStyle;
+}
+
+type VellumLeafCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+const VELLUM_LEAF_MAX_SIDE = 220;
+/** Tiny phones trim the sprigs very gently instead of hiding them. */
+const VELLUM_LEAF_TINY_WIDTH = 360;
+const VELLUM_LEAF_TINY_SCALE = 0.88;
+const VELLUM_LEAF_OPACITY = 0.55;
+
+/** Four transparent watercolor leaves mapped to the vellum backdrop corners. */
+const VELLUM_CORNER_LEAVES: readonly VellumLeafAsset[] = [
+  {
+    corner: 'top-left',
+    source: require('../../assets/vellum-leaf-tl.png'),
+    aspect: 424 / 310,
+    scale: 1,
+  },
+  {
+    corner: 'top-right',
+    source: require('../../assets/vellum-leaf-tr.png'),
+    aspect: 418 / 516,
+    scale: 1,
+  },
+  {
+    corner: 'bottom-left',
+    source: require('../../assets/vellum-leaf-bl.png'),
+    aspect: 482 / 727,
+    /** Tall, narrow sprig: boost so it matches the wider top corners. */
+    scale: 1.22,
+  },
+  {
+    corner: 'bottom-right',
+    source: require('../../assets/vellum-leaf-br.png'),
+    aspect: 346 / 465,
+    /** Slight lift to sit visually level with the top corners. */
+    scale: 1.08,
+  },
+];
+
+/**
+ * Positions the four vellum leaf PNGs flush in their outer corners at a stable
+ * generous size across phones, tablets and desktop. Only the tiniest phones
+ * trim them gently; leaves may sit behind opaque cards without affecting layout.
+ */
+function buildVellumLeaves(width: number): VellumLeafPlacement[] {
+  if (width <= 0) {
+    return [];
+  }
+  const viewportScale =
+    width < VELLUM_LEAF_TINY_WIDTH
+      ? Math.max(VELLUM_LEAF_TINY_SCALE, width / VELLUM_LEAF_TINY_WIDTH)
+      : 1;
+  return VELLUM_CORNER_LEAVES.map((leaf) => {
+    const cap = VELLUM_LEAF_MAX_SIDE * leaf.scale * viewportScale;
+    const leafWidth = cap * Math.min(1, leaf.aspect);
+    const leafHeight = leafWidth / leaf.aspect;
+    const horizontal: ImageStyle =
+      leaf.corner === 'top-left' || leaf.corner === 'bottom-left'
+        ? { left: 0 }
+        : { right: 0 };
+    const vertical: ImageStyle =
+      leaf.corner === 'top-left' || leaf.corner === 'top-right'
+        ? { top: 0 }
+        : { bottom: 0 };
+    return {
+      corner: leaf.corner,
+      source: leaf.source,
+      style: {
+        width: leafWidth,
+        height: leafHeight,
+        opacity: VELLUM_LEAF_OPACITY,
+        ...horizontal,
+        ...vertical,
+      },
+    };
+  });
+}
 
 /** 9 × 7 micro-dot grid: 56px steps fading radially from the centre. */
 const DOT_GRID = { cols: 9, rows: 7, step: 56, radius: 2.2 } as const;
@@ -601,6 +702,8 @@ export function AmbientBackdrop() {
   const columnWidth = Math.min(width, CONTENT_MAX_WIDE);
   const contentLeft = (width - columnWidth) / 2;
   const contentRight = contentLeft + columnWidth;
+  /** Vellum only: four watermark-style leaf PNGs in the outer viewport corners. */
+  const vellumLeaves = theme.id === 'vellum' ? buildVellumLeaves(width) : [];
   /** Night city exists only on the nocturnal glass theme. */
   const nightCity = theme.id === 'dark-glass' ? (backdropScene?.nightCity ?? null) : null;
   /** Three tonal layers; their bases put the average mass near the bottom third. */
@@ -769,6 +872,29 @@ export function AmbientBackdrop() {
             </>
           )}
         </Svg>
+      ) : null}
+
+      {/* Vellum (#67): transparent watercolor leaf PNGs anchored flush to the
+          four outer corners as quiet watermark accents. They keep one stable
+          generous size across viewports and may tuck behind opaque cards. */}
+      {vellumLeaves.length > 0 ? (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={StyleSheet.absoluteFill}
+        >
+          {vellumLeaves.map((leaf) => (
+            <Image
+              key={leaf.corner}
+              source={leaf.source}
+              resizeMode="contain"
+              accessible={false}
+              fadeDuration={0}
+              style={[styles.vellumLeaf, leaf.style]}
+            />
+          ))}
+        </View>
       ) : null}
 
       {/* Vesper corner accents: mirrored sparkle + dot-matrix clusters in the
@@ -964,5 +1090,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  vellumLeaf: {
+    position: 'absolute',
   },
 });

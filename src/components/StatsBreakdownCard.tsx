@@ -393,10 +393,13 @@ export function StatsBreakdownCard({
 
 const createStyles = (theme: Theme) => {
   const positiveInk = theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.emerald;
+  const isVellum = theme.id === 'vellum';
+  /** Vellum hairlines stay finer and neutral inside white paper cards. */
+  const hairline = isVellum ? theme.colors.divider : theme.colors.border;
 
   return StyleSheet.create({
     card: {
-      gap: spacing.xs,
+      gap: isVellum ? spacing.sm : spacing.xs,
       padding: spacing.md,
       ...cardSurface(theme),
     },
@@ -427,7 +430,7 @@ const createStyles = (theme: Theme) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'flex-start',
-      gap: spacing.xl,
+      gap: isVellum ? spacing.lg : spacing.xl,
       marginVertical: spacing.sm,
     },
     /** Phones: the ring sits centred above a two-column legend. */
@@ -439,19 +442,19 @@ const createStyles = (theme: Theme) => {
     legend: {
       flexShrink: 1,
       minWidth: 0,
-      gap: 5,
+      gap: isVellum ? 7 : 5,
     },
     legendNarrow: {
       alignSelf: 'stretch',
       flexDirection: 'row',
       flexWrap: 'wrap',
       columnGap: spacing.md,
-      rowGap: 5,
+      rowGap: isVellum ? 7 : 5,
     },
     legendRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: isVellum ? 8 : 6,
       flexShrink: 1,
     },
     /** Three or more lines read as two tidy columns on a phone. */
@@ -459,16 +462,17 @@ const createStyles = (theme: Theme) => {
       width: '46%',
     },
     legendDot: {
-      width: 7,
-      height: 7,
+      width: isVellum ? 6 : 7,
+      height: isVellum ? 6 : 7,
       borderRadius: radius.pill,
     },
     legendText: {
       flexShrink: 1,
-      fontSize: 11.5,
+      fontSize: isVellum ? 12 : 11.5,
       fontWeight: '500',
       fontVariant: ['tabular-nums'],
       color: theme.colors.textSecondary,
+      ...(isVellum ? { lineHeight: 16 } : {}),
     },
     emptyText: {
       paddingVertical: spacing.sm,
@@ -483,7 +487,7 @@ const createStyles = (theme: Theme) => {
     },
     separator: {
       height: 1,
-      backgroundColor: theme.colors.border,
+      backgroundColor: hairline,
     },
     categoryDot: {
       width: 8,
@@ -562,7 +566,7 @@ const createStyles = (theme: Theme) => {
     },
     paySeparator: {
       height: 1,
-      backgroundColor: theme.colors.border,
+      backgroundColor: hairline,
     },
     /** Amountless occurrences: one quiet line that unfolds its titles and dates. */
     unpricedLabel: {

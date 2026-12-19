@@ -192,7 +192,6 @@ export function PeriodCalendar({
     const isToday = cell.iso === today;
     const isSelected = cell.iso === selectedDate;
     const mark = marks.get(cell.iso);
-    const isPast = cell.iso < today;
     const tones = mark ? markTones(mark) : [];
 
     return (
@@ -204,14 +203,7 @@ export function PeriodCalendar({
         accessibilityLabel={dayAccessibilityLabel(cell.iso, mark)}
         accessibilityState={{ selected: isSelected }}
       >
-        <View
-          style={[
-            styles.day,
-            isToday && styles.dayToday,
-            isSelected && styles.daySelected,
-            isPast && !mark && !isSelected ? styles.dayPast : null,
-          ]}
-        >
+        <View style={[styles.day, isToday && styles.dayToday, isSelected && styles.daySelected]}>
           <Text
             style={[
               styles.dayText,
@@ -369,9 +361,6 @@ const createStyles = (theme: Theme) =>
       borderWidth: 2,
       borderColor: theme.colors.textPrimary,
       backgroundColor: theme.colors.glassStrong,
-    },
-    dayPast: {
-      opacity: 0.5,
     },
     dayText: {
       fontSize: 14,

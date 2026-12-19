@@ -29,6 +29,13 @@ import { PaidCheckbox } from './PaidCheckbox';
 import type { HintTarget } from './OnboardingTour';
 import { SwipeableStrip } from './SwipeableStrip';
 
+/** Minimalist single-colour botanical leaf used by Vellum row markers. */
+const VELLUM_LEAF_PATH =
+  'M13.2 2.6 C8.7 2.5 4.5 5.0 3.2 9.2 C2.6 11.4 3.0 12.8 3.8 13.6 ' +
+  'C5.0 14.0 6.8 13.6 8.1 13.0 C11.2 11.5 13.3 7.8 13.3 4.0 ' +
+  'C13.3 3.4 13.2 2.9 13.2 2.6 Z';
+const VELLUM_LEAF_VEIN_PATH = 'M3.8 13.4 C5.7 10.4 8.1 7.6 11.4 5.1';
+
 /** Irregular hand-drawn correction stroke: uneven crests, troughs and spacing. */
 const OVERDUE_WAVE_PATH =
   'M0.5 2.8 C2.6 0.9 5.8 1.1 8.2 2.5 C10.5 4.2 13.9 4.0 16.8 2.7 ' +
@@ -122,6 +129,12 @@ export function PaymentRow({
   const isDarkMinimal = theme.id === 'dark-minimal';
   /** Warm paper: rows sit flush inside one shared sheet with hairline rules. */
   const isLightMinimal = theme.id === 'light-minimal';
+  /** Vellum leaf: pine while active, terracotta when late, quiet once paid. */
+  const vellumLeafColor = isPaid
+    ? theme.colors.textMuted
+    : isOverdue
+      ? theme.colors.danger
+      : theme.colors.accent;
   /**
    * BWR drops the slim bar for three round dots: a late charge burns all three
    * red, an open one keeps a red head over two matte-silver dots, and a settled
@@ -215,12 +228,15 @@ export function PaymentRow({
                       : styles.rowUnpaid,
             isMono && isPaid ? styles.rowPaidMono : null,
             isVellum ? styles.rowVellum : null,
-            !isLightMinimal && isOverdue
+            isVellum && isOverdue ? styles.rowVellumOverdue : null,
+            !isLightMinimal && !isVellum && isOverdue
               ? isMono && !isBwr
                 ? styles.rowOverdueMono
                 : styles.rowOverdue
               : null,
-            !isLightMinimal && isOverdue ? { borderWidth: theme.overdueBorderWidth } : null,
+            !isLightMinimal && !isVellum && isOverdue
+              ? { borderWidth: theme.overdueBorderWidth }
+              : null,
             isDarkMinimal ? styles.rowDarkMinimal : null,
             rowFade,
           ]}
@@ -252,7 +268,32 @@ export function PaymentRow({
             ]}
           >
             {showAccentBar ? (
-              isBwr ? (
+              isVellum ? (
+                <View
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={[styles.vellumLeaf, isPaid ? styles.vellumLeafPaid : null]}
+                >
+                  <Svg width={14} height={14} viewBox="0 0 16 16">
+                    <Path
+                      d={VELLUM_LEAF_PATH}
+                      stroke={vellumLeafColor}
+                      strokeWidth={1.25}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
+                    <Path
+                      d={VELLUM_LEAF_VEIN_PATH}
+                      stroke={vellumLeafColor}
+                      strokeWidth={1.05}
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                  </Svg>
+                </View>
+              ) : isBwr ? (
                 <View style={[styles.glyphDots, isPaid ? styles.glyphDotsPaid : null]}>
                   <View style={[styles.glyphDot, { backgroundColor: bwrDotInks[0] }]} />
                   <View style={[styles.glyphDot, { backgroundColor: bwrDotInks[1] }]} />
@@ -526,8 +567,16 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.paidSurface,
     },
     rowVellum: {
+      borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
       borderBottomColor: theme.colors.divider,
+      backgroundColor: theme.colors.surface,
+    },
+    /** Late Vellum rows keep one crisp accent frame on all four sides. */
+    rowVellumOverdue: {
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.accent,
+      borderBottomColor: theme.colors.accent,
       backgroundColor: theme.colors.surface,
     },
     /** Vesper: one evening glass plate for every state, with a moon sheen. */
@@ -617,6 +666,17 @@ const createStyles = (theme: Theme) =>
       height: 18,
       borderRadius: 2,
     },
+    /** Vellum: delicate leaf outline stands beside the title block. */
+    vellumLeaf: {
+      width: 14,
+      height: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    /** Settled rows keep the leaf quiet, matching the muted title and sum. */
+    vellumLeafPaid: {
+      opacity: 0.75,
+    },
     /** BWR feed glyph: three round dots stacked where the slim bar sits. */
     glyphDots: {
       alignItems: 'center',
@@ -635,7 +695,7 @@ const createStyles = (theme: Theme) =>
     accentUnpaid: {
       backgroundColor:
         theme.variant === 'vellum'
-          ? theme.colors.warning
+          ? theme.colors.accent
           : theme.variant === 'mono'
             ? theme.colors.rowAccent
             : theme.id === 'vesper'

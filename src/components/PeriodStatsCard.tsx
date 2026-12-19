@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import type { NextIncome, PeriodIncome } from '@/hooks/usePeriodPayments';
 import type { Theme } from '@/theme';
@@ -39,6 +40,55 @@ const DOT_MIN_COLUMNS = 16;
 /** Columns of dots that fit the plate: 5 px dot + 6 px fixed step. */
 function dotColumnsFor(width: number): number {
   return Math.max(DOT_MIN_COLUMNS, Math.floor((width + DOT_GAP) / (DOT_SIZE + DOT_GAP)));
+}
+
+/** Vellum vine rail: compact 14 px bed for a thin stem and tiny leaves. */
+const VINE_HEIGHT = 14;
+const VINE_CENTER = VINE_HEIGHT / 2;
+const VINE_STEM_WIDTH = 1.5;
+const VINE_STEM_INSET = 2;
+const VINE_LEAF_LENGTH = 8;
+const VINE_LEAF_INSET = 14;
+const VINE_LEAF_SPACING = 36;
+const VINE_LEAF_TIP = 3.4;
+const VINE_LEAF_LIFT = 4.2;
+
+/** One minimalist leaf silhouette rooted on the stem, tilted up or down. */
+function vineLeafPath(x: number, up: boolean): string {
+  const dir = up ? -1 : 1;
+  const tipY = VINE_CENTER + dir * VINE_LEAF_TIP;
+  const crestY = VINE_CENTER + dir * VINE_LEAF_LIFT;
+  return (
+    `M ${x} ${VINE_CENTER} ` +
+    `Q ${x + 3} ${crestY} ${x + VINE_LEAF_LENGTH} ${tipY} ` +
+    `Q ${x + 5} ${VINE_CENTER + dir * 0.8} ${x} ${VINE_CENTER} Z`
+  );
+}
+
+/** One flat single-colour pass of the vine: stem plus evenly spaced leaves. */
+function VellumVineLayer({ width, color }: { width: number; color: string }) {
+  const span = Math.max(0, width - VINE_LEAF_INSET * 2);
+  const count = span > 0 ? Math.floor(span / VINE_LEAF_SPACING) + 1 : 0;
+  const step = count > 1 ? span / (count - 1) : 0;
+  const stemEnd = Math.max(VINE_STEM_INSET, width - VINE_STEM_INSET);
+  return (
+    <Svg width={width} height={VINE_HEIGHT} viewBox={`0 0 ${width} ${VINE_HEIGHT}`}>
+      <Path
+        d={`M ${VINE_STEM_INSET} ${VINE_CENTER} L ${stemEnd} ${VINE_CENTER}`}
+        stroke={color}
+        strokeWidth={VINE_STEM_WIDTH}
+        strokeLinecap="round"
+        fill="none"
+      />
+      {Array.from({ length: count }, (_, index) => (
+        <Path
+          key={`vine-leaf-${index}`}
+          d={vineLeafPath(VINE_LEAF_INSET + index * step, index % 2 === 0)}
+          fill={color}
+        />
+      ))}
+    </Svg>
+  );
 }
 
 /**
@@ -134,6 +184,8 @@ export function PeriodStatsCard({
   const isBwr = theme.id === 'bwr';
   /** Obsidian: the flat progress rail reads as a recessed instrument scale. */
   const isDarkMinimal = theme.id === 'dark-minimal';
+  /** Vellum: a slim editorial hairline bar instead of a heavy progress rail. */
+  const isVellum = theme.id === 'vellum';
   const labels = describePeriodSummary(summary);
   const overdueLabels = describePeriodSummary(overdueSummary ?? summary);
   const isMixed = summary.byCurrency.length > 1;
@@ -145,6 +197,8 @@ export function PeriodStatsCard({
   const paidShare = Math.max(0, Math.min(100, Math.round(paidPercent)));
   /** Measured column count of the BWR matrix, dense on every screen. */
   const [dotColumns, setDotColumns] = useState(DOT_FALLBACK_COLUMNS);
+  /** Measured width of the Vellum vine rail, reported on its first layout. */
+  const [vineWidth, setVineWidth] = useState(0);
   /** Lit columns: all three dots of a column share the same ink. */
   const filledColumns = Math.round((paidShare / 100) * dotColumns);
   /** An empty period keeps its remaining dots graphite instead of white. */
@@ -153,17 +207,22 @@ export function PeriodStatsCard({
   // The fill travels by transform alone, so a changing share never re-lays out
   // the card. It starts at rest and only moves when the share itself changes.
   const [paidBar] = useState(() => new Animated.Value(paidShare / 100));
+  /** Vellum fills the vine by clipping its width; other themes scale the fill. */
+  const paidVineWidth = paidBar.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, vineWidth],
+  });
 
   useEffect(() => {
     const animation = Animated.timing(paidBar, {
       toValue: paidShare / 100,
       duration: MOTION_DURATION.progress,
       easing: MOTION_EASING_PROGRESS,
-      useNativeDriver: true,
+      useNativeDriver: !isVellum,
     });
     animation.start();
     return () => animation.stop();
-  }, [paidBar, paidShare]);
+  }, [isVellum, paidBar, paidShare]);
 
   // Bottom anchor of "Осталось": one fact line, one figure line. Overdue money
   // only exists for priced charges: unpriced overdue rows live in the list.
@@ -293,47 +352,70 @@ export function PeriodStatsCard({
               style={[
                 styles.progressTrack,
                 isDarkMinimal && styles.progressTrackObsidian,
+                isVellum && styles.progressTrackVellum,
                 theme.progressRamp !== null ? styles.progressTrackVesper : null,
               ]}
+              pointerEvents={isVellum ? 'none' : undefined}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
+              onLayout={
+                isVellum
+                  ? (event) => {
+                      const next = Math.round(event.nativeEvent.layout.width);
+                      setVineWidth((current) => (current === next ? current : next));
+                    }
+                  : undefined
+              }
             >
-              <Animated.View
-                style={[
-                  styles.progressFill,
-                  isDarkMinimal && styles.progressFillObsidian,
-                  theme.progressRamp !== null ? styles.progressFillGlow : null,
-                  { transform: [{ scaleX: paidBar }] },
-                ]}
-              >
-                {theme.progressRamp !== null ? (
-                  /* Brand bar: sunset coral into amber gold under the star halo. */
-                  <LinearGradient
-                    colors={theme.progressRamp}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={styles.progressFillRamp}
-                  />
-                ) : null}
-              </Animated.View>
-              {isDarkMinimal ? (
+              {isVellum ? (
+                vineWidth > 0 ? (
+                  <View style={styles.vineLayer} pointerEvents="none">
+                    <VellumVineLayer width={vineWidth} color={theme.colors.divider} />
+                    <Animated.View style={[styles.vineClip, { width: paidVineWidth }]}>
+                      <VellumVineLayer width={vineWidth} color={theme.colors.accent} />
+                    </Animated.View>
+                  </View>
+                ) : null
+              ) : (
                 <>
-                  {[25, 50, 75].map((mark) => (
-                    <View
-                      key={`progress-mark-${mark}`}
-                      pointerEvents="none"
-                      style={[styles.progressMark, { left: `${mark}%` }]}
-                    />
-                  ))}
-                  <View pointerEvents="none" style={styles.progressTrackEdge} />
-                  {paidShare > 0 && paidShare < 100 ? (
-                    <View
-                      pointerEvents="none"
-                      style={[styles.progressCursor, { left: `${paidShare}%` }]}
-                    />
+                  <Animated.View
+                    style={[
+                      styles.progressFill,
+                      isDarkMinimal && styles.progressFillObsidian,
+                      theme.progressRamp !== null ? styles.progressFillGlow : null,
+                      { transform: [{ scaleX: paidBar }] },
+                    ]}
+                  >
+                    {theme.progressRamp !== null ? (
+                      /* Brand bar: sunset coral into amber gold under the star halo. */
+                      <LinearGradient
+                        colors={theme.progressRamp}
+                        start={{ x: 0, y: 0.5 }}
+                        end={{ x: 1, y: 0.5 }}
+                        style={styles.progressFillRamp}
+                      />
+                    ) : null}
+                  </Animated.View>
+                  {isDarkMinimal ? (
+                    <>
+                      {[25, 50, 75].map((mark) => (
+                        <View
+                          key={`progress-mark-${mark}`}
+                          pointerEvents="none"
+                          style={[styles.progressMark, { left: `${mark}%` }]}
+                        />
+                      ))}
+                      <View pointerEvents="none" style={styles.progressTrackEdge} />
+                      {paidShare > 0 && paidShare < 100 ? (
+                        <View
+                          pointerEvents="none"
+                          style={[styles.progressCursor, { left: `${paidShare}%` }]}
+                        />
+                      ) : null}
+                    </>
                   ) : null}
                 </>
-              ) : null}
+              )}
             </View>
           )}
           <Text
@@ -654,6 +736,25 @@ const createStyles = (theme: Theme) => {
      */
     progressTrackVesper: {
       overflow: 'visible',
+    },
+    /** Vellum: compact 14 px bed for the botanical vine indicator. */
+    progressTrackVellum: {
+      height: VINE_HEIGHT,
+      borderRadius: 0,
+      backgroundColor: 'transparent',
+    },
+    /** Vellum: full-width canvas for the stem and its evenly spaced leaves. */
+    vineLayer: {
+      width: '100%',
+      height: VINE_HEIGHT,
+    },
+    /** Vellum: left-to-right clip that fills the same vine in accent ink. */
+    vineClip: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      height: VINE_HEIGHT,
+      overflow: 'hidden',
     },
     progressFillGlow: {
       /* The glow colour is the theme accent; web gets the CSS halo on top. */

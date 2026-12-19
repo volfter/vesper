@@ -17,12 +17,14 @@ const ORBIT_STROKE = 2;
 const CENTER = SIZE / 2;
 /** The ring leaves room for the widest stroke of the halo inside the viewBox. */
 const RING = CENTER - GLOW_STROKE / 2 - 1;
-const CIRCUMFERENCE = 2 * Math.PI * RING;
 /** Flat-ended breather between neighbours: clean, even, never overlapping. */
 const GAP_ANGLE = 3;
-const GAP_LENGTH = (GAP_ANGLE / 360) * CIRCUMFERENCE;
-/** A sector narrower than one gap would read as a dot, so the ring skips it. */
-const MIN_VISIBLE_SHARE = GAP_ANGLE / 360;
+
+/** Vellum: airy editorial ring with a thin arc and no halo sleeve. */
+const VELLUM_STROKE = 4;
+const VELLUM_ORBIT_STROKE = 1;
+const VELLUM_GAP_ANGLE = 2.4;
+const VELLUM_RING = CENTER - VELLUM_STROKE / 2 - 3;
 
 interface CategoryDonutProps {
   slices: readonly DonutSlice[];
@@ -49,12 +51,31 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
   const isDarkMinimal = theme.id === 'dark-minimal';
   const isDarkGlass = theme.id === 'dark-glass';
   const isLightMinimal = theme.id === 'light-minimal';
+  const isVellum = theme.id === 'vellum';
   const showGlow =
-    theme.variant !== 'mono' && !isDarkMinimal && !isDarkGlass && !isLightMinimal;
+    theme.variant !== 'mono' &&
+    !isDarkMinimal &&
+    !isDarkGlass &&
+    !isLightMinimal &&
+    !isVellum;
+
+  /** Vellum keeps the printed-paper proportions; other themes stay untouched. */
+  const ring = isVellum ? VELLUM_RING : RING;
+  const stroke = isVellum ? VELLUM_STROKE : STROKE;
+  const orbitStroke = isVellum ? VELLUM_ORBIT_STROKE : ORBIT_STROKE;
+  const orbitColor = isDarkMinimal
+    ? theme.colors.wellFill
+    : isVellum
+      ? theme.colors.divider
+      : theme.colors.borderSubtle;
+  const circumference = 2 * Math.PI * ring;
+  const gapAngle = isVellum ? VELLUM_GAP_ANGLE : GAP_ANGLE;
+  const gapLength = (gapAngle / 360) * circumference;
+  const minVisibleShare = gapAngle / 360;
 
   /** Tiny shares below one gap would read as dots, and zero segments never draw. */
   const visibleSlices = slices.filter(
-    (slice) => slice.total > 0 && slice.share > 0 && slice.share >= MIN_VISIBLE_SHARE,
+    (slice) => slice.total > 0 && slice.share > 0 && slice.share >= minVisibleShare,
   );
   /** Never blank a non-empty ring because every share was tiny. */
   const positiveSlices = slices.filter((slice) => slice.total > 0 && slice.share > 0);
@@ -65,9 +86,9 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
   );
   /** A lone sector closes the whole ring, so it gets no gap and no split. */
   const gapCount = ringSlices.length > 1 ? ringSlices.length : 0;
-  const usable = Math.max(0, CIRCUMFERENCE - gapCount * GAP_LENGTH);
+  const usable = Math.max(0, circumference - gapCount * gapLength);
   /** The first gap straddles twelve o'clock, so the ring stays symmetric. */
-  let cursor = gapCount > 0 ? -GAP_LENGTH / 2 : 0;
+  let cursor = gapCount > 0 ? -gapLength / 2 : 0;
   const sectors: { category: string; length: number; offset: number; color: string }[] = [];
   for (const slice of ringSlices) {
     const share = Number.isFinite(slice.share) ? Math.max(0, Math.min(1, slice.share)) : 0;
@@ -80,7 +101,7 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
         color: colorFor(slice.category),
       });
     }
-    cursor += length + (gapCount > 0 ? GAP_LENGTH : 0);
+    cursor += length + (gapCount > 0 ? gapLength : 0);
   }
 
   return (
@@ -94,9 +115,9 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
         <Circle
           cx={CENTER}
           cy={CENTER}
-          r={RING}
-          stroke={isDarkMinimal ? theme.colors.wellFill : theme.colors.borderSubtle}
-          strokeWidth={ORBIT_STROKE}
+          r={ring}
+          stroke={orbitColor}
+          strokeWidth={orbitStroke}
           fill="none"
         />
         {/* The ring starts at twelve o'clock; a plain SVG transform keeps the
@@ -110,14 +131,14 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
                   key={`glow-${sector.category}`}
                   cx={CENTER}
                   cy={CENTER}
-                  r={RING}
+                  r={ring}
                   stroke={sector.color}
                   strokeWidth={GLOW_STROKE}
                   strokeOpacity={GLOW_OPACITY}
                   strokeLinecap="butt"
                   strokeDasharray={[
                     sector.length,
-                    Math.max(0, CIRCUMFERENCE - sector.length),
+                    Math.max(0, circumference - sector.length),
                   ]}
                   strokeDashoffset={-sector.offset}
                   fill="none"
@@ -129,11 +150,11 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
               key={sector.category}
               cx={CENTER}
               cy={CENTER}
-              r={RING}
+              r={ring}
               stroke={sector.color}
-              strokeWidth={STROKE}
+              strokeWidth={stroke}
               strokeLinecap="butt"
-              strokeDasharray={[sector.length, Math.max(0, CIRCUMFERENCE - sector.length)]}
+              strokeDasharray={[sector.length, Math.max(0, circumference - sector.length)]}
               strokeDashoffset={-sector.offset}
               fill="none"
             />
@@ -157,8 +178,10 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
   );
 }
 
-const createStyles = (theme: Theme) =>
-  StyleSheet.create({
+const createStyles = (theme: Theme) => {
+  const isVellum = theme.id === 'vellum';
+
+  return StyleSheet.create({
     ring: {
       width: SIZE,
       height: SIZE,
@@ -171,13 +194,13 @@ const createStyles = (theme: Theme) =>
       bottom: 0,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 1,
-      paddingHorizontal: 18,
+      gap: isVellum ? 2 : 1,
+      paddingHorizontal: isVellum ? 20 : 18,
     },
     total: {
-      fontSize: 16,
+      fontSize: isVellum ? 17 : 16,
       fontWeight: '700',
-      letterSpacing: -0.3,
+      letterSpacing: isVellum ? -0.4 : -0.3,
       fontVariant: ['tabular-nums'],
       color: theme.colors.textPrimary,
     },
@@ -189,3 +212,4 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textMuted,
     },
   });
+};
