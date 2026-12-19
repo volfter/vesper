@@ -50,6 +50,12 @@ import { formatDayMonth, pluralRu } from '@/utils/format';
 import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
 
+/**
+ * Shared-access card is parked until future multi-budget support returns.
+ * Workspace APIs, handlers and state stay intact so re-enabling is one flag.
+ */
+const SHOW_SHARED_ACCESS = false;
+
 const STATUS_TEXT: Record<SyncStatus, string> = {
   synced: 'Синхронизировано',
   syncing: 'Синхронизация…',
@@ -387,99 +393,101 @@ export default function AccountScreen() {
                 ) : null}
               </View>
 
-              <View style={styles.card}>
-                <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-                <View style={styles.cardTitleRow}>
-                  <Text style={styles.cardTitle}>Совместный доступ</Text>
-                  {sync.role ? (
-                    <Text style={styles.roleBadge}>
-                      {sync.role === 'owner' ? 'Владелец' : 'Участник'}
-                    </Text>
-                  ) : null}
-                </View>
+              {SHOW_SHARED_ACCESS ? (
+                <View style={styles.card}>
+                  <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
+                  <View style={styles.cardTitleRow}>
+                    <Text style={styles.cardTitle}>Совместный доступ</Text>
+                    {sync.role ? (
+                      <Text style={styles.roleBadge}>
+                        {sync.role === 'owner' ? 'Владелец' : 'Участник'}
+                      </Text>
+                    ) : null}
+                  </View>
 
-                {sync.inviteCode ? (
-                  <View style={styles.codeRow}>
-                    <Text style={styles.codeText} selectable numberOfLines={1}>
-                      {sync.inviteCode}
-                    </Text>
-                    <AppIconButton
-                      onPress={() => void handleCopyCode()}
-                      hitSlop={6}
-                      accessibilityLabel="Скопировать код приглашения"
-                      variant="ghost"
-                      shape="rounded"
-                      size="sm"
+                  {sync.inviteCode ? (
+                    <View style={styles.codeRow}>
+                      <Text style={styles.codeText} selectable numberOfLines={1}>
+                        {sync.inviteCode}
+                      </Text>
+                      <AppIconButton
+                        onPress={() => void handleCopyCode()}
+                        hitSlop={6}
+                        accessibilityLabel="Скопировать код приглашения"
+                        variant="ghost"
+                        shape="rounded"
+                        size="sm"
+                        icon={
+                          <Copy
+                            size={16}
+                            color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                            strokeWidth={2.2}
+                          />
+                        }
+                      />
+                    </View>
+                  ) : (
+                    <Text style={styles.hint}>Код появится после первой синхронизации.</Text>
+                  )}
+
+                  <View style={styles.separator} />
+
+                  <View style={styles.joinHeader}>
+                    <Users size={14} color={theme.colors.textSecondary} strokeWidth={2.2} />
+                    <Text style={styles.hint}>Код партнёра переключит на его бюджет</Text>
+                  </View>
+                  <View style={styles.joinRow}>
+                    <AppTextInput
+                      value={joinCode}
+                      onChangeText={(text) => {
+                        setJoinCode(text.toUpperCase());
+                        setJoinError(null);
+                      }}
+                      placeholder="Код партнёра"
+                      placeholderTextColor={theme.colors.textMuted}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                      maxLength={12}
+                      editable={!isJoining}
+                      accessibilityLabel="Код приглашения партнёра"
+                      onFocus={onInputFocus}
+                      surface={isMono ? 'mono' : 'field'}
+                      containerStyle={styles.joinInputShell}
+                      style={styles.joinInput}
+                      onSubmitEditing={() => void handleJoin()}
+                    />
+                    <AppButton
+                      variant="primary"
+                      label={isJoining ? undefined : 'Войти'}
+                      onPress={() => void handleJoin()}
+                      disabled={isJoining || joinCode.trim() === ''}
                       icon={
-                        <Copy
-                          size={16}
-                          color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
-                          strokeWidth={2.2}
-                        />
+                        isJoining
+                          ? (color) => (
+                              <ActivityIndicator
+                                size="small"
+                                color={
+                                  isLightMinimal
+                                    ? color
+                                    : theme.variant === 'mono'
+                                      ? theme.colors.monoPrimaryInk
+                                      : theme.colors.textOnAccent
+                                }
+                              />
+                            )
+                          : undefined
                       }
+                      legacyStyle={[
+                        styles.joinButton,
+                        (isJoining || joinCode.trim() === '') && styles.disabled,
+                      ]}
+                      legacyTextStyle={styles.joinButtonText}
+                      legacyPressedOpacity={0.7}
                     />
                   </View>
-                ) : (
-                  <Text style={styles.hint}>Код появится после первой синхронизации.</Text>
-                )}
-
-                <View style={styles.separator} />
-
-                <View style={styles.joinHeader}>
-                  <Users size={14} color={theme.colors.textSecondary} strokeWidth={2.2} />
-                  <Text style={styles.hint}>Код партнёра переключит на его бюджет</Text>
+                  {joinError ? <Text style={styles.error}>{joinError}</Text> : null}
                 </View>
-                <View style={styles.joinRow}>
-                  <AppTextInput
-                    value={joinCode}
-                    onChangeText={(text) => {
-                      setJoinCode(text.toUpperCase());
-                      setJoinError(null);
-                    }}
-                    placeholder="Код партнёра"
-                    placeholderTextColor={theme.colors.textMuted}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    maxLength={12}
-                    editable={!isJoining}
-                    accessibilityLabel="Код приглашения партнёра"
-                    onFocus={onInputFocus}
-                    surface={isMono ? 'mono' : 'field'}
-                    containerStyle={styles.joinInputShell}
-                    style={styles.joinInput}
-                    onSubmitEditing={() => void handleJoin()}
-                  />
-                  <AppButton
-                    variant="primary"
-                    label={isJoining ? undefined : 'Войти'}
-                    onPress={() => void handleJoin()}
-                    disabled={isJoining || joinCode.trim() === ''}
-                    icon={
-                      isJoining
-                        ? (color) => (
-                            <ActivityIndicator
-                              size="small"
-                              color={
-                                isLightMinimal
-                                  ? color
-                                  : theme.variant === 'mono'
-                                    ? theme.colors.monoPrimaryInk
-                                    : theme.colors.textOnAccent
-                              }
-                            />
-                          )
-                        : undefined
-                    }
-                    legacyStyle={[
-                      styles.joinButton,
-                      (isJoining || joinCode.trim() === '') && styles.disabled,
-                    ]}
-                    legacyTextStyle={styles.joinButtonText}
-                    legacyPressedOpacity={0.7}
-                  />
-                </View>
-                {joinError ? <Text style={styles.error}>{joinError}</Text> : null}
-              </View>
+              ) : null}
 
               <View style={styles.card}>
                 <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
