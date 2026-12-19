@@ -470,9 +470,11 @@ describe('Vellum theme', () => {
       },
     });
     const minimal = buildTheme('light-minimal');
-    for (const key of ['cardRadius', 'controlRadius', 'sheetRadius', 'borderWidth'] as const) {
+    for (const key of ['cardRadius', 'controlRadius', 'sheetRadius'] as const) {
       expect(theme[key]).toBe(minimal[key]);
     }
+    /** Kraft notebook keeps crisp 1.5 px ink outlines where Vellum stays 1 px. */
+    expect(minimal.borderWidth).toBe(1.5);
   });
 
   it('stacks the overdue label over its sum in the remaining plate', async () => {

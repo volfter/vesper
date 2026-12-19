@@ -186,6 +186,8 @@ export function PeriodStatsCard({
   const isDarkMinimal = theme.id === 'dark-minimal';
   /** Vellum: a slim editorial hairline bar instead of a heavy progress rail. */
   const isVellum = theme.id === 'vellum';
+  /** Kraft notebook: open statistics sitting straight on the kraft page. */
+  const isLightMinimal = theme.id === 'light-minimal';
   const labels = describePeriodSummary(summary);
   const overdueLabels = describePeriodSummary(overdueSummary ?? summary);
   const isMixed = summary.byCurrency.length > 1;
@@ -353,6 +355,7 @@ export function PeriodStatsCard({
                 styles.progressTrack,
                 isDarkMinimal && styles.progressTrackObsidian,
                 isVellum && styles.progressTrackVellum,
+                isLightMinimal && styles.progressTrackPaper,
                 theme.progressRamp !== null ? styles.progressTrackVesper : null,
               ]}
               pointerEvents={isVellum ? 'none' : undefined}
@@ -382,6 +385,7 @@ export function PeriodStatsCard({
                     style={[
                       styles.progressFill,
                       isDarkMinimal && styles.progressFillObsidian,
+                      isLightMinimal && styles.progressFillPaper,
                       theme.progressRamp !== null ? styles.progressFillGlow : null,
                       { transform: [{ scaleX: paidBar }] },
                     ]}
@@ -419,7 +423,11 @@ export function PeriodStatsCard({
             </View>
           )}
           <Text
-            style={[styles.paidNote, isMono && styles.paidNoteMono]}
+            style={[
+              styles.paidNote,
+              isMono && styles.paidNoteMono,
+              isLightMinimal && styles.paidNotePaper,
+            ]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.85}
@@ -606,7 +614,11 @@ export function PeriodStatsCard({
                 style={({ pressed }) => [styles.addIncome, pressed && styles.pressed]}
               >
                 <Text
-                  style={[styles.addIncomeText, isMono && styles.addIncomeTextMono]}
+                  style={[
+                    styles.addIncomeText,
+                    isMono && styles.addIncomeTextMono,
+                    isLightMinimal && styles.addIncomeTextPaper,
+                  ]}
                   numberOfLines={1}
                 >
                   + Добавить
@@ -621,13 +633,16 @@ export function PeriodStatsCard({
 }
 
 const createStyles = (theme: Theme) => {
+  const isLightMinimal = theme.id === 'light-minimal';
   /** One fill, hairline, top bevel and glass optics shared by all three plates. */
-  const plateChrome = {
-    ...cardSurface(theme),
-    ...(theme.id === 'dark-minimal'
-      ? { borderTopColor: theme.colors.cardTopHighlight }
-      : {}),
-  };
+  const plateChrome = isLightMinimal
+    ? { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0 }
+    : {
+        ...cardSurface(theme),
+        ...(theme.id === 'dark-minimal'
+          ? { borderTopColor: theme.colors.cardTopHighlight }
+          : {}),
+      };
 
   return StyleSheet.create({
     /** Card 1, then the two plates of the lower row as its siblings. */
@@ -646,7 +661,7 @@ const createStyles = (theme: Theme) => {
       height: 1,
       marginTop: 14,
       marginBottom: 12,
-      backgroundColor: theme.colors.border,
+      backgroundColor: isLightMinimal ? theme.colors.divider : theme.colors.border,
     },
     totalBlock: {
       gap: 6,
@@ -743,6 +758,18 @@ const createStyles = (theme: Theme) => {
       borderRadius: 0,
       backgroundColor: 'transparent',
     },
+    /** Kraft notebook: open ink-outlined rail over the bare kraft page. */
+    progressTrackPaper: {
+      height: 6,
+      borderRadius: 3,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      backgroundColor: 'transparent',
+    },
+    progressFillPaper: {
+      borderRadius: 2,
+      backgroundColor: theme.colors.progressFill,
+    },
     /** Vellum: full-width canvas for the stem and its evenly spaced leaves. */
     vineLayer: {
       width: '100%',
@@ -792,6 +819,10 @@ const createStyles = (theme: Theme) => {
     paidNoteMono: {
       color: theme.colors.textSecondary,
       letterSpacing: 0.2,
+    },
+    /** Kraft notebook: the paid caption stays ink instead of pastel mint. */
+    paidNotePaper: {
+      color: theme.colors.textPrimary,
     },
     /** Two standalone plates under the card, one bottom anchor in each. */
     miniRow: {
@@ -945,6 +976,9 @@ const createStyles = (theme: Theme) => {
     },
     addIncomeTextMono: {
       color: theme.colors.monoRingArc,
+    },
+    addIncomeTextPaper: {
+      color: theme.colors.textPrimary,
     },
     pressed: {
       opacity: 0.65,

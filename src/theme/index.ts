@@ -201,15 +201,15 @@ const STRUCTURES: Record<ThemeId, Structure> = {
   },
   'light-minimal': {
     variant: 'minimal',
-    /** Paper geometry: the shared matte 16/12 plates, no cold glow. */
+    /** Kraft notebook geometry: 16/12 plates framed by crisp 1.5 px ink outlines. */
     cardRadius: 16,
     controlRadius: 12,
     sheetRadius: 22,
-    borderWidth: 1,
-    /** A tighter 24 px ink check ring reads lighter on cream than Obsidian's 28 px chip. */
+    borderWidth: 1.5,
+    /** A tighter 24 px ink check ring reads lighter on kraft than Obsidian's 28 px chip. */
     checkSize: 24,
     checkRadius: 12,
-    overdueBorderWidth: 1,
+    overdueBorderWidth: 1.5,
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
     cardHighlight: null,
@@ -303,9 +303,10 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME_ID): Theme {
   const isFlat = structure.variant === 'mono' || structure.variant === 'vellum';
   /**
    * The brand palette keeps its soft elevation but paints the paid check as
-   * one solid amber disc — no ramp across the 22 px tile.
+   * one solid amber disc — no ramp across the 22 px tile. Kraft keeps its
+   * paid check one flat mint plate with ink tick, matching the pastel cards.
    */
-  const isSolidCheck = isFlat || id === 'vesper';
+  const isSolidCheck = isFlat || id === 'vesper' || id === 'light-minimal';
 
   return {
     ...structure,

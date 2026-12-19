@@ -591,18 +591,31 @@ export function StatsBarChart({
 }
 
 const createStyles = (theme: Theme) => {
-  /** Mono themes keep plain ink for money in; the accent marks money out. */
-  const incomeInk = theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.emerald;
-  const expenseInk = theme.variant === 'mono' ? theme.colors.textPrimary : theme.colors.danger;
+  const isLightMinimal = theme.id === 'light-minimal';
+  /** Mono themes and kraft keep plain ink for money in; the accent marks money out. */
+  const incomeInk =
+    theme.variant === 'mono' || isLightMinimal ? theme.colors.textPrimary : theme.colors.emerald;
+  const expenseInk =
+    theme.variant === 'mono' || isLightMinimal ? theme.colors.textPrimary : theme.colors.danger;
   const isVellum = theme.id === 'vellum';
-  /** Vellum hairlines stay finer and neutral inside white paper cards. */
-  const hairline = isVellum ? theme.colors.divider : theme.colors.border;
+  /** Vellum and kraft hairlines stay finer and neutral over the bare page. */
+  const hairline = isVellum || isLightMinimal ? theme.colors.divider : theme.colors.border;
 
   return StyleSheet.create({
     card: {
       gap: isVellum ? spacing.sm : spacing.xs,
       padding: spacing.md,
-      ...cardSurface(theme),
+      ...(isLightMinimal
+        ? {
+            /** Kraft notebook: open block sitting straight on the page, closed by a hairline. */
+            paddingHorizontal: 0,
+            paddingTop: 0,
+            paddingBottom: spacing.sm,
+            backgroundColor: 'transparent',
+            borderBottomWidth: 1,
+            borderBottomColor: hairline,
+          }
+        : cardSurface(theme)),
     },
     cardHeadRow: {
       flexDirection: 'row',
@@ -698,7 +711,7 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1,
+      borderWidth: isLightMinimal ? theme.borderWidth : 1,
       borderColor: theme.colors.wellEdge,
       backgroundColor: theme.colors.wellFill,
     },
@@ -726,7 +739,7 @@ const createStyles = (theme: Theme) => {
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: theme.controlRadius,
-      borderWidth: 1,
+      borderWidth: isLightMinimal ? theme.borderWidth : 1,
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surfaceAlt,
     },
@@ -736,8 +749,9 @@ const createStyles = (theme: Theme) => {
     },
     /** Month holding the picked stretch: the strong seat of the wheel. */
     pickerCellSelected: {
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
+      borderColor: isLightMinimal ? theme.colors.border : theme.colors.accentBorder,
+      ...(isLightMinimal ? { borderWidth: theme.borderWidth } : {}),
+      backgroundColor: isLightMinimal ? theme.colors.accent : theme.colors.accentSoft,
       ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     /** Older than the built history: a cell that has nowhere to jump. */
@@ -750,10 +764,11 @@ const createStyles = (theme: Theme) => {
       color: theme.colors.textSecondary,
     },
     pickerCellTextCurrent: {
-      color: theme.colors.accent,
+      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
+      ...(isLightMinimal ? { fontWeight: '700' } : {}),
     },
     pickerCellTextSelected: {
-      color: theme.colors.accent,
+      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
       fontWeight: '700',
     },
     figures: {
@@ -851,7 +866,7 @@ const createStyles = (theme: Theme) => {
       width: 16,
       height: 2,
       borderRadius: radius.pill,
-      backgroundColor: theme.colors.accent,
+      backgroundColor: isLightMinimal ? theme.colors.border : theme.colors.accent,
     },
     captionTickHidden: {
       backgroundColor: 'transparent',
