@@ -1,11 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Animated,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
 import {
@@ -245,8 +239,6 @@ export function StatsBreakdownCard({
 }: StatsBreakdownCardProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  /** Below this width the ring stacks above a two-column legend. */
-  const isNarrow = useWindowDimensions().width < 390;
   const [reveal] = useState(() => new Animated.Value(0));
   const [openKeys, setOpenKeys] = useState<Record<string, boolean>>({});
   const stats = useMemo(() => buildStats(rows), [rows]);
@@ -321,32 +313,28 @@ export function StatsBreakdownCard({
         </Text>
       ) : (
         <>
-          <View style={[styles.donutRow, isNarrow && styles.donutRowNarrow]}>
+          <View style={styles.donutBlock}>
             <CategoryDonut
               slices={slices}
               total={breakdown.total}
               currency={currency}
               caption={CAPTION_BY_TAB[tab]}
             />
-            {/* Legend hugs the ring: the two read as one pair instead of
-                spanning the card from edge to edge. */}
-            <View style={[styles.legend, isNarrow && styles.legendNarrow]}>
+            {/* Full-width legend rows: names never fight their figures for space. */}
+            <View style={styles.legend}>
               {breakdown.categories.map((slice) => (
-                <View
-                  key={slice.category}
-                  style={[
-                    styles.legendRow,
-                    isNarrow && breakdown.categories.length >= 3 && styles.legendLane,
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.legendDot,
-                      { backgroundColor: getCategoryChartColor(slice.category, theme) },
-                    ]}
-                  />
-                  <Text style={styles.legendText} numberOfLines={1}>
-                    {`${slice.category} · ${Math.round(slice.share * 100)}%`}
+                <View key={slice.category} style={styles.legendRow}>
+                  <View style={styles.legendIdentity}>
+                    <View
+                      style={[
+                        styles.legendDot,
+                        { backgroundColor: getCategoryChartColor(slice.category, theme) },
+                      ]}
+                    />
+                    <Text style={styles.legendText}>{slice.category}</Text>
+                  </View>
+                  <Text style={styles.legendValue}>
+                    {`${formatMoney(slice.total, slice.currency)} · ${Math.round(slice.share * 100)}%`}
                   </Text>
                 </View>
               ))}
@@ -437,54 +425,50 @@ const createStyles = (theme: Theme) => {
     toggleRow: {
       marginTop: spacing.xxs,
     },
-    /** Ring on the left, its legend on the right: one pair, never stretched. */
-    donutRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'flex-start',
-      gap: isVellum ? spacing.lg : spacing.xl,
-      marginVertical: spacing.sm,
-    },
-    /** Phones: the ring sits centred above a two-column legend. */
-    donutRowNarrow: {
-      flexDirection: 'column',
+    /** Ring centred above a full-width vertical legend. */
+    donutBlock: {
       alignItems: 'center',
       gap: spacing.md,
+      marginVertical: spacing.sm,
     },
     legend: {
-      flexShrink: 1,
-      minWidth: 0,
-      gap: isVellum ? 7 : 5,
-    },
-    legendNarrow: {
       alignSelf: 'stretch',
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      columnGap: spacing.md,
-      rowGap: isVellum ? 7 : 5,
+      gap: isVellum ? 7 : 6,
     },
     legendRow: {
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    legendIdentity: {
+      flex: 1,
+      minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
       gap: isVellum ? 8 : 6,
-      flexShrink: 1,
-    },
-    /** Three or more lines read as two tidy columns on a phone. */
-    legendLane: {
-      width: '46%',
     },
     legendDot: {
       width: isVellum ? 6 : 7,
       height: isVellum ? 6 : 7,
       borderRadius: radius.pill,
+      flexShrink: 0,
     },
     legendText: {
       flexShrink: 1,
-      fontSize: isVellum ? 12 : 11.5,
+      fontSize: isVellum ? 12.5 : 12,
       fontWeight: '500',
-      fontVariant: ['tabular-nums'],
       color: theme.colors.textSecondary,
       ...(isVellum ? { lineHeight: 16 } : {}),
+    },
+    legendValue: {
+      flexShrink: 0,
+      textAlign: 'right',
+      fontSize: isVellum ? 12 : 11.5,
+      fontWeight: '600',
+      fontVariant: ['tabular-nums'],
+      color: theme.colors.textSecondary,
     },
     emptyText: {
       paddingVertical: spacing.sm,

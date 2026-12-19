@@ -24,16 +24,17 @@ import {
   historyCount,
   otherCurrencies,
   primaryCurrency,
-  type StatsScale,
+  resolveStatsScale,
+  type StatsPeriodScale,
+  type WeekSpan,
 } from '@/utils/stats';
 
 /**
- * Calendar scales of the chart. Four equal segments of one shared control:
- * no measured track of its own, so every label keeps its seat.
+ * Calendar scales of the chart. Three equal segments of one shared control:
+ * the week span lives in the chart's period picker instead of a fourth tab.
  */
-const SCALE_OPTIONS: readonly { value: StatsScale; label: string }[] = [
+const SCALE_OPTIONS: readonly { value: StatsPeriodScale; label: string }[] = [
   { value: 'week', label: 'Неделя' },
-  { value: 'twoWeeks', label: '2 недели' },
   { value: 'month', label: 'Месяц' },
   { value: 'year', label: 'Год' },
 ];
@@ -46,8 +47,8 @@ function currencyList(currencies: readonly Currency[]): string {
 /**
  * Extended statistics of the money flow: the dynamics of the chosen calendar
  * scale and the structure of one stretch. The scale picks the stretch itself —
- * a week, a two-week block, a month or a year — and a tap on a column moves
- * the breakdown below to that stretch.
+ * a week (or a two-week block picked in the chart header), a month or a year —
+ * and a tap on a column moves the breakdown below to that stretch.
  */
 export default function StatsScreen() {
   const styles = useThemedStyles(createStyles);
@@ -56,28 +57,37 @@ export default function StatsScreen() {
   const { settings, updateSettings } = useSettings();
   const cycleStartDay = settings.cycleStartDay;
 
-  const [scale, setScale] = useState<StatsScale>('month');
+  const [scale, setScale] = useState<StatsPeriodScale>('month');
+  /** Week span picked inside the «Динамика» period picker. */
+  const [weekSpan, setWeekSpan] = useState<WeekSpan>('week');
   /** Manual column of the chart; `null` keeps the stretch holding today. */
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [cycleSheetOpen, setCycleSheetOpen] = useState(false);
+  const chartScale = resolveStatsScale(scale, weekSpan);
   /** Payroll month shifts only the month and two-week scales. */
-  const usesCycle = scale === 'month' || scale === 'twoWeeks';
+  const usesCycle = chartScale === 'month' || chartScale === 'twoWeeks';
 
   /** Oldest active record: the chart reaches as far back as the book itself. */
   const earliest = useMemo(() => earliestActiveDate(payments), [payments]);
   const series = useMemo(
     () =>
       buildStretches(
-        scale,
+        chartScale,
         today,
-        historyCount(scale, today, earliest, cycleStartDay),
+        historyCount(chartScale, today, earliest, cycleStartDay),
         cycleStartDay,
       ).map((stretch) => ({
         stretch,
         stats: buildStats(schedulePayments(payments, stretch).map(withOverrides)),
       })),
-    [scale, today, earliest, payments, withOverrides, cycleStartDay],
+    [chartScale, today, earliest, payments, withOverrides, cycleStartDay],
   );
+
+  /** A fresh week span rebuilds the history, so the pick returns to today. */
+  const handleWeekSpanChange = (span: WeekSpan) => {
+    setWeekSpan(span);
+    setSelectedKey(null);
+  };
 
   /** Saving a new payroll anchor recalculates the chart and closes the sheet. */
   const handleCycleSelect = (day: number) => {
@@ -160,6 +170,8 @@ export default function StatsScreen() {
             selectedKey={activeKey}
             onSelect={setSelectedKey}
             note={chartNote}
+            weekSpan={scale === 'week' ? weekSpan : null}
+            onWeekSpanChange={handleWeekSpanChange}
             showCycleControl={usesCycle}
             cycleStartDay={cycleStartDay}
             onCyclePress={() => setCycleSheetOpen(true)}

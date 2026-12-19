@@ -230,6 +230,17 @@ export function balanceLabel(stats: StatsSlice): string {
 /** Scale of the dashboard: calendar weeks, two-week blocks, months or years. */
 export type StatsScale = 'week' | 'twoWeeks' | 'month' | 'year';
 
+/** Top-level period scales offered by the stats switcher. */
+export type StatsPeriodScale = 'week' | 'month' | 'year';
+
+/** Week-mode span picked in the period dropdown: one week or a two-week block. */
+export type WeekSpan = 'week' | 'twoWeeks';
+
+/** Effective chart scale: week mode applies its picked span, others pass through. */
+export function resolveStatsScale(period: StatsPeriodScale, weekSpan: WeekSpan): StatsScale {
+  return period === 'week' ? weekSpan : period;
+}
+
 /** One stretch a chart column and a breakdown speak for. */
 export interface ChartStretch {
   /** Stable id: the first day of the stretch, so a pick survives a rebuild. */

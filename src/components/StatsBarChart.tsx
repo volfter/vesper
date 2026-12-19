@@ -28,6 +28,7 @@ import {
   stretchPaid,
   type ChartStretch,
   type StatsSlice,
+  type WeekSpan,
 } from '@/utils/stats';
 
 /** Tallest column of the chart; every other bar scales against it. */
@@ -40,10 +41,13 @@ const COLUMN_MIN = 44;
 const COLUMN_GAP = 6;
 /** Side breathing room in the chart viewport so edge captions frame cleanly. */
 const CHART_EDGE_PAD = spacing.xxs;
-/** Below this width the summary figures step down, so no sum meets an ellipsis. */
-const NARROW_CARD = 420;
 /** Below this window width the payroll pill drops «числа» to keep one line. */
 const COMPACT_CYCLE_WIDTH = 380;
+/** Week spans offered inside the chart period dropdown. */
+const WEEK_SPAN_OPTIONS: readonly { value: WeekSpan; label: string }[] = [
+  { value: 'week', label: '1 неделя' },
+  { value: 'twoWeeks', label: '2 недели' },
+];
 
 interface StatsBarChartProps {
   /** Visible stretches, oldest first: the last one holds today. */
@@ -54,6 +58,9 @@ interface StatsBarChartProps {
   onSelect: (key: string) => void;
   /** Quiet line under the chart: other currencies or the empty state. */
   note: string | null;
+  /** Week span when the top scale is week; `null` on month and year. */
+  weekSpan: WeekSpan | null;
+  onWeekSpanChange: (span: WeekSpan) => void;
   /** Payroll pill shows only on payroll-aware scales (month / two weeks). */
   showCycleControl: boolean;
   /** Saved payroll start day (1..28) shown inside the pill. */
@@ -85,6 +92,8 @@ export function StatsBarChart({
   selectedKey,
   onSelect,
   note,
+  weekSpan,
+  onWeekSpanChange,
   showCycleControl,
   cycleStartDay,
   onCyclePress,
@@ -101,8 +110,6 @@ export function StatsBarChart({
   const [trackWidth, setTrackWidth] = useState(0);
   const isMono = theme.variant === 'mono';
   const windowWidth = useWindowDimensions().width;
-  /** Phones step the summary figures down: 20 px three-up clips a long sum. */
-  const isNarrow = windowWidth < NARROW_CARD;
   const isCompactCycle = windowWidth < COMPACT_CYCLE_WIDTH;
   const cycleLabel = isCompactCycle
     ? `С ${cycleStartDay}-го`
@@ -189,9 +196,13 @@ export function StatsBarChart({
   /** Any pick but the newest one keeps the «Сегодня» pill on the header. */
   const isPastPick = selectedIndex >= 0 && selectedIndex < series.length - 1;
 
-  /** Compact month wheel: the same 3×4 grid the calendar sheet opens. */
+  /** Compact period dropdown: week span or the 3×4 month wheel. */
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => dayjs().year());
+  /** Switching between week and month/year changes what the dropdown picks. */
+  useEffect(() => {
+    setPickerOpen(false);
+  }, [weekSpan]);
   const firstStretch = series[0]?.stretch ?? null;
   const lastStretch = series[series.length - 1]?.stretch ?? null;
   const minYear = firstStretch === null ? pickerYear : dayjs(firstStretch.start).year();
@@ -337,8 +348,14 @@ export function StatsBarChart({
           onPress={openPicker}
           hitSlop={{ top: 8, bottom: 8 }}
           accessibilityRole="button"
-          accessibilityLabel={`${selected?.stretch.label ?? ''}, выбрать месяц и год`}
-          accessibilityHint="Открыть выбор месяца и года"
+          accessibilityLabel={
+            weekSpan !== null
+              ? `${selected?.stretch.label ?? ''}, выбрать длину периода`
+              : `${selected?.stretch.label ?? ''}, выбрать месяц и год`
+          }
+          accessibilityHint={
+            weekSpan !== null ? 'Открыть выбор длины периода' : 'Открыть выбор месяца и года'
+          }
           accessibilityState={{ expanded: pickerOpen }}
           style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}
         >
@@ -367,143 +384,134 @@ export function StatsBarChart({
       </View>
 
       {pickerOpen ? (
-        <View style={styles.picker}>
-          <View style={styles.pickerYearRow}>
-            <Pressable
-              onPress={() => shiftPickerYear(-1)}
-              disabled={wheelYear <= minYear}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Предыдущий год"
-              accessibilityState={{ disabled: wheelYear <= minYear }}
-              style={({ pressed }) => [
-                styles.pickerNav,
-                wheelYear <= minYear && styles.stepButtonOff,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ChevronLeft size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
-            <Text style={styles.pickerYear} numberOfLines={1}>
-              {wheelYear}
-            </Text>
-            <Pressable
-              onPress={() => shiftPickerYear(1)}
-              disabled={wheelYear >= maxYear}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Следующий год"
-              accessibilityState={{ disabled: wheelYear >= maxYear }}
-              style={({ pressed }) => [
-                styles.pickerNav,
-                wheelYear >= maxYear && styles.stepButtonOff,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ChevronRight size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
+        weekSpan !== null ? (
+          <View style={styles.picker}>
+            <Text style={styles.pickerSpanTitle}>Длина периода</Text>
+            <View style={styles.pickerSpanRow}>
+              {WEEK_SPAN_OPTIONS.map((option) => (
+                <ChoiceChip
+                  key={option.value}
+                  label={option.label}
+                  selected={option.value === weekSpan}
+                  onPress={() => {
+                    setPickerOpen(false);
+                    onWeekSpanChange(option.value);
+                  }}
+                  accessibilityLabel={option.label}
+                  accessibilityHint="Пересчитать график с этой длиной периода"
+                />
+              ))}
+            </View>
           </View>
+        ) : (
+          <View style={styles.picker}>
+            <View style={styles.pickerYearRow}>
+              <Pressable
+                onPress={() => shiftPickerYear(-1)}
+                disabled={wheelYear <= minYear}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Предыдущий год"
+                accessibilityState={{ disabled: wheelYear <= minYear }}
+                style={({ pressed }) => [
+                  styles.pickerNav,
+                  wheelYear <= minYear && styles.stepButtonOff,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <ChevronLeft size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
+              </Pressable>
+              <Text style={styles.pickerYear} numberOfLines={1}>
+                {wheelYear}
+              </Text>
+              <Pressable
+                onPress={() => shiftPickerYear(1)}
+                disabled={wheelYear >= maxYear}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Следующий год"
+                accessibilityState={{ disabled: wheelYear >= maxYear }}
+                style={({ pressed }) => [
+                  styles.pickerNav,
+                  wheelYear >= maxYear && styles.stepButtonOff,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <ChevronRight size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
+              </Pressable>
+            </View>
 
-          <View style={styles.pickerGrid}>
-            {monthCells.map((row, rowIndex) => (
-              <View key={`month-row-${rowIndex}`} style={styles.pickerRow}>
-                {row.map((cell) => {
-                  const isSelected = pickedYear === wheelYear && pickedMonth === cell.index;
-                  const isCurrent = currentYear === wheelYear && currentMonth === cell.index;
-                  /** Months older than the built history have nowhere to jump. */
-                  const isCovered = cell.target >= 0;
-                  return (
-                    <Pressable
-                      key={cell.label}
-                      onPress={() => pickMonth(cell.target)}
-                      disabled={!isCovered}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${cell.label}, ${wheelYear}`}
-                      accessibilityState={{ selected: isSelected, disabled: !isCovered }}
-                      style={({ pressed }) => [
-                        styles.pickerCell,
-                        isCurrent && styles.pickerCellCurrent,
-                        isSelected && styles.pickerCellSelected,
-                        !isCovered && styles.pickerCellOff,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.pickerCellText,
-                          isCurrent && styles.pickerCellTextCurrent,
-                          isSelected && styles.pickerCellTextSelected,
+            <View style={styles.pickerGrid}>
+              {monthCells.map((row, rowIndex) => (
+                <View key={`month-row-${rowIndex}`} style={styles.pickerRow}>
+                  {row.map((cell) => {
+                    const isSelected = pickedYear === wheelYear && pickedMonth === cell.index;
+                    const isCurrent = currentYear === wheelYear && currentMonth === cell.index;
+                    /** Months older than the built history have nowhere to jump. */
+                    const isCovered = cell.target >= 0;
+                    return (
+                      <Pressable
+                        key={cell.label}
+                        onPress={() => pickMonth(cell.target)}
+                        disabled={!isCovered}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${cell.label}, ${wheelYear}`}
+                        accessibilityState={{ selected: isSelected, disabled: !isCovered }}
+                        style={({ pressed }) => [
+                          styles.pickerCell,
+                          isCurrent && styles.pickerCellCurrent,
+                          isSelected && styles.pickerCellSelected,
+                          !isCovered && styles.pickerCellOff,
+                          pressed && styles.pressed,
                         ]}
-                        numberOfLines={1}
                       >
-                        {cell.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ))}
+                        <Text
+                          style={[
+                            styles.pickerCellText,
+                            isCurrent && styles.pickerCellTextCurrent,
+                            isSelected && styles.pickerCellTextSelected,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {cell.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
           </View>
-        </View>
+        )
       ) : null}
 
       <View style={styles.figures}>
-        <View style={styles.figure}>
-          <Text style={styles.figureLabel} numberOfLines={1}>
-            Поступления
-          </Text>
-          <Text
-            style={[styles.figureValue, isNarrow && styles.figureValueNarrow, styles.incomeInk]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-          >
-            {incomeValue}
-          </Text>
+        <View style={styles.figureRow}>
+          <Text style={styles.figureLabel}>Поступления</Text>
+          <Text style={[styles.figureValue, styles.incomeInk]}>{incomeValue}</Text>
         </View>
         <View style={styles.figureDivider} />
-        <View style={styles.figure}>
-          <Text style={styles.figureLabel} numberOfLines={1}>
-            Расходы
-          </Text>
-          <Text
-            style={[styles.figureValue, isNarrow && styles.figureValueNarrow, styles.expenseInk]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-          >
-            {expenseValue}
-          </Text>
-          {money !== null && money.expense > 0 ? (
-            /* One line on every screen: «оплачено 7 010 ₽» never wraps. */
-            <Text
-              style={styles.figureNote}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-            >
-              {`оплачено ${formatMoney(paid, currency)}`}
-            </Text>
-          ) : null}
+        <View style={styles.figureRow}>
+          <View style={styles.figureLabelGroup}>
+            <Text style={styles.figureLabel}>Расходы</Text>
+            {money !== null && money.expense > 0 ? (
+              <Text style={styles.figureNote}>{`оплачено ${formatMoney(paid, currency)}`}</Text>
+            ) : null}
+          </View>
+          <Text style={[styles.figureValue, styles.expenseInk]}>{expenseValue}</Text>
         </View>
         <View style={styles.figureDivider} />
-        <View style={styles.figure}>
-          <Text style={styles.figureLabel} numberOfLines={1}>
-            Остаток
-          </Text>
+        <View style={styles.figureRow}>
+          <Text style={styles.figureLabel}>Остаток</Text>
           <Text
             style={[
               styles.figureValue,
-              isNarrow && styles.figureValueNarrow,
               money !== null && money.balance > 0
                 ? styles.incomeInk
                 : money !== null && money.balance < 0
                   ? styles.expenseInk
                   : null,
             ]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
           >
             {balanceValue}
           </Text>
@@ -702,6 +710,17 @@ const createStyles = (theme: Theme) => {
       gap: spacing.xs,
       paddingTop: spacing.xxs,
     },
+    pickerSpanTitle: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: theme.colors.textMuted,
+    },
+    pickerSpanRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: spacing.xs,
+    },
     pickerYearRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -775,39 +794,40 @@ const createStyles = (theme: Theme) => {
       fontWeight: '700',
     },
     figures: {
-      flexDirection: 'row',
-      alignItems: 'stretch',
       gap: spacing.xs,
     },
-    figure: {
-      flex: 1,
+    /** Full-width figure line: label on the left, tabular sum on the right. */
+    figureRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.sm,
+    },
+    figureLabelGroup: {
+      flexShrink: 1,
       minWidth: 0,
       gap: 1,
     },
     figureDivider: {
-      width: 1,
+      height: 1,
       backgroundColor: hairline,
     },
     figureLabel: {
-      fontSize: 10.5,
+      fontSize: 13,
       fontWeight: '500',
       color: theme.colors.textSecondary,
     },
     figureValue: {
+      flexShrink: 0,
+      textAlign: 'right',
       fontSize: 20,
       fontWeight: '700',
       letterSpacing: -0.6,
       fontVariant: ['tabular-nums'],
       color: theme.colors.textPrimary,
     },
-    /** Phone seat: three 20 px sums meet an ellipsis, so the ink steps down. */
-    figureValueNarrow: {
-      fontSize: 17,
-      letterSpacing: -0.5,
-    },
     /** Quiet facts under a figure: the settled part of the charges. */
     figureNote: {
-      marginTop: 1,
       fontSize: 11,
       fontWeight: '500',
       color: theme.colors.textMuted,
