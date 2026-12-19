@@ -98,7 +98,6 @@ export function SegmentedControl<T extends string>({
       <View
         style={[
           styles.trackRow,
-          isSliding && styles.trackRowSpread,
           compact && styles.trackRowCompact,
         ]}
       >
@@ -128,8 +127,8 @@ export function SegmentedControl<T extends string>({
               aria-selected={isActive}
               style={[
                 styles.segment,
-                equal ? styles.segmentEqual : styles.segmentContent,
-                equal && styles.segmentEqualTight,
+                !compact && styles.segmentCell,
+                equal && !compact && styles.segmentEqual,
                 compact && styles.segmentCompact,
                 isLightMinimal && styles.segmentPaper,
                 compact && isActive && !isLightMinimal && styles.segmentActive,
@@ -322,10 +321,8 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-    },
-    /** Phone bar: content-width tabs share the row with even gaps. */
-    trackRowSpread: {
-      justifyContent: 'space-between',
+      /** Fill the track content box so every cell spans the full track height. */
+      alignSelf: 'stretch',
     },
     trackRowCompact: {
       /** Chips stay content-sized; the row may shrink, so chips wrap instead of bleeding. */
@@ -347,30 +344,20 @@ const createStyles = (theme: Theme) =>
       ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
     },
     segment: {
-      height: 36,
-      minHeight: 36,
-      paddingHorizontal: spacing.xs,
-      paddingVertical: spacing.xxs,
+      minWidth: 0,
+      paddingHorizontal: spacing.xxs,
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** Equal cells of the card bar: each tab gets an equal share of the row. */
-    segmentEqual: {
+    /** Bar cells: equal shares of the row and the full track height. */
+    segmentCell: {
       flex: 1,
+      alignSelf: 'stretch',
     },
-    /** Equal cells of the card bar: a lower plate and a comfortable label gutter. */
-    segmentEqualTight: {
-      height: 32,
-      minHeight: 32,
+    /** Equal cells of the card bar keep a comfortable label gutter. */
+    segmentEqual: {
       paddingHorizontal: spacing.sm,
-    },
-    /** Phone bar: a tab is exactly its label plus 14 px of air on both sides. */
-    segmentContent: {
-      flexGrow: 0,
-      flexShrink: 0,
-      flexBasis: 'auto',
-      paddingHorizontal: 14,
     },
     trackCompact: {
       /** Chips stay content-sized, never a zero-width strip. */
@@ -446,8 +433,9 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
       fontWeight: '700',
     },
-    /** Kraft notebook: strictly centred label hosting the underline layer. */
+    /** Kraft notebook: full-height centred label wrapper hosting the underline. */
     paperLabelStack: {
+      flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -463,13 +451,13 @@ const createStyles = (theme: Theme) =>
       fontWeight: '800',
       textAlign: 'center',
     },
-    /** Kraft notebook: crisp ink underline sized to the label above it. Out of
-        layout flow, so active and idle labels share the exact same midline. */
+    /** Kraft notebook: crisp ink bar anchored to the segment bottom, sized to
+        the label above it. Out of flow, so labels share the exact midline. */
     paperUnderline: {
       position: 'absolute',
       left: 0,
       right: 0,
-      bottom: -4,
+      bottom: 0,
       height: 2,
       borderRadius: radius.pill,
       backgroundColor: theme.colors.textPrimary,
