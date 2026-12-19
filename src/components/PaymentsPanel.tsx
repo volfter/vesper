@@ -435,8 +435,20 @@ export function PaymentsPanel({
             <Text style={styles.overline} numberOfLines={1}>
               {selectedDate ? 'ДЕНЬ' : 'ПЛАТЕЖИ ПЕРИОДА'}
             </Text>
-            <View style={[styles.countPill, isBwr && styles.countPillBwr]}>
-              <Text style={[styles.countText, isBwr && styles.countTextBwr]}>
+            <View
+              style={[
+                styles.countPill,
+                isBwr && styles.countPillBwr,
+                isLightMinimal && styles.countPillPaper,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.countText,
+                  isBwr && styles.countTextBwr,
+                  isLightMinimal && styles.countTextPaper,
+                ]}
+              >
                 {listRows.length}
               </Text>
             </View>
@@ -455,13 +467,21 @@ export function PaymentsPanel({
               accessibilityLabel={`Показать весь период, сейчас выбран день ${formatDayMonth(
                 selectedDate,
               )}`}
-              style={({ pressed }) => [styles.filterChip, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.filterChip,
+                isLightMinimal && styles.filterChipPaper,
+                pressed && styles.pressed,
+              ]}
             >
-              <Text style={styles.filterChipText}>
+              <Text style={[styles.filterChipText, isLightMinimal && styles.filterChipTextPaper]}>
                 {formatDayMonth(selectedDate)}
               </Text>
               <View style={styles.filterClose}>
-                <X size={10} color={theme.colors.accent} strokeWidth={3} />
+                <X
+                  size={10}
+                  color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                  strokeWidth={3}
+                />
               </View>
             </Pressable>
           ) : null}
@@ -475,10 +495,14 @@ export function PaymentsPanel({
             accessibilityLabel="Все записи"
             style={({ pressed }) => [styles.allButton, pressed && styles.pressed]}
           >
-            <Text style={styles.allButtonText}>
+            <Text style={[styles.allButtonText, isLightMinimal && styles.allButtonTextPaper]}>
               Все записи
             </Text>
-            <ChevronRight size={14} color={theme.colors.accent} strokeWidth={2.2} />
+            <ChevronRight
+              size={14}
+              color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+              strokeWidth={2.2}
+            />
           </Pressable>
         </View>
       </View>
@@ -552,11 +576,16 @@ export function PaymentsPanel({
                   accessibilityLabel="Добавить платёж"
                   style={({ pressed }) => [
                     styles.emptyAction,
+                    isLightMinimal && styles.emptyActionPaper,
                     pressed && styles.emptyActionPressed,
                   ]}
                 >
-                  <Plus size={14} color={theme.colors.accent} strokeWidth={2.8} />
-                  <Text style={styles.emptyActionText}>
+                  <Plus
+                    size={14}
+                    color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                    strokeWidth={2.8}
+                  />
+                  <Text style={[styles.emptyActionText, isLightMinimal && styles.emptyActionTextPaper]}>
                     Добавить платёж
                   </Text>
                 </Pressable>
@@ -568,11 +597,22 @@ export function PaymentsPanel({
                     style={({ pressed }) => [
                       styles.emptyAction,
                       styles.emptyActionQuiet,
+                      isLightMinimal && styles.emptyActionQuietPaper,
                       pressed && styles.emptyActionPressed,
                     ]}
                   >
-                    <Plus size={14} color={theme.colors.paid} strokeWidth={2.8} />
-                    <Text style={[styles.emptyActionText, styles.emptyActionTextQuiet]}>
+                    <Plus
+                      size={14}
+                      color={isLightMinimal ? theme.colors.textPrimary : theme.colors.paid}
+                      strokeWidth={2.8}
+                    />
+                    <Text
+                      style={[
+                        styles.emptyActionText,
+                        styles.emptyActionTextQuiet,
+                        isLightMinimal && styles.emptyActionTextPaper,
+                      ]}
+                    >
                       Добавить поступление
                     </Text>
                   </Pressable>
@@ -712,6 +752,15 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
       letterSpacing: 0.2,
     },
+    /** Kraft notebook: the day filter becomes a blue sticker with ink copy. */
+    filterChipPaper: {
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.accent,
+    },
+    filterChipTextPaper: {
+      color: theme.colors.textPrimary,
+    },
     filterClose: {
       width: 18,
       height: 18,
@@ -747,6 +796,15 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.monoPlate,
     },
     countTextBwr: {
+      color: theme.colors.textPrimary,
+    },
+    /** Kraft notebook: ink counter framed as a small paper pill. */
+    countPillPaper: {
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+    },
+    countTextPaper: {
       color: theme.colors.textPrimary,
     },
     /** Carried-over debts: one quiet plate folded above the period feed. */
@@ -844,6 +902,10 @@ const createStyles = (theme: Theme) =>
       fontSize: 12,
       fontWeight: '600',
       color: theme.colors.accent,
+    },
+    /** Kraft notebook: the feed link reads as ink, never pastel text. */
+    allButtonTextPaper: {
+      color: theme.colors.textPrimary,
     },
     list: {
       gap: spacing.xs,
@@ -946,6 +1008,24 @@ const createStyles = (theme: Theme) =>
     },
     emptyActionTextQuiet: {
       color: theme.colors.paid,
+    },
+    /** Kraft notebook: pastel sticker fills with ink copy; no soft halo. */
+    emptyActionPaper: {
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.accent,
+      shadowOpacity: 0,
+      shadowRadius: 0,
+      elevation: 0,
+    },
+    emptyActionQuietPaper: {
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.paid,
+      shadowOpacity: 0,
+      shadowRadius: 0,
+      elevation: 0,
+    },
+    emptyActionTextPaper: {
+      color: theme.colors.textPrimary,
     },
     pressed: {
       opacity: 0.65,

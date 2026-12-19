@@ -112,6 +112,8 @@ export function PaymentRow({
   const isDarkMinimal = theme.id === 'dark-minimal';
   /** Kraft notebook: ink-outlined pastel cards with an offset hard shadow. */
   const isLightMinimal = theme.id === 'light-minimal';
+  /** Kraft keeps paid cards at full ink strength; other themes fade settled rows. */
+  const settledOpacity = isPaid && !isLightMinimal ? MOTION_OPACITY.rowPaid : 1;
   /** Vellum leaf: pine while active, terracotta when late, quiet once paid. */
   const vellumLeafColor = isPaid
     ? theme.colors.textMuted
@@ -133,17 +135,17 @@ export function PaymentRow({
    * walk runs on the UI thread and only touches opacity, so the row never
    * re-lays out and never blinks when the feed moves it to another group.
    */
-  const rowInk = useSharedValue(isPaid ? MOTION_OPACITY.rowPaid : 1);
+  const rowInk = useSharedValue(settledOpacity);
   const rowFade = useAnimatedStyle(() => ({ opacity: rowInk.value }));
 
   useEffect(() => {
     rowInk.set(
-      withTiming(isPaid ? MOTION_OPACITY.rowPaid : 1, {
+      withTiming(settledOpacity, {
         duration: MOTION_DURATION.normal,
         easing: MOTION_EASING,
       }),
     );
-  }, [isPaid, rowInk]);
+  }, [rowInk, settledOpacity]);
 
   const showAccentBar = !isOled && !isLightMinimal;
   /** Feed grouping (#29); "Без категории" is never stored, so empty means none. */
@@ -305,6 +307,7 @@ export function PaymentRow({
                 style={[
                   styles.title,
                   isPaid && !isLightMinimal ? styles.titlePaid : null,
+                  isLightMinimal && isPaid ? styles.titlePaperPaid : null,
                   isMono && isPaid ? styles.titlePaidMono : null,
                   isVesper && isPaid ? styles.titlePaidVesper : null,
                 ]}
@@ -401,6 +404,7 @@ export function PaymentRow({
                         : isPaid
                           ? styles.amountPaid
                           : null,
+                    isLightMinimal && isPaid ? styles.amountPaperPaid : null,
                     /* A settled payment loses its cue: the sum steps back with the title. */
                     isMono ? styles.amountMono : null,
                     isMono && isPaid ? styles.amountMonoPaid : null,
@@ -820,6 +824,12 @@ const createStyles = (theme: Theme) =>
     titlePaidVesper: {
       color: theme.colors.textMuted,
     },
+    /** Kraft notebook: paid ink stays full strength and is crossed off. */
+    titlePaperPaid: {
+      color: theme.colors.textPrimary,
+      textDecorationLine: 'line-through',
+      textDecorationColor: theme.colors.textPrimary,
+    },
     /**
      * Amount tap zone: a big invisible target over the digits, 10 px clear of
      * the round check. No fill — a dark well behind the sum read as a hole.
@@ -845,6 +855,12 @@ const createStyles = (theme: Theme) =>
     /** Kraft notebook: sums stay in #2A1C12 ink on every pastel card. */
     amountPaper: {
       color: theme.colors.textPrimary,
+    },
+    /** Kraft notebook: the settled sum is crossed off in the same ink. */
+    amountPaperPaid: {
+      color: theme.colors.textPrimary,
+      textDecorationLine: 'line-through',
+      textDecorationColor: theme.colors.textPrimary,
     },
     /** No price yet: a quiet "+ Сумма" invite, still a full-size tap zone. */
     amountPlaceholder: {

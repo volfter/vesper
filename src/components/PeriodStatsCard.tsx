@@ -208,15 +208,20 @@ export function PeriodStatsCard({
 
   // The fill travels by transform alone, so a changing share never re-lays out
   // the card. It starts at rest and only moves when the share itself changes.
+  // Native-driven scale and Vellum's JS-driven width interpolation must never
+  // share a value: once a node is attached to one driver it rejects the other.
   const [paidBar] = useState(() => new Animated.Value(paidShare / 100));
+  /** Vellum-only JS-driven value: its width interpolation needs the JS driver. */
+  const [paidVineBar] = useState(() => new Animated.Value(paidShare / 100));
   /** Vellum fills the vine by clipping its width; other themes scale the fill. */
-  const paidVineWidth = paidBar.interpolate({
+  const paidVineWidth = paidVineBar.interpolate({
     inputRange: [0, 1],
     outputRange: [0, vineWidth],
   });
 
   useEffect(() => {
-    const animation = Animated.timing(paidBar, {
+    const value = isVellum ? paidVineBar : paidBar;
+    const animation = Animated.timing(value, {
       toValue: paidShare / 100,
       duration: MOTION_DURATION.progress,
       easing: MOTION_EASING_PROGRESS,
@@ -224,7 +229,7 @@ export function PeriodStatsCard({
     });
     animation.start();
     return () => animation.stop();
-  }, [isVellum, paidBar, paidShare]);
+  }, [isVellum, paidBar, paidVineBar, paidShare]);
 
   // Bottom anchor of "Осталось": one fact line, one figure line. Overdue money
   // only exists for priced charges: unpriced overdue rows live in the list.
