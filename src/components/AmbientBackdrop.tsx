@@ -21,7 +21,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
-import { BREAKPOINT_WIDE, CONTENT_MAX_WIDE, spacing } from '@/theme';
+import { BREAKPOINT_WIDE, CONTENT_MAX_WIDE } from '@/theme';
 import { withAlpha } from '@/theme/colors';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -49,6 +49,8 @@ interface VellumLeafAsset {
   source: ImageSourcePropType;
   /** Natural width / height of the artwork, so `contain` never stretches. */
   aspect: number;
+  /** Wide-screen scale multiplier balancing narrow and wide sprigs. */
+  wideScale: number;
 }
 
 interface VellumLeafPlacement {
@@ -61,7 +63,10 @@ type VellumLeafCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right
 
 const VELLUM_LEAF_MOBILE_MIN_SIDE = 64;
 const VELLUM_LEAF_MOBILE_MAX_SIDE = 92;
-const VELLUM_LEAF_WIDE_MAX_SIDE = 180;
+/** Base wide-screen cap before per-corner visual-mass multipliers. */
+const VELLUM_LEAF_WIDE_MAX_SIDE = 330;
+/** Keep tall wide-screen sprigs under this share of the viewport height. */
+const VELLUM_LEAF_WIDE_HEIGHT_SHARE = 0.45;
 const VELLUM_LEAF_MOBILE_OPACITY = 0.45;
 const VELLUM_LEAF_WIDE_OPACITY = 0.6;
 const VELLUM_LEAF_MIN_WIDE_MARGIN = 20;
@@ -72,28 +77,35 @@ const VELLUM_CORNER_LEAVES: readonly VellumLeafAsset[] = [
     corner: 'top-left',
     source: require('../../assets/vellum-leaf-tl.png'),
     aspect: 424 / 310,
+    wideScale: 1,
   },
   {
     corner: 'top-right',
     source: require('../../assets/vellum-leaf-tr.png'),
     aspect: 418 / 516,
+    wideScale: 1,
   },
   {
     corner: 'bottom-left',
     source: require('../../assets/vellum-leaf-bl.png'),
     aspect: 482 / 727,
+    /** Tall, narrow sprig: boost so it matches the wider top corners. */
+    wideScale: 1.22,
   },
   {
     corner: 'bottom-right',
     source: require('../../assets/vellum-leaf-br.png'),
     aspect: 346 / 465,
+    /** Slight lift to sit visually level with the top corners. */
+    wideScale: 1.08,
   },
 ];
 
 /**
- * Positions the four vellum leaf PNGs by corner. Phones scale them into small
- * edge-hugging accents; wide screens fit each leaf inside the outer margins
- * outside the centred reading column, skipping them when no margin is left.
+ * Positions the four vellum leaf PNGs flush in their outer corners. Phones
+ * scale them into small edge-hugging accents; wide screens fit each leaf
+ * inside the outer margins outside the centred reading column, skipping them
+ * when no margin is left.
  */
 function buildVellumLeaves(
   width: number,
@@ -105,33 +117,32 @@ function buildVellumLeaves(
     return [];
   }
   const isWide = width >= BREAKPOINT_WIDE;
-  const inset = isWide ? spacing.md : spacing.xs;
   const sideMargin = Math.max(0, Math.min(contentLeft, width - contentRight));
-  const maxWidth = isWide
-    ? Math.min(VELLUM_LEAF_WIDE_MAX_SIDE, sideMargin - inset)
-    : Math.min(
-        VELLUM_LEAF_MOBILE_MAX_SIDE,
-        Math.max(VELLUM_LEAF_MOBILE_MIN_SIDE, width * 0.2),
-        Math.max(VELLUM_LEAF_MOBILE_MIN_SIDE, height * 0.18),
-      );
-  if (maxWidth < VELLUM_LEAF_MIN_WIDE_MARGIN) {
+  const mobileSide = Math.min(
+    VELLUM_LEAF_MOBILE_MAX_SIDE,
+    Math.max(VELLUM_LEAF_MOBILE_MIN_SIDE, width * 0.2),
+    Math.max(VELLUM_LEAF_MOBILE_MIN_SIDE, height * 0.18),
+  );
+  if (isWide && sideMargin < VELLUM_LEAF_MIN_WIDE_MARGIN) {
     return [];
   }
-  const maxHeight = isWide
-    ? Math.min(VELLUM_LEAF_WIDE_MAX_SIDE, height * 0.3)
-    : maxWidth;
   const opacity = isWide ? VELLUM_LEAF_WIDE_OPACITY : VELLUM_LEAF_MOBILE_OPACITY;
   return VELLUM_CORNER_LEAVES.map((leaf) => {
-    const leafWidth = Math.min(maxWidth, maxHeight * leaf.aspect);
+    const cap = isWide ? VELLUM_LEAF_WIDE_MAX_SIDE * leaf.wideScale : mobileSide;
+    const widthLimit = isWide ? Math.min(cap, sideMargin) : cap;
+    const heightLimit = isWide
+      ? Math.min(cap, height * VELLUM_LEAF_WIDE_HEIGHT_SHARE)
+      : cap;
+    const leafWidth = Math.min(widthLimit, heightLimit * leaf.aspect);
     const leafHeight = leafWidth / leaf.aspect;
     const horizontal: ImageStyle =
       leaf.corner === 'top-left' || leaf.corner === 'bottom-left'
-        ? { left: inset }
-        : { right: inset };
+        ? { left: 0 }
+        : { right: 0 };
     const vertical: ImageStyle =
       leaf.corner === 'top-left' || leaf.corner === 'top-right'
-        ? { top: inset }
-        : { bottom: inset };
+        ? { top: 0 }
+        : { bottom: 0 };
     return {
       corner: leaf.corner,
       source: leaf.source,
@@ -887,10 +898,10 @@ export function AmbientBackdrop() {
         </Svg>
       ) : null}
 
-      {/* Vellum (#67): transparent watercolor leaf PNGs tucked into the four
-          outer corners as quiet watermark accents. Phones scale them down to
-          keep central figures clean; wide screens fit them inside the margins
-          framing the reading column without covering it or stretching. */}
+      {/* Vellum (#67): transparent watercolor leaf PNGs anchored flush to the
+          four outer corners as quiet watermark accents. Phones scale them down
+          to keep central figures clean; wide screens fit them inside the
+          margins framing the reading column without covering it or stretching. */}
       {vellumLeaves.length > 0 ? (
         <View
           pointerEvents="none"
