@@ -544,18 +544,7 @@ export function PaymentsPanel({
           </Pressable>
           {isPriorOpen ? (
             <View style={[styles.priorList, isLightMinimal && styles.priorListPaper]}>
-              {priorEntries.map((entry, index) => (
-                isLightMinimal ? (
-                  <View
-                    key={entry.key}
-                    style={index < priorEntries.length - 1 ? styles.paperRowDivider : null}
-                  >
-                    {entry.node}
-                  </View>
-                ) : (
-                  entry.node
-                )
-              ))}
+              {priorEntries.map((entry) => entry.node)}
             </View>
           ) : null}
         </View>
@@ -626,14 +615,7 @@ export function PaymentsPanel({
         <Animated.View style={[styles.list, feedMotion]}>
           {isLightMinimal ? (
             <View style={styles.paperSheet}>
-              {feedEntries.map((entry, index) => (
-                <View
-                  key={entry.key}
-                  style={index < feedEntries.length - 1 ? styles.paperRowDivider : null}
-                >
-                  {entry.node}
-                </View>
-              ))}
+              {feedEntries.map((entry) => entry.node)}
             </View>
           ) : (
             feedEntries.map((entry) => entry.node)
@@ -888,7 +870,7 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
     },
     priorListPaper: {
-      gap: 0,
+      gap: spacing.sm,
     },
     allButton: {
       minHeight: MIN_TOUCH,
@@ -913,15 +895,12 @@ const createStyles = (theme: Theme) =>
       paddingBottom: 104,
     },
     /**
-     * Warm paper feed: rows sit directly on the cream page with no outer card
-     * box; only delicate hairline rules divide adjacent rows.
+     * Warm paper feed: rows sit directly on the kraft page as independent cards
+     * with clear vertical air for their offset hard shadows.
      */
     paperSheet: {
+      gap: spacing.sm,
       backgroundColor: theme.colors.background,
-    },
-    paperRowDivider: {
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.divider,
     },
     /** Empty state sits straight on the feed background: no card, no noise. */
     empty: {

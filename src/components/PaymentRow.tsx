@@ -303,19 +303,31 @@ export function PaymentRow({
               styles.text,
               isVellum ? styles.textVellum : null,
             ]}>
-              <Text
-                style={[
-                  styles.title,
-                  isPaid && !isLightMinimal ? styles.titlePaid : null,
-                  isLightMinimal && isPaid ? styles.titlePaperPaid : null,
-                  isMono && isPaid ? styles.titlePaidMono : null,
-                  isVesper && isPaid ? styles.titlePaidVesper : null,
-                ]}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-              >
-                {payment.title}
-              </Text>
+              {isLightMinimal && isPaid ? (
+                <View style={styles.paperStrikeWrap}>
+                  <Text
+                    style={[styles.title, styles.titlePaperPaid]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
+                    {payment.title}
+                  </Text>
+                  <View pointerEvents="none" style={styles.paperStrike} />
+                </View>
+              ) : (
+                <Text
+                  style={[
+                    styles.title,
+                    isPaid && !isLightMinimal ? styles.titlePaid : null,
+                    isMono && isPaid ? styles.titlePaidMono : null,
+                    isVesper && isPaid ? styles.titlePaidVesper : null,
+                  ]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {payment.title}
+                </Text>
+              )}
               {/* Second line stays quiet: day · category, and on a late charge a
                   compact overdue badge instead of a burgundy chip. */}
               <View style={styles.metaRow}>
@@ -394,31 +406,46 @@ export function PaymentRow({
               ]}
             >
               {effectiveAmount !== null ? (
-                <Text
-                  style={[
-                    styles.amount,
-                    isLightMinimal
-                      ? styles.amountPaper
-                      : isIncome
-                        ? styles.amountIncome
-                        : isPaid
-                          ? styles.amountPaid
-                          : null,
-                    isLightMinimal && isPaid ? styles.amountPaperPaid : null,
-                    /* A settled payment loses its cue: the sum steps back with the title. */
-                    isMono ? styles.amountMono : null,
-                    isMono && isPaid ? styles.amountMonoPaid : null,
-                    isVellum && isPaid ? styles.amountVellumPaid : null,
-                    isVesper && isPaid ? styles.amountVesperPaid : null,
-                  ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                >
-                  {isIncome ? '+' : ''}
-                  {payment.isApproximate && occurrence.actualAmount === null ? '≈\u00A0' : ''}
-                  {formatMoney(effectiveAmount, payment.currency)}
-                </Text>
+                isLightMinimal && isPaid ? (
+                  <View style={styles.amountPaperWrap}>
+                    <Text
+                      style={[styles.amount, styles.amountPaper, styles.amountPaperPaid]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                    >
+                      {isIncome ? '+' : ''}
+                      {payment.isApproximate && occurrence.actualAmount === null ? '≈\u00A0' : ''}
+                      {formatMoney(effectiveAmount, payment.currency)}
+                    </Text>
+                    <View pointerEvents="none" style={styles.paperStrike} />
+                  </View>
+                ) : (
+                  <Text
+                    style={[
+                      styles.amount,
+                      isLightMinimal
+                        ? styles.amountPaper
+                        : isIncome
+                          ? styles.amountIncome
+                          : isPaid
+                            ? styles.amountPaid
+                            : null,
+                      /* A settled payment loses its cue: the sum steps back with the title. */
+                      isMono ? styles.amountMono : null,
+                      isMono && isPaid ? styles.amountMonoPaid : null,
+                      isVellum && isPaid ? styles.amountVellumPaid : null,
+                      isVesper && isPaid ? styles.amountVesperPaid : null,
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                  >
+                    {isIncome ? '+' : ''}
+                    {payment.isApproximate && occurrence.actualAmount === null ? '≈\u00A0' : ''}
+                    {formatMoney(effectiveAmount, payment.currency)}
+                  </Text>
+                )
               ) : (
                 /* One tap opens the charge sum dialog, even when nothing is priced. */
                 <Text style={styles.amountPlaceholder}>
@@ -824,11 +851,26 @@ const createStyles = (theme: Theme) =>
     titlePaidVesper: {
       color: theme.colors.textMuted,
     },
-    /** Kraft notebook: paid ink stays full strength and is crossed off. */
+    /** Kraft notebook: paid ink stays full strength under a crisp struck line. */
     titlePaperPaid: {
       color: theme.colors.textPrimary,
-      textDecorationLine: 'line-through',
-      textDecorationColor: theme.colors.textPrimary,
+    },
+    /** Kraft notebook: self-sized title wrapper so the strike hugs the words. */
+    paperStrikeWrap: {
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
+      position: 'relative',
+    },
+    /** Kraft notebook: crisp cross-platform strike, identical on web and native. */
+    paperStrike: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: '50%',
+      height: 1.5,
+      marginTop: -0.75,
+      borderRadius: 1,
+      backgroundColor: theme.colors.textPrimary,
     },
     /**
      * Amount tap zone: a big invisible target over the digits, 10 px clear of
@@ -856,11 +898,14 @@ const createStyles = (theme: Theme) =>
     amountPaper: {
       color: theme.colors.textPrimary,
     },
-    /** Kraft notebook: the settled sum is crossed off in the same ink. */
+    /** Kraft notebook: wrapper for the crisp ink strike across the sum. */
+    amountPaperWrap: {
+      maxWidth: '100%',
+      position: 'relative',
+    },
+    /** Kraft notebook: the settled sum is struck by a crisp ink overlay. */
     amountPaperPaid: {
       color: theme.colors.textPrimary,
-      textDecorationLine: 'line-through',
-      textDecorationColor: theme.colors.textPrimary,
     },
     /** No price yet: a quiet "+ Сумма" invite, still a full-size tap zone. */
     amountPlaceholder: {

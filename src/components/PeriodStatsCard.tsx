@@ -53,6 +53,10 @@ const VINE_LEAF_SPACING = 36;
 const VINE_LEAF_TIP = 3.4;
 const VINE_LEAF_LIFT = 4.2;
 
+/** Kraft notebook: two confident marker passes under the remaining sum. */
+const KRAFT_UNDERLINE_TOP_PATH = 'M 2 7 C 28 6.6 64 5.2 98 3.8';
+const KRAFT_UNDERLINE_BOTTOM_PATH = 'M 21 9.5 Q 50 10.1 79 9.3';
+
 /** One minimalist leaf silhouette rooted on the stem, tilted up or down. */
 function vineLeafPath(x: number, up: boolean): string {
   const dir = up ? -1 : 1;
@@ -465,14 +469,55 @@ export function PeriodStatsCard({
                 Осталось
               </Text>
             </View>
-            <Text
-              style={styles.miniValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-            >
-              {labels.remainingLabel}
-            </Text>
+            {isLightMinimal ? (
+              <View style={styles.remainingValueWrap}>
+                <Text
+                  style={styles.miniValue}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  {labels.remainingLabel}
+                </Text>
+                <View
+                  pointerEvents="none"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={styles.remainingUnderline}
+                >
+                  <Svg
+                    width="100%"
+                    height="100%"
+                    viewBox="0 0 100 12"
+                    preserveAspectRatio="none"
+                  >
+                    <Path
+                      d={KRAFT_UNDERLINE_TOP_PATH}
+                      stroke={theme.colors.textPrimary}
+                      strokeWidth={2.4}
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                    <Path
+                      d={KRAFT_UNDERLINE_BOTTOM_PATH}
+                      stroke={theme.colors.textPrimary}
+                      strokeWidth={1.7}
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                  </Svg>
+                </View>
+              </View>
+            ) : (
+              <Text
+                style={styles.miniValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {labels.remainingLabel}
+              </Text>
+            )}
           </View>
           {/* Two lines, never four: an overdue sum and the unpriced tail share
               one clickable figure line, so both plates keep the same floor. */}
@@ -874,6 +919,21 @@ const createStyles = (theme: Theme) => {
       fontWeight: '700',
       letterSpacing: -0.5,
       color: theme.colors.textPrimary,
+    },
+    /** Kraft notebook: self-sized wrapper so the pen stroke hugs the sum. */
+    remainingValueWrap: {
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
+      position: 'relative',
+      paddingBottom: 5,
+    },
+    /** Kraft notebook: double hand-drawn marker underline under the remaining sum. */
+    remainingUnderline: {
+      position: 'absolute',
+      left: -4,
+      right: -4,
+      bottom: -4,
+      height: 10,
     },
     /** Both plates pin their anchor to the same bottom line. */
     miniBottom: {
