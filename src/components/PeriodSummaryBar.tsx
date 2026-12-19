@@ -62,6 +62,8 @@ export function PeriodSummaryBar({
   const isMono = theme.variant === 'mono';
   /** BWR keeps every round control of the plate actually round. */
   const isBwr = theme.id === 'bwr';
+  /** Kraft notebook: the toolbar backplates narrow the left column. */
+  const isLightMinimal = theme.id === 'light-minimal';
   /** Vesper and Obsidian: the icon plates read the dedicated header plate tokens. */
   const hasPlateChrome = theme.id === 'vesper' || theme.id === 'dark-minimal';
   const plateIcon = theme.colors.headerIcon;
@@ -92,7 +94,7 @@ export function PeriodSummaryBar({
   return (
     // Date and meta share the left column; the two compact plates hug the
     // right edge on the axis of the date line.
-    <View style={styles.headRow}>
+    <View style={[styles.headRow, isLightMinimal && styles.headRowPaper]}>
       <View style={styles.headLeft}>
         {/* Only the text block is tappable: the press area ends with the
             subtitle instead of stretching over the empty space on the right. */}
@@ -106,7 +108,11 @@ export function PeriodSummaryBar({
           accessibilityLabel={`${periodSpoken}. Изменить период`}
           accessibilityHint="Открыть выбор границ периода"
           hitSlop={{ top: spacing.xs, bottom: spacing.xs }}
-          style={({ pressed }) => [styles.periodZone, pressed && styles.periodZonePressed]}
+          style={({ pressed }) => [
+            styles.periodZone,
+            isLightMinimal && styles.periodZonePaper,
+            pressed && styles.periodZonePressed,
+          ]}
         >
           <View style={styles.periodTitleRow}>
             <Text
@@ -124,7 +130,7 @@ export function PeriodSummaryBar({
               the day count on a narrow phone. */}
           <View style={styles.metaLabelRow}>
             {isBwr ? <View style={styles.metaDot} /> : null}
-            <Text style={styles.periodMetaLabel} numberOfLines={1}>
+            <Text style={styles.periodMetaLabel} numberOfLines={isLightMinimal ? undefined : 1}>
               АКТИВНЫЙ ПЕРИОД
             </Text>
           </View>
@@ -134,7 +140,13 @@ export function PeriodSummaryBar({
         </Pressable>
       </View>
 
-      <View style={[styles.actions, isNarrow && styles.actionsNarrow]}>
+      <View
+        style={[
+          styles.actions,
+          isNarrow && styles.actionsNarrow,
+          isLightMinimal && isNarrow && styles.actionsNarrowPaper,
+        ]}
+      >
         <AppIconButton
           ref={statsRef}
           onPress={() => {
@@ -211,6 +223,10 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       minWidth: 0,
     },
+    /** Kraft notebook: tighter gutter so the full meta label fits beside the toolbar. */
+    headRowPaper: {
+      gap: spacing.xxs,
+    },
     /** Content-sized hit area: date line plus the two subtitle lines only. */
     periodZone: {
       alignSelf: 'flex-start',
@@ -218,6 +234,10 @@ const createStyles = (theme: Theme) =>
       paddingVertical: 4,
       paddingRight: 8,
       borderRadius: radius.md,
+    },
+    /** Kraft notebook: keeps the press area but yields the spare inset to the label. */
+    periodZonePaper: {
+      paddingRight: spacing.xxs,
     },
     periodZonePressed: {
       opacity: 0.66,
@@ -270,6 +290,10 @@ const createStyles = (theme: Theme) =>
     /** Narrow phone: a 6 px step buys the date line its room back. */
     actionsNarrow: {
       gap: 6,
+    },
+    /** Kraft notebook: the paper frames already add 3 px each. */
+    actionsNarrowPaper: {
+      gap: spacing.xxs,
     },
     /** 38×38: a compact geometric plate, never a pill or a wide plate. */
     iconButton: {

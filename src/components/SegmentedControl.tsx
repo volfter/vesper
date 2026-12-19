@@ -410,11 +410,13 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1.5,
       borderColor: theme.colors.accent,
     },
-    /** Kraft notebook: one open rounded border around the whole switcher. */
+    /** Kraft notebook: one open rounded border around the whole switcher, with
+        an 8 px inner edge so the outer labels never press the rounded border. */
     trackPaper: {
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
       backgroundColor: 'transparent',
+      paddingHorizontal: spacing.xs,
     },
     /** Kraft notebook: bare centered cells inside the shared outer frame. */
     segmentPaper: {

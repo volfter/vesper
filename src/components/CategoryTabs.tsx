@@ -248,7 +248,9 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
         />
       ) : null}
 
-      <Animated.View style={{ transform: [{ scale: press }] }}>
+      <Animated.View
+        style={[isLightMinimal && styles.labelWrapPaper, { transform: [{ scale: press }] }]}
+      >
         {isBwr ? (
           /* Outline switch: the idle chip reserves no dot, so both horizontal
              insets stay 14 px and the label sits dead centre. */
@@ -282,6 +284,33 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
               </Animated.Text>
             </View>
           </View>
+        ) : isLightMinimal ? (
+          <>
+            {/* Kraft sizes the box from the bold active copy, so the winning
+                tab always reserves its full ink width and never truncates.
+                The medium idle copy lies centred over it and steps aside as the
+                active one arrives. */}
+            <Animated.Text
+              style={[styles.label, idleInk, alignInk, activeInk, { opacity: active }]}
+              numberOfLines={1}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {tab.label}
+            </Animated.Text>
+            <Animated.Text
+              style={[
+                styles.label,
+                idleInk,
+                alignInk,
+                styles.labelOverlayPaper,
+                { opacity: idleFade },
+              ]}
+              numberOfLines={1}
+            >
+              {tab.label}
+            </Animated.Text>
+          </>
         ) : isPill ? (
           <>
             {/* The idle copy sizes the box; the active one lies over it and
@@ -466,6 +495,9 @@ const createStyles = (theme: Theme) =>
       gap: 0,
       paddingTop: 0,
       paddingHorizontal: 14,
+      /** Never squeezed by the strip: «Все» keeps its full label. */
+      flexGrow: 0,
+      flexShrink: 0,
     },
     /**
      * Glass themes: clean frosted capsule pills instead of an underline. Idle
@@ -591,6 +623,18 @@ const createStyles = (theme: Theme) =>
       position: 'absolute',
       top: 0,
       left: 0,
+    },
+    /** Kraft idle ink: full-width centred overlay under the active copy. */
+    labelOverlayPaper: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+    },
+    /** Kraft label wrapper: never squeezed by the tab row. */
+    labelWrapPaper: {
+      flexShrink: 0,
+      alignItems: 'center',
     },
     indicator: {
       height: 2.5,
