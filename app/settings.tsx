@@ -109,6 +109,7 @@ export default function SettingsScreen() {
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
+  const isLightMinimal = theme.id === 'light-minimal';
   const { settings, updateSettings } = useSettings();
   const { user } = useAuth();
   const { payments, applyBundle, reloadFromStorage } = usePeriodPayments();
@@ -314,9 +315,9 @@ export default function SettingsScreen() {
 
   const renderThemeCard = (meta: ThemeMeta) => {
     const isActive = settings.themeId === meta.id;
-    return (
+    const card = (
       <Pressable
-        key={meta.id}
+        key={isLightMinimal ? undefined : meta.id}
         onPress={() => {
           hapticSelection();
           applySettings({ themeId: meta.id });
@@ -326,7 +327,9 @@ export default function SettingsScreen() {
         accessibilityLabel={meta.name}
         style={({ pressed }) => [
           styles.themeCard,
-          isActive && styles.themeCardActive,
+          isLightMinimal && styles.themeCardPaper,
+          isActive && !isLightMinimal && styles.themeCardActive,
+          isLightMinimal && isActive && styles.themeCardPaperActive,
           pressed && styles.pressed,
         ]}
       >
@@ -343,11 +346,35 @@ export default function SettingsScreen() {
         {isActive ? (
           <Check
             size={14}
-            color={isMono ? theme.colors.monoTabActiveInk : theme.colors.accent}
+            color={
+              isLightMinimal
+                ? theme.colors.textPrimary
+                : isMono
+                  ? theme.colors.monoTabActiveInk
+                  : theme.colors.accent
+            }
             strokeWidth={3}
           />
         ) : null}
       </Pressable>
+    );
+
+    if (!isLightMinimal) {
+      return card;
+    }
+
+    return (
+      <View key={meta.id} style={styles.themeCardPaperFrame}>
+        {isActive ? (
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.themeCardPaperBackplate}
+          />
+        ) : null}
+        {card}
+      </View>
     );
   };
 
@@ -789,6 +816,37 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
       /* Amber halo of the applied palette. */
       ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
+    },
+    /** Kraft notebook: room for the 3 px ink backplate behind the active card. */
+    themeCardPaperFrame: {
+      width: '48.5%',
+      position: 'relative',
+      paddingRight: 3,
+      paddingBottom: 3,
+      overflow: 'visible',
+    },
+    /** Kraft notebook: solid ink duplicate shifted down-right behind the active card. */
+    themeCardPaperBackplate: {
+      position: 'absolute',
+      top: 3,
+      left: 3,
+      right: 0,
+      bottom: 0,
+      borderRadius: theme.controlRadius,
+      backgroundColor: theme.colors.border,
+    },
+    /** Kraft notebook: framed paper swatch inside the offset frame. */
+    themeCardPaper: {
+      width: 'auto',
+      alignSelf: 'stretch',
+      borderWidth: theme.borderWidth,
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.fieldFill,
+    },
+    /** Kraft notebook: active swatch lifts to light paper with an ink checkmark. */
+    themeCardPaperActive: {
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
     },
     themePreview: {
       width: 34,

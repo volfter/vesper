@@ -39,6 +39,8 @@ const FIELD_FALLBACK_WIDTH = 320;
 const FIELD_FALLBACK_HEIGHT = 168;
 /** Solid ink offset tucked behind the Kraft overdue bookmark strip. */
 const PAPER_PRIOR_OFFSET = 4;
+/** Pressed Kraft sticker travel toward its offset backplate. */
+const PAPER_PRIOR_PRESS_SHIFT = 1.5;
 
 /** Local totals of the selected category tab (#47). */
 export interface CategorySummary {
@@ -541,7 +543,8 @@ export function PaymentsPanel({
                 styles.priorToggle,
                 isVesper && styles.priorToggleVesper,
                 isLightMinimal && styles.priorTogglePaper,
-                pressed && styles.pressed,
+                pressed && !isLightMinimal && styles.pressed,
+                pressed && isLightMinimal && styles.priorTogglePaperPressed,
               ]}
             >
               <Text style={[styles.priorLabel, isLightMinimal && styles.priorLabelPaper]}>
@@ -890,6 +893,14 @@ const createStyles = (theme: Theme) =>
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.overdueSurface,
+    },
+    /** Kraft notebook: press down toward the backplate without dimming the bar. */
+    priorTogglePaperPressed: {
+      backgroundColor: theme.colors.overdueSurface,
+      transform: [
+        { translateX: PAPER_PRIOR_PRESS_SHIFT },
+        { translateY: PAPER_PRIOR_PRESS_SHIFT },
+      ],
     },
     /** Kraft notebook: ink copy keeps strong contrast on the terracotta bar. */
     priorLabelPaper: {

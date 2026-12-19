@@ -80,11 +80,11 @@ export function SegmentedControl<T extends string>({
    * other themes keep their original geometry.
    */
   const isVesper = theme.id === 'vesper';
-  /** Warm paper: outlined ink segments with a bold-only active label. */
+  /** Warm paper: one outer ink frame with a bold-only active label. */
   const isLightMinimal = theme.id === 'light-minimal';
   /** Vellum: active segment is a clean pine outline over the bare track. */
   const isVellum = theme.id === 'vellum';
-  const isEqualWidth = isWide || equal || (isVesper && options.length <= 2);
+  const isEqualWidth = isWide || equal || ((isVesper || isLightMinimal) && options.length <= 2);
 
   const [boxes, setBoxes] = useState<Record<string, SegmentBox>>({});
   /** The plate has no state of its own: it copies the selected tab's box. */
@@ -101,7 +101,12 @@ export function SegmentedControl<T extends string>({
 
   return (
     <View
-      style={[styles.track, compact && styles.trackCompact, equal && styles.trackEqual]}
+      style={[
+        styles.track,
+        compact && styles.trackCompact,
+        equal && styles.trackEqual,
+        isLightMinimal && !compact && styles.trackPaper,
+      ]}
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
     >
@@ -405,10 +410,17 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1.5,
       borderColor: theme.colors.accent,
     },
-    /** Kraft notebook: every segment keeps the same 1.5 px ink outline. */
-    segmentPaper: {
+    /** Kraft notebook: one open rounded border around the whole switcher. */
+    trackPaper: {
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
+      backgroundColor: 'transparent',
+    },
+    /** Kraft notebook: bare centered cells inside the shared outer frame. */
+    segmentPaper: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 0,
       backgroundColor: 'transparent',
     },
     /** Vellum: compact chip mirrors the outline-only active segment. */
@@ -436,14 +448,18 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
       fontWeight: '700',
     },
-    /** Kraft notebook: medium idle labels on every outlined segment. */
+    /** Kraft notebook: medium idle ink label centered inside its cell. */
     segmentLabelPaper: {
+      alignSelf: 'stretch',
+      textAlign: 'center',
       fontWeight: '500',
+      color: theme.colors.textSecondary,
     },
     /** Kraft notebook: bold ink label is the only active cue. */
     segmentLabelActivePaper: {
       color: theme.colors.textPrimary,
       fontWeight: '700',
+      textAlign: 'center',
     },
     /** Card bar speaks one point quieter: three long names hold one row. */
     segmentLabelEqual: {

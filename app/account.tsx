@@ -26,6 +26,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AppButton } from '@/components/AppButton';
 import { AppSwitch } from '@/components/AppSwitch';
 import { AuthForm } from '@/components/AuthForm';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -77,6 +78,7 @@ export default function AccountScreen() {
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
+  const isLightMinimal = theme.id === 'light-minimal';
   const { user, signOut } = useAuth();
   const { settings, updateSettings } = useSettings();
   const { sync, migrateLocalToCloud, isDemoData } = usePeriodPayments();
@@ -244,7 +246,13 @@ export default function AccountScreen() {
                   <View style={styles.avatar}>
                     <UserRound
                       size={18}
-                      color={isMono ? theme.colors.monoPlateIcon : theme.colors.accent}
+                      color={
+                        isLightMinimal
+                          ? theme.colors.textPrimary
+                          : isMono
+                            ? theme.colors.monoPlateIcon
+                            : theme.colors.accent
+                      }
                       strokeWidth={2.1}
                     />
                   </View>
@@ -256,14 +264,11 @@ export default function AccountScreen() {
                 <AuthForm onInputFocus={onInputFocus} />
               </View>
 
-              <Pressable
+              <AppButton
+                variant="secondary"
+                label="Продолжить без аккаунта"
                 onPress={goBackOrHome}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.continueCard, pressed && styles.pressed]}
-              >
-                <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-                <Text style={styles.ghostText}>Продолжить без аккаунта</Text>
-              </Pressable>
+              />
             </>
           ) : (
             <>
@@ -674,14 +679,6 @@ const createStyles = (theme: Theme) =>
     card: {
       gap: spacing.sm,
       padding: spacing.md,
-      ...cardSurface(theme),
-    },
-    /** Standalone "continue as guest" plate: the same card surface as the sections. */
-    continueCard: {
-      minHeight: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: spacing.md,
       ...cardSurface(theme),
     },
     cardTitleRow: {

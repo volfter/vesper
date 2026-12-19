@@ -1,14 +1,15 @@
 import { Lock, Mail } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { AppButton } from '@/components/AppButton';
 import { SegmentedControl, type SegmentOption } from '@/components/SegmentedControl';
 import type { InputFocusHandler } from '@/hooks/useKeyboardScroll';
 import { useAuth } from '@/hooks/useAuth';
 import { useSessionDraft } from '@/hooks/useSessionDraft';
 import { describeError } from '@/lib/errors';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSuccess, hapticWarning } from '@/utils/haptics';
 import { assessPassword, MIN_PASSWORD_LENGTH } from '@/utils/password';
@@ -34,6 +35,7 @@ interface AuthFormProps {
 export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const isLightMinimal = theme.id === 'light-minimal';
   const { signIn, signUp, isConfigured } = useAuth();
 
   const [{ mode, email, password }, setDraft, clearDraft] = useSessionDraft<{
@@ -92,6 +94,7 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
     }
   }, [clearDraft, email, isBusy, mode, onSignedIn, password, passwordCheck, setDraft, signIn, signUp]);
 
+  const isSubmitDisabled = isBusy || !isConfigured;
   const submitLabel =
     mode === 'signIn' ? (isBusy ? 'Входим…' : 'Войти') : isBusy ? 'Создаём…' : 'Создать аккаунт';
 
@@ -110,7 +113,13 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
 
       <View style={styles.field}>
         <Text style={styles.label}>E-mail</Text>
-        <View style={[styles.inputWrap, error ? styles.inputWrapError : null]}>
+        <View
+          style={[
+            styles.inputWrap,
+            isLightMinimal && styles.inputWrapPaper,
+            error ? styles.inputWrapError : null,
+          ]}
+        >
           <Mail size={15} color={theme.colors.textMuted} strokeWidth={2.2} />
           <TextInput
             value={email}
@@ -135,7 +144,13 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
 
       <View style={styles.field}>
         <Text style={styles.label}>Пароль</Text>
-        <View style={[styles.inputWrap, passwordInvalid ? styles.inputWrapError : null]}>
+        <View
+          style={[
+            styles.inputWrap,
+            isLightMinimal && styles.inputWrapPaper,
+            passwordInvalid ? styles.inputWrapError : null,
+          ]}
+        >
           <Lock size={15} color={theme.colors.textMuted} strokeWidth={2.2} />
           <TextInput
             value={password}
@@ -187,15 +202,12 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
-      <Pressable
+      <AppButton
+        variant="primary"
+        label={submitLabel}
         onPress={() => void handleSubmit()}
-        accessibilityRole="button"
-        disabled={isBusy || !isConfigured}
-        accessibilityState={{ disabled: isBusy || !isConfigured }}
-        style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-      >
-        <Text style={styles.primaryText}>{submitLabel}</Text>
-      </Pressable>
+        disabled={isSubmitDisabled}
+      />
 
       <Text style={styles.hint}>
         {isConfigured
@@ -232,6 +244,11 @@ const createStyles = (theme: Theme) =>
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.fieldEdge,
       backgroundColor: theme.colors.inputFill,
+    },
+    /** Kraft notebook: flat paper well, lighter than the ink stamp CTA. */
+    inputWrapPaper: {
+      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
     },
     inputWrapError: {
       borderColor: theme.colors.danger,
@@ -273,29 +290,10 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.positive,
     },
-    primary: {
-      minHeight: MIN_TOUCH + 4,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentSoft,
-    },
-    primaryText: {
-      fontSize: 14,
-      fontWeight: '800',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.accent,
-    },
     hint: {
       ...typography.caption,
       fontSize: 11.5,
       lineHeight: 16,
       color: theme.colors.textMuted,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });

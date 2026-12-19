@@ -28,6 +28,7 @@ import {
 import { hapticSelection } from '@/utils/haptics';
 
 import { AnimatedSheet } from './AnimatedSheet';
+import { AppButton } from './AppButton';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHint } from './HintCard';
 import { PeriodCalendar, CalendarMarkGlyph, type MarkTone } from './PeriodCalendar';
@@ -504,19 +505,17 @@ export function CalendarSheet({
                 <Text style={styles.dayEmptyText}>
                   На этот день платежей и поступлений нет
                 </Text>
-                <Pressable
+                <AppButton
+                  variant="primary"
+                  size="sm"
+                  label="Добавить на этот день"
+                  icon={(color) => <Plus size={14} color={color} strokeWidth={2.8} />}
                   onPress={() => {
                     hapticSelection();
                     onAddForDate(day);
                   }}
-                  hitSlop={{ top: 3, bottom: 3 }}
-                  accessibilityRole="button"
                   accessibilityLabel={`Добавить запись на ${formatDayMonthLong(day)}`}
-                  style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
-                >
-                  <Plus size={14} color={theme.colors.accent} strokeWidth={2.8} />
-                  <Text style={styles.addButtonText}>Добавить на этот день</Text>
-                </Pressable>
+                />
               </View>
             ) : (
               <ScrollView
@@ -889,24 +888,6 @@ const createStyles = (theme: Theme) =>
       ...typography.caption,
       fontSize: 12,
       color: theme.colors.textMuted,
-    },
-    addButton: {
-      width: '100%',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      height: 38,
-      paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
-    },
-    addButtonText: {
-      fontSize: 12.5,
-      fontWeight: '700',
-      color: theme.colors.accent,
     },
     pressed: {
       opacity: 0.7,
