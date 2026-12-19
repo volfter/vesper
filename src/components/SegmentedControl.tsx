@@ -450,17 +450,17 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
       fontWeight: '700',
     },
-    /** Kraft notebook: medium idle ink label centered inside its cell. */
+    /** Kraft notebook: upright ink idle label centered inside its cell. */
     segmentLabelPaper: {
       alignSelf: 'stretch',
       textAlign: 'center',
-      fontWeight: '500',
-      color: theme.colors.textSecondary,
+      fontWeight: '600',
+      color: theme.colors.textPrimary,
     },
-    /** Kraft notebook: bold ink label is the only active cue. */
+    /** Kraft notebook: heavier ink label is the only active cue. */
     segmentLabelActivePaper: {
       color: theme.colors.textPrimary,
-      fontWeight: '700',
+      fontWeight: '800',
       textAlign: 'center',
     },
     /** Card bar speaks one point quieter: three long names hold one row. */
