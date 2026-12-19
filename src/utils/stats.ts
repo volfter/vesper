@@ -688,6 +688,24 @@ export function categoryTotals(
   };
 }
 
+/**
+ * Display label of a category share: tiny non-zero shares read «<1%» and
+ * rounding to 100 while another category still holds money reads «>99%».
+ */
+export function formatSharePercent(amount: number, total: number): string {
+  if (total <= 0 || amount <= 0) {
+    return '0%';
+  }
+  const percent = Math.round((amount / total) * 100);
+  if (percent <= 0) {
+    return '<1%';
+  }
+  if (percent >= 100 && amount < total) {
+    return '>99%';
+  }
+  return `${percent}%`;
+}
+
 /** One sector of the donut chart. */
 export interface DonutSlice {
   category: string;

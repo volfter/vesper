@@ -14,6 +14,7 @@ import {
   compareExpenseLabel,
   donutSlices,
   earliestActiveDate,
+  formatSharePercent,
   getCategoryChartColor,
   historyCount,
   otherCurrencies,
@@ -703,5 +704,27 @@ describe('compareExpenseLabel', () => {
     expect(compareExpenseLabel(-7700, 'RUB')).toBe('На 7\u00A0700\u00A0₽ меньше');
     expect(compareExpenseLabel(3200, 'RUB')).toBe('На 3\u00A0200\u00A0₽ больше');
     expect(compareExpenseLabel(0, 'RUB')).toBe('На том же уровне');
+  });
+});
+
+describe('formatSharePercent', () => {
+  it('labels tiny non-zero shares as «<1%» instead of zero', () => {
+    expect(formatSharePercent(4, 1000)).toBe('<1%');
+    expect(formatSharePercent(1, 300)).toBe('<1%');
+  });
+
+  it('labels a dominant share as «>99%» while another category holds money', () => {
+    expect(formatSharePercent(999, 1000)).toBe('>99%');
+    expect(formatSharePercent(1999, 2000)).toBe('>99%');
+  });
+
+  it('keeps «100%» only when the category owns the whole total', () => {
+    expect(formatSharePercent(1000, 1000)).toBe('100%');
+  });
+
+  it('prints ordinary shares and empty values plainly', () => {
+    expect(formatSharePercent(250, 1000)).toBe('25%');
+    expect(formatSharePercent(0, 1000)).toBe('0%');
+    expect(formatSharePercent(500, 0)).toBe('0%');
   });
 });

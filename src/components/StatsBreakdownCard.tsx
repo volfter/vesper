@@ -26,6 +26,7 @@ import {
   buildStats,
   categoryTotals,
   donutSlices,
+  formatSharePercent,
   getCategoryChartColor,
   type FlowCategory,
   type FlowKind,
@@ -91,6 +92,8 @@ function occurrenceStatus(
 
 interface FlowCategoryRowProps {
   slice: FlowCategory;
+  /** Priced money of the whole flow in this currency. */
+  total: number;
   flow: 'expense' | 'income';
   today: string;
   color: string;
@@ -103,9 +106,17 @@ interface FlowCategoryRowProps {
  * stays open, so two categories can be read side by side. The block travels by
  * opacity and a short lift only, never by geometry.
  */
-function FlowCategoryRow({ slice, flow, today, color, isOpen, onToggle }: FlowCategoryRowProps) {
+function FlowCategoryRow({
+  slice,
+  total,
+  flow,
+  today,
+  color,
+  isOpen,
+  onToggle,
+}: FlowCategoryRowProps) {
   const styles = useThemedStyles(createStyles);
-  const percent = Math.round(slice.share * 100);
+  const percent = formatSharePercent(slice.total, total);
   const isSettled = slice.total > 0 && slice.remainingAmount === 0;
   const payNote =
     flow === 'expense'
@@ -130,7 +141,7 @@ function FlowCategoryRow({ slice, flow, today, color, isOpen, onToggle }: FlowCa
     <AccordionRow
       open={isOpen}
       onToggle={onToggle}
-      accessibilityLabel={`${slice.category}, ${formatMoney(slice.total, slice.currency)}, ${percent}%, ${payNote}`}
+      accessibilityLabel={`${slice.category}, ${formatMoney(slice.total, slice.currency)}, ${percent}, ${payNote}`}
       accessibilityHint={isOpen ? 'Свернуть платежи категории' : 'Показать платежи категории'}
       below={
         <Text
@@ -184,7 +195,7 @@ function FlowCategoryRow({ slice, flow, today, color, isOpen, onToggle }: FlowCa
         {slice.category}
       </Text>
       <Text style={styles.categoryFigures} numberOfLines={1}>
-        {`${formatMoney(slice.total, slice.currency)} · ${percent}%`}
+        {`${formatMoney(slice.total, slice.currency)} · ${percent}`}
       </Text>
     </AccordionRow>
   );
@@ -363,7 +374,10 @@ export function StatsBreakdownCard({
                     <Text style={styles.legendText}>{slice.category}</Text>
                   </View>
                   <Text style={styles.legendValue}>
-                    {`${formatMoney(slice.total, slice.currency)} · ${Math.round(slice.share * 100)}%`}
+                    {`${formatMoney(slice.total, slice.currency)} · ${formatSharePercent(
+                      slice.total,
+                      breakdown.total,
+                    )}`}
                   </Text>
                 </View>
               ))}
@@ -378,6 +392,7 @@ export function StatsBreakdownCard({
                   {index > 0 ? <View style={styles.separator} /> : null}
                   <FlowCategoryRow
                     slice={slice}
+                    total={breakdown.total}
                     flow={rowFlow}
                     today={today}
                     color={getCategoryChartColor(slice.category, theme)}
