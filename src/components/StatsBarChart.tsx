@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
@@ -19,6 +19,8 @@ import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
 import type { Currency } from '@/types';
 import { MONTHS_PICKER, formatMoney, pluralRu } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
+import { AppIconButton } from './AppIconButton';
+import { CaptionTrigger } from './CaptionTrigger';
 import { GlassBackdrop } from './GlassSurface';
 import { ChoiceChip } from './ChoiceChip';
 import { SelectTrigger } from './SelectTrigger';
@@ -397,8 +399,6 @@ export function StatsBarChart({
                 }
                 accessibilityLabel={`Начало расчётного месяца: ${cycleLabel}`}
                 accessibilityHint="Открыть выбор дня начала расчётного месяца"
-                style={styles.cyclePill}
-                labelStyle={isCompactCycle ? styles.cyclePillTextCompact : undefined}
               />
             ) : null}
           </View>
@@ -421,24 +421,16 @@ export function StatsBarChart({
         >
           <ChevronLeft size={17} color={theme.colors.textSecondary} strokeWidth={2.4} />
         </Pressable>
-        {/* Fixed 156 px button around the label and its caret: both arrows
-            hold one x on any name, and the label stays optically centred. */}
-        <Pressable
+        {/* Fixed caption seat between the arrows: both arrows hold one x on
+            any name, and the label stays optically centred. */}
+        <CaptionTrigger
+          label={selected?.stretch.label ?? ''}
           onPress={openPicker}
-          hitSlop={{ top: 8, bottom: 8 }}
-          accessibilityRole="button"
+          expanded={pickerOpen}
           accessibilityLabel={`${selected?.stretch.label ?? ''}, выбрать месяц и год`}
           accessibilityHint="Открыть выбор месяца и года"
-          accessibilityState={{ expanded: pickerOpen }}
-          style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.cardCaption} numberOfLines={1}>
-            {selected?.stretch.label ?? ''}
-          </Text>
-          <View style={[styles.dateChevron, pickerOpen && styles.dateChevronOpen]}>
-            <ChevronDown size={13} color={theme.colors.textMuted} strokeWidth={2.4} />
-          </View>
-        </Pressable>
+          labelStyle={styles.cardCaption}
+        />
         <Pressable
           onPress={() => step(1)}
           disabled={!canStepForward}
@@ -459,39 +451,33 @@ export function StatsBarChart({
       {pickerOpen ? (
         <View style={styles.picker}>
           <View style={styles.pickerYearRow}>
-            <Pressable
+            <AppIconButton
               onPress={() => shiftPickerYear(-1)}
               disabled={wheelYear <= minYear}
-              hitSlop={6}
-              accessibilityRole="button"
+              size={32}
+              shape="circle"
               accessibilityLabel="Предыдущий год"
               accessibilityState={{ disabled: wheelYear <= minYear }}
-              style={({ pressed }) => [
-                styles.pickerNav,
-                wheelYear <= minYear && styles.stepButtonOff,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ChevronLeft size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
+              style={wheelYear <= minYear ? styles.stepButtonOff : undefined}
+              icon={
+                <ChevronLeft size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
+              }
+            />
             <Text style={styles.pickerYear} numberOfLines={1}>
               {wheelYear}
             </Text>
-            <Pressable
+            <AppIconButton
               onPress={() => shiftPickerYear(1)}
               disabled={wheelYear >= maxYear}
-              hitSlop={6}
-              accessibilityRole="button"
+              size={32}
+              shape="circle"
               accessibilityLabel="Следующий год"
               accessibilityState={{ disabled: wheelYear >= maxYear }}
-              style={({ pressed }) => [
-                styles.pickerNav,
-                wheelYear >= maxYear && styles.stepButtonOff,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ChevronRight size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
+              style={wheelYear >= maxYear ? styles.stepButtonOff : undefined}
+              icon={
+                <ChevronRight size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
+              }
+            />
           </View>
 
           <View style={styles.pickerGrid}>
@@ -760,14 +746,6 @@ const createStyles = (theme: Theme) => {
       gap: 6,
       flexShrink: 0,
     },
-    /** Payroll anchor pill keeps its intrinsic width in the action row. */
-    cyclePill: {
-      flexShrink: 0,
-    },
-    /** On phones the payroll label steps down so the compact caption never clips. */
-    cyclePillTextCompact: {
-      fontSize: 11.5,
-    },
     /** Date of the picked stretch framed by the two history arrows. */
     headNav: {
       flexDirection: 'row',
@@ -787,28 +765,7 @@ const createStyles = (theme: Theme) => {
     stepButtonOff: {
       opacity: 0.3,
     },
-    /** The date itself opens the wheel: one fixed seat, label centred on it. */
-    dateButton: {
-      width: 156,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.xxs,
-      height: 32,
-      borderRadius: radius.pill,
-    },
-    dateChevron: {
-      width: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    /** Open wheel: the caret flips so the date reads as a pressed control. */
-    dateChevronOpen: {
-      transform: [{ rotate: '180deg' }],
-    },
     cardCaption: {
-      flexShrink: 1,
-      minWidth: 0,
       fontSize: 11,
       fontWeight: '600',
       color: theme.colors.textMuted,
@@ -823,16 +780,6 @@ const createStyles = (theme: Theme) => {
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.sm,
-    },
-    pickerNav: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: isLightMinimal ? theme.borderWidth : 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
     },
     /** Tabular year: the strokes of four digits never move the stepper. */
     pickerYear: {

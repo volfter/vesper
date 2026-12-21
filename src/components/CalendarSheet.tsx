@@ -1,11 +1,11 @@
 import dayjs, { type Dayjs } from 'dayjs';
-import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive } from '@/theme';
+import { glassBackdropFilter, sheetShell, spacing, typography, useResponsive } from '@/theme';
 import { withAlpha } from '@/theme/colors';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment } from '@/types';
@@ -30,9 +30,11 @@ import { hapticSelection } from '@/utils/haptics';
 import { AnimatedSheet } from './AnimatedSheet';
 import { AppButton } from './AppButton';
 import { AppIconButton } from './AppIconButton';
+import { CaptionTrigger } from './CaptionTrigger';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHint } from './HintCard';
 import { PeriodCalendar, CalendarMarkGlyph, type MarkTone } from './PeriodCalendar';
+import { PickerCell } from './PickerCell';
 import { SelectTrigger } from './SelectTrigger';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
 
@@ -390,20 +392,13 @@ export function CalendarSheet({
                   shape="circle"
                   icon={<ChevronLeft size={18} color={theme.colors.textSecondary} strokeWidth={2.4} />}
                 />
-                <Pressable
+                <CaptionTrigger
+                  label={formatMonthTitle(monthIso)}
                   onPress={openPicker}
-                  accessibilityRole="button"
                   accessibilityLabel={`${formatMonthTitle(monthIso)}, выбрать месяц и год`}
                   accessibilityHint="Открыть выбор месяца и года"
-                  style={({ pressed }) => [styles.monthPress, pressed && styles.pressed]}
-                >
-                  <Text style={styles.monthTitle}>{formatMonthTitle(monthIso)}</Text>
-                  <ChevronDown
-                    size={16}
-                    color={theme.colors.textSecondary}
-                    strokeWidth={2.4}
-                  />
-                </Pressable>
+                  labelStyle={styles.monthTitle}
+                />
                 <AppIconButton
                   onPress={() => changeMonth(1)}
                   accessibilityLabel="Следующий месяц"
@@ -426,29 +421,14 @@ export function CalendarSheet({
                     const isCurrent =
                       pickerYear === todayMonth.year() && index === todayMonth.month();
                     return (
-                      <Pressable
+                      <PickerCell
                         key={label}
+                        label={label}
                         onPress={() => pickMonth(index)}
-                        accessibilityRole="button"
                         accessibilityLabel={`${label}, ${pickerYear}`}
-                        accessibilityState={{ selected: isSelected }}
-                        style={({ pressed }) => [
-                          styles.pickerCell,
-                          isCurrent && styles.pickerCellCurrent,
-                          isSelected && styles.pickerCellSelected,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.pickerCellText,
-                            isCurrent && styles.pickerCellTextCurrent,
-                            isSelected && styles.pickerCellTextSelected,
-                          ]}
-                        >
-                          {label}
-                        </Text>
-                      </Pressable>
+                        current={isCurrent}
+                        selected={isSelected}
+                      />
                     );
                   })}
                 </View>
@@ -608,23 +588,11 @@ const createStyles = (theme: Theme) => {
       gap: spacing.md,
     },
     /**
-     * Fixed seat of the month title: the arrows keep the same x on every
-     * month name, whether it is «май 2027» or «сентябрь 2027». The seat gives
-     * way only on a 320 px screen, where 170 + two 44 px arrows + gaps would
-     * push both arrow buttons past the edges of the sheet.
+     * Fixed seat of the month title shared with the stats caption trigger:
+     * the arrows keep the same x on every month name, whether it is «май
+     * 2027» or «сентябрь 2027». The seat gives way only on a 320 px screen,
+     * where the fixed width plus two arrows would push past the sheet edges.
      */
-    monthPress: {
-      width: 170,
-      flexShrink: 1,
-      minWidth: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.xxs,
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.xs,
-      borderRadius: radius.pill,
-    },
     monthTitle: {
       ...typography.headline,
       fontSize: 16,
@@ -648,39 +616,6 @@ const createStyles = (theme: Theme) => {
     pickerRow: {
       flexDirection: 'row',
       gap: spacing.xs,
-    },
-    pickerCell: {
-      flex: 1,
-      minHeight: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceAlt,
-    },
-    /** Current month of the device: a quiet accent ring, not a fill. */
-    pickerCellCurrent: {
-      borderColor: theme.colors.accent,
-    },
-    /** Month open in the sheet: the strong seat of the wheel. */
-    pickerCellSelected: {
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
-      /* Amber halo of the month open in the sheet. */
-      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
-    },
-    pickerCellText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    pickerCellTextCurrent: {
-      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
-    },
-    pickerCellTextSelected: {
-      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
-      fontWeight: '700',
     },
     legend: {
       flexDirection: 'row',
@@ -894,9 +829,6 @@ const createStyles = (theme: Theme) => {
       ...typography.caption,
       fontSize: 12,
       color: theme.colors.textMuted,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });
 };

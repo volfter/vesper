@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive } from '@/theme';
+import { glassBackdropFilter, radius, sheetShell, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { buildMonthWeeks, type CalendarDay } from '@/utils/calendar';
 import { inclusiveDays, periodEnd, toISODate } from '@/utils/dateEngine';
@@ -30,6 +30,8 @@ import { hapticSelection } from '@/utils/haptics';
 import { AnimatedSheet } from './AnimatedSheet';
 import { AppButton } from './AppButton';
 import { AppIconButton } from './AppIconButton';
+import { CaptionTrigger } from './CaptionTrigger';
+import { ChoiceChip } from './ChoiceChip';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
 import { SheetHint } from './HintCard';
@@ -435,19 +437,15 @@ export function PeriodSheet({
                 pressedOpacity={0.75}
                 icon={<ChevronLeft size={20} color={theme.colors.textSecondary} strokeWidth={2.4} />}
               />
-              <Pressable
+              <CaptionTrigger
+                label={formatMonthTitle(visibleMonth.format('YYYY-MM-DD'))}
                 onPress={() => {
                   hapticSelection();
                   setVisibleMonth(dayjs(today).startOf('month'));
                 }}
-                accessibilityRole="button"
                 accessibilityLabel="Перейти к текущему месяцу"
-                style={styles.monthPress}
-              >
-                <Text style={styles.monthTitle}>
-                  {formatMonthTitle(visibleMonth.format('YYYY-MM-DD'))}
-                </Text>
-              </Pressable>
+                labelStyle={styles.monthTitle}
+              />
               <AppIconButton
                 onPress={() => changeMonth(1)}
                 accessibilityLabel="Следующий месяц"
@@ -514,18 +512,7 @@ export function PeriodSheet({
 
           <View style={styles.footer}>
             <View style={styles.status}>
-              <Pressable
-                onPress={editStart}
-                accessibilityRole="button"
-                accessibilityState={{ selected: step === 'start' }}
-                accessibilityLabel={`Начало периода: ${formatDayMonth(draftStart)}`}
-                hitSlop={spacing.xs}
-                style={({ pressed }) => [
-                  styles.statusChip,
-                  step === 'start' && styles.statusChipActive,
-                  pressed && styles.pressed,
-                ]}
-              >
+              <View style={styles.statusSeat}>
                 {step === 'start' ? (
                   <Animated.View
                     pointerEvents="none"
@@ -534,28 +521,15 @@ export function PeriodSheet({
                     style={[styles.statusHalo, haloStyle]}
                   />
                 ) : null}
-                <Text
-                  style={[styles.statusChipText, step === 'start' && styles.statusChipTextActive]}
-                >
-                  {`с\u00A0${formatDayMonth(draftStart)}`}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={editEnd}
-                accessibilityRole="button"
-                accessibilityState={{ selected: step === 'end' }}
-                accessibilityLabel={
-                  draftEnd === null
-                    ? 'Конец периода не выбран'
-                    : `Конец периода: ${formatDayMonth(draftEnd)}`
-                }
-                hitSlop={spacing.xs}
-                style={({ pressed }) => [
-                  styles.statusChip,
-                  step === 'end' && styles.statusChipActive,
-                  pressed && styles.pressed,
-                ]}
-              >
+                <ChoiceChip
+                  label={`с\u00A0${formatDayMonth(draftStart)}`}
+                  selected={step === 'start'}
+                  haptic={false}
+                  onPress={editStart}
+                  accessibilityLabel={`Начало периода: ${formatDayMonth(draftStart)}`}
+                />
+              </View>
+              <View style={styles.statusSeat}>
                 {step === 'end' ? (
                   <Animated.View
                     pointerEvents="none"
@@ -564,16 +538,18 @@ export function PeriodSheet({
                     style={[styles.statusHalo, haloStyle]}
                   />
                 ) : null}
-                <Text
-                  style={[
-                    styles.statusChipText,
-                    draftEnd === null && styles.statusChipTextPlaceholder,
-                    step === 'end' && styles.statusChipTextActive,
-                  ]}
-                >
-                  {draftEnd === null ? 'до\u00A0—' : `до\u00A0${formatDayMonth(draftEnd)}`}
-                </Text>
-              </Pressable>
+                <ChoiceChip
+                  label={draftEnd === null ? 'до\u00A0—' : `до\u00A0${formatDayMonth(draftEnd)}`}
+                  selected={step === 'end'}
+                  haptic={false}
+                  onPress={editEnd}
+                  accessibilityLabel={
+                    draftEnd === null
+                      ? 'Конец периода не выбран'
+                      : `Конец периода: ${formatDayMonth(draftEnd)}`
+                  }
+                />
+              </View>
               {days !== null ? (
                 <Text style={styles.duration}>{`· ${formatDaysShort(days)}`}</Text>
               ) : null}
@@ -664,12 +640,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.xs,
-    },
-    monthPress: {
-      flex: 1,
-      minHeight: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     monthTitle: {
       ...typography.headline,
@@ -806,21 +776,9 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       gap: spacing.xs,
     },
-    statusChip: {
-      height: 36,
-      paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    statusChipActive: {
-      borderColor: theme.colors.accent,
-      backgroundColor: theme.colors.chipActiveSurface,
-      /* Amber halo of the selected status chip. */
-      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
+    /** Seat of a status chip: anchors the breathing halo to the chip plate. */
+    statusSeat: {
+      position: 'relative',
     },
     /** Breathing ring of the active chip: it fills the plate exactly. */
     statusHalo: {
@@ -831,18 +789,7 @@ const createStyles = (theme: Theme) =>
       bottom: 0,
       borderRadius: radius.pill,
       borderWidth: 1.5,
-      borderColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
-    },
-    statusChipText: {
-      fontSize: 12.5,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    statusChipTextActive: {
-      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
-    },
-    statusChipTextPlaceholder: {
-      color: theme.colors.textMuted,
+      borderColor: theme.colors.chipActiveBorder,
     },
     duration: {
       fontSize: 13,
@@ -860,8 +807,5 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.sm,
       paddingTop: spacing.sm,
-    },
-    pressed: {
-      opacity: 0.75,
     },
   });

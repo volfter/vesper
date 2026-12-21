@@ -129,9 +129,7 @@ export function OccurrenceAmountModal({
               autoFocus
               accessibilityLabel="Фактическая сумма этой оплаты"
               rightSlot={<Text style={styles.suffix}>{currencySymbol(payment.currency)}</Text>}
-              surface={isMono ? 'mono' : 'glass'}
               shape="md"
-              containerStyle={styles.amountField}
               style={styles.input}
             />
             {error ? (
@@ -240,16 +238,12 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.monoInputBorder,
       backgroundColor: theme.colors.monoSheet,
     },
-    amountField: {
-      minHeight: MIN_TOUCH + 4,
-    },
     input: {
       flex: 1,
       minWidth: 0,
       minHeight: MIN_TOUCH,
       fontSize: 22,
       fontWeight: '700',
-      color: theme.colors.textPrimary,
     },
     suffix: {
       fontSize: 15,

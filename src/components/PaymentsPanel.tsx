@@ -22,7 +22,9 @@ import { groupRowsByPayment, sortFeedRows, type PaymentRowGroup } from '@/utils/
 import { formatDayMonth } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AppBadge } from './AppBadge';
 import { AppButton } from './AppButton';
+import { ChoiceChip } from './ChoiceChip';
 import { ConfirmDialog } from './ConfirmDialog';
 import type { HintTarget } from './OnboardingTour';
 import { OverdueGroupRow } from './OverdueGroupRow';
@@ -438,23 +440,7 @@ export function PaymentsPanel({
             <Text style={styles.overline} numberOfLines={1}>
               {selectedDate ? 'ДЕНЬ' : 'ПЛАТЕЖИ ПЕРИОДА'}
             </Text>
-            <View
-              style={[
-                styles.countPill,
-                isBwr && styles.countPillBwr,
-                isLightMinimal && styles.countPillPaper,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.countText,
-                  isBwr && styles.countTextBwr,
-                  isLightMinimal && styles.countTextPaper,
-                ]}
-              >
-                {listRows.length}
-              </Text>
-            </View>
+            <AppBadge label={listRows.length} />
           </View>
           {categorySummary !== null && categoryLine !== null ? (
             <Text style={styles.categoryLine}>
@@ -463,30 +449,30 @@ export function PaymentsPanel({
             </Text>
           ) : null}
           {selectedDate ? (
-            <Pressable
+            <ChoiceChip
+              label={formatDayMonth(selectedDate)}
+              selected
+              size="sm"
+              haptic={false}
               onPress={onClearSelection}
-              hitSlop={8}
-              accessibilityRole="button"
               accessibilityLabel={`Показать весь период, сейчас выбран день ${formatDayMonth(
                 selectedDate,
               )}`}
-              style={({ pressed }) => [
-                styles.filterChip,
-                isLightMinimal && styles.filterChipPaper,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.filterChipText, isLightMinimal && styles.filterChipTextPaper]}>
-                {formatDayMonth(selectedDate)}
-              </Text>
-              <View style={styles.filterClose}>
-                <X
-                  size={10}
-                  color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
-                  strokeWidth={3}
-                />
-              </View>
-            </Pressable>
+              style={[styles.dateFilter, isLightMinimal && styles.dateFilterPaper]}
+              trailing={
+                <View style={styles.filterClose}>
+                  <X
+                    size={10}
+                    color={
+                      isMono
+                        ? theme.colors.monoTabActiveInk
+                        : theme.colors.chipActiveText
+                    }
+                    strokeWidth={3}
+                  />
+                </View>
+              }
+            />
           ) : null}
         </View>
 
@@ -694,34 +680,17 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
       fontWeight: '700',
     },
-    filterChip: {
+    /** Date filter seat: content-sized chip floating under the header title. */
+    dateFilter: {
       alignSelf: 'flex-start',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      minHeight: 26,
       marginBottom: spacing.sm,
-      paddingLeft: spacing.xs,
-      paddingRight: 4,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
-    },
-    filterChipText: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: theme.colors.accent,
-      letterSpacing: 0.2,
+      paddingRight: spacing.xxs,
     },
     /** Kraft notebook: the day filter becomes a blue sticker with ink copy. */
-    filterChipPaper: {
+    dateFilterPaper: {
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.accent,
-    },
-    filterChipTextPaper: {
-      color: theme.colors.textPrimary,
     },
     filterClose: {
       width: 18,
@@ -735,39 +704,6 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-    },
-    /** Round counter right after the title: same 24px box as the overdue chip. */
-    countPill: {
-      height: 24,
-      minWidth: 24,
-      paddingHorizontal: 7,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.colors.accentSoft,
-    },
-    countText: {
-      fontSize: 11.5,
-      fontWeight: '700',
-      color: theme.colors.accent,
-    },
-    /** BWR: strict mono counter — red belongs to progress and debt only. */
-    countPillBwr: {
-      borderWidth: 1,
-      borderColor: theme.colors.monoPlateBorder,
-      backgroundColor: theme.colors.monoPlate,
-    },
-    countTextBwr: {
-      color: theme.colors.textPrimary,
-    },
-    /** Kraft notebook: ink counter framed as a small paper pill. */
-    countPillPaper: {
-      borderWidth: theme.borderWidth,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
-    },
-    countTextPaper: {
-      color: theme.colors.textPrimary,
     },
     /** Carried-over debts: one quiet plate folded above the period feed. */
     priorBlock: {

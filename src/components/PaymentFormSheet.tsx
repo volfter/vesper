@@ -27,7 +27,6 @@ import type { Theme } from '@/theme';
 import {
   MIN_TOUCH,
   glassBackdropFilter,
-  radius,
   sheetShell,
   spacing,
   typography,
@@ -58,6 +57,7 @@ import {
 import { AnimatedSheet } from './AnimatedSheet';
 import { AppButton } from './AppButton';
 import { AppTextInput } from './AppTextInput';
+import { ApproxToggle } from './ApproxToggle';
 import { CategoryPickerSheet } from './CategoryPickerSheet';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DateField } from './DateField';
@@ -683,60 +683,50 @@ export function PaymentFormSheet({
                           setCurrencyLayout((current) => ({ ...current, currency: width }))}
                         accessibilityValue={{ text: currency }}
                       />
-                      <Pressable
+                      <ApproxToggle
+                        value={isApproximate}
                         onPress={() => {
                           hapticSelection();
                           setApproximate((value) => !value);
                           setCurrencyOpen(false);
                           clearError('variance');
                         }}
-                        accessibilityRole="switch"
-                        accessibilityState={{ checked: isApproximate, expanded: isApproximate }}
                         accessibilityLabel="Примерная сумма"
+                        accessibilityHint="Показать или скрыть поле вилки отклонения"
                         onLayout={({ nativeEvent: { layout: { width } } }) =>
                           setCurrencyLayout((current) => ({ ...current, approx: width }))}
-                        accessibilityHint="Показать или скрыть поле вилки отклонения"
-                        style={({ pressed }) => [styles.amountControlTouch, pressed && styles.pressed]}
-                      >
-                        <View style={[styles.approxPill, isApproximate && styles.approxPillActive]}>
-                          <Text style={[styles.approxText, isApproximate && styles.approxTextActive]}>
-                            ≈
-                          </Text>
-                        </View>
-                      </Pressable>
+                      />
                     </View>
                   </View>
                   {errors.amount ? <Text style={styles.error}>{errors.amount}</Text> : null}
 
                   {isApproximate ? (
-                    <View>
-                      <View ref={varianceFieldRef} collapsable={false} style={styles.varianceBlock}>
-                        <AppTextInput
-                          value={variance.value}
-                          selection={variance.selection}
-                          onSelectionChange={variance.onSelectionChange}
-                          onChangeText={(text) => {
-                            variance.onChangeText(text);
-                            if (errors.variance) {
-                              setErrors((current) => ({ ...current, variance: undefined }));
-                            }
-                          }}
-                          placeholder="0"
-                          placeholderTextColor={theme.colors.textMuted}
-                          keyboardType="decimal-pad"
-                          accessibilityLabel={`Вилка отклонения, ${currency}`}
-                          onFocus={onInputFocus}
-                          hasError={Boolean(errors.variance)}
-                          leftIcon={<Text style={styles.inputPrefix}>±</Text>}
-                          rightSlot={
-                            <Text style={styles.inputSuffix}>{currencySymbol(currency)}</Text>
+                    <View ref={varianceFieldRef} collapsable={false} style={styles.varianceBlock}>
+                      <AppTextInput
+                        value={variance.value}
+                        selection={variance.selection}
+                        onSelectionChange={variance.onSelectionChange}
+                        onChangeText={(text) => {
+                          variance.onChangeText(text);
+                          if (errors.variance) {
+                            setErrors((current) => ({ ...current, variance: undefined }));
                           }
-                          style={styles.inputBare}
-                        />
-                        {errors.variance ? (
-                          <Text style={styles.error}>{errors.variance}</Text>
-                        ) : null}
-                      </View>
+                        }}
+                        placeholder="0"
+                        placeholderTextColor={theme.colors.textMuted}
+                        keyboardType="decimal-pad"
+                        accessibilityLabel={`Вилка отклонения, ${currency}`}
+                        onFocus={onInputFocus}
+                        hasError={Boolean(errors.variance)}
+                        leftIcon={<Text style={styles.varianceSymbol}>±</Text>}
+                        rightSlot={
+                          <Text style={styles.varianceSymbol}>{currencySymbol(currency)}</Text>
+                        }
+                        style={styles.varianceInput}
+                      />
+                      {errors.variance ? (
+                        <Text style={styles.error}>{errors.variance}</Text>
+                      ) : null}
                     </View>
                   ) : null}
                   {amountPreview && isApproximate ? (
@@ -829,17 +819,6 @@ export function PaymentFormSheet({
                             onDraftChange={setEndDateText}
                             minimumDate={startDate}
                             onInputFocus={onInputFocus}
-                            canReset
-                            resetIcon="clear"
-                            resetLabel="Убрать дату окончания"
-                            onReset={() => {
-                              setEndDate('');
-                              setHasEndDate(false);
-                              setEndDateText('');
-                              if (errors.endDate) {
-                                setErrors((current) => ({ ...current, endDate: undefined }));
-                              }
-                            }}
                             error={errors.endDate}
                             compact
                           />
@@ -866,6 +845,7 @@ export function PaymentFormSheet({
                           hapticSelection();
                           setDatePickerOpen(true);
                         }}
+                        leftExpanded={isDatePickerOpen}
                         leftAccessibilityLabel={`Дата напоминания ${formatDateInput(remindDay)}. Изменить`}
                         rightLabel="Время"
                         rightValue={remindTime}
@@ -873,6 +853,7 @@ export function PaymentFormSheet({
                           hapticSelection();
                           setTimePickerOpen(true);
                         }}
+                        rightExpanded={isTimePickerOpen}
                         rightAccessibilityLabel={`Время напоминания ${remindTime}. Изменить`}
                         summaryText={remindSummary?.text}
                         isWarning={remindSummary?.warn === true}
@@ -1136,14 +1117,6 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
       flexShrink: 1,
     },
-    amountControlTouch: {
-      minWidth: MIN_TOUCH,
-      minHeight: MIN_TOUCH,
-      flexShrink: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-
     /** Whole left half of the sum line: a tap here focuses the input. */
     amountHit: {
       flex: 1,
@@ -1152,32 +1125,6 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-    },
-    approxPill: {
-      height: 36,
-      minWidth: 32,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 10,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-    },
-    approxPillActive: {
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
-      /* Amber halo of the chosen variant. */
-      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
-    },
-    approxText: {
-      fontSize: 18,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    approxTextActive: {
-      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
-      fontWeight: '700',
     },
     section: {
       gap: 10,
@@ -1200,36 +1147,21 @@ const createStyles = (theme: Theme) =>
       flexShrink: 1,
       maxWidth: 200,
     },
+    /** Shared variance field configuration, mirrored by the income form. */
     varianceBlock: {
       maxWidth: 180,
       width: '100%',
       gap: spacing.xs,
     },
-    inputBare: {
+    varianceInput: {
       flex: 1,
-      // Without `minWidth: 0` the input's intrinsic width pushes the ₽ suffix
-      // past the shell border on web.
       minWidth: 0,
-      minHeight: 42,
-      paddingHorizontal: spacing.xxs,
-      paddingVertical: 0,
-      fontSize: 16,
-      fontWeight: '600',
     },
-    inputPrefix: {
+    varianceSymbol: {
+      marginHorizontal: spacing.xxs,
       fontSize: 14,
-      fontWeight: '700',
-      color: theme.colors.textSecondary,
-      marginRight: 2,
-      flexShrink: 0,
-    },
-    inputSuffix: {
-      fontSize: 13,
       fontWeight: '600',
-      color: theme.colors.textMuted,
-      marginLeft: 2,
-      marginRight: spacing.xs,
-      flexShrink: 0,
+      color: theme.colors.textSecondary,
     },
     preview: {
       ...typography.caption,

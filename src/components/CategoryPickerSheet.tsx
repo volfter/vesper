@@ -12,6 +12,7 @@ import { AnimatedDialog } from './AnimatedSheet';
 import { AppButton } from './AppButton';
 import { AppIconButton } from './AppIconButton';
 import { AppTextInput } from './AppTextInput';
+import { ChoiceChip } from './ChoiceChip';
 import { ConfirmDialog } from './ConfirmDialog';
 import { GlassBackdrop } from './GlassSurface';
 import { KeyboardAwareView } from './KeyboardAwareView';
@@ -157,6 +158,7 @@ export function CategoryPickerSheet({
                         accessibilityLabel="Название новой категории"
                         onFocus={editor.onInputFocus}
                         hasError={Boolean(editor.error)}
+                        shape="sm"
                         containerStyle={styles.inputGrow}
                         style={styles.input}
                       />
@@ -198,6 +200,7 @@ export function CategoryPickerSheet({
                               accessibilityLabel={`Новое название категории ${name}`}
                               onFocus={editor.onInputFocus}
                               hasError={Boolean(editor.editError)}
+                              shape="sm"
                               containerStyle={styles.inputGrow}
                               style={styles.input}
                             />
@@ -263,38 +266,31 @@ export function CategoryPickerSheet({
                   {options.map((option) => {
                     const isActive = option.value === value;
                     return (
-                      <Pressable
+                      <ChoiceChip
                         key={option.value ?? '__none__'}
+                        label={option.label}
+                        selected={isActive}
+                        haptic={false}
                         onPress={() => {
                           hapticSelection();
                           onSelect(option.value);
                         }}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isActive }}
                         accessibilityLabel={option.label}
-                        style={({ pressed }) => [
-                          styles.option,
-                          isActive && styles.optionActive,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text
-                          style={[styles.optionLabel, isActive && styles.optionLabelActive]}
-                        >
-                          {option.label}
-                        </Text>
-                        {isActive ? (
-                          <Check
-                            size={14}
-                            color={
-                              theme.variant === 'mono'
-                                ? theme.colors.monoTabActiveInk
-                                : theme.colors.chipActiveText
-                            }
-                            strokeWidth={3}
-                          />
-                        ) : null}
-                      </Pressable>
+                        style={styles.option}
+                        trailing={
+                          isActive ? (
+                            <Check
+                              size={14}
+                              color={
+                                theme.variant === 'mono'
+                                  ? theme.colors.monoTabActiveInk
+                                  : theme.colors.chipActiveText
+                              }
+                              strokeWidth={3}
+                            />
+                          ) : undefined
+                        }
+                      />
                     );
                   })}
                 </View>
@@ -381,35 +377,16 @@ const createStyles = (theme: Theme) =>
       flexWrap: 'wrap',
       gap: spacing.xs,
     },
+    /** Grid tile built on ChoiceChip: wider plate and softer corners. */
     option: {
       maxWidth: '100%',
+      height: 'auto',
       minHeight: 48,
-      flexDirection: 'row',
-      alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.xxs,
       paddingHorizontal: spacing.sm,
       paddingVertical: spacing.xs,
       borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.colors.chipBorder,
-      backgroundColor: theme.colors.chipSurface,
-    },
-    optionActive: {
-      /* Monochrome themes invert the chip instead of tinting it. */
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
-    },
-    optionLabel: {
-      flexShrink: 1,
-      fontSize: 13,
-      fontWeight: '600',
-      color: theme.colors.chipText,
-    },
-    optionLabelActive: {
-      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText,
     },
     /** One-column editor: inline add row on top, then rename/delete rows. */
     editList: {
@@ -428,8 +405,6 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
     },
     input: {
-      paddingVertical: spacing.xs,
-      color: theme.colors.textPrimary,
       fontSize: 14,
       fontWeight: '500',
     },

@@ -10,7 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useSessionDraft } from '@/hooks/useSessionDraft';
 import { describeError } from '@/lib/errors';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, spacing, typography } from '@/theme';
+import { spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSuccess, hapticWarning } from '@/utils/haptics';
 import { assessPassword, MIN_PASSWORD_LENGTH } from '@/utils/password';
@@ -234,10 +234,7 @@ const createStyles = (theme: Theme) =>
     },
     input: {
       flex: 1,
-      minHeight: MIN_TOUCH,
-      paddingVertical: spacing.xs,
-      color: theme.colors.textPrimary,
-      fontSize: 15,
+      minWidth: 0,
     },
     strengthRow: {
       gap: spacing.xxs,

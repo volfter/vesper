@@ -1,4 +1,4 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
@@ -14,6 +14,7 @@ import { hapticSelection } from '@/utils/haptics';
 import { AnimatedSheet } from './AnimatedSheet';
 import { AppButton } from './AppButton';
 import { GlassBackdrop } from './GlassSurface';
+import { PickerCell } from './PickerCell';
 import { SheetHeader } from './SheetHeader';
 
 /** Payroll anchor days: 1..28 keeps every month represented. */
@@ -103,33 +104,15 @@ export function CycleStartSheet({ visible, value, onSelect, onClose }: CycleStar
             <View style={styles.grid}>
               {GRID_ROWS.map((row, rowIndex) => (
                 <View key={`cycle-row-${rowIndex}`} style={styles.gridRow}>
-                  {row.map((day) => {
-                    const isSelected = day === value;
-                    return (
-                      <Pressable
-                        key={day}
-                        onPress={() => pick(day)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${day} число`}
-                        accessibilityState={{ selected: isSelected }}
-                        style={({ pressed }) => [
-                          styles.cell,
-                          isSelected && styles.cellSelected,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.cellText,
-                            isSelected && styles.cellTextSelected,
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {day}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                  {row.map((day) => (
+                    <PickerCell
+                      key={day}
+                      label={day}
+                      onPress={() => pick(day)}
+                      accessibilityLabel={`${day} число`}
+                      selected={day === value}
+                    />
+                  ))}
                 </View>
               ))}
             </View>
@@ -193,34 +176,5 @@ const createStyles = (theme: Theme) =>
     gridRow: {
       flexDirection: 'row',
       gap: 6,
-    },
-    /** 4 × 7 grid: cells hold a comfortable 42 px tap height on a phone. */
-    cell: {
-      flex: 1,
-      minWidth: 0,
-      minHeight: 42,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceAlt,
-    },
-    cellSelected: {
-      borderColor: theme.colors.accent,
-      backgroundColor: theme.colors.accent,
-    },
-    cellText: {
-      fontSize: 14,
-      fontWeight: '600',
-      fontVariant: ['tabular-nums'],
-      color: theme.colors.textPrimary,
-    },
-    cellTextSelected: {
-      color: theme.colors.textOnAccent,
-      fontWeight: '700',
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });

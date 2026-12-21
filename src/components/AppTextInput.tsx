@@ -29,9 +29,10 @@ export interface AppTextInputProps extends TextInputProps {
   /** Paints the border with the danger token. */
   hasError?: boolean;
   /**
-   * Field plate on every theme except Kraft. The notebook always uses its
-   * flat paper field; other palettes keep their original well/field/glass
-   * tokens. `bare` keeps the open-underline hero lines frameless everywhere.
+   * Field plate. When omitted the palette picks its own default: `mono`
+   * tokens on monochrome themes and the `field` plate everywhere else
+   * (Kraft always paints its flat paper field). `bare` keeps the
+   * open-underline hero lines frameless everywhere.
    */
   surface?: AppTextInputSurface;
   shape?: AppTextInputShape;
@@ -52,7 +53,7 @@ export const AppTextInput = forwardRef<TextInputInstance, AppTextInputProps>(
       rightSlot,
       variant = 'default',
       hasError = false,
-      surface = 'well',
+      surface,
       shape = 'control',
       containerStyle,
       style,
@@ -64,7 +65,10 @@ export const AppTextInput = forwardRef<TextInputInstance, AppTextInputProps>(
     const styles = useThemedStyles(createStyles);
     const isLightMinimal = theme.id === 'light-minimal';
     const hasSlots = leftIcon !== undefined || rightSlot !== undefined;
-    const isBare = surface === 'bare';
+    /** Omitted fields follow the palette: mono ink on mono themes, field plate elsewhere. */
+    const resolvedSurface: AppTextInputSurface =
+      surface ?? (theme.variant === 'mono' ? 'mono' : 'field');
+    const isBare = resolvedSurface === 'bare';
 
     return (
       <View
@@ -72,12 +76,13 @@ export const AppTextInput = forwardRef<TextInputInstance, AppTextInputProps>(
           styles.shell,
           hasSlots && styles.shellRow,
           variant === 'inline' && styles.shellInline,
+          variant === 'inline' && hasSlots && styles.shellInlineSlots,
           shape === 'sm' && styles.shapeSm,
           shape === 'md' && styles.shapeMd,
           shape === 'pill' && styles.shapePill,
-          !isLightMinimal && surface === 'field' && styles.surfaceField,
-          !isLightMinimal && surface === 'glass' && styles.surfaceGlass,
-          !isLightMinimal && surface === 'mono' && styles.surfaceMono,
+          !isLightMinimal && resolvedSurface === 'field' && styles.surfaceField,
+          !isLightMinimal && resolvedSurface === 'glass' && styles.surfaceGlass,
+          !isLightMinimal && resolvedSurface === 'mono' && styles.surfaceMono,
           isBare && styles.surfaceBare,
           isLightMinimal && !isBare && styles.paperShell,
           hasError && styles.shellError,
@@ -92,6 +97,7 @@ export const AppTextInput = forwardRef<TextInputInstance, AppTextInputProps>(
           style={[
             styles.input,
             variant === 'inline' && styles.inputInline,
+            variant === 'inline' && !hasSlots && styles.inputInlineCentered,
             isBare && styles.inputBare,
             style,
           ]}
@@ -124,6 +130,11 @@ const createStyles = (theme: Theme) =>
       minHeight: 36,
       paddingHorizontal: 0,
       borderRadius: radius.pill,
+    },
+    /** Slotted inline fields keep the pill but pad glyphs like a regular field. */
+    shellInlineSlots: {
+      paddingHorizontal: spacing.sm,
+      gap: spacing.xs,
     },
     shapeSm: {
       borderRadius: radius.sm,
@@ -186,6 +197,9 @@ const createStyles = (theme: Theme) =>
       paddingVertical: 4,
       fontSize: 14,
       fontWeight: '600',
+    },
+    /** Slotless inline fields are narrow numeric boxes: digits sit centred. */
+    inputInlineCentered: {
       textAlign: 'center',
     },
     inputBare: {

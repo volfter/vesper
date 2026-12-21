@@ -298,8 +298,6 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
     },
     input: {
-      paddingVertical: spacing.xs,
-      color: theme.colors.textPrimary,
       fontSize: 14,
       fontWeight: '500',
     },

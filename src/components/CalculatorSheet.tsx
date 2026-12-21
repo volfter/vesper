@@ -28,6 +28,7 @@ import {
   useResponsive,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import type { Currency } from '@/types';
 import { todayISO, type OccurrenceSummary, type ScheduledPayment } from '@/utils/dateEngine';
 import {
   backspaceExpression,
@@ -41,9 +42,10 @@ import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/hapti
 
 import { AccordionRow } from './AccordionRow';
 import { AnimatedSheet } from './AnimatedSheet';
+import { AppBadge } from './AppBadge';
 import { AppIconButton } from './AppIconButton';
-import { ChoiceChip } from './ChoiceChip';
 import { GlassBackdrop } from './GlassSurface';
+import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
 import { SheetHint } from './HintCard';
 
@@ -75,6 +77,16 @@ const KEYPAD_ROWS = [
   ['1', '2', '3', '+'],
   ['00', '0', ',', '='],
 ] as const;
+
+/** Height of one quick-fill pill; two rows plus the gap reserve the pills seat. */
+const PILL_HEIGHT = 30;
+
+/** Currency presets of the calculator: one equal segment per currency symbol. */
+const CURRENCY_OPTIONS: readonly SegmentOption<Currency>[] = CURRENCY_PRESETS.map((preset) => ({
+  value: preset.value,
+  label: preset.symbol,
+  accessibilityLabel: `Валюта ${preset.label}`,
+}));
 
 /** Display-only grouping: "1234.5" → "1 234,5", operators stay as they are. */
 function groupDigits(text: string): string {
@@ -212,8 +224,13 @@ export function CalculatorSheet({
 
   const totalSum = roundMoney(remainingTotal + paidTotal);
   const incomeAmount = nextIncome?.currency === currency ? nextIncome.amount : null;
-  /** Zero subtractions are dead weight: show only the pills that change the number. */
-  const hasQuickPills = totalSum > 0 || incomeAmount !== null;
+  /** All four quick-fill seats stay present, with a calm zero on an empty currency. */
+  const quickFillPills = [
+    { label: 'Осталось', amount: remainingTotal },
+    { label: 'Всего', amount: totalSum },
+    { label: 'Оплачено', amount: paidTotal },
+    { label: 'Поступление', amount: incomeAmount ?? 0 },
+  ] as const;
 
   /**
    * Keypad input with the rules every system calculator shares: one operator
@@ -546,98 +563,43 @@ export function CalculatorSheet({
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <View
-              style={styles.currencyRow}
-              accessibilityRole="tablist"
+            <SegmentedControl
+              equal
               accessibilityLabel="Валюта расчёта"
-            >
-              {CURRENCY_PRESETS.map((preset) => {
-                const isActive = preset.value === currency;
-                return (
-                  <ChoiceChip
-                    key={preset.value}
-                    size="md"
-                    label={preset.symbol}
-                    selected={isActive}
-                    accessibilityRole="tab"
-                    accessibilityLabel={`Валюта ${preset.label}`}
-                    onPress={() => {
-                      setCurrency(preset.value);
-                      setExpression('');
-                      setChecked(new Set());
-                      setIsCopied(false);
-                      setAwaitsNewNumber(false);
-                    }}
-                  />
-                );
-              })}
-            </View>
+              options={CURRENCY_OPTIONS}
+              value={currency}
+              onChange={(next) => {
+                setCurrency(next);
+                setExpression('');
+                setChecked(new Set());
+                setIsCopied(false);
+                setAwaitsNewNumber(false);
+              }}
+            />
             <View style={styles.tools}>
-              {hasQuickPills ? (
-                <View style={styles.pills}>
-                  {remainingTotal > 0 ? (
+              <View style={styles.pills}>
+                {quickFillPills.map((pill) => {
+                  const formatted = formatMoney(pill.amount, currency);
+                  const disabled = pill.amount === 0;
+                  return (
                     <Pressable
-                      onPress={() => insertAmount(remainingTotal)}
+                      key={pill.label}
+                      onPress={() => insertAmount(pill.amount)}
+                      disabled={disabled}
                       accessibilityRole="button"
-                      accessibilityLabel={`Осталось, ${formatMoney(remainingTotal, currency)}`}
+                      accessibilityState={disabled ? { disabled: true } : undefined}
+                      accessibilityLabel={`${pill.label}, ${formatted}`}
                       style={({ pressed }) => [
                         styles.pill,
-                        isMono ? styles.pillMono : null,
-                        pressed && styles.pressed,
+                        disabled && styles.pillDisabled,
+                        pressed && !disabled && styles.pressed,
                       ]}
                     >
-                      <Text style={styles.pillText}>Осталось ({formatMoney(remainingTotal, currency)})</Text>
+                      <Text style={styles.pillText}>{`${pill.label} (${formatted})`}</Text>
                     </Pressable>
-                  ) : null}
-
-                  {totalSum > 0 ? (
-                    <Pressable
-                      onPress={() => insertAmount(totalSum)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Всего, ${formatMoney(totalSum, currency)}`}
-                      style={({ pressed }) => [
-                        styles.pill,
-                        isMono ? styles.pillMono : null,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.pillText}>Всего ({formatMoney(totalSum, currency)})</Text>
-                    </Pressable>
-                  ) : null}
-
-                  {paidTotal > 0 ? (
-                    <Pressable
-                      onPress={() => insertAmount(paidTotal)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Оплачено, ${formatMoney(paidTotal, currency)}`}
-                      style={({ pressed }) => [
-                        styles.pill,
-                        isMono ? styles.pillMono : null,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.pillText}>Оплачено ({formatMoney(paidTotal, currency)})</Text>
-                    </Pressable>
-                  ) : null}
-
-                  {incomeAmount !== null ? (
-                    <Pressable
-                      onPress={() => insertAmount(incomeAmount)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Поступление, ${formatMoney(incomeAmount, currency)}`}
-                      style={({ pressed }) => [
-                        styles.pill,
-                        isMono ? styles.pillMono : null,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.pillText}>
-                        Поступление ({formatMoney(incomeAmount, currency)})
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
+                  );
+                })}
+              </View>
 
               <View style={styles.checklistCard}>
                 <AccordionRow
@@ -703,11 +665,7 @@ export function CalculatorSheet({
                   <Text style={[styles.accordionTitle, !hasItems && styles.accordionTitleMuted]}>
                     Платежи периода · {items.length}
                   </Text>
-                  {checkedCount > 0 ? (
-                    <View style={styles.countPill}>
-                      <Text style={styles.countText}>{checkedCount}</Text>
-                    </View>
-                  ) : null}
+                  {checkedCount > 0 ? <AppBadge label={checkedCount} /> : null}
                 </AccordionRow>
               </View>
             </View>
@@ -772,6 +730,7 @@ const createStyles = (theme: Theme) =>
     },
     scrollContent: {
       gap: spacing.sm,
+      paddingTop: spacing.sm,
       paddingBottom: spacing.xs,
     },
     /** Amount pills and the checklist opener share one block. */
@@ -841,36 +800,33 @@ const createStyles = (theme: Theme) =>
     resultNegative: {
       color: theme.colors.coral,
     },
-    /** Content-driven height: a missing income pill leaves no empty row behind. */
+    /** Always reserves two pill rows so currency switches keep the sheet steady. */
     pills: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'flex-start',
       alignContent: 'flex-start',
       gap: spacing.xs,
+      minHeight: PILL_HEIGHT * 2 + spacing.xs,
     },
-    currencyRow: {
-      flexDirection: 'row',
-      alignSelf: 'flex-start',
-      gap: spacing.xs,
-    },
+    /** Same geometry and tokens as ChoiceChip sm. */
     pill: {
-      minHeight: 34,
+      minHeight: PILL_HEIGHT,
       justifyContent: 'center',
-      paddingHorizontal: 12,
+      paddingHorizontal: 10,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
+      borderColor: theme.colors.chipBorder,
+      backgroundColor: theme.colors.chipSurface,
     },
-    pillMono: {
-      borderColor: theme.colors.monoInputBorder,
-      backgroundColor: theme.colors.monoInput,
+    /** Zero-amount pill keeps the same geometry, only calm and non-interactive. */
+    pillDisabled: {
+      opacity: 0.45,
     },
     pillText: {
-      fontSize: 12,
+      fontSize: 12.5,
       fontWeight: '600',
-      color: theme.colors.textSecondary,
+      color: theme.colors.chipText,
     },
     /** One shared card holds the trigger and its unfolded checklist. */
     checklistCard: {
@@ -896,20 +852,6 @@ const createStyles = (theme: Theme) =>
     },
     accordionTitleMuted: {
       color: theme.colors.textMuted,
-    },
-    countPill: {
-      minWidth: 22,
-      minHeight: 22,
-      paddingHorizontal: 6,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.colors.accentSoft,
-    },
-    countText: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     checklist: {
       borderTopWidth: 1,

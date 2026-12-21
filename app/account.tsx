@@ -446,7 +446,6 @@ export default function AccountScreen() {
                       editable={!isJoining}
                       accessibilityLabel="Код приглашения партнёра"
                       onFocus={onInputFocus}
-                      surface={isMono ? 'mono' : 'field'}
                       containerStyle={styles.joinInputShell}
                       style={styles.joinInput}
                       onSubmitEditing={() => void handleJoin()}
@@ -796,8 +795,6 @@ const createStyles = (theme: Theme) => {
     },
     joinInputShell: {
       flex: 1,
-      height: 48,
-      minHeight: 48,
     },
     joinInput: {
       fontSize: 14,
