@@ -152,22 +152,7 @@ function EmptyField({ arcs = false }: { arcs?: boolean }) {
               strokeWidth={1}
             />
           ))
-        ) : (
-          <>
-            <Circle
-              cx={width / 2}
-              cy={height / 2}
-              r={2.5}
-              fill={theme.colors.monoDotAccent}
-            />
-            <Circle
-              cx={width / 2 + width * 0.14}
-              cy={height / 2 - 24}
-              r={2}
-              fill={theme.colors.monoDotAccent}
-            />
-          </>
-        )}
+        ) : null}
       </Svg>
       {arcs && isBwr ? <View style={styles.brandDot} /> : null}
     </View>
