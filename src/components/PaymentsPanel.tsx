@@ -24,6 +24,7 @@ import { hapticSelection } from '@/utils/haptics';
 
 import { AppBadge } from './AppBadge';
 import { AppButton } from './AppButton';
+import { ChoiceChip } from './ChoiceChip';
 import { ConfirmDialog } from './ConfirmDialog';
 import type { HintTarget } from './OnboardingTour';
 import { OverdueGroupRow } from './OverdueGroupRow';
@@ -448,34 +449,30 @@ export function PaymentsPanel({
             </Text>
           ) : null}
           {selectedDate ? (
-            <Pressable
+            <ChoiceChip
+              label={formatDayMonth(selectedDate)}
+              selected
+              size="sm"
+              haptic={false}
               onPress={onClearSelection}
-              hitSlop={8}
-              accessibilityRole="button"
               accessibilityLabel={`Показать весь период, сейчас выбран день ${formatDayMonth(
                 selectedDate,
               )}`}
-              style={({ pressed }) => [
-                styles.filterChip,
-                isLightMinimal && styles.filterChipPaper,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.filterChipText, isLightMinimal && styles.filterChipTextPaper]}>
-                {formatDayMonth(selectedDate)}
-              </Text>
-              <View style={styles.filterClose}>
-                <X
-                  size={10}
-                  color={
-                    isMono
-                      ? theme.colors.monoTabActiveInk
-                      : theme.colors.chipActiveText
-                  }
-                  strokeWidth={3}
-                />
-              </View>
-            </Pressable>
+              style={[styles.dateFilter, isLightMinimal && styles.dateFilterPaper]}
+              trailing={
+                <View style={styles.filterClose}>
+                  <X
+                    size={10}
+                    color={
+                      isMono
+                        ? theme.colors.monoTabActiveInk
+                        : theme.colors.chipActiveText
+                    }
+                    strokeWidth={3}
+                  />
+                </View>
+              }
+            />
           ) : null}
         </View>
 
@@ -683,36 +680,17 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
       fontWeight: '700',
     },
-    filterChip: {
+    /** Date filter seat: content-sized chip floating under the header title. */
+    dateFilter: {
       alignSelf: 'flex-start',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      height: 30,
       marginBottom: spacing.sm,
-      paddingLeft: 10,
       paddingRight: spacing.xxs,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
-      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
-    },
-    filterChipText: {
-      fontSize: 12.5,
-      fontWeight: '700',
-      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText,
     },
     /** Kraft notebook: the day filter becomes a blue sticker with ink copy. */
-    filterChipPaper: {
+    dateFilterPaper: {
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.accent,
-    },
-    filterChipTextPaper: {
-      color: theme.colors.textPrimary,
     },
     filterClose: {
       width: 18,
