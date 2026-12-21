@@ -675,68 +675,69 @@ export function PeriodStatsCard({
           />
         ) : null}
 
-        <Pressable
-          onPress={onViewIncomes}
-          accessibilityRole="button"
-          accessibilityLabel="Поступления"
-          accessibilityHint="Открыть список поступлений"
-          style={({ pressed }) => [
-            styles.miniCard,
-            isLightMinimal && styles.miniCardPaper,
-            pressed && styles.pressed,
-          ]}
-        >
+        <View style={[styles.miniCard, isLightMinimal && styles.miniCardPaper]}>
           <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
           {theme.cardGlow ? (
             <CardGlow colors={theme.cardGlow} radius={theme.cardRadius} />
           ) : null}
-          <View style={styles.miniHead}>
-            <View style={styles.incomeHeader}>
-              <View style={styles.dotLabelRow}>
-                {isBwr ? <View style={styles.headDot} /> : null}
-                <Text style={styles.incomeHeaderText} numberOfLines={1}>
-                  Поступления
-                </Text>
-              </View>
-              <ChevronRight size={typography.label.fontSize} color={theme.colors.textSecondary} />
-            </View>
-            <Text
-              style={styles.miniValue}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-            >
-              {incomeValue}
-            </Text>
-          </View>
-          <View style={styles.miniBottom}>
-            {incomeNeighbor ? (
-              <View style={styles.bottomStack}>
-                {/* Label and date share a wrapping row: the date moves to its
-                    own line on a narrow plate instead of being ellipsized. */}
-                <View style={styles.bottomLine}>
-                  <Text
-                    style={[styles.bottomKicker, nextIncome ? styles.kickerNext : styles.kickerLast]}
-                    numberOfLines={1}
-                  >
-                    {incomeWhenLabel}
-                  </Text>
-                  <Text style={styles.bottomDate} numberOfLines={1}>
-                    {incomeDate}
+          <Pressable
+            onPress={onViewIncomes}
+            accessibilityRole="button"
+            accessibilityLabel="Поступления"
+            accessibilityHint="Открыть список поступлений"
+            style={({ pressed }) => [styles.incomeOpen, pressed && styles.pressed]}
+          >
+            <View style={styles.miniHead}>
+              <View style={styles.incomeHeader}>
+                <View style={styles.dotLabelRow}>
+                  {isBwr ? <View style={styles.headDot} /> : null}
+                  <Text style={styles.incomeHeaderText} numberOfLines={1}>
+                    Поступления
                   </Text>
                 </View>
-                {showIncomeAmount ? (
-                  <Text
-                    style={styles.bottomValue}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                  >
-                    {incomeAmount}
-                  </Text>
-                ) : null}
+                <ChevronRight size={typography.label.fontSize} color={theme.colors.textSecondary} />
               </View>
-            ) : (
+              <Text
+                style={styles.miniValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {incomeValue}
+              </Text>
+            </View>
+            {incomeNeighbor ? (
+              <View style={styles.miniBottom}>
+                <View style={styles.bottomStack}>
+                  {/* Label and date share a wrapping row: the date moves to its
+                      own line on a narrow plate instead of being ellipsized. */}
+                  <View style={styles.bottomLine}>
+                    <Text
+                      style={[styles.bottomKicker, nextIncome ? styles.kickerNext : styles.kickerLast]}
+                      numberOfLines={1}
+                    >
+                      {incomeWhenLabel}
+                    </Text>
+                    <Text style={styles.bottomDate} numberOfLines={1}>
+                      {incomeDate}
+                    </Text>
+                  </View>
+                  {showIncomeAmount ? (
+                    <Text
+                      style={styles.bottomValue}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                    >
+                      {incomeAmount}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
+          </Pressable>
+          {incomeNeighbor ? null : (
+            <View style={styles.miniBottom}>
               <Pressable
                 onPress={onAddIncome}
                 accessibilityRole="button"
@@ -755,9 +756,9 @@ export function PeriodStatsCard({
                   + Добавить
                 </Text>
               </Pressable>
-            )}
-          </View>
-        </Pressable>
+            </View>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -1167,6 +1168,12 @@ const createStyles = (theme: Theme) => {
     },
     kickerLast: {
       color: theme.colors.textMuted,
+    },
+    /** Opens the income list; the add button stays a sibling, never a child. */
+    incomeOpen: {
+      flexGrow: 1,
+      justifyContent: 'space-between',
+      gap: spacing.xs,
     },
     addIncome: {
       justifyContent: 'flex-end',
