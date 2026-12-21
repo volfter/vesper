@@ -2,7 +2,7 @@ import { BarChart2, CalendarDays, Calculator, Pencil } from 'lucide-react-native
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { radius, glassBackdropFilter, spacing } from '@/theme';
+import { radius, spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { formatDayMonth, formatDaysShort } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
@@ -64,8 +64,6 @@ export function PeriodSummaryBar({
   const isBwr = theme.id === 'bwr';
   /** Kraft notebook: the toolbar backplates narrow the left column. */
   const isLightMinimal = theme.id === 'light-minimal';
-  /** Vesper and Obsidian: the icon plates read the dedicated header plate tokens. */
-  const hasPlateChrome = theme.id === 'vesper' || theme.id === 'dark-minimal';
   const plateIcon = theme.colors.headerIcon;
   const activeIcon = isMono
     ? theme.colors.monoPlateIcon
@@ -78,22 +76,6 @@ export function PeriodSummaryBar({
   const periodSpoken = `Период ${formatDayMonth(startDate)} — ${formatDayMonth(
     endDate,
   )}, ${formatDaysShort(days)}`;
-  const plateStyle = [
-    styles.iconButton,
-    isMono && styles.iconButtonMono,
-    isBwr && styles.iconButtonRound,
-    isBwr && styles.iconButtonBwr,
-    hasPlateChrome && styles.iconButtonFramed,
-  ];
-  const calendarPlateStyle = [
-    ...plateStyle,
-    isDayFiltered &&
-      (isBwr
-        ? styles.iconButtonBwrActive
-        : isMono
-          ? styles.iconButtonMonoActive
-          : styles.iconButtonActive),
-  ];
 
   return (
     // Date and meta share the left column; the two compact plates hug the
@@ -162,8 +144,6 @@ export function PeriodSummaryBar({
           hitSlop={3}
           size={38}
           shape="rounded"
-          legacyStyle={plateStyle}
-          legacyPressedStyle={styles.iconButtonPressed}
           icon={<BarChart2 size={18} color={plateIcon} strokeWidth={2} />}
         />
 
@@ -178,8 +158,6 @@ export function PeriodSummaryBar({
           hitSlop={3}
           size={38}
           shape="rounded"
-          legacyStyle={plateStyle}
-          legacyPressedStyle={styles.iconButtonPressed}
           icon={<Calculator size={18} color={plateIcon} strokeWidth={2} />}
         />
 
@@ -197,8 +175,6 @@ export function PeriodSummaryBar({
           size={38}
           shape="rounded"
           active={isDayFiltered}
-          legacyStyle={calendarPlateStyle}
-          legacyPressedStyle={styles.iconButtonPressed}
           icon={
             <>
               <CalendarDays
@@ -298,53 +274,6 @@ const createStyles = (theme: Theme) =>
     /** Kraft notebook: the paper frames already add 3 px each. */
     actionsNarrowPaper: {
       gap: spacing.xxs,
-    },
-    /** 38×38: a compact geometric plate, never a pill or a wide plate. */
-    iconButton: {
-      width: 38,
-      height: 38,
-      borderRadius: 12,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.controlBorder,
-      backgroundColor: theme.colors.controlSurface,
-    },
-    iconButtonActive: {
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
-    },
-    /** Mono: dense graphite plate with white ink, exactly like the header. */
-    iconButtonMono: {
-      borderColor: theme.colors.monoPlateBorder,
-      backgroundColor: theme.colors.monoPlate,
-    },
-    /** BWR: the same round plate as the header icons. */
-    iconButtonRound: {
-      borderRadius: radius.pill,
-    },
-    /** BWR: the plate melts into the card, only the contour remains. */
-    iconButtonBwr: {
-      borderColor: theme.colors.borderSubtle,
-      backgroundColor: theme.colors.surface,
-    },
-    /** Vesper and Obsidian: dedicated plate fill on a crisp hairline. */
-    iconButtonFramed: {
-      borderColor: theme.colors.headerPlateBorder,
-      borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
-      backgroundColor: theme.colors.headerPlate,
-      ...glassBackdropFilter(theme, theme.cardBackdropBlur),
-    },
-    /** A day filter lights the plate with a crisp matte-silver edge. */
-    iconButtonBwrActive: {
-      borderColor: theme.colors.textPrimary,
-    },
-    /** A day filter lights the plate with a crisp white edge. */
-    iconButtonMonoActive: {
-      borderColor: theme.colors.monoRingArc,
-    },
-    iconButtonPressed: {
-      backgroundColor: theme.colors.glassStrong,
     },
     filterDot: {
       position: 'absolute',

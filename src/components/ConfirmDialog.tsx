@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
+import { radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
@@ -110,9 +110,6 @@ export function ConfirmDialog({
               onCancel();
             }}
             accessibilityLabel={cancelLabel}
-            legacyStyle={styles.safeAction}
-            legacyTextStyle={styles.safeText}
-            legacyPressedOpacity={0.75}
           />
 
           {tone === 'destructive' ? (
@@ -124,9 +121,6 @@ export function ConfirmDialog({
                 onConfirm();
               }}
               accessibilityLabel={confirmLabel}
-              legacyStyle={styles.dangerAction}
-              legacyTextStyle={styles.dangerText}
-              legacyPressedOpacity={0.75}
             />
           ) : (
             <AppButton
@@ -137,9 +131,6 @@ export function ConfirmDialog({
                 onConfirm();
               }}
               accessibilityLabel={confirmLabel}
-              legacyStyle={styles.neutralAction}
-              legacyTextStyle={styles.neutralText}
-              legacyPressedOpacity={0.75}
             />
           )}
         </AnimatedDialog>
@@ -182,60 +173,5 @@ const createStyles = (theme: Theme) =>
       fontSize: 13.5,
       lineHeight: 19,
       color: theme.colors.textSecondary,
-    },
-    safeAction: {
-      minHeight: MIN_TOUCH + 4,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: spacing.xs,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoInput : theme.colors.inputFill,
-    },
-    safeText: {
-      paddingHorizontal: spacing.sm,
-      textAlign: 'center',
-      fontSize: 14,
-      fontWeight: '700',
-      color: theme.colors.textPrimary,
-    },
-    /** Mono: the destructive action is the inverse primary, ink on white. */
-    dangerAction: {
-      minHeight: MIN_TOUCH + 4,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.dangerBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.dangerSoft,
-    },
-    dangerText: {
-      paddingHorizontal: spacing.sm,
-      textAlign: 'center',
-      fontSize: 14,
-      fontWeight: '700',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.danger,
-    },
-    /** Neutral: the ordinary accent call-to-action of the sheet footers. */
-    neutralAction: {
-      minHeight: MIN_TOUCH + 4,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
-    },
-    neutralText: {
-      paddingHorizontal: spacing.sm,
-      textAlign: 'center',
-      fontSize: 14,
-      fontWeight: '700',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
   });

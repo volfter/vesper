@@ -3,9 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
 import {
-  MIN_TOUCH,
   glassBackdropFilter,
-  radius,
   sheetShell,
   spacing,
   useResponsive,
@@ -143,9 +141,6 @@ export function CycleStartSheet({ visible, value, onSelect, onClose }: CycleStar
                 onPress={() => pick(1)}
                 accessibilityLabel="Сбросить на 1-е число"
                 numberOfLines={1}
-                legacyStyle={styles.resetButton}
-                legacyTextStyle={styles.resetText}
-                legacyPressedOpacity={0.7}
               />
             ) : null}
           </ScrollView>
@@ -224,21 +219,6 @@ const createStyles = (theme: Theme) =>
     cellTextSelected: {
       color: theme.colors.textOnAccent,
       fontWeight: '700',
-    },
-    resetButton: {
-      minHeight: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceAlt,
-    },
-    resetText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     pressed: {
       opacity: 0.7,

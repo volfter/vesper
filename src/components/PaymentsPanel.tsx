@@ -428,9 +428,6 @@ export function PaymentsPanel({
               setClearDemoOpen(true);
             }}
             accessibilityLabel="Очистить примеры данных"
-            legacyStyle={styles.demoAction}
-            legacyTextStyle={styles.demoActionText}
-            legacyPressedOpacity={0.65}
           />
         </View>
       ) : null}
@@ -503,9 +500,6 @@ export function PaymentsPanel({
             iconRight={(color) => (
               <ChevronRight size={14} color={color} strokeWidth={2.2} />
             )}
-            legacyStyle={styles.allButton}
-            legacyTextStyle={styles.allButtonText}
-            legacyPressedOpacity={0.65}
           />
         </View>
       </View>
@@ -588,15 +582,8 @@ export function PaymentsPanel({
                   onPress={() => onAddPayment(categorySummary?.category)}
                   accessibilityLabel="Добавить платёж"
                   icon={(color) => (
-                    <Plus
-                      size={14}
-                      color={isLightMinimal ? color : theme.colors.accent}
-                      strokeWidth={2.8}
-                    />
+                    <Plus size={14} color={color} strokeWidth={2.8} />
                   )}
-                  legacyStyle={styles.emptyAction}
-                  legacyTextStyle={styles.emptyActionText}
-                  legacyPressedStyle={styles.emptyActionPressed}
                 />
                 {isCategoryFeed ? null : (
                   <AppButton
@@ -605,15 +592,8 @@ export function PaymentsPanel({
                     onPress={onAddIncome}
                     accessibilityLabel="Добавить поступление"
                     icon={(color) => (
-                      <Plus
-                        size={14}
-                        color={isLightMinimal ? color : theme.colors.paid}
-                        strokeWidth={2.8}
-                      />
+                      <Plus size={14} color={color} strokeWidth={2.8} />
                     )}
-                    legacyStyle={[styles.emptyAction, styles.emptyActionQuiet]}
-                    legacyTextStyle={[styles.emptyActionText, styles.emptyActionTextQuiet]}
-                    legacyPressedStyle={styles.emptyActionPressed}
                   />
                 )}
               </View>
@@ -672,16 +652,6 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       fontSize: 12,
       color: theme.colors.textSecondary,
-    },
-    demoAction: {
-      justifyContent: 'center',
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.sm,
-    },
-    demoActionText: {
-      fontSize: 12.5,
-      fontWeight: '800',
-      color: theme.colors.warning,
     },
     header: {
       flexDirection: 'row',
@@ -919,19 +889,6 @@ const createStyles = (theme: Theme) =>
     priorListPaper: {
       gap: spacing.sm,
     },
-    allButton: {
-      minHeight: MIN_TOUCH,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 3,
-      justifyContent: 'center',
-      paddingHorizontal: spacing.xs,
-    },
-    allButtonText: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: theme.colors.accent,
-    },
     list: {
       gap: spacing.xs,
       /* Clears the floating "+" so the closing quote stays tappable. */
@@ -1002,34 +959,6 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       gap: spacing.xs,
       marginTop: spacing.xs,
-    },
-    /** Full tactile buttons: card fill, hairline border, soft light shadow. */
-    emptyAction: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: 14,
-      borderRadius: theme.controlRadius,
-      borderWidth: theme.borderWidth,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
-      ...(theme.isDark ? {} : theme.shadows.pill),
-    },
-    emptyActionQuiet: {
-      borderColor: theme.colors.paidBorder,
-    },
-    emptyActionPressed: {
-      opacity: 0.72,
-      transform: [{ scale: 0.985 }],
-    },
-    emptyActionText: {
-      fontSize: 12.5,
-      fontWeight: '700',
-      color: theme.colors.accent,
-    },
-    emptyActionTextQuiet: {
-      color: theme.colors.paid,
     },
     pressed: {
       opacity: 0.65,

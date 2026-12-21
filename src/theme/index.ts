@@ -65,8 +65,13 @@ interface Structure {
    * the attribute stays absent on every other theme.
    */
   sheetHighlight?: string;
-  /** Web halo (`boxShadow`) around the active chip and the primary button. */
+  /** Web halo colour around the active chip and the primary button. */
   controlGlow?: string | null;
+  /**
+   * Ready-to-spread web `boxShadow` of that halo, so its blur and offset live
+   * with the palette instead of being re-typed inline on every screen.
+   */
+  controlGlowShadow: string | null;
   /** Screen wash; `null` keeps the backdrop a single solid plate. */
   backdropGradient: readonly string[] | null;
   /** Light-spot composition painted under the glass cards (#44). */
@@ -87,6 +92,8 @@ interface Structure {
    */
   accentGlow: string | null;
 }
+
+const VESPER_CONTROL_GLOW = 'rgba(212, 152, 74, 0.16)';
 
 const STRUCTURES: Record<ThemeId, Structure> = {
   'vesper': {
@@ -109,7 +116,9 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     /** Same sheen over the dusk glass of the modal sheets. */
     sheetHighlight: 'rgba(243, 241, 237, 0.22)',
     /** Amber halo of the active chip and the primary action. */
-    controlGlow: 'rgba(212, 152, 74, 0.30)',
+    controlGlow: VESPER_CONTROL_GLOW,
+    /** Tight halo of the brand controls: small screens stay crisp. */
+    controlGlowShadow: `0 2px 8px ${VESPER_CONTROL_GLOW}`,
     backdropGradient: null,
     backdropScene: backdropSceneFor('vesper'),
     backdropSaturate: 165,
@@ -133,6 +142,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardGlow: ['rgba(56, 189, 248, 0.08)', 'rgba(20, 21, 23, 0)'],
     /** Obsidian controls stay matte: no halo, only the crisp chip hairline. */
     controlGlow: null,
+    controlGlowShadow: null,
     backdropGradient: null,
     backdropScene: null,
     progressRamp: null,
@@ -157,6 +167,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     glassSheen: null,
     backdropScene: backdropSceneFor('dark-glass'),
     progressRamp: null,
+    controlGlowShadow: null,
     accentGlow: null,
   },
   'dark-mono': {
@@ -177,6 +188,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     backdropGradient: null,
     backdropScene: null,
     progressRamp: null,
+    controlGlowShadow: null,
     accentGlow: null,
   },
   'bwr': {
@@ -197,6 +209,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     backdropGradient: null,
     backdropScene: null,
     progressRamp: null,
+    controlGlowShadow: null,
     accentGlow: null,
   },
   'light-minimal': {
@@ -217,6 +230,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardGlow: null,
     /** Paper controls stay matte: no halo, only the crisp chip hairline. */
     controlGlow: null,
+    controlGlowShadow: null,
     backdropGradient: null,
     backdropScene: null,
     progressRamp: null,
@@ -240,6 +254,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     glassSheenHeight: 96,
     backdropScene: backdropSceneFor('light-glass'),
     progressRamp: null,
+    controlGlowShadow: null,
     accentGlow: null,
   },
   'light-mono': {
@@ -258,6 +273,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     backdropGradient: null,
     backdropScene: null,
     progressRamp: null,
+    controlGlowShadow: null,
     accentGlow: null,
   },
   'vellum': {
@@ -275,6 +291,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     /** Paper stays flat and matte: no icy wash, sheen or halo. */
     cardGlow: null,
     controlGlow: null,
+    controlGlowShadow: null,
     backdropGradient: null,
     backdropScene: null,
     progressRamp: null,

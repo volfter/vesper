@@ -871,7 +871,7 @@ const createStyles = (theme: Theme) => {
       borderColor: isLightMinimal ? theme.colors.border : theme.colors.accentBorder,
       ...(isLightMinimal ? { borderWidth: theme.borderWidth } : {}),
       backgroundColor: isLightMinimal ? theme.colors.accent : theme.colors.accentSoft,
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     /** Older than the built history: a cell that has nowhere to jump. */
     pickerCellOff: {

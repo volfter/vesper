@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { radius, spacing, typography, useResponsive } from '@/theme';
+import { spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 import { AppIconButton } from './AppIconButton';
@@ -43,8 +43,6 @@ export function ScreenHeader({
           size={40}
           shape="circle"
           variant="default"
-          legacyStyle={styles.plate}
-          legacyPressedOpacity={0.7}
           icon={<ChevronLeft size={18} color={theme.colors.headerIcon} strokeWidth={2} />}
         />
         <Text style={styles.title} numberOfLines={1}>
@@ -58,8 +56,6 @@ export function ScreenHeader({
             size={40}
             shape="circle"
             variant="default"
-            legacyStyle={styles.plate}
-            legacyPressedOpacity={0.7}
             icon={right}
           />
         ) : (
@@ -78,18 +74,6 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
       paddingTop: spacing.xs,
       paddingBottom: spacing.xs,
-    },
-    /** Same circle as the feed header on every theme. */
-    plate: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: theme.borderWidth,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoPlateBorder : theme.colors.glassBorder,
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPlate : theme.colors.glass,
     },
     title: {
       ...typography.headline,

@@ -586,9 +586,6 @@ export function PeriodSheet({
                 omitDisabledState
                 label="Отмена"
                 onPress={onClose}
-                legacyStyle={styles.cancel}
-                legacyTextStyle={styles.cancelText}
-                legacyPressedOpacity={0.75}
               />
               <AppButton
                 variant="primary"
@@ -602,9 +599,6 @@ export function PeriodSheet({
                   onApply(draftStart, draftEnd);
                 }}
                 disabled={draftEnd === null}
-                legacyStyle={[styles.apply, draftEnd === null && styles.applyDisabled]}
-                legacyTextStyle={styles.applyText}
-                legacyPressedOpacity={0.75}
               />
             </View>
           </View>
@@ -826,7 +820,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.accent,
       backgroundColor: theme.colors.chipActiveSurface,
       /* Amber halo of the selected status chip. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     /** Breathing ring of the active chip: it fills the plate exactly. */
     statusHalo: {
@@ -866,42 +860,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.sm,
       paddingTop: spacing.sm,
-    },
-    cancel: {
-      /** Shares the row equally with "Применить": both actions read alike. */
-      flex: 1,
-      height: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: spacing.md,
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-    },
-    cancelText: {
-      ...typography.label,
-      fontSize: 13,
-      color: theme.colors.textSecondary,
-    },
-    apply: {
-      flex: 1,
-      height: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.sm,
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
-      /* Amber halo of the primary action. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    applyDisabled: {
-      opacity: 0.45,
-    },
-    applyText: {
-      fontSize: 14,
-      fontWeight: '800',
-      letterSpacing: 0.2,
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     pressed: {
       opacity: 0.75,

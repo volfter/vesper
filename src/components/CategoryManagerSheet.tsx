@@ -116,8 +116,6 @@ export function CategoryManagerSheet({
                     strokeWidth={3}
                   />
                 )}
-                legacyStyle={[styles.addButton, isDarkMono ? styles.addButtonMono : null]}
-                legacyPressedOpacity={0.65}
               />
             </View>
             {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -304,27 +302,6 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
       fontSize: 14,
       fontWeight: '500',
-    },
-    /** 44×44 plus: the one filled control in the sheet, matched to the input. */
-    addButton: {
-      width: 44,
-      height: 44,
-      borderRadius: radius.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.skyBright,
-      /* Amber halo of the primary action. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    /**
-     * Dark mono: the inverse fill would glare like a light spot on the OLED
-     * sheet, so the plus sits on a graphite plate under a visible contour.
-     */
-    addButtonMono: {
-      borderWidth: 1,
-      borderColor: theme.colors.borderStrong,
-      backgroundColor: theme.colors.surfaceAlt,
     },
     error: {
       ...typography.caption,

@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, spacing, typography, useResponsive } from '@/theme';
+import { radius, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
@@ -184,13 +184,6 @@ export function HintCard({
             onClose();
           }}
           accessibilityLabel="Понятно, закрыть подсказку"
-          legacyStyle={[
-            styles.primaryButton,
-            isMono ? styles.primaryButtonMono : null,
-            styles.action,
-          ]}
-          legacyTextStyle={styles.primaryText}
-          legacyPressedOpacity={0.75}
         />
 
         {onExit === undefined ? null : (
@@ -206,13 +199,6 @@ export function HintCard({
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.85}
-            legacyStyle={[
-              styles.ghostButton,
-              isMono ? styles.ghostButtonMono : null,
-              styles.action,
-            ]}
-            legacyTextStyle={styles.ghostText}
-            legacyPressedOpacity={0.75}
           />
         )}
       </View>
@@ -373,44 +359,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
       marginTop: spacing.xxs,
-    },
-    /** The pair splits the width of the card. */
-    action: {
-      flex: 1,
-    },
-    ghostButton: {
-      minHeight: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: spacing.xs,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
-    },
-    ghostButtonMono: {
-      borderColor: theme.colors.monoInputBorder,
-      backgroundColor: theme.colors.monoInput,
-    },
-    ghostText: {
-      fontSize: 12.5,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    primaryButton: {
-      minHeight: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
-      backgroundColor: theme.colors.accent,
-    },
-    primaryButtonMono: {
-      backgroundColor: theme.colors.monoPrimary,
-    },
-    primaryText: {
-      fontSize: 13.5,
-      fontWeight: '800',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     sheetRoot: {
       backgroundColor: theme.colors.overlay,

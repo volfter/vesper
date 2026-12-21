@@ -5,16 +5,11 @@ import {
   Text,
   View,
   type PressableInstance,
-  type StyleProp,
-  type TextStyle,
-  type ViewStyle,
 } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, cardSurface, radius, spacing, typography } from '@/theme';
+import { MIN_TOUCH, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-
-import { GlassBackdrop } from './GlassSurface';
 
 /** Solid offset of the kraft ink stamp behind a button. */
 const PAPER_BACKPLATE_OFFSET = 3;
@@ -52,23 +47,14 @@ interface AppButtonProps {
   minimumFontScale?: number;
   /** Lets a dialog return screen-reader focus to the first action. */
   buttonRef?: Ref<PressableInstance>;
-  /**
-   * Original per-screen plate of a migrated button on every theme except the
-   * Kraft notebook, so the shared component never restyles them.
-   */
-  legacyStyle?: StyleProp<ViewStyle>;
-  legacyTextStyle?: StyleProp<TextStyle>;
-  /** Pressed opacity of the migrated button on themes other than Kraft. */
-  legacyPressedOpacity?: number;
-  /** Original pressed state of a migrated button on themes other than Kraft. */
-  legacyPressedStyle?: StyleProp<ViewStyle>;
 }
 
 /**
- * Shared action button. Every theme keeps its original accent plate except the
- * Kraft notebook (`light-minimal`): there the primary action is a solid ink
- * stamp with a paper label and the secondary action is a framed paper plate,
- * both with the same hard ink backplate behind them.
+ * Shared action button with four canonical variants and two sizes.
+ * The Kraft notebook (`light-minimal`) keeps its ink-stamp treatment:
+ * the primary action is a solid ink stamp with a paper label and the
+ * secondary action is a framed paper plate, both with the same hard ink
+ * backplate behind them.
  */
 export function AppButton({
   label,
@@ -88,16 +74,11 @@ export function AppButton({
   adjustsFontSizeToFit,
   minimumFontScale,
   buttonRef,
-  legacyStyle,
-  legacyTextStyle,
-  legacyPressedOpacity,
-  legacyPressedStyle,
 }: AppButtonProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isLightMinimal = theme.id === 'light-minimal';
   const hasPaperBackplate = isLightMinimal && !disabled && variant !== 'link';
-  const usesLegacy = !isLightMinimal && legacyStyle !== undefined;
 
   let labelColor: string;
   if (variant === 'primary') {
@@ -105,11 +86,9 @@ export function AppButton({
       ? disabled
         ? theme.colors.textSecondary
         : theme.colors.surface
-      : size === 'sm'
-        ? theme.colors.accent
-        : theme.variant === 'mono'
-          ? theme.colors.monoPrimaryInk
-          : theme.colors.accent;
+      : theme.variant === 'mono'
+        ? theme.colors.monoPrimaryInk
+        : theme.colors.textOnAccent;
   } else if (variant === 'secondary') {
     labelColor = isLightMinimal
       ? disabled
@@ -143,13 +122,6 @@ export function AppButton({
             : undefined
       }
       style={({ pressed }) => {
-        if (usesLegacy) {
-          return [
-            legacyStyle,
-            flex && styles.flex,
-            pressed && (legacyPressedStyle ?? { opacity: legacyPressedOpacity ?? 0.75 }),
-          ];
-        }
         if (variant === 'link') {
           return [
             styles.link,
@@ -164,7 +136,8 @@ export function AppButton({
           variant === 'primary' && styles.primary,
           variant === 'secondary' && styles.secondary,
           variant === 'destructive' && styles.destructive,
-          size === 'sm' && variant === 'primary' && styles.primarySm,
+          variant === 'primary' && size === 'sm' && styles.primarySm,
+          !isLightMinimal && iconOnly && styles.iconOnly,
           isLightMinimal && styles.paperBase,
           isLightMinimal && variant === 'primary' && styles.paperPrimary,
           isLightMinimal && variant === 'secondary' && styles.paperSecondary,
@@ -179,32 +152,25 @@ export function AppButton({
         ];
       }}
     >
-      {variant === 'secondary' && !isLightMinimal && !usesLegacy ? (
-        <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-      ) : null}
       {icon ? icon(labelColor) : null}
       {!iconOnly && label !== undefined ? (
         <Text
           numberOfLines={numberOfLines}
           adjustsFontSizeToFit={adjustsFontSizeToFit}
           minimumFontScale={minimumFontScale}
-          style={
-            usesLegacy
-              ? [styles.label, legacyTextStyle]
-              : [
-                  styles.label,
-                  variant === 'primary' && styles.labelPrimary,
-                  variant === 'secondary' && styles.labelSecondary,
-                  variant === 'destructive' && styles.labelDestructive,
-                  variant === 'link' && styles.labelLink,
-                  size === 'sm' && variant === 'primary' && styles.labelPrimarySm,
-                  isLightMinimal && variant === 'primary' && styles.labelPaperPrimary,
-                  isLightMinimal && variant === 'secondary' && styles.labelPaperSecondary,
-                  isLightMinimal && variant === 'destructive' && styles.labelPaperDestructive,
-                  isLightMinimal && variant === 'link' && styles.labelPaperLink,
-                  isLightMinimal && disabled && styles.labelPaperDisabled,
-                ]
-          }
+          style={[
+            styles.label,
+            variant === 'primary' && styles.labelPrimary,
+            variant === 'secondary' && styles.labelSecondary,
+            variant === 'destructive' && styles.labelDestructive,
+            variant === 'link' && styles.labelLink,
+            size === 'sm' && variant === 'primary' && styles.labelPrimarySm,
+            isLightMinimal && variant === 'primary' && styles.labelPaperPrimary,
+            isLightMinimal && variant === 'secondary' && styles.labelPaperSecondary,
+            isLightMinimal && variant === 'destructive' && styles.labelPaperDestructive,
+            isLightMinimal && variant === 'link' && styles.labelPaperLink,
+            isLightMinimal && disabled && styles.labelPaperDisabled,
+          ]}
         >
           {label}
         </Text>
@@ -246,12 +212,12 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
+      height: MIN_TOUCH + 4,
       minHeight: MIN_TOUCH + 4,
       paddingHorizontal: spacing.md,
-      borderRadius: radius.pill,
+      borderRadius: theme.controlRadius,
     },
     baseSm: {
-      width: '100%',
       height: 38,
       minHeight: 38,
       paddingHorizontal: 14,
@@ -261,20 +227,20 @@ const createStyles = (theme: Theme) =>
     },
     primary: {
       borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentBorder,
+      borderColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
       backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentSoft,
+        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
-    /** Compact charge action keeps the accent plate on every theme. */
+    /** Compact primary keeps the same solid plate at the `sm` height. */
     primarySm: {
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
+      height: 38,
+      minHeight: 38,
     },
     secondary: {
-      minHeight: 48,
-      borderRadius: theme.cardRadius,
-      ...cardSurface(theme),
+      borderWidth: 1,
+      borderColor: theme.colors.fieldEdge,
+      backgroundColor: theme.colors.fieldFill,
     },
     destructive: {
       borderWidth: 1,
@@ -298,12 +264,12 @@ const createStyles = (theme: Theme) =>
     labelPrimary: {
       fontSize: 14,
       fontWeight: '800',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.accent,
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     labelPrimarySm: {
       fontSize: 12.5,
       fontWeight: '700',
-      color: theme.colors.accent,
+      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     labelSecondary: {
       ...typography.label,
@@ -366,6 +332,13 @@ const createStyles = (theme: Theme) =>
     paperSm: {
       height: 38,
       minHeight: 38,
+    },
+    iconOnly: {
+      width: 44,
+      height: 44,
+      minHeight: 44,
+      gap: 0,
+      paddingHorizontal: 0,
     },
     paperIconOnly: {
       width: 44,
