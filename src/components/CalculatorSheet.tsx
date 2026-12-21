@@ -224,6 +224,13 @@ export function CalculatorSheet({
 
   const totalSum = roundMoney(remainingTotal + paidTotal);
   const incomeAmount = nextIncome?.currency === currency ? nextIncome.amount : null;
+  /** All four quick-fill seats stay present, with a calm zero on an empty currency. */
+  const quickFillPills = [
+    { label: 'Осталось', amount: remainingTotal },
+    { label: 'Всего', amount: totalSum },
+    { label: 'Оплачено', amount: paidTotal },
+    { label: 'Поступление', amount: incomeAmount ?? 0 },
+  ] as const;
 
   /**
    * Keypad input with the rules every system calculator shares: one operator
@@ -571,51 +578,27 @@ export function CalculatorSheet({
             />
             <View style={styles.tools}>
               <View style={styles.pills}>
-                {remainingTotal > 0 ? (
-                  <Pressable
-                    onPress={() => insertAmount(remainingTotal)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Осталось, ${formatMoney(remainingTotal, currency)}`}
-                    style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.pillText}>Осталось ({formatMoney(remainingTotal, currency)})</Text>
-                  </Pressable>
-                ) : null}
-
-                {totalSum > 0 ? (
-                  <Pressable
-                    onPress={() => insertAmount(totalSum)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Всего, ${formatMoney(totalSum, currency)}`}
-                    style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.pillText}>Всего ({formatMoney(totalSum, currency)})</Text>
-                  </Pressable>
-                ) : null}
-
-                {paidTotal > 0 ? (
-                  <Pressable
-                    onPress={() => insertAmount(paidTotal)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Оплачено, ${formatMoney(paidTotal, currency)}`}
-                    style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.pillText}>Оплачено ({formatMoney(paidTotal, currency)})</Text>
-                  </Pressable>
-                ) : null}
-
-                {incomeAmount !== null ? (
-                  <Pressable
-                    onPress={() => insertAmount(incomeAmount)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Поступление, ${formatMoney(incomeAmount, currency)}`}
-                    style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.pillText}>
-                      Поступление ({formatMoney(incomeAmount, currency)})
-                    </Text>
-                  </Pressable>
-                ) : null}
+                {quickFillPills.map((pill) => {
+                  const formatted = formatMoney(pill.amount, currency);
+                  const disabled = pill.amount === 0;
+                  return (
+                    <Pressable
+                      key={pill.label}
+                      onPress={() => insertAmount(pill.amount)}
+                      disabled={disabled}
+                      accessibilityRole="button"
+                      accessibilityState={disabled ? { disabled: true } : undefined}
+                      accessibilityLabel={`${pill.label}, ${formatted}`}
+                      style={({ pressed }) => [
+                        styles.pill,
+                        disabled && styles.pillDisabled,
+                        pressed && !disabled && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.pillText}>{`${pill.label} (${formatted})`}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
 
               <View style={styles.checklistCard}>
@@ -835,6 +818,10 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.chipBorder,
       backgroundColor: theme.colors.chipSurface,
+    },
+    /** Zero-amount pill keeps the same geometry, only calm and non-interactive. */
+    pillDisabled: {
+      opacity: 0.45,
     },
     pillText: {
       fontSize: 12.5,
