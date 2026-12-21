@@ -1,8 +1,10 @@
-import { Calendar, ChevronDown, Clock } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Calendar, Clock } from 'lucide-react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { Theme } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+
+import { SelectTrigger } from './SelectTrigger';
 
 interface ReminderScheduleRowProps {
   /** Top label of the left selector, e.g. "Дата" or "Срок". */
@@ -14,6 +16,10 @@ interface ReminderScheduleRowProps {
   onPressRight: () => void;
   leftAccessibilityLabel?: string;
   rightAccessibilityLabel?: string;
+  /** Rotates the left chevron while its picker is open. */
+  leftExpanded?: boolean;
+  /** Rotates the right chevron while its picker is open. */
+  rightExpanded?: boolean;
   /** Single status line under the row, e.g. "Напомнит 14.12.2026 в 22:00". */
   summaryText?: string | null;
   isWarning?: boolean;
@@ -32,6 +38,8 @@ export function ReminderScheduleRow({
   onPressRight,
   leftAccessibilityLabel,
   rightAccessibilityLabel,
+  leftExpanded,
+  rightExpanded,
   summaryText,
   isWarning = false,
 }: ReminderScheduleRowProps) {
@@ -43,38 +51,26 @@ export function ReminderScheduleRow({
       <View style={styles.row}>
         <View style={[styles.column, styles.leftColumn]}>
           <Text style={styles.label}>{leftLabel}</Text>
-          <Pressable
+          <SelectTrigger
+            label={leftValue}
             onPress={onPressLeft}
-            accessibilityRole="button"
+            expanded={leftExpanded}
+            leading={<Calendar size={14} color={theme.colors.textSecondary} strokeWidth={2.2} />}
             accessibilityLabel={leftAccessibilityLabel ?? `${leftLabel}: ${leftValue}`}
-            style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-          >
-            <View style={styles.valueGroup}>
-              <Calendar size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
-              <Text style={styles.value} numberOfLines={1}>
-                {leftValue}
-              </Text>
-            </View>
-            <ChevronDown size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
-          </Pressable>
+            labelStyle={styles.triggerLabel}
+          />
         </View>
 
         <View style={styles.column}>
           <Text style={styles.label}>{rightLabel}</Text>
-          <Pressable
+          <SelectTrigger
+            label={rightValue}
             onPress={onPressRight}
-            accessibilityRole="button"
+            expanded={rightExpanded}
+            leading={<Clock size={14} color={theme.colors.textSecondary} strokeWidth={2.2} />}
             accessibilityLabel={rightAccessibilityLabel ?? `${rightLabel}: ${rightValue}`}
-            style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-          >
-            <View style={styles.valueGroup}>
-              <Clock size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
-              <Text style={styles.value} numberOfLines={1}>
-                {rightValue}
-              </Text>
-            </View>
-            <ChevronDown size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
-          </Pressable>
+            labelStyle={styles.triggerLabel}
+          />
         </View>
       </View>
 
@@ -105,30 +101,9 @@ const createStyles = (theme: Theme) =>
       fontWeight: '500',
       color: theme.colors.textSecondary,
     },
-    pill: {
-      height: 44,
-      borderRadius: 999,
-      paddingHorizontal: 12,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 6,
-    },
-    valueGroup: {
-      flex: 1,
-      minWidth: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    value: {
-      flexShrink: 1,
-      fontSize: 14,
-      fontWeight: '600',
-      color: theme.colors.textPrimary,
+    /** The value takes the free room, so the chevron hugs the right edge. */
+    triggerLabel: {
+      flexGrow: 1,
     },
     summary: {
       marginTop: 8,
@@ -137,8 +112,5 @@ const createStyles = (theme: Theme) =>
     },
     summaryWarning: {
       color: theme.colors.danger,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });

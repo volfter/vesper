@@ -806,20 +806,22 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       gap: spacing.xs,
     },
+    /** Same plate tokens as ChoiceChip md: 36 px pill, chip fill and hairline. */
     statusChip: {
       height: 36,
       paddingHorizontal: 14,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
+      borderColor: theme.colors.chipBorder,
+      backgroundColor: theme.colors.chipSurface,
       alignItems: 'center',
       justifyContent: 'center',
     },
     statusChipActive: {
-      borderColor: theme.colors.accent,
-      backgroundColor: theme.colors.chipActiveSurface,
-      /* Amber halo of the selected status chip. */
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
       ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     /** Breathing ring of the active chip: it fills the plate exactly. */
@@ -831,15 +833,16 @@ const createStyles = (theme: Theme) =>
       bottom: 0,
       borderRadius: radius.pill,
       borderWidth: 1.5,
-      borderColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+      borderColor: theme.colors.chipActiveBorder,
     },
     statusChipText: {
       fontSize: 12.5,
       fontWeight: '600',
-      color: theme.colors.textSecondary,
+      color: theme.colors.chipText,
     },
     statusChipTextActive: {
-      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
+      fontWeight: '700',
+      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText,
     },
     statusChipTextPlaceholder: {
       color: theme.colors.textMuted,

@@ -462,10 +462,12 @@ export default function SettingsScreen() {
               leftLabel="Срок"
               leftValue={defaultDaysLabel}
               onPressLeft={openPrompt}
+              leftExpanded={daysPrompt !== null}
               leftAccessibilityLabel={`Срок напоминания ${defaultDaysLabel}. Изменить`}
               rightLabel="Время"
               rightValue={settings.reminderTime}
               onPressRight={openTimePicker}
+              rightExpanded={isTimePickerOpen}
               rightAccessibilityLabel={`Время напоминания ${settings.reminderTime}. Изменить`}
               summaryText={permissionWarning}
               isWarning={permissionDenied}

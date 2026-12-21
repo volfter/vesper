@@ -46,14 +46,6 @@ interface DateFieldProps {
   minimumDate?: string | null;
   /** ISO date the picker opens on when the field is empty; today when omitted. */
   defaultValue?: string;
-  /** @deprecated The date capsule no longer renders an inline reset action. */
-  canReset?: boolean;
-  /** @deprecated The date capsule no longer renders an inline reset action. */
-  onReset?: () => void;
-  /** @deprecated The date capsule no longer renders an inline reset action. */
-  resetLabel?: string;
-  /** @deprecated The date capsule no longer renders an inline reset action. */
-  resetIcon?: 'restore' | 'clear';
   /** Scrolls the host form to this input when it takes focus (#32). */
   onInputFocus?: InputFocusHandler;
   /**
