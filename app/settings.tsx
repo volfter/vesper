@@ -95,6 +95,19 @@ const REMINDER_SCROLL_MARGIN = 16;
 
 const THEME_GROUPS = ['Тёмные', 'Светлые'] as const;
 
+/** Active chip/tile tokens shared by the theme swatches. */
+function activeChipBorder(theme: Theme): string {
+  return theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder;
+}
+
+function activeChipSurface(theme: Theme): string {
+  return theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface;
+}
+
+function activeChipInk(theme: Theme): string {
+  return theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText;
+}
+
 /** "За 3 дня" / "За 5 дн." — compact label of the default reminder lead. */
 function reminderDaysLabel(days: number): string {
   const preset = REMIND_PRESETS.find((item) => item.days === days);
@@ -111,7 +124,6 @@ export default function SettingsScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
-  const isMono = theme.variant === 'mono';
   const isLightMinimal = theme.id === 'light-minimal';
   const { settings, updateSettings } = useSettings();
   const { user } = useAuth();
@@ -318,6 +330,7 @@ export default function SettingsScreen() {
 
   const renderThemeCard = (meta: ThemeMeta) => {
     const isActive = settings.themeId === meta.id;
+    const activeInk = activeChipInk(theme);
     const card = (
       <Pressable
         key={isLightMinimal ? undefined : meta.id}
@@ -331,8 +344,7 @@ export default function SettingsScreen() {
         style={({ pressed }) => [
           styles.themeCard,
           isLightMinimal && styles.themeCardPaper,
-          isActive && !isLightMinimal && styles.themeCardActive,
-          isLightMinimal && isActive && styles.themeCardPaperActive,
+          isActive && styles.themeCardActive,
           pressed && styles.pressed,
         ]}
       >
@@ -349,13 +361,7 @@ export default function SettingsScreen() {
         {isActive ? (
           <Check
             size={14}
-            color={
-              isLightMinimal
-                ? theme.colors.textPrimary
-                : isMono
-                  ? theme.colors.monoTabActiveInk
-                  : theme.colors.accent
-            }
+            color={activeInk}
             strokeWidth={3}
           />
         ) : null}
@@ -822,11 +828,9 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.fieldFill,
     },
     themeCardActive: {
-      /* Monochrome inverts the selected swatch instead of tinting it. */
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
+      /* Standard active tile tokens; monochrome inverts instead of tinting. */
+      borderColor: activeChipBorder(theme),
+      backgroundColor: activeChipSurface(theme),
       /* Amber halo of the applied palette. */
       ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
@@ -856,11 +860,6 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.fieldFill,
     },
-    /** Kraft notebook: active swatch lifts to light paper with an ink checkmark. */
-    themeCardPaperActive: {
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
-    },
     themePreview: {
       width: 34,
       height: 34,
@@ -889,7 +888,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textSecondary,
     },
     themeNameActive: {
-      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.textPrimary,
+      color: activeChipInk(theme),
       fontWeight: '700',
     },
     /* ---------- Reminder controls ---------- */

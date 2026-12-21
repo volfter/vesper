@@ -21,6 +21,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AddEntryFab, type AddEntryChoice } from '@/components/AddEntryFab';
 import { AmbientBackdrop } from '@/components/AmbientBackdrop';
+import { AppBadge } from '@/components/AppBadge';
 import { AppIconButton } from '@/components/AppIconButton';
 import { AppTextInput } from '@/components/AppTextInput';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -307,17 +308,13 @@ function CompactPaymentCard({
             {formatPaymentAmount(payment)}
           </Text>
           {isIncome ? (
-            <View style={styles.compactIncomeBadge}>
-              <Text style={styles.compactIncomeBadgeText}>Поступление</Text>
-            </View>
+            <AppBadge label="Поступление" tone="paid" variant="tag" />
           ) : null}
         </View>
 
         <View style={styles.compactMetaRow}>
           {isPaused ? (
-            <View style={styles.pauseBadge}>
-              <Text style={styles.pauseBadgeText}>На паузе</Text>
-            </View>
+            <AppBadge label="На паузе" tone="neutral" variant="tag" />
           ) : null}
           <Text style={styles.compactMeta} numberOfLines={2}>
             {formatScheduleLabel(payment)}
@@ -654,14 +651,10 @@ export default function AllPaymentsScreen() {
                         </Text>
                         <View style={styles.metaRow}>
                           {isIncome ? (
-                            <View style={styles.incomeBadge}>
-                              <Text style={styles.incomeBadgeText}>Поступление</Text>
-                            </View>
+                            <AppBadge label="Поступление" tone="paid" variant="tag" />
                           ) : null}
                           {isPaused ? (
-                            <View style={styles.pauseBadge}>
-                              <Text style={styles.pauseBadgeText}>На паузе</Text>
-                            </View>
+                            <AppBadge label="На паузе" tone="neutral" variant="tag" />
                           ) : null}
                           <Text style={styles.meta}>
                             {formatScheduleLabel(payment)}
@@ -990,21 +983,6 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
       color: theme.colors.textPrimary,
     },
-    compactIncomeBadge: {
-      flexShrink: 0,
-      paddingHorizontal: 7,
-      paddingVertical: 2,
-      borderRadius: 6,
-      borderWidth: 1,
-      borderColor: theme.colors.paidBorder,
-      backgroundColor: theme.colors.paidSoft,
-    },
-    compactIncomeBadgeText: {
-      fontSize: 10,
-      fontWeight: '700',
-      letterSpacing: 0.3,
-      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.paid,
-    },
     /** Line 3: the schedule keeps the full width, two lines at most. */
     compactMetaRow: {
       flexDirection: 'row',
@@ -1053,36 +1031,6 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xxs,
-    },
-    pauseBadge: {
-      flexShrink: 0,
-      paddingHorizontal: 6,
-      paddingVertical: 1,
-      borderRadius: radius.xs,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
-    },
-    pauseBadgeText: {
-      fontSize: 10,
-      fontWeight: '700',
-      letterSpacing: 0.3,
-      color: theme.colors.textMuted,
-    },
-    incomeBadge: {
-      flexShrink: 0,
-      paddingHorizontal: 6,
-      paddingVertical: 1,
-      borderRadius: radius.xs,
-      borderWidth: 1,
-      borderColor: theme.colors.paidBorder,
-      backgroundColor: theme.colors.paidSoft,
-    },
-    incomeBadgeText: {
-      fontSize: 10,
-      fontWeight: '700',
-      letterSpacing: 0.3,
-      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.paid,
     },
     /** The schedule fills whatever the badges leave on the second line. */
     meta: {

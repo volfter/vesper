@@ -41,6 +41,7 @@ import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/hapti
 
 import { AccordionRow } from './AccordionRow';
 import { AnimatedSheet } from './AnimatedSheet';
+import { AppBadge } from './AppBadge';
 import { AppIconButton } from './AppIconButton';
 import { ChoiceChip } from './ChoiceChip';
 import { GlassBackdrop } from './GlassSurface';
@@ -580,11 +581,7 @@ export function CalculatorSheet({
                       onPress={() => insertAmount(remainingTotal)}
                       accessibilityRole="button"
                       accessibilityLabel={`Осталось, ${formatMoney(remainingTotal, currency)}`}
-                      style={({ pressed }) => [
-                        styles.pill,
-                        isMono ? styles.pillMono : null,
-                        pressed && styles.pressed,
-                      ]}
+                      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
                     >
                       <Text style={styles.pillText}>Осталось ({formatMoney(remainingTotal, currency)})</Text>
                     </Pressable>
@@ -595,11 +592,7 @@ export function CalculatorSheet({
                       onPress={() => insertAmount(totalSum)}
                       accessibilityRole="button"
                       accessibilityLabel={`Всего, ${formatMoney(totalSum, currency)}`}
-                      style={({ pressed }) => [
-                        styles.pill,
-                        isMono ? styles.pillMono : null,
-                        pressed && styles.pressed,
-                      ]}
+                      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
                     >
                       <Text style={styles.pillText}>Всего ({formatMoney(totalSum, currency)})</Text>
                     </Pressable>
@@ -610,11 +603,7 @@ export function CalculatorSheet({
                       onPress={() => insertAmount(paidTotal)}
                       accessibilityRole="button"
                       accessibilityLabel={`Оплачено, ${formatMoney(paidTotal, currency)}`}
-                      style={({ pressed }) => [
-                        styles.pill,
-                        isMono ? styles.pillMono : null,
-                        pressed && styles.pressed,
-                      ]}
+                      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
                     >
                       <Text style={styles.pillText}>Оплачено ({formatMoney(paidTotal, currency)})</Text>
                     </Pressable>
@@ -625,11 +614,7 @@ export function CalculatorSheet({
                       onPress={() => insertAmount(incomeAmount)}
                       accessibilityRole="button"
                       accessibilityLabel={`Поступление, ${formatMoney(incomeAmount, currency)}`}
-                      style={({ pressed }) => [
-                        styles.pill,
-                        isMono ? styles.pillMono : null,
-                        pressed && styles.pressed,
-                      ]}
+                      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
                     >
                       <Text style={styles.pillText}>
                         Поступление ({formatMoney(incomeAmount, currency)})
@@ -703,11 +688,7 @@ export function CalculatorSheet({
                   <Text style={[styles.accordionTitle, !hasItems && styles.accordionTitleMuted]}>
                     Платежи периода · {items.length}
                   </Text>
-                  {checkedCount > 0 ? (
-                    <View style={styles.countPill}>
-                      <Text style={styles.countText}>{checkedCount}</Text>
-                    </View>
-                  ) : null}
+                  {checkedCount > 0 ? <AppBadge label={checkedCount} /> : null}
                 </AccordionRow>
               </View>
             </View>
@@ -854,23 +835,20 @@ const createStyles = (theme: Theme) =>
       alignSelf: 'flex-start',
       gap: spacing.xs,
     },
+    /** Same geometry and tokens as ChoiceChip sm. */
     pill: {
-      minHeight: 34,
+      minHeight: 30,
       justifyContent: 'center',
-      paddingHorizontal: 12,
+      paddingHorizontal: 10,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
-    },
-    pillMono: {
-      borderColor: theme.colors.monoInputBorder,
-      backgroundColor: theme.colors.monoInput,
+      borderColor: theme.colors.chipBorder,
+      backgroundColor: theme.colors.chipSurface,
     },
     pillText: {
-      fontSize: 12,
+      fontSize: 12.5,
       fontWeight: '600',
-      color: theme.colors.textSecondary,
+      color: theme.colors.chipText,
     },
     /** One shared card holds the trigger and its unfolded checklist. */
     checklistCard: {
@@ -896,20 +874,6 @@ const createStyles = (theme: Theme) =>
     },
     accordionTitleMuted: {
       color: theme.colors.textMuted,
-    },
-    countPill: {
-      minWidth: 22,
-      minHeight: 22,
-      paddingHorizontal: 6,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.colors.accentSoft,
-    },
-    countText: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     checklist: {
       borderTopWidth: 1,

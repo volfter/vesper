@@ -22,6 +22,7 @@ import { groupRowsByPayment, sortFeedRows, type PaymentRowGroup } from '@/utils/
 import { formatDayMonth } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
+import { AppBadge } from './AppBadge';
 import { AppButton } from './AppButton';
 import { ConfirmDialog } from './ConfirmDialog';
 import type { HintTarget } from './OnboardingTour';
@@ -438,23 +439,7 @@ export function PaymentsPanel({
             <Text style={styles.overline} numberOfLines={1}>
               {selectedDate ? 'ДЕНЬ' : 'ПЛАТЕЖИ ПЕРИОДА'}
             </Text>
-            <View
-              style={[
-                styles.countPill,
-                isBwr && styles.countPillBwr,
-                isLightMinimal && styles.countPillPaper,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.countText,
-                  isBwr && styles.countTextBwr,
-                  isLightMinimal && styles.countTextPaper,
-                ]}
-              >
-                {listRows.length}
-              </Text>
-            </View>
+            <AppBadge label={listRows.length} />
           </View>
           {categorySummary !== null && categoryLine !== null ? (
             <Text style={styles.categoryLine}>
@@ -482,7 +467,11 @@ export function PaymentsPanel({
               <View style={styles.filterClose}>
                 <X
                   size={10}
-                  color={isLightMinimal ? theme.colors.textPrimary : theme.colors.accent}
+                  color={
+                    isMono
+                      ? theme.colors.monoTabActiveInk
+                      : theme.colors.chipActiveText
+                  }
                   strokeWidth={3}
                 />
               </View>
@@ -698,21 +687,23 @@ const createStyles = (theme: Theme) =>
       alignSelf: 'flex-start',
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      minHeight: 26,
+      gap: 5,
+      height: 30,
       marginBottom: spacing.sm,
-      paddingLeft: spacing.xs,
-      paddingRight: 4,
+      paddingLeft: 10,
+      paddingRight: spacing.xxs,
       borderRadius: radius.pill,
       borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
+      borderColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     filterChipText: {
-      fontSize: 11,
+      fontSize: 12.5,
       fontWeight: '700',
-      color: theme.colors.accent,
-      letterSpacing: 0.2,
+      color: theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText,
     },
     /** Kraft notebook: the day filter becomes a blue sticker with ink copy. */
     filterChipPaper: {
@@ -735,39 +726,6 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-    },
-    /** Round counter right after the title: same 24px box as the overdue chip. */
-    countPill: {
-      height: 24,
-      minWidth: 24,
-      paddingHorizontal: 7,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.colors.accentSoft,
-    },
-    countText: {
-      fontSize: 11.5,
-      fontWeight: '700',
-      color: theme.colors.accent,
-    },
-    /** BWR: strict mono counter — red belongs to progress and debt only. */
-    countPillBwr: {
-      borderWidth: 1,
-      borderColor: theme.colors.monoPlateBorder,
-      backgroundColor: theme.colors.monoPlate,
-    },
-    countTextBwr: {
-      color: theme.colors.textPrimary,
-    },
-    /** Kraft notebook: ink counter framed as a small paper pill. */
-    countPillPaper: {
-      borderWidth: theme.borderWidth,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
-    },
-    countTextPaper: {
-      color: theme.colors.textPrimary,
     },
     /** Carried-over debts: one quiet plate folded above the period feed. */
     priorBlock: {
