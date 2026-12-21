@@ -14,7 +14,6 @@ import Svg, { Defs, Mask, Rect } from 'react-native-svg';
 import { useOnboarding } from '@/hooks/useOnboarding';
 import type { Theme } from '@/theme';
 import {
-  MIN_TOUCH,
   MOTION_DURATION,
   MOTION_EASING,
   radius,
@@ -558,12 +557,11 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
           Нажми на любой «?», чтобы узнать о кнопке
         </Text>
         <AppButton
+          variant="primary"
+          size="sm"
           label="Готово"
           onPress={handleFinish}
           accessibilityLabel="Готово, закрыть подсказки"
-          legacyStyle={[styles.panelButton, isMono ? styles.panelButtonMono : null]}
-          legacyTextStyle={styles.panelButtonText}
-          legacyPressedOpacity={0.75}
         />
       </View>
     </Animated.View>
@@ -610,9 +608,6 @@ export function OnboardingWelcome({ onStart, onDismiss }: OnboardingWelcomeProps
             onStart();
           }}
           accessibilityLabel="Показать подсказки"
-          legacyStyle={[styles.primaryButton, isMono ? styles.primaryButtonMono : null]}
-          legacyTextStyle={styles.primaryText}
-          legacyPressedOpacity={0.75}
         />
 
         <AppButton
@@ -623,9 +618,6 @@ export function OnboardingWelcome({ onStart, onDismiss }: OnboardingWelcomeProps
             onDismiss();
           }}
           accessibilityLabel="Позже"
-          legacyStyle={[styles.ghostButton, isMono ? styles.ghostButtonMono : null]}
-          legacyTextStyle={styles.ghostText}
-          legacyPressedOpacity={0.75}
         />
       </View>
     </View>
@@ -716,23 +708,6 @@ const createStyles = (theme: Theme) =>
       fontWeight: '500',
       color: theme.colors.textSecondary,
     },
-    panelButton: {
-      minHeight: 34,
-      minWidth: 76,
-      paddingHorizontal: spacing.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
-      backgroundColor: theme.colors.accent,
-    },
-    panelButtonMono: {
-      backgroundColor: theme.colors.monoPrimary,
-    },
-    panelButtonText: {
-      fontSize: 12.5,
-      fontWeight: '800',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
-    },
     welcomeRoot: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -764,40 +739,6 @@ const createStyles = (theme: Theme) =>
       lineHeight: 19,
       fontWeight: '500',
       color: theme.colors.textSecondary,
-    },
-    ghostButton: {
-      minHeight: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
-    },
-    ghostButtonMono: {
-      borderColor: theme.colors.monoInputBorder,
-      backgroundColor: theme.colors.monoInput,
-    },
-    ghostText: {
-      fontSize: 13.5,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    primaryButton: {
-      minHeight: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.pill,
-      backgroundColor: theme.colors.accent,
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    primaryButtonMono: {
-      backgroundColor: theme.colors.monoPrimary,
-    },
-    primaryText: {
-      fontSize: 13.5,
-      fontWeight: '800',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     pressed: {
       opacity: 0.75,

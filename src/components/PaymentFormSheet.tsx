@@ -896,9 +896,6 @@ export function PaymentFormSheet({
                               label="Открыть настройки"
                               onPress={() => void Linking.openSettings()}
                               accessibilityLabel="Открыть настройки системы"
-                              legacyStyle={styles.permissionButton}
-                              legacyTextStyle={styles.permissionButtonText}
-                              legacyPressedOpacity={0.75}
                             />
                           ) : null}
                         </View>
@@ -939,9 +936,6 @@ export function PaymentFormSheet({
                 label={isEditing ? 'Сохранить' : 'Добавить платёж'}
                 onPress={handleSave}
                 accessibilityLabel={isEditing ? 'Сохранить платёж' : 'Добавить платёж'}
-                legacyStyle={styles.saveButton}
-                legacyTextStyle={styles.saveText}
-                legacyPressedOpacity={0.75}
               />
 
               {onDelete ? (
@@ -957,9 +951,6 @@ export function PaymentFormSheet({
                   icon={(color) => (
                     <Trash2 size={14} color={color} strokeWidth={2.2} />
                   )}
-                  legacyStyle={styles.deleteButton}
-                  legacyTextStyle={styles.deleteText}
-                  legacyPressedOpacity={0.75}
                 />
               ) : null}
             </View>
@@ -1177,7 +1168,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.accentBorder,
       backgroundColor: theme.colors.accentSoft,
       /* Amber halo of the chosen variant. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     approxText: {
       fontSize: 18,
@@ -1265,34 +1256,6 @@ const createStyles = (theme: Theme) =>
             ? 'transparent'
             : theme.colors.backgroundElevated,
     },
-    saveButton: {
-      height: 46,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 14,
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
-      /* Amber halo of the primary action. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    saveText: {
-      fontSize: 15,
-      fontWeight: '600',
-      letterSpacing: 0.2,
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
-    },
-    deleteButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      minHeight: MIN_TOUCH,
-      borderRadius: radius.pill,
-    },
-    deleteText: {
-      fontSize: 12.5,
-      fontWeight: '600',
-      color: theme.colors.danger,
-    },
     remindNote: {
       ...typography.caption,
       fontSize: 11.5,
@@ -1310,21 +1273,6 @@ const createStyles = (theme: Theme) =>
     },
     permissionText: {
       flexShrink: 1,
-    },
-    permissionButton: {
-      alignSelf: 'flex-start',
-      minHeight: 34,
-      justifyContent: 'center',
-      paddingHorizontal: 14,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
-    },
-    permissionButtonText: {
-      fontSize: 12.5,
-      fontWeight: '600',
-      color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
     /** A quiet accent line that fixes the global switch without leaving the form. */
     reminderLink: {

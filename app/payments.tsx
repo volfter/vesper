@@ -707,7 +707,6 @@ export default function AllPaymentsScreen() {
                         }
                         size={34}
                         shape="circle"
-                        legacyStyle={styles.iconButton}
                         icon={
                           isPaused ? (
                             <Play
@@ -732,7 +731,6 @@ export default function AllPaymentsScreen() {
                         variant="destructive"
                         size={34}
                         shape="circle"
-                        legacyStyle={styles.iconButton}
                         icon={<Trash2 size={16} color={theme.colors.danger} strokeWidth={2.2} />}
                       />
                     </View>
@@ -804,17 +802,6 @@ const createStyles = (theme: Theme) =>
     },
     safeArea: {
       flex: 1,
-    },
-    /** Quiet 34 px circle; `hitSlop` keeps the finger target at 46. */
-    iconButton: {
-      width: 34,
-      height: 34,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.inputFill,
     },
     /** The phone's «⋮»: compact on purpose, `hitSlop` keeps the target at 44. */
     compactAction: {

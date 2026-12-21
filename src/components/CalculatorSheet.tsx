@@ -1015,7 +1015,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.chipActiveBorder,
       backgroundColor: theme.colors.chipActiveSurface,
       /* Amber halo of the confirm key. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     /** The one white action of the monochrome keypad. */
     keyEqualsMono: {

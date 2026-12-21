@@ -341,7 +341,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: radius.pill,
       backgroundColor: theme.colors.accent,
       /* Amber halo of the selected half. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     segment: {
       minWidth: 0,
@@ -385,7 +385,7 @@ const createStyles = (theme: Theme) =>
     segmentActive: {
       backgroundColor: theme.colors.accent,
       /* Amber halo of the compact chip. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     /** Vellum: unfilled active segment framed by a crisp pine hairline. */
     plateVellum: {

@@ -177,8 +177,6 @@ export function CategoryPickerSheet({
                             strokeWidth={3}
                           />
                         )}
-                        legacyStyle={[styles.addButton, isDarkMono ? styles.addButtonMono : null]}
-                        legacyPressedOpacity={0.65}
                       />
                     </View>
                     {editor.error ? <Text style={styles.error}>{editor.error}</Text> : null}
@@ -434,23 +432,6 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
       fontSize: 14,
       fontWeight: '500',
-    },
-    /** 44×44 plus: the one filled control in the sheet, matched to the input. */
-    addButton: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: theme.controlRadius,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.skyBright,
-      /* Amber halo of the primary action. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    addButtonMono: {
-      borderWidth: 1,
-      borderColor: theme.colors.borderStrong,
-      backgroundColor: theme.colors.surfaceAlt,
     },
     error: {
       ...typography.caption,

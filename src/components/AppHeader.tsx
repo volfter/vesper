@@ -6,7 +6,7 @@ import type { HintTarget } from '@/components/OnboardingTour';
 import { VesperLogo } from '@/components/VesperLogo';
 import type { SyncStatus } from '@/hooks/usePaymentSync';
 import type { Theme } from '@/theme';
-import { radius, glassBackdropFilter, spacing } from '@/theme';
+import { spacing } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 import { AppIconButton } from './AppIconButton';
@@ -46,12 +46,8 @@ export function AppHeader({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** BWR: the plates sink into the void, leaving a quiet contour only. */
-  const isBwr = theme.id === 'bwr';
   /** Kraft notebook: the cream plate needs ink, not pale blue, for the cloud. */
   const isLightMinimal = theme.id === 'light-minimal';
-  /** Vesper and Obsidian: round discs that read the dedicated plate tokens. */
-  const hasPlateChrome = theme.id === 'vesper' || theme.id === 'dark-minimal';
 
   // The wordmark stays still; a tap only starts one short wink of the stars.
   const [isWinking, setWinking] = useState(false);
@@ -98,12 +94,6 @@ export function AppHeader({
           // stepped back, so a missing cloud never shouts.
           { Icon: CloudOff, color: theme.colors.textMuted, opacity: 0.65 };
   const { Icon: SyncMark, color: syncColor, opacity: syncOpacity } = syncMark;
-  const plateStyle = [
-    styles.side,
-    isMono && styles.plateMono,
-    isBwr && styles.plateBwr,
-    hasPlateChrome && styles.plateFramed,
-  ];
 
   return (
     <View style={styles.root}>
@@ -113,8 +103,6 @@ export function AppHeader({
         accessibilityLabel={isSignedIn ? 'Аккаунт и синхронизация' : 'Войти в аккаунт'}
         size={40}
         shape="circle"
-        legacyStyle={plateStyle}
-        legacyPressedOpacity={0.7}
         icon={
           isSignedIn ? (
             <SyncMark size={18} color={syncColor} strokeWidth={2} opacity={syncOpacity} />
@@ -139,8 +127,6 @@ export function AppHeader({
         accessibilityLabel="Настройки"
         size={40}
         shape="circle"
-        legacyStyle={plateStyle}
-        legacyPressedOpacity={0.7}
         icon={<Settings size={18} color={plateIcon} strokeWidth={2} />}
       />
     </View>
@@ -154,37 +140,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       minHeight: 40,
-    },
-    /** Both header plates share one circle, so the header reads symmetric. */
-    side: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: theme.colors.glassBorder,
-      backgroundColor: theme.colors.glass,
-    },
-    /** Mono plates: dense graphite fill, crisp white ink, no glow. */
-    plateMono: {
-      borderColor: theme.colors.monoPlateBorder,
-      backgroundColor: theme.colors.monoPlate,
-    },
-    /**
-     * BWR: the header plates read as pure outlined icons on the black
-     * page — only the translucent hairline separates them from the glass.
-     */
-    plateBwr: {
-      borderColor: theme.colors.borderSubtle,
-      backgroundColor: theme.colors.background,
-    },
-    /** Vesper and Obsidian: dedicated plate fill with its crisp hairline. */
-    plateFramed: {
-      borderColor: theme.colors.headerPlateBorder,
-      borderTopColor: theme.cardHighlight ?? theme.colors.headerPlateBorder,
-      backgroundColor: theme.colors.headerPlate,
-      ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
     brand: {
       flex: 1,

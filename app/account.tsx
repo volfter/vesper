@@ -377,12 +377,6 @@ export default function AccountScreen() {
                   icon={(color) => (
                     <RefreshCw size={15} color={color} strokeWidth={2.2} />
                   )}
-                  legacyStyle={[
-                    styles.accentButton,
-                    (sync.isSyncing || sync.status === 'offline') && styles.disabled,
-                  ]}
-                  legacyTextStyle={styles.accentButtonText}
-                  legacyPressedOpacity={0.7}
                 />
 
                 {isDemoData ? (
@@ -390,9 +384,6 @@ export default function AccountScreen() {
                     variant="link"
                     label="Перенести локальные платежи в облако"
                     onPress={handleMigrate}
-                    legacyStyle={styles.ghostButton}
-                    legacyTextStyle={styles.ghostText}
-                    legacyPressedOpacity={0.7}
                   />
                 ) : null}
               </View>
@@ -467,26 +458,9 @@ export default function AccountScreen() {
                       disabled={isJoining || joinCode.trim() === ''}
                       icon={
                         isJoining
-                          ? (color) => (
-                              <ActivityIndicator
-                                size="small"
-                                color={
-                                  isLightMinimal
-                                    ? color
-                                    : theme.variant === 'mono'
-                                      ? theme.colors.monoPrimaryInk
-                                      : theme.colors.textOnAccent
-                                }
-                              />
-                            )
+                          ? (color) => <ActivityIndicator size="small" color={color} />
                           : undefined
                       }
-                      legacyStyle={[
-                        styles.joinButton,
-                        (isJoining || joinCode.trim() === '') && styles.disabled,
-                      ]}
-                      legacyTextStyle={styles.joinButtonText}
-                      legacyPressedOpacity={0.7}
                     />
                   </View>
                   {joinError ? <Text style={styles.error}>{joinError}</Text> : null}
@@ -543,16 +517,9 @@ export default function AccountScreen() {
                             <Send size={15} color={color} strokeWidth={2.2} />
                           )
                         }
-                        legacyStyle={[
-                          styles.accentButton,
-                          styles.telegramGrow,
-                          telegram.action !== null && styles.disabled,
-                        ]}
-                        legacyTextStyle={styles.accentButtonText}
-                        legacyPressedOpacity={0.7}
                       />
                       <AppButton
-                        variant="link"
+                        variant="secondary"
                         flex
                         label={telegram.action === 'unlink' ? undefined : 'Отключить'}
                         onPress={() => {
@@ -563,25 +530,11 @@ export default function AccountScreen() {
                         disabled={telegram.action !== null}
                         icon={(color) =>
                           telegram.action === 'unlink' ? (
-                            <ActivityIndicator
-                              size="small"
-                              color={isLightMinimal ? color : theme.colors.textSecondary}
-                            />
+                            <ActivityIndicator size="small" color={color} />
                           ) : (
-                            <Unlink
-                              size={14}
-                              color={isLightMinimal ? color : theme.colors.textSecondary}
-                              strokeWidth={2.2}
-                            />
+                            <Unlink size={14} color={color} strokeWidth={2.2} />
                           )
                         }
-                        legacyStyle={[
-                          styles.ghostButton,
-                          styles.telegramGhost,
-                          telegram.action !== null && styles.disabled,
-                        ]}
-                        legacyTextStyle={styles.ghostText}
-                        legacyPressedOpacity={0.7}
                       />
                     </View>
                   </>
@@ -616,12 +569,9 @@ export default function AccountScreen() {
                       />
                     </View>
                     <AppButton
-                      variant="link"
+                      variant="secondary"
                       label="Проверить подключение"
                       onPress={telegram.refresh}
-                      legacyStyle={[styles.ghostButton, styles.telegramRefresh]}
-                      legacyTextStyle={styles.ghostText}
-                      legacyPressedOpacity={0.7}
                     />
                   </>
                 ) : (
@@ -644,12 +594,6 @@ export default function AccountScreen() {
                           <Send size={15} color={color} strokeWidth={2.2} />
                         )
                       }
-                      legacyStyle={[
-                        styles.accentButton,
-                        (telegram.action !== null || telegram.botUsername === '') && styles.disabled,
-                      ]}
-                      legacyTextStyle={styles.accentButtonText}
-                      legacyPressedOpacity={0.7}
                     />
                     {telegram.botUsername === '' ? (
                       <Text style={styles.hint}>
@@ -812,44 +756,6 @@ const createStyles = (theme: Theme) => {
       fontWeight: '600',
       color: theme.colors.danger,
     },
-    accentButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.xs,
-      height: 44,
-      borderRadius: theme.controlRadius,
-      backgroundColor:
-        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accentSoft,
-      /* Amber halo of the card's main action. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    accentButtonText: {
-      fontSize: 13,
-      fontWeight: '700',
-      color:
-        theme.variant === 'mono'
-          ? theme.colors.monoPrimaryInk
-          : isLightMinimal
-            ? theme.colors.textPrimary
-            : theme.colors.accent,
-    },
-    ghostButton: {
-      height: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: spacing.md,
-      borderRadius: theme.controlRadius,
-      borderWidth: theme.borderWidth,
-      borderColor: theme.colors.fieldEdge,
-      backgroundColor: theme.colors.fieldFill,
-    },
-    ghostText: {
-      ...typography.label,
-      fontSize: 13,
-      color: theme.colors.textSecondary,
-      textAlign: 'center',
-    },
     roleBadge: {
       ...typography.caption,
       fontSize: 10.5,
@@ -898,45 +804,13 @@ const createStyles = (theme: Theme) => {
       fontWeight: '700',
       letterSpacing: 1.5,
     },
-    joinButton: {
-      minWidth: 88,
-      height: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: spacing.sm,
-      borderRadius: theme.controlRadius,
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
-      /* Amber halo of the join action. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    joinButtonText: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
-    },
     dangerText: {
       color: theme.colors.danger,
-    },
-    disabled: {
-      opacity: 0.5,
     },
     /** Telegram card: two equal actions under one status line. */
     telegramRow: {
       flexDirection: 'row',
       gap: spacing.xs,
-    },
-    telegramGrow: {
-      flex: 1,
-    },
-    telegramGhost: {
-      flex: 1,
-      flexDirection: 'row',
-      gap: spacing.xxs,
-      height: 44,
-      paddingHorizontal: spacing.xs,
-    },
-    telegramRefresh: {
-      height: 44,
     },
     telegramHandle: {
       flexShrink: 1,

@@ -506,9 +506,6 @@ export function CalendarSheet({
                   iconRight={(color) => (
                     <ChevronRight size={13} color={color} strokeWidth={2.4} />
                   )}
-                  legacyStyle={styles.filterLink}
-                  legacyTextStyle={styles.filterLinkText}
-                  legacyPressedOpacity={0.7}
                 />
               ) : null}
             </View>
@@ -671,7 +668,7 @@ const createStyles = (theme: Theme) => {
       borderColor: theme.colors.accentBorder,
       backgroundColor: theme.colors.accentSoft,
       /* Amber halo of the month open in the sheet. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     pickerCellText: {
       fontSize: 13,
@@ -771,18 +768,6 @@ const createStyles = (theme: Theme) => {
     dayCount: {
       fontWeight: '500',
       color: theme.colors.textSecondary,
-    },
-    filterLink: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 2,
-      minHeight: 28,
-      paddingLeft: spacing.xs,
-    },
-    filterLinkText: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
     },
     /** The list owns whatever is left of the fixed section and scrolls. */
     dayScroll: {

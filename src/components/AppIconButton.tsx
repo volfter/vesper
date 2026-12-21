@@ -42,22 +42,14 @@ export interface AppIconButtonProps {
   style?: StyleProp<ViewStyle>;
   /** Ghost press feedback opacity on any theme (default 0.7). */
   pressedOpacity?: number;
-  /**
-   * Original per-screen plate of a migrated icon button on every theme except
-   * the Kraft notebook, so the shared component never restyles them.
-   */
-  legacyStyle?: StyleProp<ViewStyle>;
-  legacyPressedStyle?: StyleProp<ViewStyle>;
-  /** Pressed opacity of the migrated button on themes other than Kraft. */
-  legacyPressedOpacity?: number;
 }
 
 /**
- * Shared icon-only button. Every theme keeps its original plate, except the
- * Kraft notebook (`light-minimal`): there `default` and `destructive` plates
- * are framed paper buttons with the same hard ink backplate and press-down
- * travel as `AppButton`, so icon controls read identically on every screen
- * and sheet. `ghost` stays unframed everywhere and only fades on press.
+ * Shared icon-only button with three variants and two shapes. The Kraft
+ * notebook (`light-minimal`) keeps its framed paper plate with the same hard
+ * ink backplate and press-down travel as `AppButton`, so icon controls read
+ * identically on every screen and sheet. `ghost` stays unframed everywhere and
+ * only fades on press.
  */
 export const AppIconButton = forwardRef<PressableInstance, AppIconButtonProps>(
   function AppIconButton(
@@ -75,9 +67,6 @@ export const AppIconButton = forwardRef<PressableInstance, AppIconButtonProps>(
       hitSlop,
       style,
       pressedOpacity = 0.7,
-      legacyStyle,
-      legacyPressedStyle,
-      legacyPressedOpacity,
     },
     ref,
   ) {
@@ -86,7 +75,6 @@ export const AppIconButton = forwardRef<PressableInstance, AppIconButtonProps>(
     const isLightMinimal = theme.id === 'light-minimal';
     const resolvedSize = size === 'sm' ? 36 : size === 'md' ? 44 : size;
     const shapeStyle = shape === 'circle' ? styles.shapeCircle : styles.shapeRounded;
-    const usesLegacy = !isLightMinimal && legacyStyle !== undefined;
     const isPaperPlate = isLightMinimal && variant !== 'ghost';
     const hasPaperBackplate = isPaperPlate && !disabled;
     const resolvedHitSlop =
@@ -104,15 +92,6 @@ export const AppIconButton = forwardRef<PressableInstance, AppIconButtonProps>(
         accessibilityState={accessibilityState}
         hitSlop={resolvedHitSlop}
         style={({ pressed }) => {
-          if (usesLegacy) {
-            return [
-              legacyStyle,
-              style,
-              pressed &&
-                !disabled &&
-                (legacyPressedStyle ?? { opacity: legacyPressedOpacity ?? 0.7 }),
-            ];
-          }
           if (variant === 'ghost') {
             return [
               styles.base,

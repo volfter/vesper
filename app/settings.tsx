@@ -600,18 +600,12 @@ export default function SettingsScreen() {
                 flex
                 label="Отмена"
                 onPress={() => setImportOpen(false)}
-                legacyStyle={styles.ghostButton}
-                legacyTextStyle={styles.ghostText}
-                legacyPressedOpacity={0.75}
               />
               <AppButton
                 variant="primary"
                 flex
                 label="Восстановить"
                 onPress={handleImport}
-                legacyStyle={styles.applyButton}
-                legacyTextStyle={styles.applyButtonText}
-                legacyPressedOpacity={0.75}
               />
             </View>
           </AnimatedDialog>
@@ -675,18 +669,12 @@ export default function SettingsScreen() {
                 flex
                 label="Отмена"
                 onPress={closePrompt}
-                legacyStyle={styles.ghostButton}
-                legacyTextStyle={styles.ghostText}
-                legacyPressedOpacity={0.75}
               />
               <AppButton
                 variant="primary"
                 flex
                 label="Сохранить"
                 onPress={submitPrompt}
-                legacyStyle={styles.applyButton}
-                legacyTextStyle={styles.applyButtonText}
-                legacyPressedOpacity={0.75}
               />
             </View>
           </AnimatedDialog>
@@ -841,7 +829,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
       /* Amber halo of the applied palette. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     /** Kraft notebook: room for the 3 px ink backplate behind the active card. */
     themeCardPaperFrame: {
@@ -1033,36 +1021,5 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-    },
-    ghostButton: {
-      flex: 1,
-      height: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
-      backgroundColor: 'transparent',
-    },
-    ghostText: {
-      ...typography.label,
-      fontSize: 13,
-      color: theme.colors.textSecondary,
-    },
-    applyButton: {
-      flex: 1,
-      height: 48,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.controlRadius,
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
-      /* Amber halo of the primary action. */
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
-    },
-    applyButtonText: {
-      fontSize: 13.5,
-      fontWeight: '700',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
   });

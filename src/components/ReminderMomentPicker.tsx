@@ -4,7 +4,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type Sc
 import { normalizeReminderTime } from '@/storage/settingsStore';
 import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
 import type { Theme } from '@/theme';
-import { sheetFrame, spacing, typography, useResponsive } from '@/theme';
+import { sheetFrame, spacing, useResponsive } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import { hapticSelection } from '@/utils/haptics';
 
@@ -255,9 +255,6 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
               flex
               label="Отмена"
               onPress={onCancel}
-              legacyStyle={styles.ghostButton}
-              legacyTextStyle={styles.ghostText}
-              legacyPressedOpacity={0.7}
             />
             <AppButton
               variant="primary"
@@ -265,9 +262,6 @@ function TimeWheelSheet({ value, onCancel, onConfirm }: ReminderMomentPickerProp
               label="Готово"
               onPress={submit}
               accessibilityLabel="Готово"
-              legacyStyle={styles.applyButton}
-              legacyTextStyle={styles.applyButtonText}
-              legacyPressedOpacity={0.7}
             />
           </View>
         </AnimatedDialog>
@@ -359,35 +353,6 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-    },
-    ghostButton: {
-      flex: 1,
-      height: 46,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor:
-        theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.glassBorder,
-      backgroundColor: 'transparent',
-    },
-    ghostText: {
-      ...typography.label,
-      fontSize: 13,
-      color: theme.colors.textSecondary,
-    },
-    applyButton: {
-      flex: 1,
-      height: 46,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.controlRadius,
-      backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
-    },
-    applyButtonText: {
-      fontSize: 13.5,
-      fontWeight: '700',
-      color: theme.variant === 'mono' ? theme.colors.monoPrimaryInk : theme.colors.textOnAccent,
     },
     pressed: {
       opacity: 0.7,

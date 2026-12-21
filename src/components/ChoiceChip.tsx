@@ -116,7 +116,7 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder,
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveSurface,
-      ...(theme.controlGlow ? { boxShadow: `0 4px 16px ${theme.controlGlow}` } : {}),
+      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     label: {
       flexShrink: 1,

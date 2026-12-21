@@ -545,7 +545,7 @@ describe('Vellum theme', () => {
     const settings = byLabel('Настройки');
     expect(StyleSheet.flatten(settings.props.style({ pressed: false }))).toMatchObject({
       width: 40, height: 40, borderRadius: 999, borderWidth: 1,
-      backgroundColor: '#FFFFFF', borderColor: '#E4DFD4',
+      backgroundColor: '#EFECE4', borderColor: '#E4DFD4',
     });
     const account = byLabel('Войти в аккаунт');
     expect(StyleSheet.flatten(account.props.style({ pressed: false }))).toMatchObject({

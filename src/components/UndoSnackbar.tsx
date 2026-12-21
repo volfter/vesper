@@ -68,9 +68,6 @@ export function UndoSnackbar({ message, actionLabel, onAction, onDismiss }: Undo
             onDismiss();
           }}
           accessibilityLabel={actionLabel}
-          legacyStyle={styles.action}
-          legacyTextStyle={styles.actionText}
-          legacyPressedOpacity={0.7}
         />
         <AppIconButton
           variant="ghost"
@@ -136,17 +133,6 @@ const createStyles = (theme: Theme) => {
       flex: 1,
       fontSize: 13.5,
       color: theme.colors.textPrimary,
-    },
-    action: {
-      minHeight: MIN_TOUCH,
-      justifyContent: 'center',
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.md,
-    },
-    actionText: {
-      fontSize: 13,
-      fontWeight: '800',
-      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
     },
   });
 };
