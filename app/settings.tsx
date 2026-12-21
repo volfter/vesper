@@ -590,7 +590,6 @@ export default function SettingsScreen() {
                 placeholder="Текст резервной копии"
                 placeholderTextColor={theme.colors.textMuted}
                 accessibilityLabel="Текст резервной копии"
-                surface={isMono ? 'mono' : 'field'}
                 containerStyle={styles.importInputShell}
                 style={styles.importInput}
               />
@@ -660,8 +659,6 @@ export default function SettingsScreen() {
               accessibilityLabel="Количество дней"
               accessibilityHint="Своё количество дней от 1 до 30"
               onSubmitEditing={submitPrompt}
-              surface={isMono ? 'mono' : 'field'}
-              containerStyle={styles.promptInputShell}
               style={styles.promptInput}
             />
             {promptError ? <Text style={styles.error}>{promptError}</Text> : null}
@@ -1009,10 +1006,6 @@ const createStyles = (theme: Theme) =>
       ...typography.headline,
       fontSize: 16,
       color: theme.colors.textPrimary,
-    },
-    promptInputShell: {
-      height: 48,
-      minHeight: 48,
     },
     promptInput: {
       fontSize: 16,

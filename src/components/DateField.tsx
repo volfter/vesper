@@ -14,7 +14,7 @@ import {
 
 import type { InputFocusHandler } from '@/hooks/useKeyboardScroll';
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, radius, sheetFrame, spacing, typography, useResponsive, webInputReset } from '@/theme';
+import { MIN_TOUCH, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { shiftISODate, toISODate } from '@/utils/dateEngine';
 import type { DateInputError } from '@/utils/format';
@@ -164,7 +164,7 @@ export function DateField({
       accessibilityLabel={label}
       onFocus={onInputFocus}
       hasError={message !== null}
-      shape="pill"
+      variant="inline"
       containerStyle={styles.field}
       style={[styles.input, compact ? styles.compactInput : null]}
       rightSlot={
@@ -320,13 +320,8 @@ const createStyles = (theme: Theme) =>
     },
     /** Content-sized capsule: the mask is never squeezed by a fixed width. */
     field: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      height: 36,
-      minHeight: 36,
       alignSelf: 'flex-start',
       flexShrink: 0,
-      paddingHorizontal: 14,
     },
     /**
      * Native measures the mask itself, so a larger system font grows the
@@ -335,12 +330,9 @@ const createStyles = (theme: Theme) =>
      */
     input: {
       ...(Platform.OS === 'web' ? { width: 104 } : { minWidth: 84 }),
-      paddingVertical: 4,
       color: theme.colors.textPrimary,
       fontSize: 15,
-      fontWeight: '600',
       letterSpacing: 0.4,
-      ...webInputReset,
     },
     compactInput: {
       ...(Platform.OS === 'web' ? { width: 96 } : { minWidth: 78 }),

@@ -606,7 +606,7 @@ export function IncomeFormSheet({
                 </View>
                 {errors.amount ? <Text style={styles.error}>{errors.amount}</Text> : null}
                 {isApproximate ? (
-                  <View ref={varianceFieldRef} collapsable={false}>
+                  <View ref={varianceFieldRef} collapsable={false} style={styles.varianceBlock}>
                     <AppTextInput
                       value={variance.value}
                       selection={variance.selection}
@@ -620,12 +620,11 @@ export function IncomeFormSheet({
                       keyboardType="decimal-pad"
                       accessibilityLabel={`Вилка отклонения, ${currency}`}
                       onFocus={onInputFocus}
-                      hasError={!!errors.variance}
+                      hasError={Boolean(errors.variance)}
                       leftIcon={<Text style={styles.varianceSymbol}>±</Text>}
                       rightSlot={
                         <Text style={styles.varianceSymbol}>{currencySymbol(currency)}</Text>
                       }
-                      containerStyle={styles.varianceShell}
                       style={styles.varianceInput}
                     />
                     {errors.variance ? <Text style={styles.error}>{errors.variance}</Text> : null}
@@ -949,17 +948,20 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
       flexShrink: 1,
     },
-    varianceShell: {
+    /** Shared variance field configuration, mirrored by the payment form. */
+    varianceBlock: {
+      maxWidth: 180,
+      width: '100%',
       gap: spacing.xs,
     },
     varianceInput: {
       flex: 1,
       minWidth: 0,
-      paddingVertical: spacing.sm,
-      ...typography.body,
     },
     varianceSymbol: {
-      ...typography.body,
+      marginHorizontal: spacing.xxs,
+      fontSize: 14,
+      fontWeight: '600',
       color: theme.colors.textSecondary,
     },
     /** Whole line left of the edge: a tap here focuses the input. */

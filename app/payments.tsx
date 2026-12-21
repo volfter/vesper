@@ -570,7 +570,7 @@ export default function AllPaymentsScreen() {
               accessibilityLabel="Поиск по названию платежа"
               leftIcon={<Search size={16} color={theme.colors.textMuted} strokeWidth={2.2} />}
               surface="glass"
-              shape="pill"
+              variant="inline"
               containerStyle={styles.searchShell}
               style={styles.searchInput}
             />
@@ -927,12 +927,11 @@ const createStyles = (theme: Theme) =>
     searchShell: {
       flex: 1,
       minWidth: 0,
-      gap: spacing.xs,
     },
     searchInput: {
       flex: 1,
       minWidth: 0,
-      fontSize: 14,
+      fontWeight: '400',
     },
     /** Each record is its own plate: an 8 px breather instead of hairlines. */
     list: {

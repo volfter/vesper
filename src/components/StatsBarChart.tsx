@@ -19,6 +19,7 @@ import { useWebScrollEnhancements } from '@/hooks/useWebScrollEnhancements';
 import type { Currency } from '@/types';
 import { MONTHS_PICKER, formatMoney, pluralRu } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
+import { AppIconButton } from './AppIconButton';
 import { GlassBackdrop } from './GlassSurface';
 import { ChoiceChip } from './ChoiceChip';
 import { SelectTrigger } from './SelectTrigger';
@@ -459,39 +460,33 @@ export function StatsBarChart({
       {pickerOpen ? (
         <View style={styles.picker}>
           <View style={styles.pickerYearRow}>
-            <Pressable
+            <AppIconButton
               onPress={() => shiftPickerYear(-1)}
               disabled={wheelYear <= minYear}
-              hitSlop={6}
-              accessibilityRole="button"
+              size={32}
+              shape="circle"
               accessibilityLabel="Предыдущий год"
               accessibilityState={{ disabled: wheelYear <= minYear }}
-              style={({ pressed }) => [
-                styles.pickerNav,
-                wheelYear <= minYear && styles.stepButtonOff,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ChevronLeft size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
+              style={wheelYear <= minYear ? styles.stepButtonOff : undefined}
+              icon={
+                <ChevronLeft size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
+              }
+            />
             <Text style={styles.pickerYear} numberOfLines={1}>
               {wheelYear}
             </Text>
-            <Pressable
+            <AppIconButton
               onPress={() => shiftPickerYear(1)}
               disabled={wheelYear >= maxYear}
-              hitSlop={6}
-              accessibilityRole="button"
+              size={32}
+              shape="circle"
               accessibilityLabel="Следующий год"
               accessibilityState={{ disabled: wheelYear >= maxYear }}
-              style={({ pressed }) => [
-                styles.pickerNav,
-                wheelYear >= maxYear && styles.stepButtonOff,
-                pressed && styles.pressed,
-              ]}
-            >
-              <ChevronRight size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
-            </Pressable>
+              style={wheelYear >= maxYear ? styles.stepButtonOff : undefined}
+              icon={
+                <ChevronRight size={16} color={theme.colors.textSecondary} strokeWidth={2.4} />
+              }
+            />
           </View>
 
           <View style={styles.pickerGrid}>
@@ -823,16 +818,6 @@ const createStyles = (theme: Theme) => {
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.sm,
-    },
-    pickerNav: {
-      width: 32,
-      height: 32,
-      borderRadius: radius.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: isLightMinimal ? theme.borderWidth : 1,
-      borderColor: theme.colors.wellEdge,
-      backgroundColor: theme.colors.wellFill,
     },
     /** Tabular year: the strokes of four digits never move the stepper. */
     pickerYear: {

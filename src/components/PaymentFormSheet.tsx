@@ -701,34 +701,32 @@ export function PaymentFormSheet({
                   {errors.amount ? <Text style={styles.error}>{errors.amount}</Text> : null}
 
                   {isApproximate ? (
-                    <View>
-                      <View ref={varianceFieldRef} collapsable={false} style={styles.varianceBlock}>
-                        <AppTextInput
-                          value={variance.value}
-                          selection={variance.selection}
-                          onSelectionChange={variance.onSelectionChange}
-                          onChangeText={(text) => {
-                            variance.onChangeText(text);
-                            if (errors.variance) {
-                              setErrors((current) => ({ ...current, variance: undefined }));
-                            }
-                          }}
-                          placeholder="0"
-                          placeholderTextColor={theme.colors.textMuted}
-                          keyboardType="decimal-pad"
-                          accessibilityLabel={`Вилка отклонения, ${currency}`}
-                          onFocus={onInputFocus}
-                          hasError={Boolean(errors.variance)}
-                          leftIcon={<Text style={styles.inputPrefix}>±</Text>}
-                          rightSlot={
-                            <Text style={styles.inputSuffix}>{currencySymbol(currency)}</Text>
+                    <View ref={varianceFieldRef} collapsable={false} style={styles.varianceBlock}>
+                      <AppTextInput
+                        value={variance.value}
+                        selection={variance.selection}
+                        onSelectionChange={variance.onSelectionChange}
+                        onChangeText={(text) => {
+                          variance.onChangeText(text);
+                          if (errors.variance) {
+                            setErrors((current) => ({ ...current, variance: undefined }));
                           }
-                          style={styles.inputBare}
-                        />
-                        {errors.variance ? (
-                          <Text style={styles.error}>{errors.variance}</Text>
-                        ) : null}
-                      </View>
+                        }}
+                        placeholder="0"
+                        placeholderTextColor={theme.colors.textMuted}
+                        keyboardType="decimal-pad"
+                        accessibilityLabel={`Вилка отклонения, ${currency}`}
+                        onFocus={onInputFocus}
+                        hasError={Boolean(errors.variance)}
+                        leftIcon={<Text style={styles.varianceSymbol}>±</Text>}
+                        rightSlot={
+                          <Text style={styles.varianceSymbol}>{currencySymbol(currency)}</Text>
+                        }
+                        style={styles.varianceInput}
+                      />
+                      {errors.variance ? (
+                        <Text style={styles.error}>{errors.variance}</Text>
+                      ) : null}
                     </View>
                   ) : null}
                   {amountPreview && isApproximate ? (
@@ -1149,36 +1147,21 @@ const createStyles = (theme: Theme) =>
       flexShrink: 1,
       maxWidth: 200,
     },
+    /** Shared variance field configuration, mirrored by the income form. */
     varianceBlock: {
       maxWidth: 180,
       width: '100%',
       gap: spacing.xs,
     },
-    inputBare: {
+    varianceInput: {
       flex: 1,
-      // Without `minWidth: 0` the input's intrinsic width pushes the ₽ suffix
-      // past the shell border on web.
       minWidth: 0,
-      minHeight: 42,
-      paddingHorizontal: spacing.xxs,
-      paddingVertical: 0,
-      fontSize: 16,
-      fontWeight: '600',
     },
-    inputPrefix: {
+    varianceSymbol: {
+      marginHorizontal: spacing.xxs,
       fontSize: 14,
-      fontWeight: '700',
-      color: theme.colors.textSecondary,
-      marginRight: 2,
-      flexShrink: 0,
-    },
-    inputSuffix: {
-      fontSize: 13,
       fontWeight: '600',
-      color: theme.colors.textMuted,
-      marginLeft: 2,
-      marginRight: spacing.xs,
-      flexShrink: 0,
+      color: theme.colors.textSecondary,
     },
     preview: {
       ...typography.caption,

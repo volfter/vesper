@@ -158,6 +158,7 @@ export function CategoryPickerSheet({
                         accessibilityLabel="Название новой категории"
                         onFocus={editor.onInputFocus}
                         hasError={Boolean(editor.error)}
+                        shape="sm"
                         containerStyle={styles.inputGrow}
                         style={styles.input}
                       />
@@ -199,6 +200,7 @@ export function CategoryPickerSheet({
                               accessibilityLabel={`Новое название категории ${name}`}
                               onFocus={editor.onInputFocus}
                               hasError={Boolean(editor.editError)}
+                              shape="sm"
                               containerStyle={styles.inputGrow}
                               style={styles.input}
                             />
@@ -403,8 +405,6 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
     },
     input: {
-      paddingVertical: spacing.xs,
-      color: theme.colors.textPrimary,
       fontSize: 14,
       fontWeight: '500',
     },
