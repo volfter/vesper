@@ -312,14 +312,9 @@ const createStyles = (theme: Theme) =>
     fabPressedMono: {
       opacity: 0.78,
     },
-    /** Vesper: the one amber-gold control of the screen, wrapped in its halo. */
+    /** Vesper: the one amber-gold control of the screen, without a neon halo. */
     fabVesper: {
       borderColor: theme.colors.accent,
       backgroundColor: theme.colors.accent,
-      shadowColor: theme.colors.accent,
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.5,
-      shadowRadius: 16,
-      ...(theme.accentGlow !== null ? { boxShadow: `0 6px 22px ${theme.accentGlow}` } : {}),
     },
   });
