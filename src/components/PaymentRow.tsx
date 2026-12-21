@@ -338,7 +338,6 @@ export function PaymentRow({
                     isMono ? styles.metaMono : null,
                     isMono && isPaid ? styles.metaPaidMono : null,
                   ]}
-                  numberOfLines={1}
                 >
                   {dayLabel}
                   {category ? ` · ${category}` : ''}
@@ -346,7 +345,7 @@ export function PaymentRow({
                 {isOverdue && statusLabel !== null ? (
                   isLightMinimal ? (
                     <View style={styles.metaOverduePaperWrap}>
-                      <Text style={styles.metaOverduePaperText} numberOfLines={1}>
+                      <Text style={styles.metaOverduePaperText}>
                         {statusLabel}
                       </Text>
                       <View pointerEvents="none" style={styles.metaOverdueWave}>
@@ -369,7 +368,6 @@ export function PaymentRow({
                   ) : (
                     <Text
                       style={[styles.metaOverdue, isBwr ? styles.metaOverdueBwr : null]}
-                      numberOfLines={1}
                     >
                       {statusLabel}
                     </Text>
@@ -637,6 +635,7 @@ const createStyles = (theme: Theme) =>
     },
     /** Right plate of the monochrome capsule: money + round check. */
     trailing: {
+      flexShrink: 0,
       flexDirection: 'row',
       alignItems: 'center',
     },
@@ -760,7 +759,10 @@ const createStyles = (theme: Theme) =>
     /** Day and category with the overdue badge as its trailing sibling. */
     metaRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
+      columnGap: spacing.xs,
+      rowGap: spacing.xxs,
       minWidth: 0,
     },
     /** Quiet second line: day · category, red only on a late charge. */
@@ -784,7 +786,6 @@ const createStyles = (theme: Theme) =>
     },
     /** Late charge tail: a compact badge with real air around its ink. */
     metaOverdue: {
-      marginLeft: 6,
       paddingHorizontal: 7,
       paddingVertical: 2,
       borderRadius: 6,
@@ -804,7 +805,6 @@ const createStyles = (theme: Theme) =>
     },
     /** Warm paper: no chip plate, only a wavy terracotta correction underline. */
     metaOverduePaperWrap: {
-      marginLeft: 6,
       paddingHorizontal: 7,
       paddingVertical: 2,
     },
@@ -864,7 +864,7 @@ const createStyles = (theme: Theme) =>
       /** Room for "12 830,50 ₽": kopecks must never fold into an ellipsis. */
       minWidth: 84,
       minHeight: MIN_TOUCH,
-      flexShrink: 1,
+      flexShrink: 0,
       marginRight: 10,
       paddingHorizontal: 8,
       borderRadius: 8,

@@ -632,9 +632,10 @@ describe('Vellum theme', () => {
       expect(root.container.queryAll((node) => StyleSheet.flatten(node.props.style)?.backgroundColor === '#E4E3D7').length).toBeGreaterThan(0);
       const overdue = root.container.queryAll((node) => typeof node.props.children === 'string'
         && node.props.children.startsWith('Просрочено'))[0]!;
-      expect(overdue.props).toMatchObject({ children: 'Просрочено 8\u00A0дн.', numberOfLines: 1 });
+      expect(overdue.props).toMatchObject({ children: 'Просрочено 8\u00A0дн.' });
+      expect(overdue.props.numberOfLines).toBeUndefined();
       expect(StyleSheet.flatten(overdue.props.style)).toMatchObject({
-        marginLeft: 6, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6,
+        paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6,
         fontSize: 11, fontWeight: '600', backgroundColor: '#E4E3D7', color: '#1C1E21',
       });
     } else {
