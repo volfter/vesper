@@ -10,27 +10,54 @@ import {
   pushPayments,
   softDeletePayments,
   subscribeToWorkspace,
+  type WorkspaceInfo,
+  type WorkspaceSnapshot,
 } from '@/lib/cloudApi';
 import { buildPaymentRow } from '@/lib/cloudModel';
-import { assertWorkspaceBinding, mergeRemote, type CloudData } from '@/lib/cloudMerge';
+import { isForeignWorkspaceCache, mergeRemote, type CloudData } from '@/lib/cloudMerge';
 import { describeError } from '@/lib/errors';
 import { rekeyPaymentIds } from '@/lib/ids';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { clearAllData } from '@/storage/localStore';
 import {
   applyPushResult,
+  countPendingChanges,
   loadCloudLink,
   loadSyncMeta,
   markAllPaymentsDirty,
   rekeySyncEntries,
+  resetSyncMeta,
   saveCloudLink,
   saveRemotePayments,
+  saveSyncMeta,
   trackOccurrences,
   type CloudLink,
 } from '@/storage/syncStore';
 import type { Payment } from '@/types';
+import { paymentDefaults } from '@/utils/paymentValues';
 import { isUUID } from '@/utils/uuid';
 
 export type SyncStatus = 'local' | 'disabled' | 'offline' | 'syncing' | 'synced' | 'error';
+
+/**
+ * A blocked sync that needs an explicit user decision (#71). Nothing is
+ * uploaded, merged or cleared while a conflict is active.
+ */
+export interface MergeConflict {
+  type: 'merge-conflict';
+  localCount: number;
+  remoteCount: number;
+}
+
+/** The local cache belongs to a workspace this account cannot attach to. */
+export interface WorkspaceMismatchConflict {
+  type: 'workspace-mismatch';
+  dirtyCount: number;
+  hasUnsyncedChanges: boolean;
+  lastSyncedAt: string | null;
+}
+
+export type SyncConflict = MergeConflict | WorkspaceMismatchConflict;
 
 /** Snapshot the provider adopts after a pull. */
 export interface SyncSnapshot {
@@ -63,9 +90,19 @@ export interface PaymentSync {
   role: string | null;
   lastSyncedAt: string | null;
   error: string | null;
+  /** Set while sync waits for the user to resolve a conflict (#71). */
+  syncConflict: SyncConflict | null;
   syncNow: () => void;
   joinWorkspace: (code: string) => Promise<void>;
   markAllDirty: () => Promise<void>;
+  /** merge-conflict: adopt local guest records into the cloud workspace. */
+  resolveWithMerge: () => Promise<void>;
+  /** merge-conflict: drop local guest records and use the cloud snapshot. */
+  resolveWithCloud: () => Promise<void>;
+  /** workspace-mismatch: wipe the foreign cache and connect to this account. */
+  resetAndConnectWorkspace: () => Promise<void>;
+  /** Dismiss the conflict and return the device to guest mode, keeping data. */
+  cancelSyncConflict: () => Promise<void>;
 }
 
 type SyncReason = 'manual' | 'push';
@@ -86,6 +123,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
   const [error, setError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [isOnline, setOnline] = useState(true);
+  const [conflict, setConflict] = useState<SyncConflict | null>(null);
 
   const optionsRef = useRef(options);
   const linkRef = useRef<CloudLink | null>(null);
@@ -95,21 +133,44 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
   const pullTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectionVersionRef = useRef(0);
   const selectingRef = useRef(false);
+  const conflictRef = useRef<SyncConflict | null>(null);
+  /** Workspace resolved for the signed-in account while a mismatch is pending. */
+  const mismatchLinkRef = useRef<CloudLink | null>(null);
+
+  const updateConflict = useCallback((next: SyncConflict | null) => {
+    conflictRef.current = next;
+    setConflict(next);
+  }, []);
 
   useEffect(() => {
     if (optionsRef.current.userId !== options.userId || optionsRef.current.syncEnabled !== options.syncEnabled) {
       selectionVersionRef.current += 1;
       linkRef.current = null;
+      mismatchLinkRef.current = null;
+      updateConflict(null);
     }
     optionsRef.current = options;
-  }, [options]);
+  }, [options, updateConflict]);
+
+  /** Pauses sync and reports that the cache belongs to a foreign workspace. */
+  const pauseForWorkspaceMismatch = useCallback(async (link: CloudLink) => {
+    const meta = await loadSyncMeta();
+    const dirtyCount = countPendingChanges(meta);
+    mismatchLinkRef.current = link;
+    updateConflict({
+      type: 'workspace-mismatch',
+      dirtyCount,
+      hasUnsyncedChanges: dirtyCount > 0,
+      lastSyncedAt: meta.lastSyncedAt,
+    });
+  }, [updateConflict]);
 
   /** One pass: ensure workspace → pull → merge → push the pending queue. */
   const performSync = useCallback(async (reason: SyncReason) => {
     const current = optionsRef.current;
     const userId = current.userId;
     const selectionVersion = selectionVersionRef.current;
-    if (selectingRef.current || !onlineRef.current) return;
+    if (selectingRef.current || !onlineRef.current || conflictRef.current !== null) return;
     const sessionIsCurrent = () => optionsRef.current.userId === userId &&
       optionsRef.current.syncEnabled && selectionVersionRef.current === selectionVersion;
     if (!isSupabaseConfigured || userId === null || !current.syncEnabled || !current.isHydrated) {
@@ -117,11 +178,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     }
     if (reason === 'push') {
       const pending = await loadSyncMeta();
-      const count =
-        Object.keys(pending.dirty).length +
-        Object.keys(pending.tombstones).length +
-        (pending.stateDirty ? 1 : 0) + Object.keys(pending.occurrenceDirty).length;
-      if (count === 0) {
+      if (countPendingChanges(pending) === 0) {
         return;
       }
     }
@@ -131,6 +188,11 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
 
     if (!sessionIsCurrent()) return;
     let activeLink = linkRef.current;
+    // A link kept in memory either belongs to a finished pass or to a conflict
+    // the user is resolving right now, so only a fresh account selection has
+    // to be checked against guest records below.
+    let linkRestored = activeLink !== null && activeLink.userId === userId;
+    let pendingLink: CloudLink | null = null;
     if (activeLink === null || activeLink.userId !== userId) {
       // Resolve after identity is known; an early guest render must not discard
       // a shared workspace selection or race an owner-workspace bootstrap.
@@ -142,21 +204,41 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
         throw new Error('The cache contains multiple workspaces. Select a workspace explicitly.');
       }
       const preferred = cached?.workspaceId ?? cachedBudgets[0];
-      const info = await ensureWorkspace(userId, preferred);
+      let info: WorkspaceInfo;
+      if (preferred) {
+        try {
+          info = await ensureWorkspace(userId, preferred);
+        } catch (caught) {
+          // The cached budget of another account is not a dead end: resolve
+          // this account's own workspace and report the mismatch below.
+          if (cached) throw caught;
+          info = await ensureWorkspace(userId);
+          if (!sessionIsCurrent()) return;
+        }
+      } else {
+        info = await ensureWorkspace(userId);
+      }
       if (!sessionIsCurrent()) return;
-      if (preferred && info.workspaceId !== preferred) {
+      if (cached && info.workspaceId !== preferred) {
         throw new Error('The selected workspace could not be restored.');
       }
-      assertWorkspaceBinding(optionsRef.current.data.payments, info.workspaceId);
-      activeLink = { ...info, userId };
+      const resolvedLink: CloudLink = { ...info, userId };
+      if (isForeignWorkspaceCache(optionsRef.current.data.payments, info.workspaceId)) {
+        // Automatic sign-in never rebinds another workspace's cache.
+        await pauseForWorkspaceMismatch(resolvedLink);
+        return;
+      }
+      activeLink = resolvedLink;
+      linkRestored = cached !== null;
+      pendingLink = resolvedLink;
       linkRef.current = activeLink;
       setLink(activeLink);
-      await saveCloudLink(activeLink);
     }
 
     if (!sessionIsCurrent() || activeLink === null) return;
     if (optionsRef.current.isDemoData) {
       // Restore the selection for explicit migration, without syncing demo data.
+      if (pendingLink !== null) await saveCloudLink(pendingLink);
       setPhase('idle');
       return;
     }
@@ -168,7 +250,25 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
 
     // Capture after the network wait: edits made during the pull must win.
     const source = optionsRef.current.data;
-    assertWorkspaceBinding(source.payments, workspaceId);
+    if (isForeignWorkspaceCache(source.payments, workspaceId)) {
+      await pauseForWorkspaceMismatch({ ...activeLink, userId });
+      return;
+    }
+    const guestCount = source.payments.filter((payment) => !isUUID(payment.workspaceId)).length;
+    if (!linkRestored && guestCount > 0 && remote.payments.length > 0) {
+      // Never union guest records with a non-empty cloud budget behind the
+      // user's back: let the UI ask whether to merge or adopt the cloud.
+      updateConflict({
+        type: 'merge-conflict',
+        localCount: source.payments.length,
+        remoteCount: remote.payments.length,
+      });
+      return;
+    }
+    if (pendingLink !== null) {
+      await saveCloudLink(pendingLink);
+      pendingLink = null;
+    }
     let localData = optionsRef.current.bindWorkspace(workspaceId, userId) ?? source;
     const sourceChanged = () => {
       const latest = optionsRef.current.data;
@@ -216,6 +316,12 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
       occurrenceSnapshot[id] = { ...occurrenceSnapshot[id], ...fields };
     }
     optionsRef.current.applyRemote(merged);
+    // Keep our own view in step before React commits: a follow-up pass (server
+    // occurrence winners) must merge against the data we just adopted.
+    optionsRef.current = {
+      ...optionsRef.current,
+      data: { payments: merged.payments, paid: merged.paid, amounts: merged.amounts },
+    };
     const byId = new Map(merged.payments.map((payment) => [payment.id, payment]));
 
     const paymentRows = Object.keys(pushMeta.dirty)
@@ -245,7 +351,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     // Read back server conflict winners, including changes committed after our pull.
     if (hasOccurrenceChanges) rerunRef.current = true;
     setPhase('idle');
-  }, []);
+  }, [pauseForWorkspaceMismatch, updateConflict]);
 
   const runSync = useCallback(
     async (reason: SyncReason) => {
@@ -422,11 +528,117 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     await markAllPaymentsDirty(current.data.payments.map((payment) => payment.id));
   }, []);
 
+  /** Applies a cloud snapshot as the local state without queueing uploads. */
+  const adoptRemoteSnapshot = useCallback(async (snapshot: WorkspaceSnapshot) => {
+    const payments: Payment[] = snapshot.payments.map((payment) => ({
+      ...payment,
+      ...paymentDefaults(payment),
+    }));
+    const syncedAt = new Date().toISOString();
+    await trackOccurrences(snapshot.occurrenceVersions ?? {}, {});
+    await saveRemotePayments(payments.map((payment) => payment.id));
+    const meta = await loadSyncMeta();
+    await saveSyncMeta({ ...meta, lastSyncedAt: syncedAt });
+    optionsRef.current.applyRemote({ payments, paid: snapshot.paid, amounts: snapshot.amounts });
+    optionsRef.current = {
+      ...optionsRef.current,
+      data: { payments, paid: snapshot.paid, amounts: snapshot.amounts },
+    };
+    setLastSyncedAt(syncedAt);
+  }, []);
+
+  const resolveWithMerge = useCallback(async () => {
+    if (conflictRef.current?.type !== 'merge-conflict') return;
+    updateConflict(null);
+    await runSync('manual');
+    const activeLink = linkRef.current;
+    if (conflictRef.current === null && activeLink !== null &&
+      activeLink.userId === optionsRef.current.userId) {
+      await saveCloudLink(activeLink);
+    }
+  }, [runSync, updateConflict]);
+
+  const resolveWithCloud = useCallback(async () => {
+    if (conflictRef.current?.type !== 'merge-conflict') return;
+    const userId = optionsRef.current.userId;
+    const activeLink = linkRef.current;
+    if (userId === null || activeLink === null || activeLink.userId !== userId) return;
+    setPhase('syncing');
+    setError(null);
+    try {
+      // Pull first: a failed fetch must keep the guest records on the device.
+      const snapshot = await fetchWorkspaceSnapshot(activeLink.workspaceId);
+      if (optionsRef.current.userId !== userId) return;
+      await clearAllData();
+      await resetSyncMeta();
+      mismatchLinkRef.current = null;
+      await saveCloudLink(activeLink);
+      await adoptRemoteSnapshot(snapshot);
+      updateConflict(null);
+    } catch (caught) {
+      setPhase('error');
+      setError(describeError(caught));
+    } finally {
+      setPhase((value) => (value === 'syncing' ? 'idle' : value));
+    }
+  }, [adoptRemoteSnapshot, updateConflict]);
+
+  const resetAndConnectWorkspace = useCallback(async () => {
+    if (conflictRef.current?.type !== 'workspace-mismatch') return;
+    const userId = optionsRef.current.userId;
+    if (userId === null) return;
+    const pending = mismatchLinkRef.current;
+    setPhase('syncing');
+    setError(null);
+    try {
+      const info: WorkspaceInfo = pending !== null && pending.userId === userId
+        ? pending
+        : await ensureWorkspace(userId);
+      const link: CloudLink = { ...info, userId };
+      // Pull first: a failed fetch must keep the foreign cache on the device.
+      const snapshot = await fetchWorkspaceSnapshot(link.workspaceId);
+      if (optionsRef.current.userId !== userId) return;
+      await clearAllData();
+      await resetSyncMeta();
+      mismatchLinkRef.current = null;
+      linkRef.current = link;
+      setLink(link);
+      await saveCloudLink(link);
+      await adoptRemoteSnapshot(snapshot);
+      updateConflict(null);
+    } catch (caught) {
+      setPhase('error');
+      setError(describeError(caught));
+    } finally {
+      setPhase((value) => (value === 'syncing' ? 'idle' : value));
+    }
+  }, [adoptRemoteSnapshot, updateConflict]);
+
+  const cancelSyncConflict = useCallback(async () => {
+    // Clearing the in-memory link keeps a racing pass from merging guest data
+    // after the user backed out: it would pause on the same conflict again.
+    linkRef.current = null;
+    setLink(null);
+    mismatchLinkRef.current = null;
+    updateConflict(null);
+    if (!isSupabaseConfigured) return;
+    try {
+      // Local scope only: other devices stay signed in, records stay intact.
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      // Offline: the auth listener still drops the local session on its own.
+    }
+  }, [updateConflict]);
+
   const status = useMemo<SyncStatus>(() => {
     if (!options.syncEnabled) {
       return 'disabled';
     }
     if (!isSupabaseConfigured || options.userId === null || options.isDemoData) {
+      return 'local';
+    }
+    // A pending conflict pauses every upload, so the device is cloud-idle.
+    if (conflict !== null) {
       return 'local';
     }
     if (!isOnline) {
@@ -439,7 +651,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
       return 'error';
     }
     return 'synced';
-  }, [options.syncEnabled, options.userId, options.isDemoData, isOnline, phase]);
+  }, [options.syncEnabled, options.userId, options.isDemoData, isOnline, phase, conflict]);
 
   const visibleLink = link !== null && link.userId === options.userId ? link : null;
 
@@ -452,10 +664,18 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
       role: visibleLink?.role ?? null,
       lastSyncedAt,
       error,
+      syncConflict: conflict,
       syncNow,
       joinWorkspace,
       markAllDirty,
+      resolveWithMerge,
+      resolveWithCloud,
+      resetAndConnectWorkspace,
+      cancelSyncConflict,
     }),
-    [status, phase, visibleLink, lastSyncedAt, error, syncNow, joinWorkspace, markAllDirty],
+    [
+      status, phase, visibleLink, lastSyncedAt, error, conflict, syncNow, joinWorkspace, markAllDirty,
+      resolveWithMerge, resolveWithCloud, resetAndConnectWorkspace, cancelSyncConflict,
+    ],
   );
 }

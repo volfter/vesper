@@ -34,8 +34,17 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   /** Safe action; also where the screen reader lands first. */
   cancelLabel: string;
+  /** Optional third choice rendered between the safe and the confirm action. */
+  extraAction?: {
+    label: string;
+    onPress: () => void;
+    /** Danger tone for a choice that discards local data. */
+    tone?: ConfirmTone;
+  };
   /** Danger tone by default: every existing caller confirmed a data loss. */
   tone?: ConfirmTone;
+  /** Disables every action while an async resolution is in flight. */
+  busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -51,7 +60,9 @@ export function ConfirmDialog({
   message,
   confirmLabel,
   cancelLabel,
+  extraAction,
   tone = 'destructive',
+  busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -79,12 +90,32 @@ export function ConfirmDialog({
     return null;
   }
 
+  const handleCancel = () => {
+    if (busy) return;
+    hapticSelection();
+    onCancel();
+  };
+  const handleConfirm = () => {
+    if (busy) return;
+    hapticImpactLight();
+    onConfirm();
+  };
+  const handleExtra = () => {
+    if (busy || !extraAction) return;
+    if (extraAction.tone === 'destructive') {
+      hapticImpactLight();
+    } else {
+      hapticSelection();
+    }
+    extraAction.onPress();
+  };
+
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible transparent animationType="fade" onRequestClose={handleCancel}>
       <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
-          onPress={onCancel}
+          onPress={handleCancel}
           accessibilityRole="button"
           accessibilityLabel="Закрыть окно"
         />
@@ -105,34 +136,28 @@ export function ConfirmDialog({
             variant="secondary"
             buttonRef={safeAction}
             label={cancelLabel}
-            onPress={() => {
-              hapticSelection();
-              onCancel();
-            }}
+            disabled={busy}
+            onPress={handleCancel}
             accessibilityLabel={cancelLabel}
           />
 
-          {tone === 'destructive' ? (
+          {extraAction ? (
             <AppButton
-              variant="destructive"
-              label={confirmLabel}
-              onPress={() => {
-                hapticImpactLight();
-                onConfirm();
-              }}
-              accessibilityLabel={confirmLabel}
+              variant={extraAction.tone === 'destructive' ? 'destructive' : 'secondary'}
+              label={extraAction.label}
+              disabled={busy}
+              onPress={handleExtra}
+              accessibilityLabel={extraAction.label}
             />
-          ) : (
-            <AppButton
-              variant="primary"
-              label={confirmLabel}
-              onPress={() => {
-                hapticImpactLight();
-                onConfirm();
-              }}
-              accessibilityLabel={confirmLabel}
-            />
-          )}
+          ) : null}
+
+          <AppButton
+            variant={tone === 'destructive' ? 'destructive' : 'primary'}
+            label={confirmLabel}
+            disabled={busy}
+            onPress={handleConfirm}
+            accessibilityLabel={confirmLabel}
+          />
         </AnimatedDialog>
       </View>
     </Modal>

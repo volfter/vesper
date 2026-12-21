@@ -26,9 +26,14 @@ export interface MergeResult {
   occurrenceChanges: OccurrenceVersions;
 }
 
+/** True when the cache holds records bound to a different cloud workspace. */
+export function isForeignWorkspaceCache(payments: readonly Payment[], workspaceId: string): boolean {
+  return payments.some((payment) => isUUID(payment.workspaceId) && payment.workspaceId !== workspaceId);
+}
+
 /** Automatic sign-in may adopt guest records, never another cloud budget. */
 export function assertWorkspaceBinding(payments: readonly Payment[], workspaceId: string): void {
-  if (payments.some((payment) => isUUID(payment.workspaceId) && payment.workspaceId !== workspaceId)) {
+  if (isForeignWorkspaceCache(payments, workspaceId)) {
     throw new Error('The local cache belongs to another workspace. Select that workspace or explicitly clear the local cache before switching.');
   }
 }

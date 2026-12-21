@@ -29,7 +29,7 @@ import { AppIconButton } from '@/components/AppIconButton';
 import { AppSwitch } from '@/components/AppSwitch';
 import { AppTextInput } from '@/components/AppTextInput';
 import { AuthForm } from '@/components/AuthForm';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ConfirmDialog, type ConfirmTone } from '@/components/ConfirmDialog';
 import { GlassBackdrop } from '@/components/GlassSurface';
 import { KeyboardAwareView } from '@/components/KeyboardAwareView';
 import { LinkRow } from '@/components/ListRow';
@@ -65,6 +65,26 @@ const STATUS_TEXT: Record<SyncStatus, string> = {
   error: 'Ошибка синхронизации',
 };
 
+/**
+ * One conflict resolution at a time: `busy` keeps every dialog action
+ * disabled while the promise is pending, and a second call is ignored.
+ */
+async function runConflictAction(
+  busy: boolean,
+  setBusy: (busy: boolean) => void,
+  action: () => Promise<void>,
+): Promise<void> {
+  if (busy) {
+    return;
+  }
+  setBusy(true);
+  try {
+    await action();
+  } finally {
+    setBusy(false);
+  }
+}
+
 function pendingChanges(meta: SyncMeta): number {
   return (
     Object.keys(meta.dirty).length +
@@ -97,6 +117,8 @@ export default function AccountScreen() {
   const [isJoining, setJoining] = useState(false);
   /** Signing out and moving the records to the cloud wait for one dialog. */
   const [pendingAction, setPendingAction] = useState<'signOut' | 'migrate' | 'telegram' | null>(null);
+  /** One conflict resolution at a time: the dialog buttons stay disabled until it settles. */
+  const [resolvingConflict, setResolvingConflict] = useState(false);
 
   // Re-read the queue every time a pass finishes so the counters stay honest.
   useEffect(() => {
@@ -198,6 +220,63 @@ export default function AccountScreen() {
       setJoining(false);
     }
   };
+
+  const runConflict = (action: () => Promise<void>) => {
+    void runConflictAction(resolvingConflict, setResolvingConflict, action);
+  };
+
+  const conflict = sync.syncConflict;
+  const conflictDialog: {
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone: ConfirmTone;
+    extra?: { label: string; onPress: () => void; tone?: ConfirmTone };
+    onConfirm: () => void;
+  } | null =
+    conflict?.type === 'merge-conflict'
+      ? {
+        title: 'Найдены локальные записи',
+        message: `На устройстве ${conflict.localCount} ${
+          pluralRu(conflict.localCount, ['запись', 'записи', 'записей'])
+        }, а в аккаунте уже ${conflict.remoteCount} ${
+          pluralRu(conflict.remoteCount, ['запись', 'записи', 'записей'])
+        }. Объединить их или загрузить только облачные данные?`,
+        confirmLabel: 'Объединить',
+        tone: 'neutral',
+        extra: {
+          label: 'Загрузить облачные',
+          tone: 'destructive',
+          onPress: () => {
+            runConflict(sync.resolveWithCloud);
+          },
+        },
+        onConfirm: () => {
+          runConflict(sync.resolveWithMerge);
+        },
+      }
+      : conflict?.type === 'workspace-mismatch'
+        ? {
+          title: 'На устройстве есть данные',
+          message:
+            conflict.lastSyncedAt === null
+              ? 'На устройстве есть несохранённые данные. Если очистить сейчас, они пропадут. Всё равно очистить и загрузить этот аккаунт?'
+              : conflict.dirtyCount === 0
+                ? 'На устройстве остались данные другого аккаунта — они уже сохранены в облаке. Очистить их и загрузить этот аккаунт?'
+                : `На устройстве есть данные другого аккаунта и ${conflict.dirtyCount} ${
+                  pluralRu(conflict.dirtyCount, [
+                    'несохранённое изменение',
+                    'несохранённых изменения',
+                    'несохранённых изменений',
+                  ])
+                }. Если очистить сейчас, они не попадут в облако. Всё равно очистить и загрузить этот аккаунт?`,
+          confirmLabel: 'Очистить и подключить',
+          tone: 'destructive',
+          onConfirm: () => {
+            runConflict(sync.resetAndConnectWorkspace);
+          },
+        }
+        : null;
 
   const accountInitial = user ? user.name.charAt(0).toUpperCase() : null;
 
@@ -610,7 +689,7 @@ export default function AccountScreen() {
       </SafeAreaView>
 
       <ConfirmDialog
-        visible={pendingAction !== null}
+        visible={pendingAction !== null && conflictDialog === null}
         title={dialog.title}
         message={dialog.message}
         cancelLabel={dialog.cancelLabel}
@@ -629,6 +708,23 @@ export default function AccountScreen() {
           void confirmSignOut();
         }}
       />
+
+      {conflictDialog ? (
+        <ConfirmDialog
+          visible
+          title={conflictDialog.title}
+          message={conflictDialog.message}
+          cancelLabel="Отмена входа"
+          confirmLabel={conflictDialog.confirmLabel}
+          tone={conflictDialog.tone}
+          extraAction={conflictDialog.extra}
+          busy={resolvingConflict}
+          onCancel={() => {
+            runConflict(sync.cancelSyncConflict);
+          }}
+          onConfirm={conflictDialog.onConfirm}
+        />
+      ) : null}
     </KeyboardAwareView>
   );
 }

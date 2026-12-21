@@ -9,7 +9,7 @@ import { usePaymentSync, type PaymentSync, type PaymentSyncOptions } from '@/hoo
 import { PaymentsProvider, usePeriodPayments, type PeriodState } from '@/hooks/usePeriodPayments';
 import { ensureWorkspace, fetchWorkspaceSnapshot, joinWorkspaceByCode, pushOccurrences, pushPayments, softDeletePayments, type WorkspaceInfo, type WorkspaceSnapshot } from '@/lib/cloudApi';
 import { loadCategories, saveCategories } from '@/storage/categoriesStore';
-import { loadDemoFlag, loadPaidRegistry, saveDemoFlag, saveOccurrenceAmounts, savePaidRegistry, savePayments, savePeriod } from '@/storage/localStore';
+import { loadDemoFlag, loadPaidRegistry, loadPayments, saveDemoFlag, saveOccurrenceAmounts, savePaidRegistry, savePayments, savePeriod } from '@/storage/localStore';
 import { clearCloudLink, EMPTY_SYNC_META, loadCloudLink, loadSyncMeta, markOccurrenceDirty, markPaymentDirty, saveCloudLink, saveSyncMeta } from '@/storage/syncStore';
 import type { Payment } from '@/types';
 import { buildDateMarks } from '@/utils/calendar';
@@ -29,6 +29,7 @@ const setNetwork = async (state: NetworkState) => {
 const mockSession: { user: { id: string } | null; syncEnabled: boolean } = { user: null, syncEnabled: true };
 jest.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: mockSession.user }) }));
 const mockSettings = { isLoaded: true, remindersEnabled: true, reminderTime: '09:00' };
+const mockAuthSignOut = jest.fn(async (_options?: unknown) => ({ error: null }));
 jest.mock('@/hooks/useSettings', () => ({ useSettings: () => ({
   isLoaded: mockSettings.isLoaded,
   settings: { ...mockSettings, syncEnabled: mockSession.syncEnabled },
@@ -43,7 +44,10 @@ jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(async () => ({ granted: true })),
   scheduleNotificationAsync: jest.fn(async () => 'notification-id'),
 }));
-jest.mock('@/lib/supabase', () => ({ isSupabaseConfigured: true }));
+jest.mock('@/lib/supabase', () => ({
+  isSupabaseConfigured: true,
+  supabase: { auth: { signOut: (options?: unknown) => mockAuthSignOut(options) } },
+}));
 jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true, default: { addEventListener: (listener: (state: NetworkState) => void) => {
     mockNetwork.listener = listener;
@@ -66,6 +70,7 @@ jest.mock('@react-native-async-storage/async-storage', () => {
     getItem: async (key: string) => storage.get(key) ?? null,
     setItem: async (key: string, value: string) => { storage.set(key, value); },
     removeItem: async (key: string) => { storage.delete(key); },
+    multiRemove: async (keys: readonly string[]) => { for (const key of keys) storage.delete(key); },
   } };
 });
 
@@ -400,7 +405,13 @@ describe('restoring the selected workspace', () => {
   it('does not rebind a foreign cache to the account’s selected workspace', async () => {
     await saveCloudLink({ ...workspace(sharedId), userId: 'user' });
     await render();
-    expect(latest.sync?.error).toContain('another workspace');
+    expect(latest.sync?.syncConflict).toEqual({
+      type: 'workspace-mismatch',
+      dirtyCount: 0,
+      hasUnsyncedChanges: false,
+      lastSyncedAt: null,
+    });
+    expect(latest.sync?.error).toBeNull();
     expect(options.bindWorkspace).not.toHaveBeenCalled();
     expect(fetchWorkspaceSnapshot).not.toHaveBeenCalled();
     expect(pushPayments).not.toHaveBeenCalled();
@@ -540,18 +551,25 @@ describe('real payment provider integration', () => {
     await saveCloudLink({ ...workspace(sharedId), userId: 'user' });
     mockSession.user = { id: 'user' };
     await renderProvider();
-    expect(latest.sync?.error).toContain('another workspace');
+    expect(latest.sync?.syncConflict).toMatchObject({ type: 'workspace-mismatch', hasUnsyncedChanges: false });
+    expect(latest.sync?.error).toBeNull();
     expect(latest.period?.payments[0]?.workspaceId).toBe(workspaceId);
     expect(pushPayments).not.toHaveBeenCalled();
+    expect(fetchWorkspaceSnapshot).not.toHaveBeenCalled();
   });
 
   it('adopts guest definitions and payment facts in the selected workspace', async () => {
     const id = `${payment.id}@2026-12-09`;
+    // Empty cloud on the first pull, then the uploaded row is returned.
+    jest.mocked(fetchWorkspaceSnapshot)
+      .mockResolvedValueOnce({ ...remote, payments: [] })
+      .mockResolvedValue(remote);
     await savePayments([{ ...payment, workspaceId: 'ws_local', userId: 'guest' }]);
     await savePaidRegistry({ [id]: { isPaid: true, paidAt: payment.updatedAt } });
     await saveOccurrenceAmounts({ [id]: 120 });
     mockSession.user = { id: 'user' };
     await renderProvider();
+    expect(latest.sync?.syncConflict).toBeNull();
     expect(latest.period?.payments[0]).toMatchObject({ workspaceId, userId: 'user' });
     expect(pushOccurrences).toHaveBeenCalledWith(
       expect.objectContaining({ [id]: expect.objectContaining({ isPaid: true }) }),
@@ -706,5 +724,136 @@ describe('sync while editing or switching accounts', () => {
     await act(async () => { pull.resolve(remote); });
     expect(options.applyRemote).not.toHaveBeenCalled();
     expect(pushPayments).not.toHaveBeenCalled();
+  });
+});
+
+describe('sync conflicts (#71)', () => {
+  const guestPayment: Payment = {
+    ...payment,
+    id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    title: 'Guest rent',
+    workspaceId: 'ws_local',
+    userId: 'guest',
+  };
+
+  it('pauses with merge-conflict when guest records meet a non-empty cloud account', async () => {
+    await savePayments([guestPayment]);
+    mockSession.user = { id: 'user' };
+    await renderProvider();
+    expect(latest.sync?.syncConflict).toEqual({ type: 'merge-conflict', localCount: 1, remoteCount: 1 });
+    expect(latest.sync?.status).toBe('local');
+    expect(latest.sync?.error).toBeNull();
+    // No silent union: records stay guest-bound, nothing merged or uploaded.
+    expect(latest.period?.payments).toMatchObject([{ id: guestPayment.id, workspaceId: 'ws_local', userId: 'guest' }]);
+    expect(jest.mocked(fetchWorkspaceSnapshot).mock.calls).toEqual([[workspaceId]]);
+    expect(pushPayments).not.toHaveBeenCalled();
+    expect(softDeletePayments).not.toHaveBeenCalled();
+    expect(pushOccurrences).not.toHaveBeenCalled();
+    expect(await loadCloudLink('user')).toBeNull();
+  });
+
+  it('merges and uploads guest records only after resolveWithMerge', async () => {
+    await savePayments([guestPayment]);
+    mockSession.user = { id: 'user' };
+    await renderProvider();
+    expect(latest.sync?.syncConflict?.type).toBe('merge-conflict');
+    await act(async () => { await latest.sync!.resolveWithMerge(); });
+    expect(latest.sync?.syncConflict).toBeNull();
+    expect(latest.sync?.status).toBe('synced');
+    expect(latest.period?.payments.map((entry) => entry.id).sort()).toEqual(
+      [payment.id, guestPayment.id].sort(),
+    );
+    expect(latest.period?.payments.find((entry) => entry.id === guestPayment.id)?.workspaceId).toBe(workspaceId);
+    expect(jest.mocked(pushPayments).mock.calls.flatMap(([rows]) => rows)).toContainEqual(
+      expect.objectContaining({ id: guestPayment.id, workspace_id: workspaceId }),
+    );
+    expect(jest.mocked(fetchWorkspaceSnapshot).mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(await loadCloudLink('user')).toMatchObject({ workspaceId });
+  });
+
+  it('drops local guest records and applies the cloud snapshot on resolveWithCloud', async () => {
+    await savePayments([guestPayment]);
+    mockSession.user = { id: 'user' };
+    await renderProvider();
+    expect(latest.sync?.syncConflict?.type).toBe('merge-conflict');
+    await act(async () => { await latest.sync!.resolveWithCloud(); });
+    expect(latest.sync?.syncConflict).toBeNull();
+    expect(latest.sync?.status).toBe('synced');
+    expect(latest.period?.payments.map((entry) => entry.id)).toEqual([payment.id]);
+    expect(pushPayments).not.toHaveBeenCalled();
+    expect(softDeletePayments).not.toHaveBeenCalled();
+    expect(pushOccurrences).not.toHaveBeenCalled();
+    expect(await loadCloudLink('user')).toMatchObject({ workspaceId });
+    expect(await loadSyncMeta()).toMatchObject({
+      dirty: {}, tombstones: {}, occurrenceDirty: {}, lastSyncedAt: expect.any(String),
+      remote: { [payment.id]: true },
+    });
+    await act(async () => {});
+    expect((await loadPayments())?.map((entry) => entry.id)).toEqual([payment.id]);
+  });
+
+  it('reports workspace-mismatch with the foreign queue summary and reconnects on confirmation', async () => {
+    const secondWorkspace = 'd1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1';
+    const secondPayment: Payment = {
+      ...payment,
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+      workspaceId: secondWorkspace,
+      userId: 'second',
+    };
+    const lastSyncedAt = '2026-12-20T10:00:00.000Z';
+    await savePayments([payment]);
+    await saveSyncMeta({
+      ...EMPTY_SYNC_META,
+      lastSyncedAt,
+      dirty: { [payment.id]: '2026-12-20T11:00:00.000Z' },
+      occurrenceDirty: { [`${payment.id}@2026-12-09`]: { paid: '2026-12-20T11:00:00.000Z' } },
+    });
+    jest.mocked(ensureWorkspace).mockImplementation(async (_userId, preferred) => {
+      if (preferred === workspaceId) throw new Error('The selected workspace is no longer accessible');
+      return workspace(secondWorkspace);
+    });
+    jest.mocked(fetchWorkspaceSnapshot).mockResolvedValue({ ...remote, payments: [secondPayment] });
+    mockSession.user = { id: 'second' };
+    await renderProvider();
+    expect(latest.sync?.syncConflict).toEqual({
+      type: 'workspace-mismatch',
+      dirtyCount: 2,
+      hasUnsyncedChanges: true,
+      lastSyncedAt,
+    });
+    expect(latest.period?.payments).toMatchObject([{ id: payment.id, workspaceId }]);
+    expect(pushPayments).not.toHaveBeenCalled();
+    expect(softDeletePayments).not.toHaveBeenCalled();
+    expect(await loadCloudLink('second')).toBeNull();
+
+    await act(async () => { await latest.sync!.resetAndConnectWorkspace(); });
+    expect(latest.sync?.syncConflict).toBeNull();
+    expect(latest.period?.payments).toMatchObject([{ id: secondPayment.id, workspaceId: secondWorkspace }]);
+    expect(await loadCloudLink('second')).toMatchObject({ workspaceId: secondWorkspace, userId: 'second' });
+    expect(await loadSyncMeta()).toMatchObject({
+      dirty: {}, tombstones: {}, occurrenceDirty: {}, lastSyncedAt: expect.any(String),
+    });
+    expect(jest.mocked(pushPayments).mock.calls.flatMap(([rows]) => rows)).toEqual([]);
+    expect(softDeletePayments).not.toHaveBeenCalled();
+    await act(async () => {});
+    expect((await loadPayments())?.map((entry) => entry.id)).toEqual([secondPayment.id]);
+  });
+
+  it('cancels a conflict locally, keeping records and the pending queue untouched', async () => {
+    await savePayments([payment]);
+    await saveSyncMeta({ ...EMPTY_SYNC_META, dirty: { [payment.id]: payment.updatedAt } });
+    await saveCloudLink({ ...workspace(sharedId), userId: 'user' });
+    await render();
+    expect(latest.sync?.syncConflict).toEqual({
+      type: 'workspace-mismatch', dirtyCount: 1, hasUnsyncedChanges: true, lastSyncedAt: null,
+    });
+    await act(async () => { await latest.sync!.cancelSyncConflict(); });
+    expect(latest.sync?.syncConflict).toBeNull();
+    expect(mockAuthSignOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(await loadPayments()).toMatchObject([{ id: payment.id, workspaceId }]);
+    expect((await loadSyncMeta()).dirty).toEqual({ [payment.id]: payment.updatedAt });
+    expect(await loadCloudLink('user')).toMatchObject({ workspaceId: sharedId });
+    expect(options.applyRemote).not.toHaveBeenCalled();
+    expect(options.bindWorkspace).not.toHaveBeenCalled();
   });
 });

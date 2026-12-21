@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import {
-  EMPTY_SYNC_META, applyPushResult, loadSyncMeta, markPaymentDirty, markPaymentDeleted,
+  EMPTY_SYNC_META, applyPushResult, countPendingChanges, loadSyncMeta, markPaymentDirty, markPaymentDeleted,
   markStateDirty, rekeySyncEntries, saveSyncMeta, markOccurrenceDirty, trackOccurrences,
   loadCloudLink, saveCloudLink, clearCloudLink, markOccurrencesDirty, markPaymentsReplaced,
 } from '@/storage/syncStore';
@@ -196,5 +196,19 @@ describe('rekeySyncEntries', () => {
     await saveSyncMeta({ ...EMPTY_SYNC_META, dirty: { pay_rent: true } });
     await rekeySyncEntries(new Map());
     expect((await loadSyncMeta()).dirty).toEqual({ pay_rent: true });
+  });
+});
+
+describe('pending change counter', () => {
+  it('counts dirty payments, tombstones, occurrence edits and the legacy state flag', async () => {
+    await saveSyncMeta({
+      ...EMPTY_SYNC_META,
+      dirty: { first: true, second: true },
+      tombstones: { deleted: '2026-12-01T00:00:00.000Z' },
+      occurrenceDirty: { 'first@2026-12-09': { paid: '2026-12-01T00:00:00.000Z' } },
+      stateDirty: true,
+    });
+    expect(countPendingChanges(await loadSyncMeta())).toBe(5);
+    expect(countPendingChanges(EMPTY_SYNC_META)).toBe(0);
   });
 });

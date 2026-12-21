@@ -384,6 +384,15 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
 
   /** The cloud snapshot is already merged; adopt it without re-marking dirty. */
   const applyRemote = useCallback((next: SyncSnapshot) => {
+    // Mirror into the ref right away: a pass launched right after a conflict
+    // resolution must not bind the cleared guest snapshot.
+    dataRef.current = {
+      ...dataRef.current,
+      payments: next.payments,
+      paid: next.paid,
+      amounts: next.amounts,
+      isDemoData: false,
+    };
     setData((state) => ({
       ...state,
       payments: next.payments,

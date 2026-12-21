@@ -49,6 +49,16 @@ export const EMPTY_SYNC_META: SyncMeta = {
   occurrenceVersions: {},
 };
 
+/** Queued local work still waiting for the next upload. */
+export function countPendingChanges(meta: SyncMeta): number {
+  return (
+    Object.keys(meta.dirty).length +
+    Object.keys(meta.tombstones).length +
+    Object.keys(meta.occurrenceDirty).length +
+    (meta.stateDirty ? 1 : 0)
+  );
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
