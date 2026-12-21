@@ -16,6 +16,7 @@ import {
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -65,6 +66,15 @@ const STATUS_TEXT: Record<SyncStatus, string> = {
   error: 'Ошибка синхронизации',
 };
 
+/** What the Local-First build promises under the Vesper Pro teaser. */
+const PRO_FEATURES = [
+  'Веб-версия и облачная синхронизация Android + Web',
+  'Напоминания в Telegram (работают даже при закрытом приложении)',
+  'Глубокая статистика (сравнение периодов, разрез по категориям, План/Факт)',
+  'Все дополнительные темы оформления',
+  'В планах: общий бюджет с партнёром',
+] as const;
+
 /**
  * One conflict resolution at a time: `busy` keeps every dialog action
  * disabled while the promise is pending, and a second call is ignored.
@@ -105,7 +115,7 @@ export default function AccountScreen() {
   const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
   const isLightMinimal = theme.id === 'light-minimal';
-  const { user, signOut } = useAuth();
+  const { user, signOut, isConfigured } = useAuth();
   const { settings, updateSettings } = useSettings();
   const { sync, migrateLocalToCloud, isDemoData } = usePeriodPayments();
   const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
@@ -168,6 +178,14 @@ export default function AccountScreen() {
     setPendingAction(null);
     hapticImpactLight();
     migrateLocalToCloud();
+  };
+
+  const handleProNotify = () => {
+    if (telegram.botUsername === '') {
+      return;
+    }
+    hapticSelection();
+    void Linking.openURL(`https://t.me/${telegram.botUsername}`).catch(() => undefined);
   };
 
   const handleTelegramConnect = async () => {
@@ -323,7 +341,38 @@ export default function AccountScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {user === null ? (
+          {!isConfigured ? (
+            <View style={styles.card}>
+              <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
+              <Text style={styles.proTitle}>Vesper Pro (скоро)</Text>
+              <Text style={styles.proSubtitle}>
+                Базовая версия Vesper всегда бесплатна и хранит данные локально на вашем устройстве.
+              </Text>
+              <View style={styles.proFeatures}>
+                {PRO_FEATURES.map((feature) => (
+                  <View key={feature} style={styles.proFeatureRow}>
+                    <View style={styles.proBullet} />
+                    <Text style={styles.proFeatureText}>{feature}</Text>
+                  </View>
+                ))}
+              </View>
+              <View style={styles.separator} />
+              <Text style={styles.hint}>
+                Резервное копирование и восстановление (JSON) всегда доступны в «Настройках» →
+                «Данные».
+              </Text>
+              {telegram.botUsername !== '' ? (
+                <AppButton
+                  variant="primary"
+                  label="Занять место и получить уведомление"
+                  onPress={handleProNotify}
+                />
+              ) : null}
+              <Text style={styles.proCaption}>
+                Сейчас деньги не списываются. Когда запустим сервер в РФ, пришлём уведомление.
+              </Text>
+            </View>
+          ) : user === null ? (
             <>
               <View style={styles.card}>
                 <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
@@ -753,6 +802,48 @@ const createStyles = (theme: Theme) => {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.sm,
+    },
+    proTitle: {
+      ...typography.headline,
+      fontSize: 20,
+      lineHeight: 26,
+      color: theme.colors.textPrimary,
+    },
+    proSubtitle: {
+      ...typography.body,
+      fontSize: 14,
+      lineHeight: 20,
+      color: theme.colors.textMuted,
+    },
+    proFeatures: {
+      gap: spacing.xs,
+      paddingTop: spacing.xxs,
+    },
+    proFeatureRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.xs,
+    },
+    proBullet: {
+      width: 6,
+      height: 6,
+      marginTop: 7,
+      borderRadius: radius.pill,
+      backgroundColor:
+        theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
+    },
+    proFeatureText: {
+      ...typography.body,
+      flex: 1,
+      fontSize: 14,
+      lineHeight: 20,
+      color: theme.colors.textPrimary,
+    },
+    proCaption: {
+      ...typography.caption,
+      fontSize: 11.5,
+      lineHeight: 15,
+      color: theme.colors.textMuted,
     },
     cardTitle: {
       ...typography.overline,
