@@ -613,6 +613,22 @@ describe('Vellum theme', () => {
     root = createRoot();
     mockThemeId = 'light-minimal';
     await act(() => root.render(render(false)));
+    if (kind === 'expense') {
+      const paperOverdue = root.container.queryAll((node) => typeof node.props.children === 'string'
+        && node.props.children.startsWith('−'))[0]!;
+      expect(paperOverdue.props).toMatchObject({ children: '−8\u00A0дн.', numberOfLines: 1 });
+      const paperOverdueWrap = paperOverdue.parent!;
+      expect(StyleSheet.flatten(paperOverdueWrap.props.style)).toMatchObject({
+        flexShrink: 0, paddingHorizontal: 7, paddingVertical: 2,
+      });
+      const metaRowNode = paperOverdueWrap.parent!;
+      expect(StyleSheet.flatten(metaRowNode.props.style)).toMatchObject({
+        flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', columnGap: 8,
+      });
+      const paperMeta = metaRowNode.queryAll((node) => node.type === 'Text'
+        && node.props.numberOfLines === 1 && node !== paperOverdue)[0]!;
+      expect(paperMeta.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
+    }
     const controls = () => root.container.queryAll((node) => node.type === 'Pressable');
     const order = controls().map((node) => [node.props.accessibilityRole, node.props.accessibilityLabel]);
     mockThemeId = 'vellum';
@@ -631,12 +647,14 @@ describe('Vellum theme', () => {
       expect(rowStyle.borderBottomColor).toBe('#3C7462');
       expect(root.container.queryAll((node) => StyleSheet.flatten(node.props.style)?.backgroundColor === '#E4E3D7').length).toBeGreaterThan(0);
       const overdue = root.container.queryAll((node) => typeof node.props.children === 'string'
-        && node.props.children.startsWith('Просрочено'))[0]!;
-      expect(overdue.props).toMatchObject({ children: 'Просрочено 8\u00A0дн.' });
-      expect(overdue.props.numberOfLines).toBeUndefined();
+        && node.props.children.startsWith('−'))[0]!;
+      expect(overdue.props).toMatchObject({ children: '−8\u00A0дн.', numberOfLines: 1 });
       expect(StyleSheet.flatten(overdue.props.style)).toMatchObject({
-        paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6,
+        flexShrink: 0, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6,
         fontSize: 11, fontWeight: '600', backgroundColor: '#E4E3D7', color: '#1C1E21',
+      });
+      expect(StyleSheet.flatten(overdue.parent!.props.style)).toMatchObject({
+        flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', columnGap: 8,
       });
     } else {
       expect(rowStyle.borderBottomColor).toBe('rgba(31, 33, 36, 0.08)');
