@@ -1924,12 +1924,15 @@ describe('currency-isolated calculator', () => {
       rows, summary: summarizeOccurrences(rows, '2026-12-09'),
       nextIncome: { payment, currency: 'USD', amount: 1000, dueDate: '2026-12-10' }, onClose: jest.fn(),
     })));
-    expect(byLabel('Валюта RUB ₽').props.accessibilityState.selected).toBe(true);
+    const currencySwitch = () => root.container.queryAll(
+      (node) => node.type === 'SegmentedControl' && node.props.accessibilityLabel === 'Валюта расчёта',
+    )[0]!;
+    expect(currencySwitch().props.value).toBe('RUB');
     expect(byLabel(`Поступление, ${formatMoney(1000, 'USD')}`)).toBeUndefined();
     await act(() => byLabel(`Осталось, ${formatMoney(100, 'RUB')}`).props.onPress());
     await act(() => byLabel('Платежи периода, 1').props.onPress());
     await act(() => byLabel(`RUB bill · ${formatDayMonth('2026-12-09')}, ${formatMoney(100, 'RUB')}`).props.onPress());
-    await act(() => byLabel('Валюта USD $').props.onPress());
+    await act(() => currencySwitch().props.onChange('USD'));
     expect(byLabel(`Осталось, ${formatMoney(20, 'USD')}`)).toBeDefined();
     expect(byLabel(`Поступление, ${formatMoney(1000, 'USD')}`)).toBeDefined();
     const items = root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox');
@@ -1937,7 +1940,7 @@ describe('currency-isolated calculator', () => {
     expect(items[0]!.props.accessibilityLabel).toContain('USD bill');
     expect(items[0]!.props.accessibilityState.checked).toBe(false);
     expect(byLabel('Ввод').props.children).toBe('0');
-    await act(() => byLabel('Валюта RUB ₽').props.onPress());
+    await act(() => currencySwitch().props.onChange('RUB'));
     expect(root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox')[0]!.props.accessibilityState.checked).toBe(false);
   });
 });

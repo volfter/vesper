@@ -5,7 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Theme } from '@/theme';
-import { MIN_TOUCH, glassBackdropFilter, sheetShell, spacing, typography, useResponsive } from '@/theme';
+import { glassBackdropFilter, sheetShell, spacing, typography, useResponsive } from '@/theme';
 import { withAlpha } from '@/theme/colors';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment } from '@/types';
@@ -34,6 +34,7 @@ import { CaptionTrigger } from './CaptionTrigger';
 import { GlassBackdrop } from './GlassSurface';
 import { SheetHint } from './HintCard';
 import { PeriodCalendar, CalendarMarkGlyph, type MarkTone } from './PeriodCalendar';
+import { PickerCell } from './PickerCell';
 import { SelectTrigger } from './SelectTrigger';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
 
@@ -420,29 +421,14 @@ export function CalendarSheet({
                     const isCurrent =
                       pickerYear === todayMonth.year() && index === todayMonth.month();
                     return (
-                      <Pressable
+                      <PickerCell
                         key={label}
+                        label={label}
                         onPress={() => pickMonth(index)}
-                        accessibilityRole="button"
                         accessibilityLabel={`${label}, ${pickerYear}`}
-                        accessibilityState={{ selected: isSelected }}
-                        style={({ pressed }) => [
-                          styles.pickerCell,
-                          isCurrent && styles.pickerCellCurrent,
-                          isSelected && styles.pickerCellSelected,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.pickerCellText,
-                            isCurrent && styles.pickerCellTextCurrent,
-                            isSelected && styles.pickerCellTextSelected,
-                          ]}
-                        >
-                          {label}
-                        </Text>
-                      </Pressable>
+                        current={isCurrent}
+                        selected={isSelected}
+                      />
                     );
                   })}
                 </View>
@@ -630,39 +616,6 @@ const createStyles = (theme: Theme) => {
     pickerRow: {
       flexDirection: 'row',
       gap: spacing.xs,
-    },
-    pickerCell: {
-      flex: 1,
-      minHeight: MIN_TOUCH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: theme.controlRadius,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceAlt,
-    },
-    /** Current month of the device: a quiet accent ring, not a fill. */
-    pickerCellCurrent: {
-      borderColor: theme.colors.accent,
-    },
-    /** Month open in the sheet: the strong seat of the wheel. */
-    pickerCellSelected: {
-      borderColor: theme.colors.accentBorder,
-      backgroundColor: theme.colors.accentSoft,
-      /* Amber halo of the month open in the sheet. */
-      ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
-    },
-    pickerCellText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: theme.colors.textSecondary,
-    },
-    pickerCellTextCurrent: {
-      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
-    },
-    pickerCellTextSelected: {
-      color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
-      fontWeight: '700',
     },
     legend: {
       flexDirection: 'row',
@@ -876,9 +829,6 @@ const createStyles = (theme: Theme) => {
       ...typography.caption,
       fontSize: 12,
       color: theme.colors.textMuted,
-    },
-    pressed: {
-      opacity: 0.7,
     },
   });
 };

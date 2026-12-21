@@ -123,6 +123,7 @@ export function SegmentedControl<T extends string>({
               }}
               onLayout={isSliding ? measureTab(option.value) : undefined}
               accessibilityRole="tab"
+              accessibilityLabel={option.accessibilityLabel}
               accessibilityState={{ selected: isActive }}
               aria-selected={isActive}
               style={[

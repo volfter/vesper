@@ -28,6 +28,7 @@ import {
   useResponsive,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import type { Currency } from '@/types';
 import { todayISO, type OccurrenceSummary, type ScheduledPayment } from '@/utils/dateEngine';
 import {
   backspaceExpression,
@@ -43,8 +44,8 @@ import { AccordionRow } from './AccordionRow';
 import { AnimatedSheet } from './AnimatedSheet';
 import { AppBadge } from './AppBadge';
 import { AppIconButton } from './AppIconButton';
-import { ChoiceChip } from './ChoiceChip';
 import { GlassBackdrop } from './GlassSurface';
+import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { SheetHeader, SheetHelpButton } from './SheetHeader';
 import { SheetHint } from './HintCard';
 
@@ -76,6 +77,13 @@ const KEYPAD_ROWS = [
   ['1', '2', '3', '+'],
   ['00', '0', ',', '='],
 ] as const;
+
+/** Currency presets of the calculator: one equal segment per currency symbol. */
+const CURRENCY_OPTIONS: readonly SegmentOption<Currency>[] = CURRENCY_PRESETS.map((preset) => ({
+  value: preset.value,
+  label: preset.symbol,
+  accessibilityLabel: `Валюта ${preset.label}`,
+}));
 
 /** Display-only grouping: "1234.5" → "1 234,5", operators stay as they are. */
 function groupDigits(text: string): string {
@@ -547,32 +555,19 @@ export function CalculatorSheet({
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <View
-              style={styles.currencyRow}
-              accessibilityRole="tablist"
+            <SegmentedControl
+              equal
               accessibilityLabel="Валюта расчёта"
-            >
-              {CURRENCY_PRESETS.map((preset) => {
-                const isActive = preset.value === currency;
-                return (
-                  <ChoiceChip
-                    key={preset.value}
-                    size="md"
-                    label={preset.symbol}
-                    selected={isActive}
-                    accessibilityRole="tab"
-                    accessibilityLabel={`Валюта ${preset.label}`}
-                    onPress={() => {
-                      setCurrency(preset.value);
-                      setExpression('');
-                      setChecked(new Set());
-                      setIsCopied(false);
-                      setAwaitsNewNumber(false);
-                    }}
-                  />
-                );
-              })}
-            </View>
+              options={CURRENCY_OPTIONS}
+              value={currency}
+              onChange={(next) => {
+                setCurrency(next);
+                setExpression('');
+                setChecked(new Set());
+                setIsCopied(false);
+                setAwaitsNewNumber(false);
+              }}
+            />
             <View style={styles.tools}>
               {hasQuickPills ? (
                 <View style={styles.pills}>
@@ -828,11 +823,6 @@ const createStyles = (theme: Theme) =>
       flexWrap: 'wrap',
       alignItems: 'flex-start',
       alignContent: 'flex-start',
-      gap: spacing.xs,
-    },
-    currencyRow: {
-      flexDirection: 'row',
-      alignSelf: 'flex-start',
       gap: spacing.xs,
     },
     /** Same geometry and tokens as ChoiceChip sm. */
