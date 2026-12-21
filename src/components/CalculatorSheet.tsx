@@ -78,6 +78,9 @@ const KEYPAD_ROWS = [
   ['00', '0', ',', '='],
 ] as const;
 
+/** Height of one quick-fill pill; two rows plus the gap reserve the pills seat. */
+const PILL_HEIGHT = 30;
+
 /** Currency presets of the calculator: one equal segment per currency symbol. */
 const CURRENCY_OPTIONS: readonly SegmentOption<Currency>[] = CURRENCY_PRESETS.map((preset) => ({
   value: preset.value,
@@ -221,8 +224,6 @@ export function CalculatorSheet({
 
   const totalSum = roundMoney(remainingTotal + paidTotal);
   const incomeAmount = nextIncome?.currency === currency ? nextIncome.amount : null;
-  /** Zero subtractions are dead weight: show only the pills that change the number. */
-  const hasQuickPills = totalSum > 0 || incomeAmount !== null;
 
   /**
    * Keypad input with the rules every system calculator shares: one operator
@@ -569,55 +570,53 @@ export function CalculatorSheet({
               }}
             />
             <View style={styles.tools}>
-              {hasQuickPills ? (
-                <View style={styles.pills}>
-                  {remainingTotal > 0 ? (
-                    <Pressable
-                      onPress={() => insertAmount(remainingTotal)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Осталось, ${formatMoney(remainingTotal, currency)}`}
-                      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.pillText}>Осталось ({formatMoney(remainingTotal, currency)})</Text>
-                    </Pressable>
-                  ) : null}
+              <View style={styles.pills}>
+                {remainingTotal > 0 ? (
+                  <Pressable
+                    onPress={() => insertAmount(remainingTotal)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Осталось, ${formatMoney(remainingTotal, currency)}`}
+                    style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.pillText}>Осталось ({formatMoney(remainingTotal, currency)})</Text>
+                  </Pressable>
+                ) : null}
 
-                  {totalSum > 0 ? (
-                    <Pressable
-                      onPress={() => insertAmount(totalSum)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Всего, ${formatMoney(totalSum, currency)}`}
-                      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.pillText}>Всего ({formatMoney(totalSum, currency)})</Text>
-                    </Pressable>
-                  ) : null}
+                {totalSum > 0 ? (
+                  <Pressable
+                    onPress={() => insertAmount(totalSum)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Всего, ${formatMoney(totalSum, currency)}`}
+                    style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.pillText}>Всего ({formatMoney(totalSum, currency)})</Text>
+                  </Pressable>
+                ) : null}
 
-                  {paidTotal > 0 ? (
-                    <Pressable
-                      onPress={() => insertAmount(paidTotal)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Оплачено, ${formatMoney(paidTotal, currency)}`}
-                      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.pillText}>Оплачено ({formatMoney(paidTotal, currency)})</Text>
-                    </Pressable>
-                  ) : null}
+                {paidTotal > 0 ? (
+                  <Pressable
+                    onPress={() => insertAmount(paidTotal)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Оплачено, ${formatMoney(paidTotal, currency)}`}
+                    style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.pillText}>Оплачено ({formatMoney(paidTotal, currency)})</Text>
+                  </Pressable>
+                ) : null}
 
-                  {incomeAmount !== null ? (
-                    <Pressable
-                      onPress={() => insertAmount(incomeAmount)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Поступление, ${formatMoney(incomeAmount, currency)}`}
-                      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.pillText}>
-                        Поступление ({formatMoney(incomeAmount, currency)})
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
+                {incomeAmount !== null ? (
+                  <Pressable
+                    onPress={() => insertAmount(incomeAmount)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Поступление, ${formatMoney(incomeAmount, currency)}`}
+                    style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.pillText}>
+                      Поступление ({formatMoney(incomeAmount, currency)})
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
 
               <View style={styles.checklistCard}>
                 <AccordionRow
@@ -748,6 +747,7 @@ const createStyles = (theme: Theme) =>
     },
     scrollContent: {
       gap: spacing.sm,
+      paddingTop: spacing.sm,
       paddingBottom: spacing.xs,
     },
     /** Amount pills and the checklist opener share one block. */
@@ -817,17 +817,18 @@ const createStyles = (theme: Theme) =>
     resultNegative: {
       color: theme.colors.coral,
     },
-    /** Content-driven height: a missing income pill leaves no empty row behind. */
+    /** Always reserves two pill rows so currency switches keep the sheet steady. */
     pills: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'flex-start',
       alignContent: 'flex-start',
       gap: spacing.xs,
+      minHeight: PILL_HEIGHT * 2 + spacing.xs,
     },
     /** Same geometry and tokens as ChoiceChip sm. */
     pill: {
-      minHeight: 30,
+      minHeight: PILL_HEIGHT,
       justifyContent: 'center',
       paddingHorizontal: 10,
       borderRadius: radius.pill,
