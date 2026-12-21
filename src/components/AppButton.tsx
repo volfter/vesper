@@ -197,7 +197,10 @@ export function AppButton({
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={styles.paperBackplate}
+          style={[
+            styles.paperBackplate,
+            variant === 'primary' && styles.paperBackplatePrimary,
+          ]}
         />
       ) : null}
       {button}
@@ -313,6 +316,10 @@ const createStyles = (theme: Theme) =>
       bottom: 0,
       borderRadius: theme.controlRadius,
       backgroundColor: theme.colors.border,
+    },
+    /** Kraft primary stamp: kraft-page offset separates the dark face cleanly. */
+    paperBackplatePrimary: {
+      backgroundColor: theme.colors.background,
     },
     paperBase: {
       borderRadius: theme.controlRadius,
