@@ -3,6 +3,7 @@ import {
   Check,
   Download,
   HelpCircle,
+  Send,
   Trash2,
   Upload,
   UserRound,
@@ -11,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -501,6 +503,17 @@ export default function SettingsScreen() {
               onPress={handleTour}
               accessibilityLabel="Подсказки по интерфейсу"
               accessibilityHint={'Показывает значки «?» на\u00A0кнопках экрана — можно перечитать справку и\u00A0закрыть в\u00A0любой момент'}
+            />
+            <LinkRow
+              title="Telegram-канал"
+              subtitle="@vesper_log"
+              icon={<Send size={16} color={theme.colors.textSecondary} strokeWidth={2} />}
+              onPress={() => {
+                hapticSelection();
+                void Linking.openURL('https://t.me/vesper_log');
+              }}
+              accessibilityLabel="Telegram-канал @vesper_log"
+              accessibilityHint="Открыть канал в Telegram"
             />
           </View>
 
