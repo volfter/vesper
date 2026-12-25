@@ -727,13 +727,23 @@ export default function AllPaymentsScreen() {
                   </Text>
                 );
                 const rowAmount = (
-                  <View style={styles.amountColumn}>
+                  <Pressable
+                    onPress={openEditorFromRow}
+                    onLongPress={() => openEditor(payment)}
+                    accessible={false}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={({ pressed }) => [styles.amountColumn, pressed && styles.pressed]}
+                  >
                     <Text
                       style={[
                         styles.amount,
                         isIncome ? styles.amountIncome : null,
                         isPaused ? styles.amountPaused : null,
                       ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
                     >
                       {formatPaymentAmount(payment)}
                     </Text>
@@ -742,17 +752,41 @@ export default function AllPaymentsScreen() {
                         ≈ {formatMoney(Math.round(monthly), payment.currency)}/мес
                       </Text>
                     ) : null}
-                  </View>
+                  </Pressable>
                 );
                 return (
                   <View key={payment.id} style={[styles.cardBase, styles.cardWide]}>
                     <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
                     <View style={styles.wideMain}>
-                      {meta.awaitingDate ? (
-                        <>
-                          {/* Окно даты: мета-строка с действием вынесена из
-                              кликабельной шапки, чтобы «Указать дату ›» не стала
-                              кнопкой внутри кнопки. */}
+                      <View style={styles.rowText}>
+                        {meta.awaitingDate ? (
+                          <>
+                            {/* Окно даты: мета-строка с действием вынесена из
+                                кликабельной шапки, чтобы «Указать дату ›» не стала
+                                кнопкой внутри кнопки. */}
+                            <Pressable
+                              onPress={openEditorFromRow}
+                              accessibilityRole="button"
+                              accessibilityLabel={paymentLabel(payment, next)}
+                              onLongPress={() => openEditor(payment)}
+                              accessibilityHint="Открыть форму"
+                              style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
+                            >
+                              {rowTitle}
+                            </Pressable>
+                            <View style={[styles.metaRow, styles.metaRowInline]}>
+                              {rowBadges}
+                              {rowSchedule}
+                              <View style={styles.metaAction}>
+                                <Text style={styles.metaMuted}>·</Text>
+                                <IncomeDateAction
+                                  onPress={() => requestDate(payment)}
+                                  style={styles.wideDateAction}
+                                />
+                              </View>
+                            </View>
+                          </>
+                        ) : (
                           <Pressable
                             onPress={openEditorFromRow}
                             accessibilityRole="button"
@@ -761,41 +795,16 @@ export default function AllPaymentsScreen() {
                             accessibilityHint="Открыть форму"
                             style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
                           >
-                            <View style={styles.rowText}>{rowTitle}</View>
-                            {rowAmount}
-                          </Pressable>
-                          <View style={[styles.metaRow, styles.metaRowInline]}>
-                            {rowBadges}
-                            {rowSchedule}
-                            <View style={styles.metaAction}>
-                              <Text style={styles.metaMuted}>·</Text>
-                              <IncomeDateAction
-                                onPress={() => requestDate(payment)}
-                                style={styles.wideDateAction}
-                              />
-                            </View>
-                          </View>
-                        </>
-                      ) : (
-                        <Pressable
-                          onPress={openEditorFromRow}
-                          accessibilityRole="button"
-                          accessibilityLabel={paymentLabel(payment, next)}
-                          onLongPress={() => openEditor(payment)}
-                          accessibilityHint="Открыть форму"
-                          style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
-                        >
-                          <View style={styles.rowText}>
                             {/* Заголовок занимает всю первую строку: бейджи живут ниже. */}
                             {rowTitle}
                             <View style={styles.metaRow}>
                               {rowBadges}
                               {rowSchedule}
                             </View>
-                          </View>
-                          {rowAmount}
-                        </Pressable>
-                      )}
+                          </Pressable>
+                        )}
+                      </View>
+                      {rowAmount}
                     </View>
 
                     <View style={styles.actions}>
@@ -1065,10 +1074,13 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
     },
-    /** Широкий текст и действие даты делят колонку рядом с кругами. */
+    /** Широкий текст и сумма центрируются по общей высоте блока рядом с кругами. */
     wideMain: {
       flex: 1,
       minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
     },
     wideDateAction: {
       alignSelf: 'center',
@@ -1134,12 +1146,10 @@ const createStyles = (theme: Theme) =>
       fontSize: 13,
       color: theme.colors.textSecondary,
     },
-    /** Всё, кроме кнопки действия: вся плашка открывает форму. */
+    /** Кликабельный текстовый блок широкой строки: заголовок и мета. */
     cardBody: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
       minWidth: 0,
+      gap: 3,
     },
     /** Два круга по 34 px рядом на широких экранах. */
     actions: {
@@ -1172,7 +1182,6 @@ const createStyles = (theme: Theme) =>
     /** Открытое окно даты: мета-строка с действием переносится только на узком экране. */
     metaRowInline: {
       flexWrap: 'wrap',
-      marginTop: spacing.xxs,
     },
     /** Точка-разделитель и действие держатся одним куском при переносе. */
     metaAction: {
@@ -1198,7 +1207,7 @@ const createStyles = (theme: Theme) =>
     amountColumn: {
       alignItems: 'flex-end',
       gap: 2,
-      flexShrink: 1,
+      flexShrink: 0,
     },
     amount: {
       fontSize: 13.5,
