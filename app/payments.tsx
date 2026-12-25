@@ -1141,8 +1141,8 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'baseline',
       flexWrap: 'wrap',
-      gap: spacing.xxs,
-      columnGap: spacing.xs,
+      gap: spacing.xs,
+      columnGap: spacing.sm,
       marginTop: 6,
     },
     compactMeta: {
@@ -1184,7 +1184,7 @@ const createStyles = (theme: Theme) =>
     metaRow: {
       flexDirection: 'row',
       alignItems: 'baseline',
-      gap: spacing.xxs,
+      gap: spacing.sm,
     },
     /** Открытое окно даты: мета-строка с действием переносится только на узком экране. */
     metaRowInline: {
