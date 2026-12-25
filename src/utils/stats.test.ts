@@ -71,7 +71,7 @@ function makeRow({
   };
 }
 
-/** Thursday, 17 December 2026 — inside the week of 14–20 December. */
+/** Четверг, 17 декабря 2026 — внутри недели 14–20 декабря. */
 const TODAY = '2026-12-17';
 
 describe('buildStats', () => {
@@ -95,7 +95,7 @@ describe('buildStats', () => {
       '2026-12-12',
     ]);
     expect(stats.expense).toBe(30800);
-    // Shares always add up to the whole of the priced charges.
+    // Доли всегда складываются в целое по платежам с ценой.
     const shareSum = stats.categories.reduce((sum, slice) => sum + slice.share, 0);
     expect(shareSum).toBeCloseTo(1, 10);
   });
@@ -258,7 +258,7 @@ describe('buildStretches', () => {
 
     expect(weeks[4]?.start).toBe('2026-11-30');
     expect(weeks[4]?.label).toBe('30\u00A0ноября — 6\u00A0декабря');
-    // A short caption never needs an ellipsis under a narrow column.
+    // Короткой подписи никогда не нужно многоточие под узкой колонкой.
     expect(weeks[4]?.shortLabel).toBe('30.11');
   });
 
@@ -278,7 +278,7 @@ describe('buildStretches', () => {
       label: '7 — 20 декабря',
       shortLabel: '7–20',
     });
-    // A block crossing the month border names the start day with its month.
+    // Блок, пересекающий границу месяца, называет день начала вместе с месяцем.
     expect(blocks[2]?.end).toBe('2026-11-08');
     expect(blocks[2]?.shortLabel).toBe('26.10');
   });
@@ -406,9 +406,9 @@ describe('payroll cycle stretches', () => {
   });
 
   it('counts payroll months and halves of history up to today', () => {
-    // Dec 2024 cycle through Dec 2026 cycle: 25 payroll months.
+    // Цикл с декабря 2024 по декабрь 2026: 25 зарплатных месяцев.
     expect(historyCount('month', TODAY, '2025-01-10', 15)).toBe(25);
-    // May 29 half through Dec 15 half: 14 payroll half-periods.
+    // Вторая половина 29 мая – вторая половина 15 декабря: 14 зарплатных полупериодов.
     expect(historyCount('twoWeeks', TODAY, '2026-06-01', 15)).toBe(14);
     expect(historyCount('twoWeeks', TODAY, '2026-12-01', 15)).toBe(MIN_STRETCHES.twoWeeks);
 
@@ -449,10 +449,10 @@ describe('history of stretches', () => {
   });
 
   it('counts whole weeks and two-week blocks from the first record', () => {
-    // 19 August sits in the week of the 17th: 18 weeks up to the week of today.
+    // 19 августа попадает в неделю с 17-го: 18 недель до недели сегодня.
     expect(historyCount('week', TODAY, '2026-08-19')).toBe(18);
     expect(historyCount('week', TODAY, '2026-12-01')).toBe(MIN_STRETCHES.week);
-    // Two-week blocks pair the weeks: 31 weeks fold into 16 blocks.
+    // Двухнедельные блоки группируют недели: 31 неделя складывается в 16 блоков.
     expect(historyCount('twoWeeks', TODAY, '2026-08-19')).toBe(MIN_STRETCHES.twoWeeks);
     expect(historyCount('twoWeeks', TODAY, '2026-05-20')).toBe(16);
   });
@@ -477,7 +477,7 @@ describe('getCategoryChartColor', () => {
 
       const color = getCategoryChartColor('Аренда', theme);
       expect(palette).toContain(color);
-      // Same category always lands on the same shade, unlike a random pick.
+      // Одна категория всегда даёт один и тот же оттенок, в отличие от случайного выбора.
       expect(getCategoryChartColor('Аренда', theme)).toBe(color);
     }
   });
@@ -590,7 +590,7 @@ describe('categoryTotals', () => {
     ]);
     const shareSum = expense.categories.reduce((sum, slice) => sum + slice.share, 0);
     expect(shareSum).toBeCloseTo(1, 10);
-    // One amountless charge is a fact for the quiet footnote, not a sum.
+    // Один платёж без суммы — факт для тихой сноски, а не сумма.
     expect(expense.unpriced).toBe(1);
   });
 
@@ -640,7 +640,7 @@ describe('categoryTotals', () => {
       remainingAmount: 0,
     });
     expect(actual.categories[1]?.total).toBe(900);
-    // An unpaid amountless charge belongs to the planned reading only.
+    // Неоплаченный платёж без суммы относится только к плановому чтению.
     expect(actual.unpricedRows).toEqual([]);
   });
 

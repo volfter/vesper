@@ -13,11 +13,11 @@ import {
 import { normalizeCurrency, roundMoney } from '@/utils/format';
 
 /**
- * Stamp of every demo record: an early fixed date, so nothing of this set can
- * win a last-write-wins merge even if it ever leaked somewhere.
+ * Метка каждой демо-записи: ранняя фиксированная дата, чтобы этот набор
+ * никогда не победил в слиянии last-write-wins, даже если куда-то утечёт.
  */
 const DEMO_STAMP = '2000-01-01T00:00:00.000Z';
-/** Foreign workspace and user: the demo can never be mistaken for real data. */
+/** Чужой workspace и пользователь: демо никогда не спутать с реальными данными. */
 const DEMO_WORKSPACE_ID = 'ws_vesper_hint_demo';
 const DEMO_USER_ID = 'user_vesper_hint_demo';
 
@@ -31,7 +31,7 @@ interface DemoRecord {
   remindOnDate?: boolean;
 }
 
-/** One plain one-off record of the demo period. */
+/** Одна простая разовая запись демо-периода. */
 function record({ id, kind, title, category, amount, dueDate, remindOnDate }: DemoRecord): Payment {
   return {
     id,
@@ -56,11 +56,11 @@ function record({ id, kind, title, category, amount, dueDate, remindOnDate }: De
   };
 }
 
-/** Ready view of the demo period: the home screen reads it like its own rows. */
+/** Готовое представление демо-периода: главный экран читает его как свои строки. */
 export interface HintDemo {
-  /** Records behind the view. They live in memory only and never reach storage. */
+  /** Записи за представлением. Живут только в памяти и никогда не попадают в хранилище. */
   payments: Payment[];
-  /** Charges of the feed, exactly as the real rows would look. */
+  /** Платежи ленты, ровно как выглядели бы настоящие строки. */
   rows: ScheduledPayment[];
   summary: OccurrenceSummary;
   nextIncome: NextIncome | null;
@@ -68,17 +68,17 @@ export interface HintDemo {
 }
 
 /**
- * Read-only period for the hint mode on an empty account: the badges need
- * plates to sit on, so the feed is dressed with three categories, a couple of
- * receipts and one bill without a sum. The dates stay inside the real window
- * and slide from today, so the stats under them read as the user's own period.
- * Nothing here is ever written: the view disappears with the last «?».
+ * Период только для чтения для режима подсказок на пустом аккаунте: бейджам
+ * нужны плашки, поэтому лента наряжена тремя категориями, парой поступлений
+ * и одним счётом без суммы. Даты остаются внутри реального окна и сдвигаются
+ * от сегодня, так что статистика под ними читается как собственный период
+ * пользователя. Сюда ничего не пишется: представление исчезает с последней «?».
  */
 export function buildHintDemo(range: DateRange, today: string): HintDemo {
-  /** The window of a user who never moved it starts today; a past one keeps its start. */
+  /** Окно пользователя, который его не двигал, начинается сегодня; прошедшее сохраняет своё начало. */
   const base = today >= range.start && today <= range.end ? today : range.start;
   const span = Math.max(dayjs(range.end).diff(dayjs(base), 'day'), 0);
-  /** Day of the window, counted from its live edge and never past its end. */
+  /** День окна, отсчитанный от его живой границы и никогда не дальше конца. */
   const dayAt = (offset: number) => toISODate(dayjs(base).add(Math.min(offset, span), 'day'));
 
   const payments: Payment[] = [

@@ -20,24 +20,24 @@ import {
 import { CATEGORY_PRESETS, collectCategories, mergeCategories } from '@/utils/categories';
 
 export interface CategoriesState {
-  /** Tab names in display order; "Без категории" is implicit and never listed. */
+  /** Названия вкладок в порядке показа; «Без категории» подразумевается и в списке не значится. */
   categories: readonly string[];
   isHydrated: boolean;
-  /** Error text on failure, `null` once the tab is added. */
+  /** Текст ошибки при неудаче, `null` после добавления вкладки. */
   addCategory: (name: string) => string | null;
-  /** Error text on failure, `null` once renamed (payments follow). */
+  /** Текст ошибки при неудаче, `null` после переименования (платежи следуют за ним). */
   renameCategory: (from: string, to: string) => string | null;
-  /** Drops the tab; its payments return to "Без категории". */
+  /** Удаляет вкладку; её платежи возвращаются в «Без категории». */
   removeCategory: (name: string) => void;
 }
 
 const CategoriesContext = createContext<CategoriesState | null>(null);
 
 /**
- * The user's category list, independent of the visible period: tabs must not
- * disappear just because a category has no charges in the current window.
- * Stored per workspace and mirrored into payments on rename/delete, so the
- * feed never points at a tab that no longer exists.
+ * Список категорий пользователя, не зависящий от видимого периода: вкладки
+ * не должны пропадать только из-за того, что в текущем окне нет трат по
+ * категории. Хранится для каждого workspace и отражается в платежах при
+ * переименовании/удалении, чтобы лента никогда не ссылалась на исчезнувшую вкладку.
  */
 export function CategoriesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -51,13 +51,14 @@ export function CategoriesProvider({ children }: { children: ReactNode }) {
 
   const [categories, setCategories] = useState<string[]>([...CATEGORY_PRESETS]);
   /**
-   * Bucket the list was loaded for; `undefined` until the first read lands.
-   * Deriving hydration from it avoids a setState call inside the effect body.
+   * Бакет, для которого загружен список; `undefined`, пока не пришло первое
+   * чтение. Выводить гидратацию из него — способ избежать setState внутри
+   * тела эффекта.
    */
   const [hydratedBucket, setHydratedBucket] = useState<string | undefined>(undefined);
 
-  // Same bucket `savePayment` stamps, so a guest and a signed-in user never
-  // overwrite each other's tab list.
+  // Тот же бакет, который ставит `savePayment`: гость и вошедший пользователь
+  // никогда не перезапишут список вкладок друг друга.
   const workspaceId = sync.workspaceId ?? (user ? `ws_${user.id}` : null);
   const bucket = workspaceId ?? 'local';
 

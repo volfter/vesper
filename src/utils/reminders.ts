@@ -19,13 +19,13 @@ import { formatDateInput, formatDayMonth, formatMoney } from '@/utils/format';
 import { parseReminderMoment } from '@/utils/paymentValues';
 
 const CHANNEL_ID = 'payments';
-/** How far ahead local reminders are scheduled (#15). */
+/** На сколько вперёд планируются локальные напоминания (#15). */
 const HORIZON_DAYS = 60;
-/** Lead time used when a charge is created without an explicit one (#41). */
+/** Срок по умолчанию, когда платёж создают без явного (#41). */
 const DEFAULT_REMIND_DAYS = 3;
-/** Receipts moved off the due day nudge one day early by default. */
+/** Поступления, сдвинутые с дня платежа, по умолчанию напоминают на день раньше. */
 const DEFAULT_INCOME_REMIND_DAYS = 1;
-/** iOS keeps 64 pending requests at most; leave a little headroom. */
+/** iOS держит максимум 64 ожидающих запроса; оставляем небольшой запас. */
 const IOS_PENDING_LIMIT = 60;
 
 type ReminderSettings = Pick<AppSettings, 'remindersEnabled' | 'reminderTime'>;
@@ -33,25 +33,25 @@ let reminderQueue: Promise<void> = Promise.resolve();
 let reminderGeneration = 0;
 
 function enqueueReminderOperation<T>(run: (isCurrent: () => boolean) => Promise<T>): Promise<T> {
-  // Invalidate active work immediately, even while a native request is pending.
+  // Активную работу сразу помечаем устаревшей, даже пока нативный запрос ещё в пути.
   const generation = ++reminderGeneration;
   const operation = reminderQueue.then(() => run(() => generation === reminderGeneration));
-  // A failed operation must not prevent later cancellation or rebuilding.
+  // Неудачная операция не должна мешать последующей отмене или пересборке.
   reminderQueue = operation.then(() => undefined, () => undefined);
   return operation;
 }
 
 /**
- * Web has no notification scheduler, so the page keeps timers for the nearest
- * nudges and shows them through the browser Notification API (#41). A closed
- * tab fires nothing; the batch is rebuilt on every visit and data change.
+ * На вебе нет планировщика уведомлений, поэтому страница держит таймеры для ближайших
+ * напоминаний и показывает их через браузерный Notification API (#41). Закрытая
+ * вкладка ничего не отправит; пачка пересобирается при каждом заходе и изменении данных.
  */
 const WEB_HORIZON_MS = 24 * 60 * 60 * 1000;
 let webTimers: ReturnType<typeof setTimeout>[] = [];
-/** Kept referenced: a browser may drop a notification without a JS handle. */
+/** Держим ссылку: браузер может выбросить уведомление без JS-хэндла. */
 let webShown: Notification[] = [];
 
-/** `null` when the browser has no Notification API (old iOS Safari). */
+/** `null`, когда у браузера нет Notification API (старый iOS Safari). */
 function webNotificationApi(): typeof Notification | null {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return null;
@@ -70,7 +70,7 @@ function showWebNotification(api: typeof Notification, title: string, body: stri
   try {
     webShown = [...webShown.slice(-9), new api(title, { body })];
   } catch {
-    // A blocked notification must never break the app.
+    // Заблокированное уведомление никогда не должно ломать приложение.
   }
 }
 
@@ -79,15 +79,15 @@ async function clearScheduledReminders(): Promise<boolean> {
     await Notifications.cancelAllScheduledNotificationsAsync();
     return true;
   } catch {
-    // Never append a new batch over a queue that could not be cleared.
+    // Никогда не добавляем новую пачку поверх очереди, которую не удалось очистить.
     return false;
   }
 }
 
 /**
- * "HH:mm" → hour/minute. `Number('00')` is 0, so midnight must not fall back
- * to 09:xx; only a missing, non-integer or out-of-range part does. An empty
- * part is invalid too — `Number('')` is also 0 and would fake midnight.
+ * "HH:mm" → часы/минуты. `Number('00')` равен 0, поэтому полночь не должна откатываться
+ * к 09:xx; только отсутствующая, нецелая или выходящая за диапазон часть. Пустая
+ * часть тоже неверна — `Number('')` тоже 0 и сымитировал бы полночь.
  */
 export function parseReminderTime(value: string): { hour: number; minute: number } {
   const [rawHour, rawMinute] = value.split(':');
@@ -107,8 +107,8 @@ function parsePart(raw: string | undefined, max: number, fallback: number): numb
 }
 
 /**
- * Days between the nudge and the due date. Charges keep their per-record lead
- * time; receipts nudge on the due day unless the form moved them a day early.
+ * Дней между напоминанием и сроком. Расходы держат свой срок для записи; поступления
+ * напоминают в день платежа, если форма не сдвинула их на день раньше.
  */
 function reminderLeadDays(value: {
   kind: Payment['kind'];
@@ -123,19 +123,24 @@ function reminderLeadDays(value: {
   return clampRemindDays(value.remindDaysBefore ?? DEFAULT_REMIND_DAYS);
 }
 
-/** Mirrors the scheduler's opt-in rule for both entry forms. */
+/** Повторяет правило включения из планировщика для обеих форм записей. */
 export function reminderIsEnabled(value: {
   kind: Payment['kind'];
   remindOnDate: boolean;
   remindEnabled?: boolean;
+  windowStartDate?: string | null;
 }): boolean {
-  // Receipts shipped with `remindOnDate` only, so either flag counts there.
+  // Пока окно даты поступления не подтверждено, не срабатывает ни один флаг напоминания.
+  if (value.kind === 'income' && Boolean(value.windowStartDate)) {
+    return false;
+  }
+  // Поступления пришли только с `remindOnDate`, поэтому там считается любой из флагов.
   return value.kind === 'income'
     ? value.remindOnDate === true || value.remindEnabled === true
     : value.remindEnabled === true;
 }
 
-/** Everything the forms need to predict the nudge before it is saved. */
+/** Всё, что нужно формам, чтобы предсказать напоминание до сохранения. */
 export interface ReminderPreviewInput {
   kind: Payment['kind'];
   remindOnDate: boolean;
@@ -152,17 +157,17 @@ export interface ReminderPreviewInput {
 }
 
 export interface ReminderPreview {
-  /** Moment the notification will fire; `null` when nothing is scheduled. */
+  /** Момент, когда сработает уведомление; `null`, если ничего не запланировано. */
   at: Date | null;
-  /** Due date this nudge belongs to, `YYYY-MM-DD`. */
+  /** Срок, к которому относится это напоминание, `YYYY-MM-DD`. */
   dueDate: string | null;
-  /** The picked «Своё» moment is already past and is ignored by the queue. */
+  /** Выбранный момент «Своё» уже прошёл, и очередь его игнорирует. */
   customPast: boolean;
-  /** A relative nudge falls before `now`, so it will never fire. */
+  /** Относительное напоминание падает раньше `now`, поэтому никогда не сработает. */
   past: boolean;
 }
 
-/** Minimal schedule stub so the preview reuses the real date engine. */
+/** Минимальная заглушка расписания, чтобы превью использовало настоящий движок дат. */
 function previewSchedule(input: ReminderPreviewInput): Payment {
   return {
     id: 'preview',
@@ -189,9 +194,9 @@ function previewSchedule(input: ReminderPreviewInput): Payment {
 }
 
 /**
- * Predicts the next nudge with the exact rules of `rebuildReminders`, so a
- * form can show the real date and warn before saving a moment that is past.
- * `reminderTime` is the global settings clock, used by records without one.
+ * Предсказывает следующее напоминание по точным правилам `rebuildReminders`, чтобы
+ * форма могла показать реальную дату и предупредить до сохранения прошедшего момента.
+ * `reminderTime` — глобальное время из настроек для записей без своего.
  */
 export function previewReminder(
   input: ReminderPreviewInput,
@@ -220,16 +225,16 @@ export function previewReminder(
   return { at, dueDate, customPast: custom !== null, past: at.getTime() <= now.getTime() };
 }
 
-/** "07.12.2026 в 09:00" — wording shared by the forms and the settings. */
+/** «07.12.2026 в 09:00» — формулировка общая для форм и настроек. */
 export function describeReminderMoment(at: Date): string {
   return `${formatDateInput(toISODate(at))} в ${dayjs(at).format('HH:mm')}`;
 }
 
 /**
- * The moment the two form pills read: the pinned day takes the clock of the
- * time row, a record without a pin keeps the relative nudge. A pin that is
- * already behind still wins — the queue may skip it, but the note under the
- * pills must describe exactly the day and the clock they show.
+ * Момент, который читают две кнопки формы: закреплённый день берёт время из строки
+ * времени, запись без закрепления держит относительное напоминание. Закрепление,
+ * которое уже позади, всё равно побеждает — очередь может его пропустить, но подпись
+ * под кнопками должна описывать ровно те день и время, что они показывают.
  */
 export function reminderPillMoment(
   input: ReminderPreviewInput,
@@ -244,10 +249,10 @@ export function reminderPillMoment(
 }
 
 /**
- * Keeps a pinned day the same distance from the payment date when that date
- * moves, so a nudge set a few days early follows its payment instead of
- * pointing at the old day. A record without a pin stays relative: the preview
- * recomputes it from the stored lead time.
+ * Держит закреплённый день на той же дистанции от даты платежа, когда она сдвигается,
+ * чтобы напоминание, поставленное на пару дней раньше, следовало за платежом, а не
+ * указывало на старый день. Запись без закрепления остаётся относительной: превью
+ * пересчитывает её по сохранённому сроку.
  */
 export function shiftPinnedReminder(
   remindAt: string | null,
@@ -264,10 +269,10 @@ export function shiftPinnedReminder(
 }
 
 /**
- * A same-day nudge whose clock has already passed cannot fire, so the forms
- * pull it to the next whole hour instead of opening the switch on a red note.
- * Returns the replacement "HH:mm", or `null` when the moment needs no change
- * (still ahead, another day, or no hour left before midnight).
+ * Напоминание в тот же день, чьё время уже прошло, сработать не может, поэтому формы
+ * сдвигают его на следующий целый час вместо открытия переключателя с красной заметкой.
+ * Возвращает замену "HH:mm" или `null`, когда момент менять не нужно (ещё впереди,
+ * другой день или до полуночи часов не осталось).
  */
 export function sameDayReminderClock(at: Date | null, now: Date = new Date()): string | null {
   if (at === null || at.getTime() > now.getTime()) {
@@ -276,12 +281,12 @@ export function sameDayReminderClock(at: Date | null, now: Date = new Date()): s
   if (dayjs(at).format('YYYY-MM-DD') !== dayjs(now).format('YYYY-MM-DD')) {
     return null;
   }
-  // The next full hour leaves room for the browser timer to register the nudge.
+  // Следующий целый час даёт запас, чтобы браузерный таймер успел зарегистрировать напоминание.
   const next = now.getHours() + 1;
   return next > 23 ? null : `${String(next).padStart(2, '0')}:00`;
 }
 
-/** A nudge that lands on the due day itself reads differently. */
+/** Напоминание, выпадающее на сам день платежа, читается иначе. */
 function reminderTitle(kind: Payment['kind'], dueDate: string, at: Date): string {
   const onDueDay = toISODate(at) === dueDate;
   if (kind === 'income') {
@@ -291,20 +296,20 @@ function reminderTitle(kind: Payment['kind'], dueDate: string, at: Date): string
 }
 
 /**
- * Expo Go ships a notification channel manager whose native side is not wired
- * up on Android: every `setNotificationChannelAsync` ends in a
- * NullPointerException. Standalone builds and dev clients report `bare` or
- * `standalone`, so the channel is still created there.
+ * В Expo Go есть менеджер каналов уведомлений, но его нативная часть на Android
+ * не подключена: каждый `setNotificationChannelAsync` заканчивается NullPointerException.
+ * Автономные сборки и dev-клиенты сообщают `bare` или `standalone`, так что канал
+ * там всё же создаётся.
  */
 function isExpoGo(): boolean {
   return Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 }
 
 /**
- * The rejection is asynchronous, so it needs its own `await`/`catch`: a bare
- * `void` call inside the synchronous `try` would still surface as an
- * unhandled promise rejection. Reminder scheduling keeps working without the
- * channel, so a failure is only swallowed, never rethrown.
+ * Отказ асинхронный, поэтому ему нужен собственный `await`/`catch`: голый `void`
+ * внутри синхронного `try` всё равно всплыл бы как необработанный rejection.
+ * Планирование напоминаний работает и без канала, так что ошибку просто гасим
+ * и не перебрасываем.
  */
 async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android' || isExpoGo()) {
@@ -316,14 +321,14 @@ async function ensureAndroidChannel(): Promise<void> {
       importance: AndroidImportance.DEFAULT,
     });
   } catch {
-    // A native channel manager failure must never crash the app.
+    // Сбой нативного менеджера каналов никогда не должен ронять приложение.
   }
 }
 
 /**
- * Local payment reminders (#15). Everything is scheduled on the device with a
- * DATE trigger; the whole queue is rebuilt whenever payments or settings
- * change, so a deleted or paid charge never leaves a dangling notification.
+ * Локальные напоминания о платежах (#15). Всё планируется на устройстве с триггером
+ * DATE; вся очередь пересобирается при изменениях платежей или настроек, так что
+ * удалённый или оплаченный платёж не оставит висящее уведомление.
  */
 export function configureNotifications(): void {
   if (Platform.OS === 'web') {
@@ -339,7 +344,7 @@ export function configureNotifications(): void {
       }),
     });
   } catch {
-    // A missing native module must never break the app.
+    // Отсутствующий нативный модуль никогда не должен ломать приложение.
   }
   void ensureAndroidChannel();
 }
@@ -361,8 +366,8 @@ export async function requestNotificationPermission(): Promise<boolean> {
 }
 
 /**
- * The browser only shows its prompt inside a user gesture, so the switch
- * handlers await this directly; an effect-triggered call would be ignored.
+ * Браузер показывает свой запрос только внутри жеста пользователя, поэтому обработчики
+ * переключателя ждут его напрямую; вызов из эффекта был бы проигнорирован.
  */
 async function requestWebPermission(): Promise<boolean> {
   const api = webNotificationApi();
@@ -396,14 +401,14 @@ export function cancelReminders(): Promise<void> {
 }
 
 /**
- * Rebuilds the reminder queue from the payment definitions (#15, #41).
- * Charges are opt-in one by one (`remindEnabled`); receipts either opt in the
- * same way or keep their legacy `remindOnDate` nudge. Every record fires at
- * its own `remindTime` (settings time when it has none), `remindDaysBefore`
- * days early, while a future `remindAt` pins the nearest unpaid occurrence to
- * that exact moment. The queue is sorted chronologically and capped on iOS,
- * which only keeps 64 pending local requests.
- * Returns how many notifications were scheduled.
+ * Пересобирает очередь напоминаний из определений платежей (#15, #41).
+ * Расходы включаются по одному (`remindEnabled`); поступления включаются так же
+ * либо держат старый флаг `remindOnDate`. Каждая запись срабатывает в своё
+ * `remindTime` (время из настроек, если своего нет), за `remindDaysBefore` дней
+ * до срока, а будущий `remindAt` привязывает ближайшее неоплаченное вхождение
+ * к этому точному моменту. Очередь отсортирована по времени и ограничена на iOS,
+ * которая держит только 64 локальных запроса.
+ * Возвращает, сколько уведомлений запланировано.
  */
 export function rescheduleReminders(
   payments: readonly Payment[],
@@ -430,8 +435,8 @@ async function rebuildReminders(
   if (!isCurrent() || !cleared || !settings.remindersEnabled) {
     return 0;
   }
-  // Silent check only: the permission prompt belongs to the settings switch,
-  // never to an automatic reschedule on launch (#15).
+  // Только тихая проверка: запрос разрешения принадлежит переключателю в настройках,
+  // а не автоматическому перепланированию при запуске (#15).
   let granted = false;
   try {
     granted = (await Notifications.getPermissionsAsync()).granted;
@@ -442,16 +447,16 @@ async function rebuildReminders(
     return 0;
   }
 
-  // Paid marks live in storage; reading them keeps the queue honest even for
-  // occurrences that were closed before the current period.
-  // A live provider snapshot takes precedence while its persistence is pending.
+  // Отметки оплаты лежат в хранилище; их чтение держит очередь честной даже для
+  // вхождений, закрытых до текущего периода.
+  // Живой снимок провайдера важнее, пока его сохранение ещё не завершено.
   const paid = paidSnapshot ?? await loadPaidRegistry();
   if (!isCurrent()) {
     return 0;
   }
 
   const planned = planReminders(payments, settings, paid);
-  // Chronological order: when iOS trims the queue, the nearest reminders win.
+  // Хронологический порядок: когда iOS обрезает очередь, ближайшие напоминания выживают.
   const limit = Platform.OS === 'ios' ? IOS_PENDING_LIMIT : planned.length;
 
   let scheduled = 0;
@@ -472,14 +477,14 @@ async function rebuildReminders(
           channelId: CHANNEL_ID,
         },
       });
-      // An in-flight native add cannot be interrupted. The next queued operation
-      // clears it before adding anything, so generations never interleave.
+      // Нативный add в пути нельзя прервать. Следующая операция в очереди
+      // сбрасывает его перед добавлением, так что поколения не перемешиваются.
       if (!isCurrent()) {
         return 0;
       }
       scheduled += 1;
     } catch {
-      // Stop on the first failure instead of retrying every occurrence.
+      // Останавливаемся на первой ошибке вместо повтора для каждого вхождения.
       return isCurrent() ? scheduled : 0;
     }
   }
@@ -494,9 +499,9 @@ interface PlannedReminder {
 }
 
 /**
- * Decides when every nudge fires (#15, #41) without touching the platform
- * notification layer, so the native queue and the web timers share one rule
- * set. The result is sorted chronologically.
+ * Решает, когда сработает каждое напоминание (#15, #41), не трогая платформенный
+ * слой уведомлений, так что нативная очередь и веб-таймеры делят один набор правил.
+ * Результат отсортирован по времени.
  */
 function planReminders(
   payments: readonly Payment[],
@@ -513,7 +518,7 @@ function planReminders(
       continue;
     }
     const isIncome = payment.kind === 'income';
-    // Per-record clock first: older rows have none and keep the global time.
+    // Сначала время записи: у старых строк его нет, и они держат глобальное.
     const { hour, minute } = parseReminderTime(payment.remindTime ?? settings.reminderTime);
     const leadDays = reminderLeadDays(payment);
     const dues = scheduleDueDates(payment, range)
@@ -536,8 +541,8 @@ function planReminders(
       });
     };
 
-    // «Своё» pins one absolute moment to the nearest unpaid occurrence; the
-    // rest of the schedule keeps the relative lead time.
+    // «Своё» привязывает один абсолютный момент к ближайшему неоплаченному вхождению;
+    // остальное расписание сохраняет относительный срок.
     const custom = parseReminderMoment(payment.remindAt);
     const customFuture = custom !== null && custom.getTime() > now.valueOf();
     if (customFuture) {
@@ -545,8 +550,8 @@ function planReminders(
     }
     for (const { due, dueDate } of customFuture ? dues.slice(1) : dues) {
       const day = due.subtract(leadDays, 'day');
-      // `startOf('minute')` drops seconds and milliseconds: a DATE trigger must
-      // land exactly on the chosen minute, not a fragment after it.
+      // `startOf('minute')` отбрасывает секунды и миллисекунды: триггер DATE должен
+      // попасть ровно в выбранную минуту, а не на её обрывок.
       const notifyAt = day.hour(hour).minute(minute).startOf('minute');
       if (!notifyAt.isAfter(now)) {
         continue;
@@ -555,16 +560,16 @@ function planReminders(
     }
   }
 
-  // Chronological order: when the queue is trimmed, the nearest reminders win.
+  // Хронологический порядок: когда очередь обрезают, ближайшие напоминания выживают.
   planned.sort((left, right) => left.at.getTime() - right.at.getTime());
   return planned;
 }
 
 /**
- * Web replacement for the native queue: the page itself shows the nearest
- * nudges through the browser Notification API. Timers cover one day ahead,
- * which is as far as an open tab realistically lives; every data change
- * rebuilds the batch, so later nudges are picked up on the next visit.
+ * Веб-замена нативной очереди: страница сама показывает ближайшие напоминания
+ * через браузерный Notification API. Таймеры покрывают сутки вперёд — столько
+ * реально живёт открытая вкладка; каждое изменение данных пересобирает пачку,
+ * так что более поздние напоминания подхватятся при следующем заходе.
  */
 async function rebuildWebReminders(
   payments: readonly Payment[],

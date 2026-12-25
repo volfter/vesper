@@ -7,7 +7,7 @@ import {
   getResponsiveLayout,
 } from './layout';
 
-/** Every width the grid was designed against: phones, the breakpoint, tablets, desktop. */
+/** Все ширины, под которые проектировалась сетка: телефоны, брейкпоинт, планшеты, десктоп. */
 const PHONES = [320, 360, 375, 767];
 const WIDE = [768, 1024, 1440];
 
@@ -24,7 +24,7 @@ describe('getResponsiveLayout', () => {
       expect(layout.isWide).toBe(false);
       expect(layout.gutter).toBe(16);
       expect(layout.sheetMaxHeight).toBe('92%');
-      // The reading column cannot be wider than the window itself.
+      // Колонка чтения не может быть шире самого окна.
       expect(layout.screen).toMatchObject({ width: '100%', maxWidth: CONTENT_MAX_WIDE, alignSelf: 'center' });
       expect(layout.sheet).toEqual({ width: '100%' });
     }

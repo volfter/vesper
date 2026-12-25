@@ -7,7 +7,7 @@ import type { Colors } from './colors';
 
 const ThemeContext = createContext<Theme | null>(null);
 
-/** Nine themes (#36): the stored `themeId` picks the palette; no system mode. */
+/** Девять тем (#36): сохранённый `themeId` выбирает палитру; системного режима нет. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
   const theme = useMemo(() => buildTheme(settings.themeId), [settings.themeId]);
@@ -28,8 +28,8 @@ export function useColors(): Colors {
 }
 
 /**
- * Styles that depend on the palette are built per theme and memoized.
- * `factory` must be a module-level constant so the memo stays stable.
+ * Стили, зависящие от палитры, собираются под тему и мемоизируются.
+ * `factory` должен быть константой модуля, чтобы мемо оставалось стабильным.
  */
 export function useThemedStyles<T>(factory: (theme: Theme) => T): T {
   const theme = useTheme();

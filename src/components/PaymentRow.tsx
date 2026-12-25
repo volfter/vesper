@@ -24,14 +24,14 @@ import { PaidCheckbox } from './PaidCheckbox';
 import type { HintTarget } from './OnboardingTour';
 import { SwipeableStrip } from './SwipeableStrip';
 
-/** Minimalist single-colour botanical leaf used by Vellum row markers. */
+/** Минималистичный одноцветный ботанический лист для маркеров строк Vellum. */
 const VELLUM_LEAF_PATH =
   'M13.2 2.6 C8.7 2.5 4.5 5.0 3.2 9.2 C2.6 11.4 3.0 12.8 3.8 13.6 ' +
   'C5.0 14.0 6.8 13.6 8.1 13.0 C11.2 11.5 13.3 7.8 13.3 4.0 ' +
   'C13.3 3.4 13.2 2.9 13.2 2.6 Z';
 const VELLUM_LEAF_VEIN_PATH = 'M3.8 13.4 C5.7 10.4 8.1 7.6 11.4 5.1';
 
-/** Irregular hand-drawn correction stroke: uneven crests, troughs and spacing. */
+/** Неровный рукописный штрих-поправка: неравные гребни, впадины и интервалы. */
 const OVERDUE_WAVE_PATH =
   'M0.5 2.8 C2.6 0.9 5.8 1.1 8.2 2.5 C10.5 4.2 13.9 4.0 16.8 2.7 ' +
   'C18.4 0.8 21.0 0.7 24.1 2.2 C26.8 4.2 30.1 4.1 33.4 2.9 ' +
@@ -40,42 +40,42 @@ const OVERDUE_WAVE_PATH =
   'C70.1 1.0 72.4 1.1 74.6 2.5 C77.3 4.2 80.8 4.0 84.0 2.7 ' +
   'C86.6 0.9 88.7 1.0 91.2 2.4 C94.1 4.1 96.6 3.9 99.3 2.7';
 
-/** Shift of the ink duplicate tucked behind a Kraft notebook card. */
+/** Сдвиг чернильного дубля, спрятанного за карточкой крафтового блокнота. */
 const PAPER_SHADOW_OFFSET = 4;
 
 interface PaymentRowProps {
   payment: Payment;
   occurrence: PaymentOccurrence;
-  /** Today's ISO date, used to mark overdue charges (#14). */
+  /** Сегодняшняя ISO-дата, нужна для отметок просроченных трат (#14). */
   today: string;
   onToggle: (occurrenceId: string) => void;
-  /** Row tap: open the full payment form (#3). */
+  /** Тап по строке: открыть полную форму платежа (#3). */
   onEdit: (payment: Payment) => void;
-  /** Amount tap: edit this charge only (#10). */
+  /** Тап по сумме: редактировать только эту трату (#10). */
   onEditAmount: (payment: Payment, occurrence: PaymentOccurrence) => void;
-  /** Left swipe «Пауза» / «Возобновить»: flips `isActive` (#31). */
+  /** Свайп влево «Пауза» / «Возобновить»: переключает `isActive` (#31). */
   onTogglePause: (payment: Payment) => void;
-  /** Left swipe «Удалить»: drops the record after a confirmation (#31). */
+  /** Свайп влево «Удалить»: удаляет запись после подтверждения (#31). */
   onDelete: (payment: Payment) => void;
-  /** First row only: a one-time peek that hints at the hidden actions (#31). */
+  /** Только первая строка: разовое заглядывание, намекающее на скрытые действия (#31). */
   peekEdit?: boolean;
-  /** Fires as the peek starts, so the hint is never replayed (#31). */
+  /** Срабатывает, когда начинается заглядывание, чтобы подсказка не повторялась (#31). */
   onPeekEditShown?: () => void;
-  /** Spot of the tour: the strip of the first row of the feed. */
+  /** Место тура: полоса первой строки ленты. */
   spotlightRef?: HintTarget;
 }
 
 /**
- * One occurrence of the period as a narrow feed strip: "Аренда · 10 дек" on the
- * left, the sum and a compact check on the right. Tactile matte plates: open
- * charges sit on graphite with a slim accent bar, paid ones settle into a
- * muted emerald plate. Receipts ("поступление") read the same way but never
- * grow a debt: no overdue mark, a "+" on the sum and "получено" as the
- * closing state.
+ * Один платёж периода в виде узкой полосы ленты: "Аренда · 10 дек" слева,
+ * сумма и компактная галочка справа. Тактильные матовые плашки: открытые
+ * траты сидят на графите с тонкой акцентной полосой, оплаченные оседают
+ * на приглушённой изумрудной плашке. Поступления ("поступление") читаются
+ * так же, но никогда не обрастают долгом: без отметки просрочки, с "+"
+ * у суммы и "получено" как итоговым состоянием.
  *
- * The strip swipes (#31): right reveals «Изменить», left keeps two compact
- * plates — pause/resume and delete — pinned open. A tap on the title still
- * opens the form, which is the desktop / web fallback.
+ * Полоса свайпается (#31): вправо открывает «Изменить», влево держит две
+ * компактные плашки — пауза/возобновление и удаление — закреплёнными открытыми.
+ * Тап по заголовку всё равно открывает форму — это запасной путь для десктопа и веба.
  */
 export function PaymentRow({
   payment,
@@ -102,28 +102,28 @@ export function PaymentRow({
   const isGlass = theme.variant === 'glass';
   const isMono = theme.variant === 'mono';
   const isVellum = theme.variant === 'vellum';
-  /** The OLED theme reads the state from the check, the tone and the badge. */
+  /** OLED-тема читает состояние по галочке, тону и бейджу. */
   const isOled = theme.id === 'dark-mono';
-  /** BWR keeps the red wash and frame of a late charge on its flat row. */
+  /** BWR сохраняет красную заливку и рамку опоздавшей траты на своей плоской строке. */
   const isBwr = theme.id === 'bwr';
-  /** Vesper: one calm sapphire plate, an indigo marker and muted settled ink. */
+  /** Vesper: одна спокойная сапфировая плашка, индиго-маркер и приглушённые чернила закрытых. */
   const isVesper = theme.id === 'vesper';
-  /** Obsidian: the flat plates keep a cut top edge that catches the light. */
+  /** Obsidian: плоские плашки держат срезанный верхний край, который ловит свет. */
   const isDarkMinimal = theme.id === 'dark-minimal';
-  /** Kraft notebook: ink-outlined pastel cards with an offset hard shadow. */
+  /** Крафтовый блокнот: пастельные карточки в чернильном контуре с жёсткой сдвинутой тенью. */
   const isLightMinimal = theme.id === 'light-minimal';
-  /** Kraft keeps paid cards at full ink strength; other themes fade settled rows. */
+  /** Крафт держит оплаченные карточки на полной силе чернил; остальные темы приглушают закрытые строки. */
   const settledOpacity = isPaid && !isLightMinimal ? MOTION_OPACITY.rowPaid : 1;
-  /** Vellum leaf: pine while active, terracotta when late, quiet once paid. */
+  /** Лист Vellum: сосновый, пока активна, терракота при опоздании, тихий после оплаты. */
   const vellumLeafColor = isPaid
     ? theme.colors.textMuted
     : isOverdue
       ? theme.colors.danger
       : theme.colors.accent;
   /**
-   * BWR drops the slim bar for three round dots: a late charge burns all three
-   * red, an open one keeps a red head over two matte-silver dots, and a settled
-   * row fades all three into graphite.
+   * BWR убирает тонкую полосу ради трёх круглых точек: опоздавшая трата горит
+   * всеми тремя красным, открытая держит красную голову над двумя матово-серебристыми
+   * точками, а закрытая строка гасит все три в графит.
    */
   const bwrDotInks: readonly (string | undefined)[] = isOverdue
     ? [theme.colors.accent, theme.colors.accent, theme.colors.accent]
@@ -131,9 +131,9 @@ export function PaymentRow({
       ? [theme.colors.textMuted, theme.colors.textMuted, theme.colors.textMuted]
       : [theme.colors.accent, theme.colors.rowAccent, theme.colors.rowAccent];
   /**
-   * A settled row steps back a touch so the open charges stay in front. The
-   * walk runs on the UI thread and only touches opacity, so the row never
-   * re-lays out and never blinks when the feed moves it to another group.
+   * Закрытая строка отступает чуть назад, чтобы открытые траты были впереди.
+   * Переход идёт на UI-потоке и трогает только прозрачность, поэтому строка
+   * не перестраивается и не мигает, когда лента переносит её в другую группу.
    */
   const rowInk = useSharedValue(settledOpacity);
   const rowFade = useAnimatedStyle(() => ({ opacity: rowInk.value }));
@@ -148,7 +148,7 @@ export function PaymentRow({
   }, [rowInk, settledOpacity]);
 
   const showAccentBar = !isOled && !isLightMinimal;
-  /** Feed grouping (#29); "Без категории" is never stored, so empty means none. */
+  /** Группировка ленты (#29); "Без категории" никогда не хранится, так что пустая означает отсутствие. */
   const rawCategory = payment.category?.trim();
   const category = rawCategory && rawCategory !== 'Без категории' ? rawCategory : null;
   const dayLabel = formatDayMonth(occurrence.dueDate);
@@ -175,7 +175,7 @@ export function PaymentRow({
     onEdit(payment);
   };
 
-  /** The check dips under the finger; the row owns the press of its circle. */
+  /** Галочка чуть проседает под пальцем; нажатие на свой круг держит сама строка. */
   const [checkPressed, setCheckPressed] = useState(false);
 
   const entryLabel = isIncome ? 'поступление' : 'платёж';
@@ -290,7 +290,7 @@ export function PaymentRow({
                     isIncome ? styles.accentIncome : isPaid ? styles.accentPaid : styles.accentUnpaid,
                     isOverdue ? styles.accentOverdue : null,
                     isMono && isOverdue ? styles.accentOverdueMono : null,
-                    /* The brand rail of an open charge carries its own light. */
+                    /* Полоса бренда открытой траты светится сама. */
                     isVesper && !isPaid && !isIncome
                       ? isOverdue
                         ? styles.accentGlowOverdue
@@ -329,8 +329,8 @@ export function PaymentRow({
                   {payment.title}
                 </Text>
               )}
-              {/* Second line stays quiet: day · category, and on a late charge a
-                  compact overdue badge instead of a burgundy chip. */}
+              {/* Вторая строка остаётся тихой: день · категория, а у опоздавшей траты —
+                  компактный бейдж просрочки вместо бордового чипа. */}
               <View style={styles.metaRow}>
                 <Text
                   style={[
@@ -388,7 +388,7 @@ export function PaymentRow({
               isOled ? styles.trailingMonoOled : null,
             ]}
           >
-            {/* Silent 64×34 target over the digits, 10 px clear of the check. */}
+            {/* Невидимая цель 64×34 поверх цифр, на 10 px в стороне от галочки. */}
             <Pressable
               onPressIn={takePress}
               onPress={tap(() => {
@@ -433,7 +433,7 @@ export function PaymentRow({
                           : isPaid
                             ? styles.amountPaid
                             : null,
-                      /* A settled payment loses its cue: the sum steps back with the title. */
+                      /* Закрытый платёж теряет свой сигнал: сумма отходит назад вместе с заголовком. */
                       isMono ? styles.amountMono : null,
                       isMono && isPaid ? styles.amountMonoPaid : null,
                       isVellum && isPaid ? styles.amountVellumPaid : null,
@@ -449,7 +449,7 @@ export function PaymentRow({
                   </Text>
                 )
               ) : (
-                /* One tap opens the charge sum dialog, even when nothing is priced. */
+                /* Один тап открывает диалог суммы траты, даже если сумма ещё не задана. */
                 <Text style={styles.amountPlaceholder}>
                   + Сумма
                 </Text>
@@ -475,8 +475,8 @@ export function PaymentRow({
                     ? 'Снять отметку об оплате'
                     : 'Отметить как оплаченный'
               }
-              /* The circle itself answers the finger, so the hit area stays calm
-                 instead of washing out under it. */
+              /* Сам круг отвечает на палец, поэтому зона нажатия остаётся спокойной
+                 и не заливается под ним. */
               style={styles.checkHit}
             >
               <PaidCheckbox checked={isPaid} pressed={checkPressed} />
@@ -487,8 +487,8 @@ export function PaymentRow({
     </SwipeableStrip>
   );
 
-  /* Kraft notebook: a solid ink backplate sits outside the swipe clip, so the
-     offset duplicate stays crisp on Android, iOS and Web alike. */
+  /* Крафтовый блокнот: сплошная чернильная подложка лежит снаружи обрезки свайпа,
+     чтобы сдвинутый дубль оставался чётким на Android, iOS и вебе. */
   if (isLightMinimal) {
     return (
       <View style={styles.rowPaperFrame}>
@@ -522,15 +522,15 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.pendingSurface,
     },
     /**
-     * Kraft notebook rows: compact ink-outlined pastel cards with room on the
-     * right and bottom for their solid ink backplate.
+     * Строки крафтового блокнота: компактные пастельные карточки в чернильном контуре
+     * с местом справа и снизу под сплошную чернильную подложку.
      */
     rowPaperFrame: {
       position: 'relative',
       paddingRight: PAPER_SHADOW_OFFSET,
       paddingBottom: PAPER_SHADOW_OFFSET,
     },
-    /** Solid ink duplicate shifted down-right behind the swipe card. */
+    /** Сплошной чернильный дубль, сдвинутый вниз-вправо за свайп-карточкой. */
     rowPaperBackplate: {
       position: 'absolute',
       top: PAPER_SHADOW_OFFSET,
@@ -555,7 +555,7 @@ const createStyles = (theme: Theme) =>
     rowPaperOverdue: {
       backgroundColor: theme.colors.overdueSurface,
     },
-    /** Obsidian: the top hairline catches light like a bevelled stone edge. */
+    /** Obsidian: верхняя тонкая линия ловит свет как скошенный край камня. */
     rowDarkMinimal: {
       borderTopColor: theme.colors.cardTopHighlight,
     },
@@ -569,45 +569,45 @@ const createStyles = (theme: Theme) =>
       borderBottomColor: theme.colors.divider,
       backgroundColor: theme.colors.surface,
     },
-    /** Late Vellum rows keep one crisp accent frame on all four sides. */
+    /** Опоздавшие строки Vellum держат одну чёткую акцентную рамку со всех четырёх сторон. */
     rowVellumOverdue: {
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.accent,
       borderBottomColor: theme.colors.accent,
       backgroundColor: theme.colors.surface,
     },
-    /** Vesper: one evening glass plate for every state, with a moon sheen. */
+    /** Vesper: одна вечерняя стеклянная плашка для любого состояния, с лунным блеском. */
     rowVesper: {
       borderColor: theme.colors.border,
       borderTopColor: theme.cardHighlight ?? theme.colors.border,
       backgroundColor: theme.colors.surface,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
-    /** Glass themes float the row on a frosted pane instead of a tinted plate. */
+    /** Стеклянные темы парят строку на матовой панели вместо тонированной плашки. */
     rowGlass: {
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.glass,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
     rowOverdue: {
-      /* Soft red wash on hued themes; contrast plate on monochrome ones. */
+      /* Мягкая красная заливка на цветных темах; контрастная плашка на монохромных. */
       borderColor: theme.colors.overdueBorder,
       backgroundColor: theme.colors.overdueSurface,
     },
-    /* Monochrome: a two-tone tactile capsule — text on the left plate,
-       money and the check on a deeper right plate behind a hairline. */
+    /* Монохром: двухтоновая тактильная капсула — текст на левой плашке,
+       деньги и галочка на более глубокой правой плашке за тонкой линией. */
     rowMono: {
       gap: 0,
       paddingLeft: 0,
       paddingRight: 0,
-      /** OLED keeps the 18px capsule; the Swiss ledger snaps to its 8px grid. */
+      /** OLED держит капсулу 18px; швейцарская книга привязана к своей сетке 8px. */
       borderRadius: theme.isDark ? 18 : theme.controlRadius,
       borderColor: theme.colors.monoRowBorder,
       backgroundColor: theme.colors.monoRowLeft,
       overflow: 'hidden',
     },
     rowOverdueMono: {
-      /** Same hairline as every card: the fill alone marks the debt. */
+      /** Та же тонкая обводка, что у всех карточек: долг отмечает только заливка. */
       borderColor: theme.colors.monoRowBorder,
       backgroundColor: theme.colors.overdueSurface,
     },
@@ -628,22 +628,22 @@ const createStyles = (theme: Theme) =>
       paddingLeft: spacing.xs,
       minHeight: 56,
     },
-    /** OLED has no accent bar, so the text keeps its own 18 px inset. */
+    /** У OLED нет акцентной полосы, поэтому текст держит свой отступ 18 px. */
     bodyMonoOled: {
       paddingLeft: 18,
       paddingRight: 14,
     },
-    /** Overdue: the white bar sits flush on the card's inner edge. */
+    /** Просрочка: белая полоса вплотную к внутреннему краю карточки. */
     bodyOverdueMono: {
       paddingLeft: 0,
     },
-    /** Right plate of the monochrome capsule: money + round check. */
+    /** Правая плашка монохромной капсулы: деньги + круглая галочка. */
     trailing: {
       flexShrink: 0,
       flexDirection: 'row',
       alignItems: 'center',
     },
-    /** Mono: one even card, so the money cluster only hugs the right edge. */
+    /** Mono: одна ровная карточка, поэтому блок денег лишь прижат к правому краю. */
     trailingMono: {
       flexShrink: 0,
       alignSelf: 'stretch',
@@ -651,11 +651,11 @@ const createStyles = (theme: Theme) =>
       gap: 0,
       paddingRight: 12,
     },
-    /** OLED keeps a slightly wider right inset to match the 18 px text side. */
+    /** OLED держит чуть более широкий правый отступ под стать текстовому 18 px. */
     trailingMonoOled: {
       paddingRight: 14,
     },
-    /** Paid rows sink into a darker plate and step back from the open ones. */
+    /** Оплаченные строки утопают в более тёмной плашке и отступают от открытых. */
     rowPaidMono: {
       backgroundColor: theme.colors.monoRowPaid,
     },
@@ -664,24 +664,24 @@ const createStyles = (theme: Theme) =>
       height: 18,
       borderRadius: 2,
     },
-    /** Vellum: delicate leaf outline stands beside the title block. */
+    /** Vellum: тонкий контур листа стоит рядом с блоком заголовка. */
     vellumLeaf: {
       width: 14,
       height: 24,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** Settled rows keep the leaf quiet, matching the muted title and sum. */
+    /** Закрытые строки оставляют лист тихим под стать приглушённым заголовку и сумме. */
     vellumLeafPaid: {
       opacity: 0.75,
     },
-    /** BWR feed glyph: three round dots stacked where the slim bar sits. */
+    /** Глиф ленты BWR: три круглые точки, поставленные там, где сидит тонкая полоса. */
     glyphDots: {
       alignItems: 'center',
       justifyContent: 'center',
       gap: 3,
     },
-    /** A settled row steps back, so its glyph fades with it. */
+    /** Закрытая строка отступает, поэтому её глиф гаснет вместе с ней. */
     glyphDotsPaid: {
       opacity: 0.45,
     },
@@ -700,7 +700,7 @@ const createStyles = (theme: Theme) =>
               ? theme.colors.rowAccentBright
               : theme.colors.rowAccent,
     },
-    /** Money in keeps the emerald bar in both states. */
+    /** Поступление держит изумрудную полосу в обоих состояниях. */
     accentIncome: {
       backgroundColor: theme.colors.paid,
     },
@@ -713,9 +713,9 @@ const createStyles = (theme: Theme) =>
         theme.id === 'vesper' ? theme.colors.overdueAccentBright : theme.colors.overdueAccent,
     },
     /**
-     * Brand rail: the marker itself glows, so a 3 px line still reads on the
-     * night plate. Native paints one shadow, web two halos — a tight core and
-     * a wide bloom; no other theme carries a halo here.
+     * Полоса бренда: сам маркер светится, поэтому линия 3 px читается на
+     * ночной плашке. Натив рисует одну тень, веб — два ореола: плотное ядро и
+     * широкое свечение; других тем с ореолом здесь нет.
      */
     accentGlowUpcoming: {
       ...(Platform.OS === 'web'
@@ -743,7 +743,7 @@ const createStyles = (theme: Theme) =>
             shadowRadius: 6,
           }),
     },
-    /** Monochrome themes thicken the bar: contrast replaces the red hue. */
+    /** Монохромные темы утолщают полосу: контраст заменяет красный оттенок. */
     accentOverdueMono: {
       width: 4,
       height: 40,
@@ -756,11 +756,11 @@ const createStyles = (theme: Theme) =>
       gap: 2,
       paddingVertical: spacing.xs,
     },
-    /** Vellum: a truncated title keeps a visible gap before the sum. */
+    /** Vellum: обрезанный заголовок держит видимый зазор перед суммой. */
     textVellum: {
       paddingRight: spacing.xs,
     },
-    /** Day and category with the overdue badge as its trailing sibling. */
+    /** День и категория с бейджем просрочки следующим соседом. */
     metaRow: {
       flexDirection: 'row',
       flexWrap: 'nowrap',
@@ -768,7 +768,7 @@ const createStyles = (theme: Theme) =>
       columnGap: spacing.xs,
       minWidth: 0,
     },
-    /** Quiet second line: day · category, red only on a late charge. */
+    /** Тихая вторая строка: день · категория, красная только у опоздавшей траты. */
     meta: {
       flexShrink: 1,
       fontSize: 11.5,
@@ -776,18 +776,18 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.1,
       color: theme.colors.textMuted,
     },
-    /** Kraft notebook: sepia meta ink stays crisp on every pastel card. */
+    /** Крафтовый блокнот: сепия мета-чернил остаётся чёткой на любой пастельной карточке. */
     metaPaper: {
       color: theme.colors.textSecondary,
     },
     metaMono: {
       color: theme.colors.textSecondary,
     },
-    /** Settled rows mute the day too, so paid cards read as one quiet block. */
+    /** Закрытые строки приглушают и день, чтобы оплаченные карточки читались одним тихим блоком. */
     metaPaidMono: {
       color: theme.colors.monoRowDone,
     },
-    /** Late charge tail: a compact badge with real air around its ink. */
+    /** Хвост опоздавшей траты: компактный бейдж с настоящим воздухом вокруг чернил. */
     metaOverdue: {
       flexShrink: 0,
       paddingHorizontal: 7,
@@ -801,13 +801,13 @@ const createStyles = (theme: Theme) =>
         backgroundColor: theme.colors.dangerBadgeSurface,
       } : {}),
     },
-    /** BWR: the debt chip turns solid red with white ink. */
+    /** BWR: чип долга становится сплошным красным с белыми чернилами. */
     metaOverdueBwr: {
       overflow: 'hidden',
       color: theme.colors.dangerBadgeText,
       backgroundColor: theme.colors.dangerBadgeSurface,
     },
-    /** Warm paper: no chip plate, only a wavy terracotta correction underline. */
+    /** Тёплая бумага: без плашки чипа, только волнистое терракотовое подчёркивание-поправка. */
     metaOverduePaperWrap: {
       flexShrink: 0,
       paddingHorizontal: 7,
@@ -836,21 +836,21 @@ const createStyles = (theme: Theme) =>
     titlePaidMono: {
       color: theme.colors.monoRowDone,
     },
-    /** Vesper: a settled title sinks to the quiet twilight grey. */
+    /** Vesper: закрытый заголовок уходит в тихий сумеречный серый. */
     titlePaidVesper: {
       color: theme.colors.textMuted,
     },
-    /** Kraft notebook: paid ink stays full strength under a crisp struck line. */
+    /** Крафтовый блокнот: оплаченные чернила остаются полной силы под чётким зачёркиванием. */
     titlePaperPaid: {
       color: theme.colors.textPrimary,
     },
-    /** Kraft notebook: self-sized title wrapper so the strike hugs the words. */
+    /** Крафтовый блокнот: обёртка заголовка по своему размеру, чтобы зачёркивание шло вплотную к словам. */
     paperStrikeWrap: {
       alignSelf: 'flex-start',
       maxWidth: '100%',
       position: 'relative',
     },
-    /** Kraft notebook: crisp cross-platform strike, identical on web and native. */
+    /** Крафтовый блокнот: чёткое кроссплатформенное зачёркивание, одинаковое на вебе и в нативе. */
     paperStrike: {
       position: 'absolute',
       left: 0,
@@ -862,11 +862,11 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.textPrimary,
     },
     /**
-     * Amount tap zone: a big invisible target over the digits, 10 px clear of
-     * the round check. No fill — a dark well behind the sum read as a hole.
+     * Зона нажатия суммы: большая невидимая цель поверх цифр, на 10 px в стороне
+     * от круглой галочки. Без заливки — тёмная ямка за суммой читалась бы дырой.
      */
     amountPill: {
-      /** Room for "12 830,50 ₽": kopecks must never fold into an ellipsis. */
+      /** Место под "12 830,50 ₽": копейки никогда не должны свернуться в многоточие. */
       minWidth: 84,
       minHeight: MIN_TOUCH,
       flexShrink: 0,
@@ -883,20 +883,20 @@ const createStyles = (theme: Theme) =>
       letterSpacing: -0.2,
       color: theme.colors.textPrimary,
     },
-    /** Kraft notebook: sums stay in #2A1C12 ink on every pastel card. */
+    /** Крафтовый блокнот: суммы остаются чернилами #2A1C12 на любой пастельной карточке. */
     amountPaper: {
       color: theme.colors.textPrimary,
     },
-    /** Kraft notebook: wrapper for the crisp ink strike across the sum. */
+    /** Крафтовый блокнот: обёртка для чёткого чернильного зачёркивания суммы. */
     amountPaperWrap: {
       maxWidth: '100%',
       position: 'relative',
     },
-    /** Kraft notebook: the settled sum is struck by a crisp ink overlay. */
+    /** Крафтовый блокнот: закрытая сумма зачёркнута чётким чернильным оверлеем. */
     amountPaperPaid: {
       color: theme.colors.textPrimary,
     },
-    /** No price yet: a quiet "+ Сумма" invite, still a full-size tap zone. */
+    /** Суммы пока нет: тихое приглашение "+ Сумма", всё ещё полноразмерная зона нажатия. */
     amountPlaceholder: {
       fontSize: 12,
       fontWeight: '500',
@@ -910,7 +910,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textSecondary,
       fontWeight: '600',
     },
-    /** Vesper: the settled sum steps back with the title, no green cue. */
+    /** Vesper: закрытая сумма отходит назад вместе с заголовком, без зелёного сигнала. */
     amountVesperPaid: {
       color: theme.colors.textMuted,
       fontWeight: '600',
@@ -937,7 +937,7 @@ const createStyles = (theme: Theme) =>
     pressed: {
       backgroundColor: theme.colors.glassStrong,
     },
-    /** Mono plates keep their fill; press reads as a dim instead of a wash. */
+    /** Монохромные плашки держат заливку; нажатие читается затемнением, а не заливкой поверх. */
     pressedMono: {
       opacity: 0.55,
     },

@@ -11,29 +11,28 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 import { AppIconButton } from './AppIconButton';
 
-/** Length of the one-off wink a tap on the wordmark triggers. */
+/** Длительность однократного подмигивания при тапе по вордмарку. */
 const WINK_MS = 1300;
 
 interface AppHeaderProps {
-  /** Guest plates show the sign-in arrow, signed-in ones the cloud state. */
+  /** Гостевые плашки показывают стрелку входа, вошедшие — состояние облака. */
   isSignedIn: boolean;
-  /** Cloud state of the signed-in account (#7); ignored for a guest. */
+  /** Состояние облака вошедшего аккаунта (#7); для гостя игнорируется. */
   syncStatus?: SyncStatus;
-  /** Opens the account screen: sign-in, sync and sharing (#40). */
+  /** Открывает экран аккаунта: вход, синхронизация и общий доступ (#40). */
   onOpenAccount: () => void;
-  /** Opens the app settings screen: themes, reminders, data (#40). */
+  /** Открывает экран настроек приложения: темы, напоминания, данные (#40). */
   onOpenSettings: () => void;
-  /** Spot of the hints: the account plate on the left. */
+  /** Место подсказок: плашка аккаунта слева. */
   accountRef?: HintTarget;
-  /** Spot of the hints: the settings gear on the right. */
+  /** Место подсказок: шестерёнка настроек справа. */
   settingsRef?: HintTarget;
 }
 
 /**
- * Feed-style header: the account on the left, the Vesper wordmark in the
- * middle and the settings gear on the right. The two sides are separate
- * destinations (#40) — the account plate never opens settings and the gear
- * never opens the account.
+ * Шапка в стиле ленты: аккаунт слева, вордмарк Vesper посередине и
+ * шестерёнка настроек справа. Две стороны — отдельные пункты назначения (#40):
+ * плашка аккаунта никогда не открывает настройки, а шестерёнка — аккаунт.
  */
 export function AppHeader({
   isSignedIn,
@@ -46,10 +45,10 @@ export function AppHeader({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** Kraft notebook: the cream plate needs ink, not pale blue, for the cloud. */
+  /** Крафтовый блокнот: кремовой плашке нужны чернила, а не бледно-синий, для облака. */
   const isLightMinimal = theme.id === 'light-minimal';
 
-  // The wordmark stays still; a tap only starts one short wink of the stars.
+  // Вордмарк остаётся на месте; тап лишь запускает одно короткое подмигивание звёзд.
   const [isWinking, setWinking] = useState(false);
   const winkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -76,12 +75,12 @@ export function AppHeader({
   const plateIcon = theme.colors.headerIcon;
 
   /**
-   * Cloud mark of the signed-in plate: the shape names the state, the ink
-   * follows the theme. Normal sync keeps the plain outline — a tick inside
-   * the 18 px cloud smears into its own lower edge. Mono chrome keeps that
-   * cloud in plain ink: its accent is the brand red (BWR) or pure black
-   * (Swiss), never "all good". Kraft keeps crisp ink on its cream plate,
-   * where the pale blue accent barely reads.
+   * Значок облака на плашке вошедшего: форма называет состояние, чернила
+   * следуют теме. Обычная синхронизация держит простой контур — галочка внутри
+   * облака 18 px размазывается по его нижнему краю. Моно-хром держит это
+   * облако простыми чернилами: его акцент — фирменный красный (BWR) или
+   * чистый чёрный (швейцарская), никогда «всё хорошо». Крафт держит чёткие
+   * чернила на кремовой плашке, где бледно-синий акцент почти не читается.
    */
   const syncedColor =
     isMono || isLightMinimal ? theme.colors.textPrimary : theme.colors.accent;
@@ -90,8 +89,8 @@ export function AppHeader({
       ? { Icon: CloudOff, color: theme.colors.danger, opacity: 1 }
       : syncStatus === 'synced' || syncStatus === 'syncing'
         ? { Icon: Cloud, color: syncedColor, opacity: 1 }
-        : // Offline, sync switched off or a device-only workspace: muted and
-          // stepped back, so a missing cloud never shouts.
+        : // Офлайн, синхронизация выключена или воркспейс только для этого устройства: приглушено и
+          // отступает назад, чтобы отсутствие облака никогда не кричало.
           { Icon: CloudOff, color: theme.colors.textMuted, opacity: 0.65 };
   const { Icon: SyncMark, color: syncColor, opacity: syncOpacity } = syncMark;
 

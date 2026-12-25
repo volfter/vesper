@@ -5,9 +5,9 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    // Edge Functions run on Deno: `Deno.*` globals and `npm:`/`https:` imports
-    // are not part of the app's lint/tsc toolchain. Their pure `_shared` modules
-    // are still type-checked and tested through the app's import graph.
+    // Edge Functions работают на Deno: глобалы `Deno.*` и импорты `npm:`/`https:`
+    // не входят в цепочку линтера и tsc приложения. Их чистые модули `_shared`
+    // всё равно проверяются типами и тестами через граф импортов приложения.
     ignores: ['dist/*', 'supabase/tests/*', 'supabase/functions/*'],
   },
 ]);

@@ -1,8 +1,8 @@
 import { Alert, Platform } from 'react-native';
 
 /**
- * Simple notice with a single dismiss button. Confirmations never come through
- * here: every "are you sure?" question is the themed `ConfirmDialog` (#57).
+ * Простое уведомление с одной кнопкой закрытия. Подтверждения никогда не идут через
+ * него: каждый вопрос «вы уверены?» — это тематический `ConfirmDialog` (#57).
  */
 export function notifyAction(title: string, message?: string): void {
   if (Platform.OS === 'web') {

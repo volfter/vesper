@@ -6,7 +6,7 @@ import { normalizeCurrency } from '@/utils/format';
 import { normalizeReminderMoment, paymentDefaults } from '@/utils/paymentValues';
 import { isUUID, uuidFromString } from '@/utils/uuid';
 
-/** Row shape of `public.payments` (snake_case, server-owned). */
+/** Форма строки `public.payments` (snake_case, принадлежит серверу). */
 export interface PaymentRow {
   id: string;
   workspace_id: string;
@@ -24,18 +24,20 @@ export interface PaymentRow {
   day_of_month: number | null;
   start_date: string;
   end_date: string | null;
+  /** Начало неподтверждённого окна даты поступления; у строк из старых релизов отсутствует. */
+  window_start_date?: string | null;
   is_active: boolean;
   remind_on_date: boolean;
   remind_enabled: boolean;
   remind_days_before: number | null;
-  /** Per-record clock and absolute nudge; absent on rows from older releases. */
+  /** Часы записи и абсолютное напоминание; у строк из старых релизов отсутствуют. */
   remind_time?: string | null;
   remind_at?: string | null;
   updated_at: string;
   deleted_at?: string | null;
 }
 
-/** Row shape of `public.payment_occurrences`. */
+/** Форма строки `public.payment_occurrences`. */
 export interface OccurrenceRow {
   id: string;
   payment_id: string;
@@ -63,7 +65,7 @@ function toNumber(value: unknown): number | null {
   return null;
 }
 
-/** Server dates arrive as `YYYY-MM-DD` or as an ISO timestamp for timestamptz. */
+/** Серверные даты приходят как `YYYY-MM-DD` или как ISO-таймстамп для timestamptz. */
 function toISODate(value: unknown): string | null {
   if (typeof value !== 'string' || value.length < 10) {
     return null;
@@ -72,7 +74,7 @@ function toISODate(value: unknown): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
 }
 
-/** Local occurrence id: `${paymentId}@${dueDate}`. */
+/** Локальный id вхождения: `${paymentId}@${dueDate}`. */
 export function occurrenceLocalId(paymentId: string, dueDate: string): string {
   return `${paymentId}@${dueDate}`;
 }
@@ -89,7 +91,7 @@ export function splitOccurrenceId(id: string): { paymentId: string; dueDate: str
   return { paymentId: id.slice(0, separator), dueDate };
 }
 
-/** Occurrence rows need a uuid key; a stable hash keeps upserts idempotent. */
+/** Строкам occurrences нужен uuid-ключ; стабильный хэш делает upsert идемпотентным. */
 function occurrenceRowId(localId: string): string {
   return uuidFromString(`vesper:occurrence:${localId}`);
 }
@@ -118,6 +120,7 @@ export function buildPaymentRow(
     day_of_month: payment.dayOfMonth,
     start_date: payment.startDate,
     end_date: defaults.endDate,
+    window_start_date: defaults.windowStartDate ?? null,
     is_active: defaults.isActive,
     remind_on_date: defaults.remindOnDate,
     remind_enabled: defaults.remindEnabled,
@@ -161,8 +164,10 @@ export function rowToPayment(row: PaymentRow): CompatiblePayment | null {
     intervalUnit,
     dayOfMonth: toNumber(row.day_of_month),
     startDate,
-    // Do not turn absent legacy columns into edits that overwrite local choices.
+    // Не превращаем отсутствующие легаси-колонки в правки, затирающие локальный выбор.
     endDate: row.end_date === undefined ? undefined : toISODate(row.end_date),
+    windowStartDate: row.window_start_date === undefined
+      ? undefined : toISODate(row.window_start_date),
     isActive: typeof row.is_active === 'boolean' ? row.is_active : undefined,
     remindOnDate: typeof row.remind_on_date === 'boolean' ? row.remind_on_date : undefined,
     remindEnabled: typeof row.remind_enabled === 'boolean' ? row.remind_enabled : undefined,
@@ -177,10 +182,11 @@ export function rowToPayment(row: PaymentRow): CompatiblePayment | null {
 }
 
 /**
- * Occurrence rows only exist for user decisions (paid flag, confirmed sum):
- * unpaid occurrences without an override stay derivable from the schedule.
- * `clearedIds` lists rows the cloud still has but the user just reset locally;
- * they are pushed back with empty values so the reset reaches other devices.
+ * Строки occurrences существуют только для решений пользователя (флаг оплаты,
+ * подтверждённая сумма): неоплаченные вхождения без переопределений остаются
+ * выводимыми из расписания. `clearedIds` перечисляет строки, которые облако
+ * ещё держит, а пользователь только что сбросил локально; они отправляются
+ * обратно с пустыми значениями, чтобы сброс дошёл до других устройств.
  */
 export function buildOccurrenceRows(
   paid: PaidRegistry,
@@ -197,8 +203,8 @@ export function buildOccurrenceRows(
   for (const localId of ids) {
     const parts = splitOccurrenceId(localId);
     if (!parts || !payments.has(parts.paymentId) || !isUUID(parts.paymentId)) {
-      // The payment is unknown locally (or still carries a legacy slug id):
-      // never push orphans, Postgres would reject the row with 22P02.
+      // Платёж неизвестен локально (или всё ещё несёт легаси slug-id):
+      // никогда не отправляем сирот, Postgres отклонит строку с 22P02.
       continue;
     }
     const override = paid[localId];
@@ -222,7 +228,7 @@ export function buildOccurrenceRows(
   return rows;
 }
 
-/** Local ids of every occurrence row the cloud holds for these payments. */
+/** Локальные id всех строк occurrences, которые облако держит для этих платежей. */
 export function occurrenceLocalIds(
   rows: readonly OccurrenceRow[],
   paymentIds: ReadonlySet<string>,

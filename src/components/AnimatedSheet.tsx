@@ -10,9 +10,9 @@ import {
 } from '@/theme/motion';
 
 /**
- * Entry of a modal pane: one fade plus one GPU transform, started on mount and
- * carried by the native driver. No geometry is touched here, so the pane
- * never triggers a layout pass while it moves.
+ * Вход модальной панели: одно затухание плюс один GPU-трансформ, стартует при
+ * монтировании и ведётся нативным драйвером. Геометрия здесь не трогается,
+ * так что панель никогда не вызывает перерасчёт вёрстки во время движения.
  */
 function useEnterProgress(duration: number) {
   const [progress] = useState(() => new Animated.Value(0));
@@ -41,10 +41,10 @@ interface AnimatedSheetProps extends PaneProps {
 }
 
 /**
- * Pane of a bottom sheet. The native `Modal` owns the exit — `slide` while the
- * sheet is docked to the bottom of a phone, `fade` once it becomes a centred
- * card — so this only adds the softer settle on top: a short lift up on a
- * phone, a small scale-in on a wide screen.
+ * Панель нижнего шита. Нативный `Modal` владеет выходом — `slide`, пока шит
+ * пристыкован к низу телефона, `fade`, когда он становится центрированной
+ * карточкой, — так что здесь только мягкая доводка сверху: короткий подъём на
+ * телефоне, небольшой scale-in на широком экране.
  */
 export function AnimatedSheet({ layout, style, children, ...rest }: AnimatedSheetProps) {
   const progress = useEnterProgress(
@@ -86,8 +86,8 @@ export function AnimatedSheet({ layout, style, children, ...rest }: AnimatedShee
 }
 
 /**
- * Pane of a centred dialog and of an alert confirmation: the same fade with a
- * tighter scale, a touch shorter than a sheet because nothing slides.
+ * Панель центрированного диалога и алерта-подтверждения: то же затухание с
+ * более плотным масштабом, чуть короче шита, потому что ничего не скользит.
  */
 export function AnimatedDialog({ style, children, ...rest }: PaneProps) {
   const progress = useEnterProgress(MOTION_DURATION.dialog);

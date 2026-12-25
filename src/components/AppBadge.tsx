@@ -8,17 +8,17 @@ export type AppBadgeTone = 'accent' | 'paid' | 'neutral';
 
 interface AppBadgeProps {
   label: string | number;
-  /** `accent` counts, `paid` receipts and `neutral` paused tags. */
+  /** `accent` — счётчики, `paid` — поступления, `neutral` — метки паузы. */
   tone?: AppBadgeTone;
-  /** `pill` is the round 24 px counter; `tag` the compact inline label. */
+  /** `pill` — круглый счётчик 24 px; `tag` — компактная строчная метка. */
   variant?: 'pill' | 'tag';
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * Shared compact badge: one geometry and one typography for counters, receipt
- * markers and pause tags, painted strictly through palette tokens (including
- * the BWR mono counter and Kraft paper counter variants).
+ * Общий компактный бейдж: одна геометрия и одна типографика для счётчиков,
+ * меток поступлений и тегов паузы, всё строго на токенах палитры (включая
+ * моно-счётчик BWR и счётчик на крафтовой бумаге).
  */
 export function AppBadge({
   label,
@@ -87,13 +87,13 @@ const createStyles = (theme: Theme) =>
     accent: {
       backgroundColor: theme.colors.accentSoft,
     },
-    /** BWR: strict mono counter — red belongs to progress and debt only. */
+    /** BWR: строгий моно-счётчик — красный принадлежит только прогрессу и долгу. */
     accentBwr: {
       borderWidth: 1,
       borderColor: theme.colors.monoPlateBorder,
       backgroundColor: theme.colors.monoPlate,
     },
-    /** Kraft notebook: ink counter framed as a small paper pill. */
+    /** Крафтовый блокнот: чернильный счётчик в рамке-пилюле из бумаги. */
     accentPaper: {
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,

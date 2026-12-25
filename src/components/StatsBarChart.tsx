@@ -33,28 +33,28 @@ import {
   type WeekSpan,
 } from '@/utils/stats';
 
-/** Tallest column of the chart; every other bar scales against it. */
+/** Самая высокая колонка графика; все остальные столбцы масштабируются от неё. */
 const CHART_HEIGHT = 108;
-/** Columns the viewport seats side by side; the rest of the history scrolls. */
+/** Столбцы, которые вьюпорт вмещает рядом; остальная история прокручивается. */
 const VISIBLE_COLUMNS = 5;
-/** Narrowest column that still fits a two-bar pair and a date caption. */
+/** Самая узкая колонка, всё ещё вмещающая пару из двух столбиков и подпись даты. */
 const COLUMN_MIN = 44;
-/** Air between two columns; the width of one column is measured from it. */
+/** Воздух между колонками; ширина одной колонки считается от него. */
 const COLUMN_GAP = 6;
-/** Side breathing room in the chart viewport so edge captions frame cleanly. */
+/** Боковой воздух во вьюпорте графика, чтобы крайние подписи обрамлялись аккуратно. */
 const CHART_EDGE_PAD = spacing.xxs;
-/** Below this window width the payroll pill drops «числа» to keep one line. */
+/** Ниже этой ширины окна пилюля расчётного периода убирает «числа», чтобы остаться в одну строку. */
 const COMPACT_CYCLE_WIDTH = 380;
-/** Floor for three summary columns plus their gaps and dividers. */
+/** Минимум для трёх колонок сводки плюс их зазоры и разделители. */
 const FIGURE_COLUMNS_MIN = 480;
-/** Amount size on wide columns; width estimates scale from it. */
+/** Размер суммы на широких колонках; оценки ширины масштабируются от него. */
 const FIGURE_VALUE_SIZE = 22;
-/** Tabular glyphs of the amount face average this share of its size. */
+/** Табличные глифы гарнитуры суммы в среднем занимают эту долю её размера. */
 const FIGURE_GLYPH_EM = 0.64;
-/** Grouping spaces are much narrower than digits. */
+/** Пробелы группировки намного уже цифр. */
 const FIGURE_SPACE_EM = 0.3;
 
-/** Estimates the single-line width of a formatted amount in em units. */
+/** Оценивает однострочную ширину отформатированной суммы в единицах em. */
 function amountWidthEm(text: string): number {
   let em = 0;
   for (const char of text) {
@@ -62,12 +62,12 @@ function amountWidthEm(text: string): number {
   }
   return em;
 }
-/** «1 неделя», «2 недели», «3 недели», «4 недели»: count with its noun. */
+/** «1 неделя», «2 недели», «3 недели», «4 недели»: число с существительным. */
 function weekSpanLabelFor(count: number): string {
   return `${count} ${pluralRu(count, ['неделя', 'недели', 'недель'])}`;
 }
 
-/** Week spans offered as the pill row atop the chart card. */
+/** Недельные отрезки, предложенные рядом пилюль над карточкой графика. */
 const WEEK_SPAN_OPTIONS: readonly { value: WeekSpan; label: string }[] = [
   { value: 'week', label: weekSpanLabelFor(1) },
   { value: 'twoWeeks', label: weekSpanLabelFor(2) },
@@ -76,25 +76,25 @@ const WEEK_SPAN_OPTIONS: readonly { value: WeekSpan; label: string }[] = [
 ];
 
 interface StatsBarChartProps {
-  /** Visible stretches, oldest first: the last one holds today. */
+  /** Видимые отрезки, от старых к новым: последний содержит сегодня. */
   series: readonly { stretch: ChartStretch; stats: StatsSlice }[];
-  /** Currency the columns speak; other currencies stay out of the sums. */
+  /** Валюта, о которой говорят колонки; другие валюты не входят в суммы. */
   currency: Currency;
   selectedKey: string | null;
   onSelect: (key: string) => void;
-  /** Quiet line under the chart: other currencies or the empty state. */
+  /** Тихая строка под графиком: другие валюты или пустое состояние. */
   note: string | null;
-  /** Week span when the top scale is week; `null` on month and year. */
+  /** Недельный отрезок, когда верхний масштаб — неделя; `null` на месяце и годе. */
   weekSpan: WeekSpan | null;
   onWeekSpanChange: (span: WeekSpan) => void;
-  /** Payroll pill shows on the month scale; week mode owns the header slot. */
+  /** Пилюля расчётного периода показывается на месячном масштабе; недельный режим владеет местом в шапке. */
   showCycleControl: boolean;
-  /** Saved payroll start day (1..28) shown inside the pill. */
+  /** Сохранённый день старта расчётного периода (1..28), показанный в пилюле. */
   cycleStartDay: number;
   onCyclePress: () => void;
 }
 
-/** A column never reads as zero: an empty stretch keeps a 2 px stub. */
+/** Колонка никогда не читается нулём: пустой отрезок держит пень 2 px. */
 function barHeight(value: number, max: number): number {
   if (value <= 0 || max <= 0) {
     return 2;
@@ -103,14 +103,13 @@ function barHeight(value: number, max: number): number {
 }
 
 /**
- * Dynamics of the chosen scale: side-by-side columns of money in and money
- * out over the whole history of the book. The viewport seats five columns and
- * the rest scrolls; a tap of a whole column — bars or caption — moves the
- * breakdown card below to that stretch, and the arrows by the stretch name
- * walk one neighbour at a time, keeping the pick in sight. The strip opens on
- * the current stretch, pinned to its right edge. The date itself opens a
- * month wheel, so a year-old stretch is two taps away instead of a long drag,
- * and a «Сегодня» pill brings the pick back to the present.
+ * Динамика выбранного масштаба: столбцы поступлений и трат рядом по всей истории
+ * книги. Вьюпорт вмещает пять колонок, остальные прокручиваются; тап по всей
+ * колонке — по столбцам или подписи — переносит карточку разбивки ниже на этот
+ * отрезок, а стрелки рядом с названием отрезка шагают к соседу, держа выбор в поле
+ * зрения. Полоса открывается на текущем отрезке, прижатой к его правому краю.
+ * Сама дата открывает колесо месяцев, так что годичный отрезок в двух тапах,
+ * а не в долгом перетаскивании, а пилюля «Сегодня» возвращает выбор к настоящему.
  */
 export function StatsBarChart({
   series,
@@ -133,17 +132,17 @@ export function StatsBarChart({
     scrollRef.current = instance;
     attachScroll(instance);
   }, [attachScroll]);
-  /** Measured width of the chart viewport: columns share it instead of a fixed seat. */
+  /** Измеренная ширина вьюпорта графика: колонки делят её вместо фиксированного места. */
   const [trackWidth, setTrackWidth] = useState(0);
   const isMono = theme.variant === 'mono';
   const windowWidth = useWindowDimensions().width;
   const [summaryWidth, setSummaryWidth] = useState<number | null>(null);
-  /** Before the first layout the window minus gutters stands in for the card. */
+  /** До первого layout окно минус отступы временно заменяет карточку. */
   const fallbackSummaryWidth = Math.max(
     0,
     Math.min(windowWidth, responsive.contentMaxWidth) - responsive.gutter * 2,
   );
-  /** Widest amount string across the series keeps column/row choice stable. */
+  /** Самая широкая строка суммы по серии держит выбор колонок/строк стабильным. */
   const longestFigureEm = series.reduce((top, entry) => {
     const entryMoney = stretchMoney(entry.stats, currency);
     return Math.max(
@@ -153,7 +152,7 @@ export function StatsBarChart({
       amountWidthEm(formatMoney(entryMoney.balance, currency)),
     );
   }, 0);
-  /** Three equal columns, two gaps, two dividers and a small side breather. */
+  /** Три равные колонки, два зазора, два разделителя и небольшой боковой воздух. */
   const figureColumnsMin = Math.max(
     FIGURE_COLUMNS_MIN,
     longestFigureEm * FIGURE_VALUE_SIZE * 3 + spacing.md * 2 + 2 + spacing.xs,
@@ -181,9 +180,9 @@ export function StatsBarChart({
     const entryMoney = stretchMoney(entry.stats, currency);
     return Math.max(top, entryMoney.income, entryMoney.expense);
   }, 0);
-  /** Settled charges of the picked stretch, printed under the expense figure. */
+  /** Закрытые траты выбранного отрезка, напечатанные под цифрой расходов. */
   const paid = selected === null ? 0 : stretchPaid(selected.stats, currency);
-  /** Columns are sized for five seats; the rest of the history scrolls away. */
+  /** Колонки посчитаны на пять мест; остальная история прокручивается в сторону. */
   const columnWidth =
     trackWidth > 0
       ? Math.max(
@@ -192,7 +191,7 @@ export function StatsBarChart({
             VISIBLE_COLUMNS,
         )
       : COLUMN_MIN;
-  /** Exact strip width from the render geometry, including both edge gutters. */
+  /** Точная ширина полосы по геометрии рендера, включая оба краевых отступа. */
   const stripBox =
     series.length > 0
       ? series.length * columnWidth + (series.length - 1) * COLUMN_GAP + CHART_EDGE_PAD * 2
@@ -201,10 +200,10 @@ export function StatsBarChart({
   const canStepForward = selectedIndex >= 0 && selectedIndex < series.length - 1;
 
   /**
-   * Pins the strip to the newest column once both boxes are known. Android
-   * reports the fresh content width before the native scroll view relaid out,
-   * so `scrollToEnd` lands mid-history; an explicit offset from the reported
-   * width is exact. The effect catches whichever of the two sizes arrives last.
+   * Прижимает полосу к самой новой колонке, когда известны оба бокса. Android
+   * сообщает свежую ширину контента до перестройки нативного scroll view,
+   * поэтому `scrollToEnd` попадает в середину истории; явное смещение от сообщённой
+   * ширины точнее. Эффект ловит тот из двух размеров, что придёт последним.
    */
   const pinToEnd = useCallback((stripBox: number, viewport: number) => {
     if (stripBox <= 0 || viewport <= 0) {
@@ -220,7 +219,7 @@ export function StatsBarChart({
     pinToEnd(stripBox, trackWidth);
   }, [pinToEnd, stripBox, trackWidth]);
 
-  /** Scrolls a column into the middle of the viewport as the arrows walk. */
+  /** Прокручивает колонку в центр вьюпорта, пока стрелки шагают. */
   const revealColumn = (index: number) => {
     if (trackWidth <= 0) {
       return;
@@ -235,7 +234,7 @@ export function StatsBarChart({
     });
   };
 
-  /** Steps the picked column one neighbour towards the past or the present. */
+  /** Шагает выбранной колонкой к одному соседу в сторону прошлого или настоящего. */
   const step = (delta: number) => {
     const next = series[selectedIndex + delta];
     if (next === undefined) {
@@ -247,13 +246,13 @@ export function StatsBarChart({
     revealColumn(selectedIndex + delta);
   };
 
-  /** Any pick but the newest one keeps the «Сегодня» pill on the header. */
+  /** Любой выбор, кроме самого нового, держит пилюлю «Сегодня» в шапке. */
   const isPastPick = selectedIndex >= 0 && selectedIndex < series.length - 1;
 
-  /** Compact picker: 3×4 month wheel under the date. */
+  /** Компактный выбор: колесо месяцев 3×4 под датой. */
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => dayjs().year());
-  /** Switching scale rebuilds the history, so the month wheel closes. */
+  /** Смена масштаба перестраивает историю, поэтому колесо месяца закрывается. */
   useEffect(() => {
     setPickerOpen(false);
   }, [weekSpan]);
@@ -261,7 +260,7 @@ export function StatsBarChart({
   const lastStretch = series[series.length - 1]?.stretch ?? null;
   const minYear = firstStretch === null ? pickerYear : dayjs(firstStretch.start).year();
   const maxYear = lastStretch === null ? pickerYear : dayjs(lastStretch.end).year();
-  /** A parked year falls back into the rebuilt history after a scale change. */
+  /** Отложенный год откатывается в перестроенную историю после смены масштаба. */
   const wheelYear = Math.min(Math.max(pickerYear, minYear), maxYear);
   const pickedYear = selected === null ? null : dayjs(selected.stretch.start).year();
   const pickedMonth = selected === null ? null : dayjs(selected.stretch.start).month();
@@ -269,15 +268,15 @@ export function StatsBarChart({
   const currentMonth = lastStretch === null ? null : dayjs(lastStretch.end).month();
 
   /**
-   * One cell of the wheel: a month the built history actually covers. The
-   * oldest stretch may start mid-month, so a cell maps to the first stretch
-   * that overlaps it instead of demanding the very first day.
+   * Одна ячейка колеса: месяц, который реально покрывает построенная история.
+   * Самый старый отрезок может начинаться в середине месяца, поэтому ячейка
+   * ведёт на первый отрезок, который с ним пересекается, а не требует самого первого дня.
    */
   const monthCells = useMemo(() => {
     return [0, 1, 2, 3].map((row) =>
       MONTHS_PICKER.slice(row * 3, row * 3 + 3).map((label, column) => {
         const index = row * 3 + column;
-        // Local midnights, not month arithmetic: a 31st must not leak forward.
+        // Локальные полночи, а не арифметика месяцев: 31-е не должно протекать вперёд.
         const start = dayjs(new Date(wheelYear, index, 1)).format('YYYY-MM-DD');
         const end = dayjs(new Date(wheelYear, index + 1, 0)).format('YYYY-MM-DD');
         const target = series.findIndex(
@@ -301,7 +300,7 @@ export function StatsBarChart({
     setPickerYear(Math.min(Math.max(wheelYear + delta, minYear), maxYear));
   };
 
-  /** Month tap: jumps to the stretch that holds that month, pick in sight. */
+  /** Тап по месяцу: прыжок к отрезку с этим месяцем, выбор в поле зрения. */
   const pickMonth = (target: number) => {
     const entry = series[target];
     if (entry === undefined) {
@@ -313,7 +312,7 @@ export function StatsBarChart({
     revealColumn(target);
   };
 
-  /** One tap back to the present: the pick lands on the newest stretch. */
+  /** Один тап назад к настоящему: выбор попадает на самый новый отрезок. */
   const goToday = () => {
     if (lastStretch === null) {
       return;
@@ -324,11 +323,11 @@ export function StatsBarChart({
     scrollRef.current?.scrollToEnd({ animated: true });
   };
 
-  /** Money in keeps its emerald cue; mono palettes fall back to their ink. */
+  /** Поступление держит свой изумрудный сигнал; моно-палитры откатываются к своим чернилам. */
   const incomeFill = isMono ? theme.colors.textSecondary : theme.colors.positive;
   const expenseFill = isMono ? theme.colors.monoPrimary : theme.colors.danger;
 
-  /** Delta speaks only when the previous stretch actually had charges. */
+  /** Дельта говорит, только когда в предыдущем отрезке реально были траты. */
   const deltaText =
     money === null || previousExpense <= 0
       ? null
@@ -336,7 +335,7 @@ export function StatsBarChart({
         ? 'Расходы на том же уровне, что и в прошлом отрезке'
         : `${compareExpenseLabel(money.expense - previousExpense, currency)}, чем в прошлом отрезке`;
 
-  /** Labels already name the direction, so only a negative balance keeps a sign. */
+  /** Подписи уже называют направление, поэтому знак остаётся только у отрицательного баланса. */
   const incomeValue =
     money !== null && money.income > 0
       ? formatMoney(money.income, currency)
@@ -421,8 +420,8 @@ export function StatsBarChart({
         >
           <ChevronLeft size={17} color={theme.colors.textSecondary} strokeWidth={2.4} />
         </Pressable>
-        {/* Fixed caption seat between the arrows: both arrows hold one x on
-            any name, and the label stays optically centred. */}
+        {/* Фиксированное место подписи между стрелками: обе стрелки стоят на одном x
+            при любом названии, а подпись остаётся оптически по центру. */}
         <CaptionTrigger
           label={selected?.stretch.label ?? ''}
           onPress={openPicker}
@@ -486,7 +485,7 @@ export function StatsBarChart({
                 {row.map((cell) => {
                   const isSelected = pickedYear === wheelYear && pickedMonth === cell.index;
                   const isCurrent = currentYear === wheelYear && currentMonth === cell.index;
-                  /** Months older than the built history have nowhere to jump. */
+                  /** Месяцы старше построенной истории — прыгать некуда. */
                   const isCovered = cell.target >= 0;
                   return (
                     <Pressable
@@ -678,7 +677,7 @@ export function StatsBarChart({
               >
                 {entry.stretch.shortLabel}
               </Text>
-              {/* Every column reserves the tick seat, so the bars share one baseline. */}
+              {/* Каждая колонка резервирует место под тик, поэтому столбцы делят одну базовую линию. */}
               <View style={[styles.captionTick, !isSelected && styles.captionTickHidden]} />
             </Pressable>
           );
@@ -696,13 +695,13 @@ export function StatsBarChart({
 
 const createStyles = (theme: Theme) => {
   const isLightMinimal = theme.id === 'light-minimal';
-  /** Mono themes and kraft keep plain ink for money in; the accent marks money out. */
+  /** Моно-темы и крафт держат простые чернила для поступлений; акцент отмечает траты. */
   const incomeInk =
     theme.variant === 'mono' || isLightMinimal ? theme.colors.textPrimary : theme.colors.emerald;
   const expenseInk =
     theme.variant === 'mono' || isLightMinimal ? theme.colors.textPrimary : theme.colors.danger;
   const isVellum = theme.id === 'vellum';
-  /** Vellum and kraft hairlines stay finer and neutral over the bare page. */
+  /** Тонкие линии Vellum и крафта остаются тоньше и нейтральнее на голой странице. */
   const hairline = isVellum || isLightMinimal ? theme.colors.divider : theme.colors.border;
 
   return StyleSheet.create({
@@ -711,7 +710,7 @@ const createStyles = (theme: Theme) => {
       padding: spacing.md,
       ...(isLightMinimal
         ? {
-            /** Kraft notebook: open block sitting straight on the page, closed by a hairline. */
+            /** Крафтовый блокнот: открытый блок прямо на странице, закрытый тонкой линией. */
             paddingHorizontal: 0,
             paddingTop: 0,
             paddingBottom: spacing.sm,
@@ -721,7 +720,7 @@ const createStyles = (theme: Theme) => {
           }
         : cardSurface(theme)),
     },
-    /** Week-span pills sit in one tight centred row; tiny screens scroll sideways. */
+    /** Пилюли недельного отрезка стоят одним плотным центрированным рядом; крошечные экраны прокручиваются вбок. */
     weekSpanRow: {
       flexGrow: 1,
       flexDirection: 'row',
@@ -735,10 +734,10 @@ const createStyles = (theme: Theme) => {
       alignItems: 'center',
       justifyContent: 'flex-end',
       gap: spacing.xs,
-      /** Pills fit without moving the nav row below. */
+      /** Пилюли помещаются, не двигая строку навигации ниже. */
       minHeight: 32,
     },
-    /** Right-aligned actions keep their intrinsic width, pinned to the edge. */
+    /** Действия справа сохраняют натуральную ширину и прижаты к краю. */
     cardHeadActions: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -746,14 +745,14 @@ const createStyles = (theme: Theme) => {
       gap: 6,
       flexShrink: 0,
     },
-    /** Date of the picked stretch framed by the two history arrows. */
+    /** Дата выбранного отрезка в рамке двух исторических стрелок. */
     headNav: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.xxs,
     },
-    /** 28×28 plate: a compact arrow around the stretch name. */
+    /** Плашка 28×28: компактная стрелка вокруг названия отрезка. */
     stepButton: {
       width: 28,
       height: 28,
@@ -761,7 +760,7 @@ const createStyles = (theme: Theme) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** The past edge and the present edge read as muted, not as a dead colour. */
+    /** Прошлый и настоящий края читаются приглушёнными, а не мёртвым цветом. */
     stepButtonOff: {
       opacity: 0.3,
     },
@@ -770,7 +769,7 @@ const createStyles = (theme: Theme) => {
       fontWeight: '600',
       color: theme.colors.textMuted,
     },
-    /** Month wheel of the date: a year stepper over the same 3×4 grid. */
+    /** Колесо месяца даты: шаговый год над той же сеткой 3×4. */
     picker: {
       gap: spacing.xs,
       paddingTop: spacing.xxs,
@@ -781,7 +780,7 @@ const createStyles = (theme: Theme) => {
       justifyContent: 'center',
       gap: spacing.sm,
     },
-    /** Tabular year: the strokes of four digits never move the stepper. */
+    /** Табличный год: штрихи четырёх цифр никогда не сдвигают степпер. */
     pickerYear: {
       minWidth: 52,
       textAlign: 'center',
@@ -809,18 +808,18 @@ const createStyles = (theme: Theme) => {
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surfaceAlt,
     },
-    /** Current month of the device: a quiet accent ring, not a fill. */
+    /** Текущий месяц устройства: тихое акцентное кольцо, а не заливка. */
     pickerCellCurrent: {
       borderColor: theme.colors.accent,
     },
-    /** Month holding the picked stretch: the strong seat of the wheel. */
+    /** Месяц выбранного отрезка: сильное место колеса. */
     pickerCellSelected: {
       borderColor: isLightMinimal ? theme.colors.border : theme.colors.accentBorder,
       ...(isLightMinimal ? { borderWidth: theme.borderWidth } : {}),
       backgroundColor: isLightMinimal ? theme.colors.accent : theme.colors.accentSoft,
       ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
-    /** Older than the built history: a cell that has nowhere to jump. */
+    /** Старше построенной истории: ячейка, куда некуда прыгнуть. */
     pickerCellOff: {
       opacity: 0.35,
     },
@@ -837,11 +836,11 @@ const createStyles = (theme: Theme) => {
       color: isLightMinimal ? theme.colors.textPrimary : theme.colors.accent,
       fontWeight: '700',
     },
-    /** Narrow phones: full-width stacked lines keep long sums readable. */
+    /** Узкие телефоны: строки на всю ширину одна под другой держат длинные суммы читаемыми. */
     figures: {
       gap: spacing.xs,
     },
-    /** Wide screens: three summary columns side by side in one row. */
+    /** Широкие экраны: три колонки сводки рядом в одну строку. */
     figuresWide: {
       flexDirection: 'row',
       alignItems: 'stretch',
@@ -856,7 +855,7 @@ const createStyles = (theme: Theme) => {
       width: 1,
       backgroundColor: hairline,
     },
-    /** Full-width figure line: label on the left, tabular sum on the right. */
+    /** Строка цифры на всю ширину: подпись слева, табличная сумма справа. */
     figureRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -886,13 +885,13 @@ const createStyles = (theme: Theme) => {
       fontVariant: ['tabular-nums'],
       color: theme.colors.textPrimary,
     },
-    /** Wide seat: three roomy columns, so the sums grow instead of hugging a seam. */
+    /** Широкое место: три просторные колонки, поэтому суммы растут, а не жмутся к шву. */
     figureValueWide: {
       textAlign: 'left',
       fontSize: 22,
       letterSpacing: -0.5,
     },
-    /** Quiet facts under a figure: the settled part of the charges. */
+    /** Тихие факты под цифрой: закрытая часть трат. */
     figureNote: {
       fontSize: 11,
       fontWeight: '500',
@@ -933,7 +932,7 @@ const createStyles = (theme: Theme) => {
       alignItems: 'flex-end',
       gap: 4,
     },
-    /** Columns of the neighbours step back, so the picked one reads at once. */
+    /** Колонки соседей отступают, так что выбранная читается сразу. */
     barsMuted: {
       opacity: 0.38,
     },
@@ -951,7 +950,7 @@ const createStyles = (theme: Theme) => {
       fontWeight: '700',
       color: theme.colors.textPrimary,
     },
-    /** Accent dash under the picked caption; a transparent twin keeps the row level. */
+    /** Акцентная черта под выбранной подписью; прозрачный двойник выравнивает строку. */
     captionTick: {
       width: 16,
       height: 2,

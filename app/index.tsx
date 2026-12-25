@@ -68,25 +68,25 @@ import { summarizeOccurrences } from '@/utils/dateEngine';
 import { toFormValues } from '@/utils/paymentValues';
 import { resolveNewPeriodPlan, type NewPeriodPlan } from '@/utils/periodTransition';
 
-/** Air under the feed, wide enough for the floating add button. */
+/** Запас снизу под лентой, чтобы помещалась плавающая кнопка добавления. */
 const FEED_BOTTOM_PAD = 96;
 
 /**
- * One beat after the first frame of a fresh install, so the feed is already in
- * place behind the invitation of the hint mode.
+ * Один такт после первого кадра свежей установки, чтобы лента уже встала
+ * на место за приглашением режима подсказок.
  */
 const WELCOME_DELAY = 450;
 
 interface EditorTarget {
-  /** `null` when creating a new entry. */
+  /** `null`, когда создаём новую запись. */
   payment: Payment | null;
-  /** Money direction; the add menu decides it, editing follows the record. */
+  /** Направление денег; его выбирает меню добавления, а при редактировании оно берётся из записи. */
   kind: PaymentKind;
-  /** Schedule the create form starts on; the add menu decides it. */
+  /** Расписание, с которого стартует форма создания; его выбирает меню добавления. */
   repeat: RepeatMode;
-  /** Day the create form opens on; `undefined` keeps the feed filter or today. */
+  /** День, на котором открывается форма создания; `undefined` оставляет фильтр ленты или сегодня. */
   date?: string;
-  /** Category handed over by a narrowed feed's empty state. */
+  /** Категория, переданная из пустого состояния суженной ленты. */
   category?: string;
 }
 
@@ -156,11 +156,11 @@ export default function HomeScreen() {
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
 
-  /** The feed itself: the badges follow it when the list scrolls. */
+  /** Сама лента: бейджи следуют за ней при прокрутке списка. */
   const feedScrollRef = useRef<ScrollViewInstance>(null);
-  /** Live offset of that feed, kept for the badge measurements. */
+  /** Живое смещение этой ленты — нужно для расчёта положения бейджей. */
   const feedOffsetRef = useRef(0);
-  /** Spots of the hints: every plate a «?» badge lands on. */
+  /** Места подсказок: каждая плашка, на которую садится бейдж «?». */
   const periodTargetRef = useRef<ViewInstance>(null);
   const summaryTargetRef = useRef<ViewInstance>(null);
   const statsTargetRef = useRef<ViewInstance>(null);
@@ -194,28 +194,28 @@ export default function HomeScreen() {
   const [amountTarget, setAmountTarget] = useState<AmountTarget | null>(null);
   const [isPeriodOpen, setPeriodOpen] = useState(false);
   const [isCalculatorOpen, setCalculatorOpen] = useState(false);
-  /** The «Ещё N» trigger of the stats card unfolds the dated unpriced list (#52). */
+  /** Триггер «Ещё N» в карточке статистики разворачивает список платежей без суммы по датам (#52). */
   const [isUnpricedOpen, setUnpricedOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>(ALL_CATEGORY_TAB);
   /**
-   * The tab the feed is actually filtered by. It trails `activeTab` by one
-   * transition, so the pill and its dot answer a tap on the spot and the heavy
-   * list re-render never blocks the finger on a phone.
+   * Вкладка, по которой лента реально отфильтрована. Она отстаёт от `activeTab`
+   * на один переход: пилюля и точка реагируют на тап сразу, а тяжёлый
+   * ререндер списка не стопорит палец на телефоне.
    */
   const [filteredCategory, setFilteredCategory] = useState<string>(ALL_CATEGORY_TAB);
   const [undo, setUndo] = useState<UndoEntry | null>(null);
-  /** Row left swipe: the record waits here for its confirmation (#31). */
+  /** Свайп строки влево: запись ждёт здесь подтверждения (#31). */
   const [deleteTarget, setDeleteTarget] = useState<Payment | null>(null);
 
   const quote = settings.quotesEnabled ? quoteForDate(today) : null;
 
-  /** Receipt dates for the sheet presets and for the plate under the stats. */
+  /** Даты поступлений для пресетов шторки и для плашки под статистикой. */
   const upcomingIncomeDates = useMemo(
     () => upcomingIncomes.map((income) => income.dueDate),
     [upcomingIncomes],
   );
 
-  /** Window charges only: the carried-over tail has its own stat across the card. */
+  /** Только траты окна: у перенесённого хвоста своя статистика по всей карточке. */
   const periodExpenseRows = useMemo(
     () => rows.filter(
       (row) => row.payment.kind !== 'income' && row.occurrence.dueDate >= range.start,
@@ -223,7 +223,7 @@ export default function HomeScreen() {
     [range.start, rows],
   );
 
-  /** Every charge row of the feed: the plan decides which of them sit in the window. */
+  /** Все строки трат в ленте: план решает, какие из них попадают в окно. */
   const charges = useMemo(
     () =>
       rows.map((row) => ({
@@ -233,7 +233,7 @@ export default function HomeScreen() {
     [rows],
   );
 
-  /** Receipt after the nearest one: it can close the next window in one tap. */
+  /** Ближайшее поступление после текущего: одним тапом может закрыть следующее окно. */
   const followingIncomeDate = useMemo(() => {
     const anchor = nextIncome?.dueDate ?? null;
     if (anchor === null) {
@@ -243,10 +243,10 @@ export default function HomeScreen() {
   }, [nextIncome, upcomingIncomes]);
 
   /**
-   * The plate under the stats block: the window has served its purpose.
-   * A receipt landed — open the window from it or stretch it to the next one;
-   * every charge of the window is settled or the window itself is over —
-   * restart from today. Overdue debts never hold it back.
+   * Плашка под блоком статистики: окно уже отработало своё.
+   * Пришло поступление — открыть окно от него или продлить до следующего;
+   * все траты окна оплачены или само окно закончилось — начать заново с сегодня.
+   * Просроченные долги её никогда не задерживают.
    */
   const newPeriod = useMemo<NewPeriodPlan | null>(
     () =>
@@ -260,14 +260,14 @@ export default function HomeScreen() {
     [charges, followingIncomeDate, nextIncome, range, today],
   );
 
-  /** Any press outside an opened swipe panel folds the row back (#31). */
+  /** Любое нажатие вне открытой панели свайпа возвращает строку на место (#31). */
   const onRootTouchStart = useSwipeRowOutsideClose();
 
   /**
-   * Badge mode on an empty account: the hints need plates to point at, so the
-   * screen is dressed with a read-only period for as long as the mode is on.
-   * Not a single record of it reaches the storage of the user — the feed goes
-   * back to its real (empty) state with the last tap of «Готово».
+   * Режим бейджей на пустом аккаунте: подсказкам нужно за что-то зацепиться,
+   * поэтому пока режим включён, экран одет в демо-период только для чтения.
+   * Ни одна его запись не попадает в хранилище пользователя — по последнему тапу
+   * «Готово» лента возвращается к реальному (пустому) состоянию.
    */
   const hintDemo = useMemo(
     () =>
@@ -277,14 +277,14 @@ export default function HomeScreen() {
     [hintPhase, payments.length, range, rows.length, today],
   );
 
-  /** What the screen draws: the demo period of the mode, or the real records. */
+  /** Что рисует экран: демо-период режима или настоящие записи. */
   const displayRows = hintDemo === null ? rows : hintDemo.rows;
   const displayVisibleRows = hintDemo === null ? visibleRows : hintDemo.rows;
   const displaySummary = hintDemo === null ? summary : hintDemo.summary;
-  /** True while the mode is on over an empty account: the rows are a sample. */
+  /** `true`, пока режим включён поверх пустого аккаунта: строки здесь — образец. */
   const isSample = hintDemo !== null;
 
-  /** Unpriced occurrences of the window and the overdue tail, oldest first. */
+  /** Платежи окна и просроченный хвост без суммы, от старых к новым. */
   const displayUnpricedItems = useMemo(() => {
     if (hintDemo !== null) {
       return hintDemo.summary.unpriced;
@@ -294,7 +294,7 @@ export default function HomeScreen() {
     );
   }, [hintDemo, overdueSummary.unpriced, summary.unpriced]);
 
-  /** Only categories with at least one charge in the active period (#47). */
+  /** Только категории, в которых за активный период есть хотя бы одна трата (#47). */
   const periodCategories = useMemo(
     () => collectCategories(displayRows.map((row) => row.payment)),
     [displayRows],
@@ -311,16 +311,16 @@ export default function HomeScreen() {
     [periodCategories],
   );
 
-  // A tab whose last payment left the period reads as «Все» (#47). The picked
-  // key is kept, so stepping back to a period that still has the category
-  // restores the familiar tab instead of dropping the filter on the floor.
+  // Вкладка, чей последний платёж ушёл из периода, читается как «Все» (#47). Сам
+  // ключ сохраняем, чтобы при возврате в период, где категория ещё есть,
+  // вернулась привычная вкладка, а не сброшенный фильтр.
   const currentTab = tabs.some((tab) => tab.key === activeTab) ? activeTab : ALL_CATEGORY_TAB;
-  /** The same guard for the deferred feed key: a vanished category falls back too. */
+  /** Та же защита для отложенного ключа ленты: пропавшая категория тоже откатывается. */
   const filteredTab = tabs.some((tab) => tab.key === filteredCategory)
     ? filteredCategory
     : ALL_CATEGORY_TAB;
 
-  /** Light the tab now, re-filter the feed one transition later. */
+  /** Подсвечиваем вкладку сразу, а перефильтровываем ленту на один переход позже. */
   const selectTab = useCallback((key: string) => {
     setActiveTab(key);
     startTransition(() => setFilteredCategory(key));
@@ -333,7 +333,7 @@ export default function HomeScreen() {
     return displayVisibleRows.filter((row) => paymentCategory(row.payment) === filteredTab);
   }, [filteredTab, displayVisibleRows]);
 
-  /** Local totals of the selected tab, so the panel answers "what is left here". */
+  /** Локальные итоги выбранной вкладки, чтобы панель отвечала «что здесь осталось». */
   const categorySummary = useMemo(() => {
     if (filteredTab === ALL_CATEGORY_TAB) {
       return null;
@@ -349,14 +349,14 @@ export default function HomeScreen() {
 
   const dismissUndo = useCallback(() => setUndo(null), []);
 
-  /** The feed's own scroll listener: the hint badges read the live offset from it. */
+  /** Свой обработчик прокрутки ленты: бейджи подсказок читают из него живое смещение. */
   const handleFeedScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     feedOffsetRef.current = event.nativeEvent.contentOffset.y;
     closeOpenSwipeRow();
   }, []);
 
-  // A fresh install meets the invitation once. The hint mode itself dresses
-  // the empty feed with sample rows, so no choice screen stands in front of it.
+  // Приглашение после свежей установки показывается один раз. Сам режим подсказок
+  // одевает пустую ленту в примерные строки, поэтому экран выбора перед ним не нужен.
   useEffect(() => {
     if (!areHintsReady || hasSeenTour || hintPhase !== 'idle') {
       return;
@@ -365,7 +365,7 @@ export default function HomeScreen() {
     return () => clearTimeout(timer);
   }, [areHintsReady, hasSeenTour, hintPhase, requestWelcome]);
 
-  // Tapping a reminder opens the app on that charge's day (#15).
+  // Тап по напоминанию открывает приложение на дне этой траты (#15).
   useEffect(() => {
     if (Platform.OS === 'web') {
       return;
@@ -419,7 +419,7 @@ export default function HomeScreen() {
     const editing = editor?.payment;
     savePayment(values, editing ? { id: editing.id } : undefined);
     setEditor(null);
-    // Moving the last charge of the open tab elsewhere empties it (#47).
+    // Если перенести последнюю трату открытой вкладки в другое место, она опустеет (#47).
     if (
       editing &&
       filteredTab !== ALL_CATEGORY_TAB &&
@@ -432,8 +432,8 @@ export default function HomeScreen() {
     ) {
       selectTab(ALL_CATEGORY_TAB);
     }
-    // Saving stays silent (#30): the feed and the stats card already show the
-    // result.
+    // Сохранение молчит (#30): лента и карточка статистики уже показывают
+    // результат.
     hapticSuccess();
   };
 
@@ -459,7 +459,7 @@ export default function HomeScreen() {
     }
   };
 
-  /** Row left swipe «Пауза» / «Возобновить» (#31): the feed redraws at once. */
+  /** Свайп строки влево «Пауза» / «Возобновить» (#31): лента перерисовывается сразу. */
   const handleTogglePause = useCallback(
     (payment: Payment) => {
       savePayment({ ...toFormValues(payment), isActive: !payment.isActive }, { id: payment.id });
@@ -467,7 +467,7 @@ export default function HomeScreen() {
     [savePayment],
   );
 
-  /** Row left swipe «Удалить» (#31): the record waits for its confirmation. */
+  /** Свайп строки влево «Удалить» (#31): запись ждёт подтверждения. */
   const requestDelete = useCallback((payment: Payment) => setDeleteTarget(payment), []);
 
   const confirmRowDelete = useCallback(() => {
@@ -477,7 +477,7 @@ export default function HomeScreen() {
       return;
     }
     const snapshot = deletePayment(payment.id);
-    // Removing the last record of the open tab falls back to «Все» (#47).
+    // Если удалить последнюю запись открытой вкладки, она откатывается на «Все» (#47).
     if (
       filteredTab !== ALL_CATEGORY_TAB &&
       paymentCategory(payment) === filteredTab &&
@@ -492,13 +492,13 @@ export default function HomeScreen() {
     }
   }, [filteredTab, selectTab, deletePayment, deleteTarget, rows]);
 
-  /** The peek runs once per store, not once per feed mount (#31). */
+  /** Заглядывание выполняется один раз на хранилище, а не на каждый монтаж ленты (#31). */
   const markRowEditHintShown = useCallback(
     () => markHintShown('rowEditHintShown'),
     [markHintShown],
   );
 
-  /** Editing keeps the direction of the record: a receipt stays a receipt. */
+  /** При редактировании сохраняется направление записи: поступление остаётся поступлением. */
   const openEditor = (payment: Payment) =>
     setEditor({
       payment,
@@ -509,21 +509,21 @@ export default function HomeScreen() {
   const startCreating = (choice: AddEntryChoice, category?: string) =>
     setEditor({ payment: null, ...choice, category });
 
-  /** Calendar row tap: the sheet folds and the record opens for editing. */
+  /** Тап по строке календаря: шторка сворачивается, запись открывается на редактирование. */
   const editFromCalendar = (payment: Payment) => {
     setCalendarOpen(false);
     openEditor(payment);
   };
 
-  /** Empty day of the calendar: a fresh charge dated on that day. */
+  /** Пустой день календаря: новая трата на эту дату. */
   const createOnDay = (iso: string) => {
     setCalendarOpen(false);
     setEditor({ payment: null, kind: 'expense', repeat: 'once', date: iso });
   };
 
   /**
-   * «Показать в списке»: the feed narrows to the day, the sheet folds. A day
-   * outside the stored period widens the visible window via `selectedDate`.
+   * «Показать в списке»: лента сужается до дня, шторка сворачивается. День
+   * вне сохранённого периода расширяет видимое окно через `selectedDate`.
    */
   const filterByDay = (iso: string) => {
     if (selectedDate !== iso) {
@@ -532,13 +532,13 @@ export default function HomeScreen() {
     setCalendarOpen(false);
   };
 
-  /** The empty receipt line of the stats card opens a fresh receipt. */
+  /** Пустая строка поступления в карточке статистики открывает новое поступление. */
   const startCreatingIncome = () =>
     setEditor({ payment: null, kind: 'income', repeat: 'once' });
 
   /**
-   * The plate starts the next window: the plan already knows both bounds and
-   * whether the closing day is still unknown and needs the sheet.
+   * Плашка запускает следующее окно: план уже знает обе границы и знает,
+   * неизвестен ли ещё день закрытия и нужна ли шторка.
    */
   const startNewPeriod = () => {
     hapticSelection();
@@ -566,20 +566,20 @@ export default function HomeScreen() {
           ? 'Поступление удалено'
           : 'Платёж удалён';
 
-  /** Phrase of the day closes the feed: one quiet line under the last charge. */
+  /** Фраза дня закрывает ленту: одна тихая строка под последней тратой. */
   const quoteBlock = quote ? (
     <Text style={styles.quote} numberOfLines={2}>
       «{quote.text}»{quote.author ? ` — ${quote.author}` : ''}
     </Text>
   ) : null;
 
-  /** Feed body: the list with the quote as its closing line. */
+  /** Тело ленты: список, где цитата — завершающая строка. */
   const feedBody = (
     <PaymentsPanel
       rows={feedRows}
       periodStart={range.start}
       today={today}
-      /* The sample of the hint mode is a whole period, never a filtered day. */
+      /* Примерка режима подсказок — это целый период, никогда не отфильтрованный день. */
       selectedDate={isSample ? null : selectedDate}
       categorySummary={categorySummary}
       isDemoData={isDemoData}
@@ -604,8 +604,8 @@ export default function HomeScreen() {
   );
 
   /**
-   * The quote belongs to the feed, so it only wraps the list with its closing
-   * line.
+   * Цитата принадлежит ленте, поэтому она лишь оборачивает список своей
+   * завершающей строкой.
    */
   const feedContent = feedBody;
 
@@ -646,7 +646,7 @@ export default function HomeScreen() {
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          /* A scrolled feed folds the open swipe strip (#31). */
+          /* При прокрутке ленты открытая панель свайпа сворачивается (#31). */
           onScrollBeginDrag={closeOpenSwipeRow}
           onScroll={handleFeedScroll}
         >
@@ -659,8 +659,8 @@ export default function HomeScreen() {
             settingsRef={settingsTargetRef}
           />
 
-          {/* One tab means nothing to switch: the row hides until a second
-              category appears in the period (#47). */}
+          {/* Одна вкладка — переключать нечего: строка прячется, пока в периоде
+              не появится вторая категория (#47). */}
           {tabs.length > 1 ? (
             <CategoryTabs
               tabs={tabs}
@@ -780,8 +780,8 @@ export default function HomeScreen() {
         <CalculatorSheet
           summary={summary}
           nextIncome={nextIncome}
-          /* The period, not the day-filtered feed: the calculator works on the
-             whole window, one row per occurrence. */
+          /* Период, а не отфильтрованная по дню лента: калькулятор работает со
+             всем окном, по одной строке на платёж. */
           rows={periodExpenseRows}
           onClose={() => setCalculatorOpen(false)}
         />
@@ -838,7 +838,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 11.5,
       lineHeight: 16,
       fontWeight: '500',
-      /* A calm paper line: secondary ink, no plate, no shadow. */
+      /* Спокойная бумажная линия: вторичные чернила, без плашки и тени. */
       color: theme.colors.textMuted,
     },
     skeletonContent: {

@@ -17,17 +17,17 @@ import { SheetHeader } from './SheetHeader';
 
 interface CategoryManagerSheetProps {
   categories: readonly string[];
-  /** Adds a tab and selects it in the form; returns an error text on failure. */
+  /** Добавляет вкладку и выбирает её в форме; при ошибке возвращает текст ошибки. */
   onAdd: (name: string) => string | null;
-  /** Renames a tab and every payment under it; returns an error on failure. */
+  /** Переименовывает вкладку и все платежи под ней; при ошибке возвращает ошибку. */
   onRename: (from: string, to: string) => string | null;
   onRemove: (name: string) => void;
   onClose: () => void;
 }
 
 /**
- * Category editor stacked over the payment form: adding, renaming and deleting
- * tabs never closes the form, so the typed title and amount stay in place.
+ * Редактор категорий поверх формы платежа: добавление, переименование и удаление
+ * вкладок никогда не закрывают форму, поэтому набранные название и сумма остаются на месте.
  */
 export function CategoryManagerSheet({
   categories,
@@ -39,7 +39,7 @@ export function CategoryManagerSheet({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
-  /** BWR and dark-mono: the inverse plus plate would glare on the void. */
+  /** BWR и dark-mono: инверсная плашка «плюс» слепила бы на пустоте. */
   const isDarkMono = theme.variant === 'mono' && theme.isDark;
   const isLightMinimal = theme.id === 'light-minimal';
 
@@ -281,7 +281,7 @@ const createStyles = (theme: Theme) =>
           : theme.variant === 'glass'
             ? 'transparent'
             : theme.colors.sheetGlass,
-      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      /* Панель бренда: лунно-белый блеск основных карточек поверх сумеречного стекла. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       padding: spacing.md,
       gap: spacing.sm,
@@ -318,7 +318,7 @@ const createStyles = (theme: Theme) =>
     listContent: {
       gap: spacing.xs,
     },
-    /** One grouped card: rows are split by hairlines, not their own frames. */
+    /** Одна сгруппированная карточка: строки разделены тонкими линиями, а не своими рамками. */
     listCard: {
       overflow: 'hidden',
       borderRadius: 14,

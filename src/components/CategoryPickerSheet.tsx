@@ -19,19 +19,19 @@ import { KeyboardAwareView } from './KeyboardAwareView';
 import { SheetHeader } from './SheetHeader';
 
 interface CategoryPickerSheetProps {
-  /** Categories offered in the grid, presets plus already used ones. */
+  /** Категории, предложенные в сетке: пресеты плюс уже использованные. */
   categories: readonly string[];
-  /** Selected category; `null` means "Без категории". */
+  /** Выбранная категория; `null` означает "Без категории". */
   value: string | null;
   onSelect: (value: string | null) => void;
   onClose: () => void;
-  /** Management hooks; the edit-mode toggle appears only when all are given. */
+  /** Хуки управления; переключатель режима редактирования появляется только когда переданы все. */
   onAdd?: (name: string) => string | null;
   onRename?: (from: string, to: string) => string | null;
   onRemove?: (name: string) => void;
 }
 
-/** One option of the grid: the empty category first, then the named ones. */
+/** Один вариант сетки: сначала пустая категория, потом именованные. */
 interface CategoryOption {
   value: string | null;
   label: string;
@@ -42,10 +42,10 @@ const noopRename = () => null;
 const noopRemove = () => undefined;
 
 /**
- * Compact category chooser stacked over the payment form. Selection mode is a
- * clean two-column grid of pills; when the form passes the management hooks, a
- * pencil in the header swaps the body for a one-column editor with inline add,
- * rename and delete, all without closing the sheet.
+ * Компактный выбор категории поверх формы платежа. В режиме выбора это
+ * чистая сетка пилюль в два столбца; когда форма передаёт хуки управления, карандаш
+ * в шапке меняет тело на одностолбцовый редактор с добавлением, переименованием
+ * и удалением прямо на месте, не закрывая шторку.
  */
 export function CategoryPickerSheet({
   categories,
@@ -59,7 +59,7 @@ export function CategoryPickerSheet({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
-  /** BWR and dark-mono: the inverse plus plate would glare on the void. */
+  /** BWR и dark-mono: инверсная плашка «плюс» слепила бы на пустоте. */
   const isDarkMono = theme.variant === 'mono' && theme.isDark;
   const isLightMinimal = theme.id === 'light-minimal';
   const canManage = onAdd !== undefined && onRename !== undefined && onRemove !== undefined;
@@ -327,7 +327,7 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       backgroundColor: theme.colors.overlay,
     },
-    /** One stable frame for both modes: the top edge stays put on toggle. */
+    /** Одна стабильная рамка для обоих режимов: верхний край не двигается при переключении. */
     keyboard: {
       minHeight: '54%',
       maxHeight: '78%',
@@ -371,13 +371,13 @@ const createStyles = (theme: Theme) =>
     content: {
       gap: spacing.sm,
     },
-    /** Wrapping pills sized to their label: every category is one tap away. */
+    /** Пилюли по размеру подписи с переносом: каждая категория в одном тапе. */
     grid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: spacing.xs,
     },
-    /** Grid tile built on ChoiceChip: wider plate and softer corners. */
+    /** Плитка сетки на базе ChoiceChip: шире плашка и мягче углы. */
     option: {
       maxWidth: '100%',
       height: 'auto',
@@ -388,7 +388,7 @@ const createStyles = (theme: Theme) =>
       paddingVertical: spacing.xs,
       borderRadius: theme.controlRadius,
     },
-    /** One-column editor: inline add row on top, then rename/delete rows. */
+    /** Одностолбцовый редактор: строка добавления сверху, потом строки переименования/удаления. */
     editList: {
       gap: spacing.xs,
     },
@@ -424,7 +424,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.wellFill,
       overflow: 'hidden',
     },
-    /** Label + inline pencil: the whole area renames, nothing else does. */
+    /** Подпись + карандаш рядом: переименовывает вся область, и ничего больше. */
     editRowMain: {
       flex: 1,
       minWidth: 0,
@@ -443,7 +443,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '500',
       color: theme.colors.textPrimary,
     },
-    /** Delete stays strictly under the far-right trash icon. */
+    /** Удаление строго под иконкой корзины справа. */
     deleteButton: {
       width: MIN_TOUCH,
       height: 48,

@@ -24,17 +24,17 @@ import { GlassBackdrop } from './GlassSurface';
 import { SheetHeader } from './SheetHeader';
 
 interface UnpricedSheetProps {
-  /** Unpaid occurrences without an amount, already sorted by due date. */
+  /** Неоплаченные вхождения без суммы, уже отсортированные по сроку. */
   items: readonly UnpricedOccurrence[];
   onClose: () => void;
 }
 
 /**
- * Full list behind the «Ещё N» trigger of the period card (#52): every unpaid
- * occurrence without an amount, its own date and a quiet «без суммы» instead
- * of a false «0 ₽». Read-only by design — the sheet only answers «что и когда
- * осталось», editing stays in the feed. Labels live in `periodSummary` so the
- * stats screen (#36) can reuse the same list.
+ * Полный список за триггером «Ещё N» карточки периода (#52): каждое неоплаченное
+ * вхождение без суммы, со своей датой и тихим «без суммы» вместо ложного «0 ₽».
+ * Только для чтения — шторка отвечает лишь на «что и когда осталось»,
+ * редактирование остаётся в ленте. Подписи живут в `periodSummary`, чтобы экран
+ * статистики (#36) мог переиспользовать тот же список.
  */
 export function UnpricedSheet({ items, onClose }: UnpricedSheetProps) {
   const theme = useTheme();
@@ -80,8 +80,8 @@ export function UnpricedSheet({ items, onClose }: UnpricedSheetProps) {
 
           <View style={styles.divider} />
 
-          {/* The list owns whatever is left of the capped sheet: fifty rows
-              scroll inside the same frame instead of stretching it. */}
+          {/* Список забирает всё, что осталось от ограниченного по высоте шита:
+              пятьдесят строк прокручиваются в той же рамке, а не растягивают её. */}
           <ScrollView
             style={styles.list}
             contentContainerStyle={styles.listContent}
@@ -142,13 +142,13 @@ const createStyles = (theme: Theme) =>
           : theme.variant === 'glass'
             ? 'transparent'
             : theme.colors.sheetGlass,
-      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      /* Фирменная панель: лунно-белый блик основных карточек поверх сумеречного стекла. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
     },
-    /** Hairline that keeps the heading away from the scrolling rows. */
+    /** Разделитель, который держит заголовок подальше от прокручиваемых строк. */
     divider: {
       height: 1,
       marginTop: spacing.sm,
@@ -191,7 +191,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '500',
       color: theme.colors.textMuted,
     },
-    /** The amount stand-in stays quiet: no price is known, no «0 ₽» invented. */
+    /** Заглушка суммы остаётся тихой: цена не известна, «0 ₽» не выдумываем. */
     rowAmount: {
       fontSize: 11.5,
       fontWeight: '600',

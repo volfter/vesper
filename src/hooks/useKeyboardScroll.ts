@@ -8,7 +8,7 @@ import {
   type TextInputFocusEvent,
 } from 'react-native';
 
-/** Space above the focused field so its label and error stay in view. */
+/** Отступ над активным полем, чтобы его подпись и ошибка оставались в кадре. */
 const FOCUS_MARGIN = 24;
 
 interface KeyboardScrollHandle {
@@ -20,9 +20,9 @@ interface KeyboardScrollHandle {
 }
 
 /**
- * Scrolls the form to the input that just took focus (#32/#33), so the
- * keyboard never hides the field or its error. The responder lives on the
- * ScrollView instance but is missing from the public typings.
+ * Прокручивает форму к только что сфокусированному полю (#32/#33), чтобы
+ * клавиатура не прятала его подпись или ошибку. Сам респондер живёт на
+ * экземпляре ScrollView, но в публичных типах его нет.
  */
 export function useKeyboardScroll() {
   const ref = useRef<ScrollViewInstance>(null);
@@ -43,7 +43,7 @@ export function useKeyboardScroll() {
       if (frame.current !== null) cancelAnimationFrame(frame.current);
       frame.current = requestAnimationFrame(scrollToFocused);
     };
-    // Focus can fire before the keyboard has a frame. Retry after it settles.
+    // Фокус может сработать до того, как у клавиатуры появится кадр. Повторяем, когда она устоится.
     const show = Keyboard.addListener('keyboardDidShow', scrollAfterLayout);
     const change = Keyboard.addListener('keyboardDidChangeFrame', scrollAfterLayout);
     return () => {
@@ -54,8 +54,8 @@ export function useKeyboardScroll() {
   }, [scrollToFocused]);
 
   const onInputFocus = useCallback((event: TextInputFocusEvent) => {
-    // `findNodeHandle` throws on react-native-web: the browser already pulls a
-    // focused input into view, and `block: 'nearest'` keeps the layout still.
+    // `findNodeHandle` падает в react-native-web: браузер сам прокручивает
+    // фокусное поле в вид, а `block: 'nearest'` не дёргает вёрстку.
     if (Platform.OS === 'web') {
       const target = event.target as unknown as HTMLElement | null;
       target?.scrollIntoView?.({ block: 'nearest' });

@@ -1,13 +1,13 @@
 /**
- * Arithmetic behind the in-app calculator. `eval` is never used: the string is
- * walked by a tiny recursive-descent parser, so a malformed expression simply
- * yields `null` instead of running anything.
+ * Арифметика встроенного калькулятора. `eval` не используется: строку
+ * обходит крошечный рекурсивный парсер, так что кривое выражение просто
+ * возвращает `null`, а не выполняет что-то.
  */
 
 /**
- * Accepts the glyphs the keypad and the quick pills print. Whitespace is
- * dropped entirely, so grouped thousands ("1 490", "1\u00A0490") collapse into
- * one number and a decimal comma becomes a dot.
+ * Принимает символы, которые печатает клавиатура и быстрые пилюли. Пробелы
+ * выкидываются целиком, так что сгруппированные тысячи («1 490», «1\u00A0490»)
+ * схлопываются в одно число, а десятичная запятая становится точкой.
  */
 export function normalizeExpression(input: string): string {
   return input
@@ -19,9 +19,9 @@ export function normalizeExpression(input: string): string {
 }
 
 /**
- * Result of `input`, or `null` while the expression is incomplete or invalid
- * (a trailing operator, unbalanced or unclosed brackets, division by zero). An
- * empty expression counts as zero. `%` is a postfix "divide by 100".
+ * Результат `input` или `null`, пока выражение неполное или некорректное
+ * (оператор в конце, несбалансированные или незакрытые скобки, деление на
+ * ноль). Пустое выражение считается нулём. `%` — постфиксная операция «делить на 100».
  */
 export function evaluateExpression(input: string): number | null {
   const source = normalizeExpression(input);
@@ -51,7 +51,7 @@ export function evaluateExpression(input: string): number | null {
     return Number.isFinite(value) ? value : null;
   };
 
-  /** A number or a bracketed sum: `(456 + 44)` counts as one operand. */
+  /** Число или сумма в скобках: `(456 + 44)` считается одним операндом. */
   const parsePrimary = (): number | null => {
     skipSpaces();
     if (source[index] === '(') {
@@ -142,10 +142,10 @@ export function evaluateExpression(input: string): number | null {
 }
 
 /**
- * Value to show while the user is still typing: the result of the whole
- * expression when it parses, otherwise the longest parseable prefix
- * ("123 ×" → 123). Keeps the big display alive between operands instead of
- * flickering a dash after every operator.
+ * Значение для показа, пока пользователь ещё печатает: результат всего
+ * выражения, если оно разбирается, иначе самый длинный разбираемый префикс
+ * («123 ×» → 123). Так большой дисплей остаётся живым между операндами,
+ * а не мигает прочерком после каждого оператора.
  */
 export function evaluateLiveExpression(input: string): number | null {
   let candidate = input.trimEnd();
@@ -155,8 +155,8 @@ export function evaluateLiveExpression(input: string): number | null {
     if (value !== null) {
       return value;
     }
-    // Only a dangling operator or bracket means "still typing"; anything else
-    // is broken math. Checked on the normalized text so `−` and `×` count too.
+    // Только висящий оператор или скобка означают «ещё печатает»; всё остальное —
+    // сломанная математика. Проверяем по нормализованному тексту, чтобы `−` и `×` тоже считались.
     if (!/[+\-*/%,.(]$/.test(normalizeExpression(candidate))) {
       return null;
     }
@@ -164,20 +164,20 @@ export function evaluateLiveExpression(input: string): number | null {
   }
 }
 
-/** A trailing sign that is still waiting for its right-hand operand. */
+/** Знак в конце, который всё ещё ждёт правый операнд. */
 export function endsWithOperator(input: string): boolean {
   return /[+−×÷-]$/.test(input);
 }
 
 /**
- * Joins the charges ticked in the period checklist into the manual entry. The
- * ticked rows always read as one additive group; how it joins depends on the
- * sign sitting at the seam:
- * - an empty entry (or a lone `0`) takes the group as is — `456 + 44`;
- * - a finished number takes a plus — `1000 + 456 + 44`;
- * - a trailing `+` glues the group on as is — `334 + 456 + 44`;
- * - a trailing `−`, `×` or `÷` binds the whole group, so two or more charges
- *   get brackets — `334 − (456 + 44)` — while a single one stays bare.
+ * Склеивает отмеченные траты из чек-листа периода с ручным вводом.
+ * Отмеченные строки всегда читаются как одна группа сложения; как именно они
+ * присоединяются, зависит от знака на стыке:
+ * - пустая запись (или одинокий `0`) принимает группу как есть — `456 + 44`;
+ * - законченное число принимает плюс — `1000 + 456 + 44`;
+ * - висящий `+` приклеивает группу как есть — `334 + 456 + 44`;
+ * - висящий `−`, `×` или `÷` связывает всю группу, поэтому две и больше траты
+ *   получают скобки — `334 − (456 + 44)` — а одна остаётся без них.
  */
 export function composeCheckedGroup(base: string, amounts: readonly number[]): string {
   if (amounts.length === 0) {
@@ -193,7 +193,7 @@ export function composeCheckedGroup(base: string, amounts: readonly number[]): s
     return rest === '' ? `${operator} ${joined}` : `${rest} ${operator} ${joined}`;
   }
 
-  // A lone zero is an empty entry: the group replaces it outright.
+  // Одинокий ноль — пустая запись: группа просто заменяет его.
   if (head === '' || /^0+$/.test(head)) {
     return group;
   }
@@ -201,9 +201,9 @@ export function composeCheckedGroup(base: string, amounts: readonly number[]): s
 }
 
 /**
- * Backspace inside the calculator: one glyph at a time, except that a
- * bracketed group leaves as a whole — dropping only `)` would leave the entry
- * unbalanced — and takes the operator that introduced it along.
+ * Backspace внутри калькулятора: по одному символу, кроме группы в скобках —
+ * она уходит целиком (оставить только `)` означало бы несбалансированную
+ * запись) и уводит с собой оператор, который её ввёл.
  */
 export function backspaceExpression(input: string): string {
   const text = input.trimEnd();

@@ -47,7 +47,7 @@ describe('payment compatibility across local storage and cloud', () => {
     const row = buildPaymentRow(local[0]!, payment.workspaceId, payment.userId);
     const decoded = rowToPayment(row)!;
     const merged = mergeRemote({ ...empty, payments: local }, { ...empty, payments: [decoded] }, EMPTY_SYNC_META);
-    expect(merged.payments[0]).toEqual({ ...original, category: undefined });
+    expect(merged.payments[0]).toEqual({ ...original, category: undefined, windowStartDate: null });
     expect(row.remind_days_before).toBe(7);
     expect(row.is_active).toBe(false);
     expect(row.currency).toBe(currency);
@@ -65,15 +65,32 @@ describe('payment compatibility across local storage and cloud', () => {
     expect(decoded.remindTime).toBe('08:30');
     expect(decoded.remindAt).toBe('2026-01-28T18:00');
 
-    // Old rows lack the columns entirely: both stay absent, not empty strings.
+    // У старых строк этих колонок просто нет: обе остаются отсутствующими, а не пустыми строками.
     const legacy = rowToPayment({ ...row, remind_time: undefined, remind_at: undefined })!;
     expect(legacy.remindTime).toBeUndefined();
     expect(legacy.remindAt).toBeUndefined();
 
-    // A broken moment and an impossible clock are dropped, never queued.
+    // Сломанный момент и нереальное время отбрасываются и никогда не попадают в очередь.
     const broken = rowToPayment({ ...row, remind_time: '25:00', remind_at: '2026-02-31T09:00' })!;
     expect(broken.remindTime).toBeUndefined();
     expect(broken.remindAt).toBeUndefined();
+  });
+
+  it('round-trips the income date window and keeps legacy rows intact', () => {
+    const original = { ...payment, kind: 'income' as const, windowStartDate: '2026-01-20' };
+    const row = buildPaymentRow(original, payment.workspaceId, payment.userId);
+    expect(row.window_start_date).toBe('2026-01-20');
+    expect(rowToPayment(row)?.windowStartDate).toBe('2026-01-20');
+
+    // У старых строк колонки нет: отсутствие не должно затирать локальное окно при слиянии.
+    const legacy = rowToPayment({ ...row, window_start_date: undefined })!;
+    expect(legacy.windowStartDate).toBeUndefined();
+    const merged = mergeRemote(
+      { ...empty, payments: [original] },
+      { ...empty, payments: [legacy] },
+      EMPTY_SYNC_META,
+    );
+    expect(merged.payments[0]?.windowStartDate).toBe('2026-01-20');
   });
 
   it('loads incomplete legacy records with safe defaults instead of dropping them', async () => {

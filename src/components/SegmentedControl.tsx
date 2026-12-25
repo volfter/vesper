@@ -22,15 +22,15 @@ export interface SegmentOption<T extends string> {
   value: T;
   label: string;
   accessibilityLabel?: string;
-  /** Small emerald dot before the label: the receipt-driven presets. */
+  /** Маленькая изумрудная точка перед подписью: пресеты, зависящие от поступлений. */
   dot?: boolean;
 }
 
 interface SegmentedControlProps<T extends string> {
   compact?: boolean;
   /**
-   * Equal cells on the softer surface track: short labels share the row evenly
-   * with comfortable padding while keeping their full text width.
+   * Равные ячейки на более мягкой дорожке поверхности: короткие подписи
+   * поровну делят строку с удобными отступами, сохраняя полную ширину текста.
    */
   equal?: boolean;
   accessibilityLabel?: string;
@@ -39,20 +39,20 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-/** Measured content box of one segment inside the track. */
+/** Измеренный контентный бокс одного сегмента внутри дорожки. */
 interface SegmentBox {
   x: number;
   width: number;
 }
 
 /**
- * Pill switch used for amount type, schedule type and the record kind.
+ * Переключатель-пилюля для типа суммы, типа расписания и вида записи.
  *
- * Every tab sizes to its own label and the row spreads the free space, so
- * «Поступления» is never truncated on any screen; the equal mode shares the
- * row evenly between its short labels. The active pill is a flat plate pinned
- * to the measured box of the selected tab: a tap repaints the row in one frame,
- * with no sliding and no cross-fade.
+ * Каждая вкладка имеет размер своей подписи, а строка распределяет свободное
+ * место, так что «Поступления» никогда не обрезается ни на одном экране;
+ * равный режим поровну делит строку между короткими подписями. Активная пилюля —
+ * плоская плашка, привязанная к измеренному боксу выбранной вкладки: тап
+ * перерисовывает строку за один кадр, без скольжения и кросс-фейда.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -64,18 +64,18 @@ export function SegmentedControl<T extends string>({
 }: SegmentedControlProps<T>) {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
-  /** Compact chips float on their own fill; the bar pins one plate. */
+  /** Компактные чипы парят на своей заливке; полоса закрепляет одну плашку. */
   const isSliding = !compact;
-  /** Warm paper: one outer ink frame with a bold-only active label. */
+  /** Тёплая бумага: одна внешняя чернильная рамка и жирная только активная подпись. */
   const isLightMinimal = theme.id === 'light-minimal';
-  /** Vellum: active segment is a clean pine outline over the bare track. */
+  /** Vellum: активный сегмент — чистый сосновый контур над голой дорожкой. */
   const isVellum = theme.id === 'vellum';
 
   const [boxes, setBoxes] = useState<Record<string, SegmentBox>>({});
-  /** The plate has no state of its own: it copies the selected tab's box. */
+  /** У плашки нет своего состояния: она копирует бокс выбранной вкладки. */
   const activeBox = boxes[value];
 
-  /** Every tab reports the box the plate has to cover. */
+  /** Каждая вкладка сообщает бокс, который должна покрыть плашка. */
   const measureTab = (key: string) => (event: LayoutChangeEvent) => {
     const { x, width } = event.nativeEvent.layout;
     setBoxes((current) => {
@@ -137,8 +137,8 @@ export function SegmentedControl<T extends string>({
               ]}
             >
               {isLightMinimal ? (
-                /* Kraft notebook: the selected tab wears a crisp ink underline
-                   layered under its label; the outer ink frame stays the only border. */
+                /* Крафтовый блокнот: выбранная вкладка носит чёткое чернильное подчёркивание
+                   под подписью; внешняя чернильная рамка остаётся единственной границей. */
                 <View style={styles.paperLabelStack}>
                   <Text
                     style={[
@@ -177,12 +177,12 @@ export function SegmentedControl<T extends string>({
 
 interface ChoiceChipsProps<T extends string> {
   options: readonly SegmentOption<T>[];
-  /** `null` renders every chip unselected, for one-shot actions like presets. */
+  /** `null` рисует все чипы невыбранными — для разовых действий вроде пресетов. */
   value: T | null;
   onChange: (value: T) => void;
 }
 
-/** Wrapping chips for choices that do not fit into one row on small screens. */
+/** Чипы с переносом для вариантов, которые не влезают в одну строку на маленьких экранах. */
 export function ChoiceChips<T extends string>({ options, value, onChange }: ChoiceChipsProps<T>) {
   const styles = useThemedStyles(createStyles);
 
@@ -209,7 +209,7 @@ interface SlidingChoiceChipsProps<T extends string> extends ChoiceChipsProps<T> 
   accessibilityLabel: string;
 }
 
-/** One reversible timeline for the strip dimensions and its direction arrow. */
+/** Один обратимый таймлайн для размеров полосы и её стрелки направления. */
 export function useChoiceChipsAnimation(open: boolean) {
   const [progress] = useState(() => new Animated.Value(0));
 
@@ -227,15 +227,15 @@ export function useChoiceChipsAnimation(open: boolean) {
   return progress;
 }
 
-/** Expands into the available space to the left of fixed trailing controls. */
+/** Растягивается в свободное место слева от фиксированных правых контролов. */
 export function SlidingChoiceChips<T extends string>({
   open, progress, maxWidth, options, value, onChange, accessibilityLabel,
 }: SlidingChoiceChipsProps<T>) {
   const styles = useThemedStyles(createStyles);
   const [contentWidth, setContentWidth] = useState(0);
   const attachScroll = useWebScrollEnhancements('horizontal');
-  // Bound the target before interpolation so narrow layouts do not clip the
-  // horizontal animation early while the height and arrow are still moving.
+  // Ограничиваем цель до интерполяции, чтобы узкие layout не обрезали
+  // горизонтальную анимацию раньше времени, пока высота и стрелка ещё двигаются.
   const expandedWidth = Math.min(contentWidth, Math.max(0, maxWidth));
 
   return (
@@ -292,16 +292,16 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      /** 30 px chips sit centred inside the 44 px strip and keep a 44 px touch target. */
+      /** Чипы 30 px стоят по центру внутри полосы 44 px и держат цель касания 44 px. */
       paddingVertical: 7,
     },
     track: {
-      /** Full-width bar: the three segments share one row on every screen. */
+      /** Полоса на всю ширину: три сегмента делят одну строку на любом экране. */
       width: '100%',
       height: 44,
       flexDirection: 'row',
       alignItems: 'center',
-      /** A 4 px breather on every side, so the capsule never touches the walls. */
+      /** Глоток воздуха 4 px со всех сторон, чтобы капсула не касалась стенок. */
       padding: spacing.xxs,
       borderRadius: radius.pill,
       borderWidth: 1,
@@ -309,24 +309,24 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.fieldFill,
     },
     /**
-     * Card bar: the softer surface track under the segments. 38 px high with a
-     * 3 px breather leaves the 32 px cells, so the switch stays compact.
+     * Полоса карточки: более мягкая дорожка поверхности под сегментами. Высота
+     * 38 px с зазором 3 px оставляет ячейки 32 px, так что переключатель остаётся компактным.
      */
     trackEqual: {
       height: 38,
       padding: 3,
       backgroundColor: theme.colors.surfaceAlt,
     },
-    /** Hosts the plate next to the segments, with no padding of its own. */
+    /** Хостит плашку рядом с сегментами, без собственных отступов. */
     trackRow: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      /** Fill the track content box so every cell spans the full track height. */
+      /** Заполняет контентный бокс дорожки, чтобы каждая ячейка занимала всю её высоту. */
       alignSelf: 'stretch',
     },
     trackRowCompact: {
-      /** Chips stay content-sized; the row may shrink, so chips wrap instead of bleeding. */
+      /** Чипы по размеру содержимого; строка может сжиматься, поэтому чипы переносятся, а не вылезают. */
       flexGrow: 0,
       flexShrink: 1,
       flexBasis: 'auto',
@@ -334,14 +334,14 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'flex-start',
       gap: spacing.xxs,
     },
-    /** The one active pill, pinned to the box reported by the selected tab. */
+    /** Единственная активная пилюля, привязанная к боксу, который сообщила выбранная вкладка. */
     plate: {
       position: 'absolute',
       top: 0,
       bottom: 0,
       borderRadius: radius.pill,
       backgroundColor: theme.colors.accent,
-      /* Amber halo of the selected half. */
+      /* Янтарный ореол выбранной половины. */
       ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
     segment: {
@@ -351,19 +351,19 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** Bar cells: equal shares of the row and the full track height. */
+    /** Ячейки полосы: равные доли строки и вся высота дорожки. */
     segmentCell: {
       flex: 1,
       alignSelf: 'stretch',
     },
-    /** Equal cells of the card bar keep a comfortable label gutter. */
+    /** Равные ячейки полосы карточки держат удобный отступ для подписи. */
     segmentEqual: {
       paddingHorizontal: spacing.sm,
     },
     trackCompact: {
-      /** Chips stay content-sized, never a zero-width strip. */
+      /** Чипы по размеру содержимого, никогда не полоса нулевой ширины. */
       alignSelf: 'stretch',
-      /** The invisible track spans the parent, so overflow becomes a second row. */
+      /** Невидимая дорожка занимает всю ширину родителя, так что переполнение становится второй строкой. */
       width: '100%',
       height: 'auto',
       flexWrap: 'wrap',
@@ -373,9 +373,9 @@ const createStyles = (theme: Theme) =>
     },
     segmentCompact: {
       /**
-       * `segmentEqual`/`segmentContent` land first in the style array, so a
-       * `flex: 1` basis of 0 survives unless it is reset here: without
-       * `flexBasis: 'auto'` the chip collapses to its padding on web.
+       * `segmentEqual`/`segmentContent` идут первыми в массиве стилей, поэтому
+       * база `flex: 1` с нулём сохраняется, если её здесь не сбросить: без
+       * `flexBasis: 'auto'` чип на вебе схлопывается до своих отступов.
        */
       flexGrow: 0,
       flexShrink: 0,
@@ -385,37 +385,37 @@ const createStyles = (theme: Theme) =>
     },
     segmentActive: {
       backgroundColor: theme.colors.accent,
-      /* Amber halo of the compact chip. */
+      /* Янтарный ореол компактного чипа. */
       ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
-    /** Vellum: unfilled active segment framed by a crisp pine hairline. */
+    /** Vellum: незаполненный активный сегмент в чёткой сосновой тонкой рамке. */
     plateVellum: {
       backgroundColor: 'transparent',
       borderWidth: 1.5,
       borderColor: theme.colors.accent,
     },
-    /** Kraft notebook: one open rounded border around the whole switcher, with
-        an 8 px inner edge so the outer labels never press the rounded border. */
+    /** Крафтовый блокнот: одна открытая скруглённая рамка вокруг всего переключателя
+        с внутренним краем 8 px, чтобы крайние подписи не прижимались к скруглённой рамке. */
     trackPaper: {
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
       backgroundColor: 'transparent',
       paddingHorizontal: spacing.xs,
     },
-    /** Kraft notebook: bare centered cells inside the shared outer frame. */
+    /** Крафтовый блокнот: голые центрированные ячейки внутри общей внешней рамки. */
     segmentPaper: {
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 0,
       backgroundColor: 'transparent',
     },
-    /** Vellum: compact chip mirrors the outline-only active segment. */
+    /** Vellum: компактный чип повторяет контурный активный сегмент. */
     segmentActiveVellum: {
       backgroundColor: 'transparent',
       borderWidth: 1.5,
       borderColor: theme.colors.accent,
     },
-    /** One size for every segment: the labels never shrink one another. */
+    /** Один размер для всех сегментов: подписи не сжимают друг друга. */
     segmentLabel: {
       fontSize: 13,
       fontWeight: '600',
@@ -426,7 +426,7 @@ const createStyles = (theme: Theme) =>
     segmentLabelActive: {
       color: theme.colors.textOnAccent,
     },
-    /** Vellum: quiet muted labels at rest, pine ink on the active outline. */
+    /** Vellum: в покое тихие приглушённые подписи, на активном контуре — сосновые чернила. */
     segmentLabelVellum: {
       color: theme.colors.textMuted,
     },
@@ -434,26 +434,26 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.accent,
       fontWeight: '700',
     },
-    /** Kraft notebook: full-height centred label wrapper hosting the underline. */
+    /** Крафтовый блокнот: обёртка подписи на всю высоту с центрированием, в которой живёт подчёркивание. */
     paperLabelStack: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** Kraft notebook: calm secondary ink idle label centered inside its cell. */
+    /** Крафтовый блокнот: спокойная вторичная чернильная подпись в покое, по центру ячейки. */
     segmentLabelPaper: {
       fontWeight: '500',
       color: theme.colors.textSecondary,
       textAlign: 'center',
     },
-    /** Kraft notebook: bold ink label for the selected tab. */
+    /** Крафтовый блокнот: жирная чернильная подпись выбранной вкладки. */
     segmentLabelActivePaper: {
       color: theme.colors.textPrimary,
       fontWeight: '800',
       textAlign: 'center',
     },
-    /** Kraft notebook: crisp ink bar anchored to the segment bottom, sized to
-        the label above it. Out of flow, so labels share the exact midline. */
+    /** Крафтовый блокнот: чёткая чернильная полоса у нижнего края сегмента по размеру
+        подписи сверху. Вне потока, чтобы подписи делили одну среднюю линию. */
     paperUnderline: {
       position: 'absolute',
       left: 0,
@@ -463,7 +463,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: radius.pill,
       backgroundColor: theme.colors.textPrimary,
     },
-    /** Compact chips speak one point quieter: three readings hold one row from 390 px. */
+    /** Компактные чипы говорят на точку тише: три значения держат одну строку начиная с 390 px. */
     segmentLabelCompact: {
       fontSize: 12,
     },

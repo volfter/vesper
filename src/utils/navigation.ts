@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 
 /**
- * Back that survives a cold entry (#25). A screen opened from a deep link, a
- * browser reload or a notification has no history behind it, and a bare
- * `router.back()` then throws `GO_BACK was not handled by any navigator`.
- * Falling back to the feed keeps the header arrow alive in every entry point.
+ * Назад, который переживает холодный вход (#25). У экрана, открытого по
+ * диплинку, перезагрузке браузера или уведомлению, нет истории позади, и голый
+ * `router.back()` бросает `GO_BACK was not handled by any navigator`.
+ * Фолбэк на ленту держит стрелку в шапке живой в любой точке входа.
  */
 export function goBackOrHome(): void {
   if (router.canGoBack()) {

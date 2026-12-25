@@ -4,8 +4,8 @@ import { buildExportBundle } from '@/storage/localStore';
 import { notifyAction } from '@/utils/confirm';
 
 /**
- * Hands the JSON export to the OS: the clipboard on web, the native share
- * sheet everywhere else. Used by the account sheet and the settings screen.
+ * Отдаёт JSON-экспорт системе: буфер обмена на вебе, нативная шторка «Поделиться»
+ * на остальных. Используется в шторке аккаунта и на экране настроек.
  */
 export async function shareExportBundle(): Promise<void> {
   const bundle = await buildExportBundle();
@@ -17,7 +17,7 @@ export async function shareExportBundle(): Promise<void> {
       try {
         await clipboard.writeText(payload);
       } catch {
-        // Clipboard access can be denied; the notice still explains the export.
+        // Доступ к буферу обмена могут запретить; уведомление всё равно объясняет экспорт.
       }
     }
     notifyAction('Экспорт готов', 'JSON скопирован в буфер обмена.');

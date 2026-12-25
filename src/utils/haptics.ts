@@ -2,15 +2,15 @@ import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 
 /**
- * Haptics helpers (#19). The OS already suppresses feedback when the user
- * disabled it system-wide; web has no Taptic engine, so it is a no-op there.
+ * Помощники тактильной отдачи (#19). ОС сама глушит отклик, если пользователь
+ * отключил его системно; в вебе Taptic-движка нет, так что там это пустышка.
  */
 function trigger(fn: () => Promise<void>): void {
   if (Platform.OS === 'web') {
     return;
   }
   void fn().catch(() => {
-    // Haptics are decorative — never let them break an interaction.
+    // Тактильная отдача декоративна — нельзя давать ей ломать взаимодействие.
   });
 }
 

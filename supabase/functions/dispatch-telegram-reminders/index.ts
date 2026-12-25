@@ -1,13 +1,13 @@
 /**
- * Cron entry point: delivers Telegram reminders for every linked account.
+ * Точка входа cron: доставляет напоминания Telegram для всех привязанных аккаунтов.
  *
- * Scheduled by `pg_cron` through `pg_net` every 10 minutes (see
- * TELEGRAM_SETUP.md). The caller authenticates with the `cron_key` secret on
- * `apikey`, so `verify_jwt` is off for this function and `auth:
- * 'secret:cron_key'` is the only gate: the bare `'secret'` mode accepts only
- * the project key named `default`, which a dedicated cron key never matches.
- * `sent_reminder_logs` keeps a re-run from sending a nudge twice, and the
- * `unique` key there is the final guard.
+ * Запускается `pg_cron` через `pg_net` каждые 10 минут (см. TELEGRAM_SETUP.md).
+ * Вызывающий проходит аутентификацию секретом `cron_key` в `apikey`, поэтому
+ * `verify_jwt` для этой функции выключен, а единственная защита — `auth:
+ * 'secret:cron_key'`: голый режим `'secret'` принимает только ключ проекта
+ * с именем `default`, с которым отдельный cron-ключ никогда не совпадёт.
+ * `sent_reminder_logs` не даёт повторному запуску отправить напоминание дважды,
+ * а `unique` ключ там — последний рубеж.
  */
 
 import { withSupabase } from 'npm:@supabase/server@1';
@@ -22,7 +22,7 @@ import {
 import { isChatUnreachable, sendTelegramMessage } from '../_shared/telegram.ts';
 
 const BOT_TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '';
-/** A missed run may still deliver its nudges; older ones are dropped. */
+/** Пропущенный запуск ещё может доставить свои напоминания; более старые отбрасываются. */
 const GRACE_MS = 2 * 60 * 60 * 1000;
 const LOG_RETENTION_DAYS = 120;
 const MAX_CHANNELS = 200;
@@ -171,8 +171,8 @@ export default {
       return Response.json({ channels: channels.length, sent: 0, failed: 0 });
     }
 
-    // Candidates live in `[user today − 1, user today + lead + 2]`; a week of
-    // slack on either side keeps the paid/log queries bounded and safe.
+    // Кандидаты лежат в `[user today − 1, user today + lead + 2]`; неделя
+    // запаса с обеих сторон держит запросы оплат/логов ограниченными и безопасными.
     const windowStart = shiftISO(utcToday(now), -7);
     const [paymentsResult, paidResult, logsResult] = await Promise.all([
       db
@@ -263,8 +263,8 @@ export default {
         if (!result.ok) {
           failed += 1;
           if (isChatUnreachable(result)) {
-            // The user blocked the bot or deleted the chat: keeping the row
-            // would make every run fail again, so the link is dropped.
+            // Пользователь заблокировал бота или удалил чат: если оставить строку,
+            // каждый запуск будет снова падать, поэтому привязка удаляется.
             chatIsGone = true;
             unlinked += 1;
             await db
@@ -282,14 +282,14 @@ export default {
           due_date: candidate.dueDate,
           trigger_key: candidate.triggerKey,
         });
-        // 23505 means a parallel run won the race: the nudge is logged anyway.
+        // 23505 значит, что параллельный запуск выиграл гонку: напоминание всё равно логируется.
         if (logError !== null && logError.code !== '23505') {
           console.error('reminder log insert failed', logError.message);
         }
       }
     }
 
-    // Housekeeping: the guard only needs the recent past.
+    // Уборка: охране нужен только недавний прошлый период.
     const retention = new Date(now - LOG_RETENTION_DAYS * 86_400_000).toISOString();
     await db.from('sent_reminder_logs').delete().lt('sent_at', retention);
 

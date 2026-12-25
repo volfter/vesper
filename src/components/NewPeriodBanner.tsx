@@ -18,7 +18,7 @@ const ICONS = {
   fresh: RefreshCw,
 } as const;
 
-/** One quiet line of copy per scenario: the date carries the meaning. */
+/** Одна тихая строка текста на каждый сценарий: смысл несёт дата. */
 function describe(plan: NewPeriodPlan): { title: string; hint: string | null } {
   switch (plan.mode) {
     case 'start':
@@ -40,9 +40,9 @@ function describe(plan: NewPeriodPlan): { title: string; hint: string | null } {
 }
 
 /**
- * One tactile line under the stats block: the current window has served its
- * purpose, so the next one is one tap away. It never touches the card itself —
- * the plate simply closes the period block before the feed header.
+ * Одна тактильная строка под блоком статистики: текущее окно своё отслужило,
+ * до следующего — один тап. Саму карточку она не трогает — плашка просто
+ * закрывает блок периода перед заголовком ленты.
  */
 export function NewPeriodBanner({ plan, onPress }: NewPeriodBannerProps) {
   const theme = useTheme();
@@ -81,7 +81,7 @@ export function NewPeriodBanner({ plan, onPress }: NewPeriodBannerProps) {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    /** Compact plate: it reads as a button, never as a fourth stats card. */
+    /** Компактная плашка: читается как кнопка, а не как четвёртая карточка статистики. */
     plate: {
       height: 44,
       marginTop: 10,

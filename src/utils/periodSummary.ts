@@ -2,56 +2,56 @@ import type { OccurrenceSummary } from './dateEngine';
 import { formatMoney, formatMoneyRange, pluralRu, roundMoney } from './format';
 
 /**
- * Heading of the unfolded list, shared by the card and the stats screen (#36).
+ * Заголовок раскрытого списка, общий для карточки и экрана статистики (#36).
  */
 export const UNPRICED_TITLE = 'Платежи без суммы';
 
-/** Quiet stand-in for the amount of an unpriced occurrence, never «0 ₽». */
+/** Тихая заглушка вместо суммы для вхождения без цены, никогда не «0 ₽». */
 export const UNPRICED_AMOUNT = 'без суммы';
 
-/** Empty state of the unfolded list. */
+/** Пустое состояние раскрытого списка. */
 export const UNPRICED_EMPTY = 'В периоде нет платежей без суммы';
 
-/** "7 платежей" — counter of the card anchor and the sheet heading (#52). */
+/** «7 платежей» — счётчик у якоря карточки и в заголовке шита (#52). */
 export function unpricedCountLabel(count: number): string {
   return `${count} ${pluralRu(count, ['платёж', 'платежа', 'платежей'])}`;
 }
 
-/** Screen-reader sentence of the card trigger. */
+/** Фраза для скринридера у триггера карточки. */
 export function unpricedAccessibilityLabel(count: number): string {
   return `Показать ${unpricedCountLabel(count)} без суммы`;
 }
 
-/** Labels of a period summary, shared by the collapsed bar and the wide stats card. */
+/** Подписи сводки периода, общие для свёрнутой полосы и широкой карточки статистики. */
 export interface PeriodSummaryText {
   isEmpty: boolean;
   allPaid: boolean;
-  /** Money of the whole period, "—" while not a single priced charge exists. */
+  /** Деньги за весь период, «—», пока нет ни одной траты с ценой. */
   totalLabel: string;
-  /** ± bounds of the period total, only when a variance makes it fuzzy. */
+  /** ± границы итога периода, только когда отклонение делает его размытым. */
   totalRangeLabel: string | null;
-  /** Money left to pay; unpriced names when only they remain. */
+  /** Деньги, которые осталось заплатить; названия без цены, когда остались только они. */
   remainingLabel: string;
-  /** "3 платежа" — how many charges are still open. */
+  /** «3 платежа» — сколько трат ещё открыто. */
   remainingCountLabel: string;
-  /** "+ Коммуналка" while priced money remains next to unpriced names. */
+  /** «+ Коммуналка», пока рядом с названиями без цены остаются деньги с ценой. */
   extrasTag: string | null;
-  /** Unpriced names without the plus sign, empty when there are none. */
+  /** Названия без цены без плюса, пусто, когда их нет. */
   extras: string;
   paidTotalLabel: string;
   paidCountLabel: string;
-  /** "Просрочено 1 200 ₽ · 2 платежа" or `null` when nothing is overdue. */
+  /** «Просрочено 1 200 ₽ · 2 платежа» или `null`, когда ничего не просрочено. */
   overdueLabel: string | null;
   overdueAmountLabel: string;
-  /** 0…1 share of paid occurrences for the thin progress rule. */
+  /** Доля оплаченных вхождений 0…1 для тонкой полосы прогресса. */
   paidProgress: number;
-  /** Screen-reader sentence for the whole block. */
+  /** Фраза для скринридера по всему блоку. */
   spoken: string;
 }
 
 /**
- * Turns an `OccurrenceSummary` into display strings. A single place keeps the
- * compact bar and the wide column telling exactly the same story.
+ * Превращает `OccurrenceSummary` в строки для показа. Одно место держит
+ * компактную полосу и широкую колонку рассказывающими ровно одну историю.
  */
 export function describePeriodSummary(summary: OccurrenceSummary, separator = ' · '): PeriodSummaryText {
   const isEmpty = summary.totalCount === 0;
@@ -59,7 +59,7 @@ export function describePeriodSummary(summary: OccurrenceSummary, separator = ' 
 
   const groups = summary.byCurrency.map((group) => ({
     ...group,
-    // Summation happens here too: keep every boundary at kopecks (#51).
+    // Суммирование идёт и здесь: держим каждую границу в копейках (#51).
     paidTotal: roundMoney(group.paidTotal),
     remainingTotal: roundMoney(group.remainingTotal),
     remainingMin: roundMoney(group.remainingMin),
@@ -86,7 +86,7 @@ export function describePeriodSummary(summary: OccurrenceSummary, separator = ' 
 
   const extras = summary.unpricedTitles.join(', ');
   const hasRemainingSum = groups.some((group) => group.remainingTotal > 0);
-  /** "+" marks unpriced names only while priced money remains next to them. */
+  /** «+» помечает названия без цены только пока рядом остаются деньги с ценой. */
   const extrasTag = hasRemainingSum && extras !== '' ? `+ ${extras}` : null;
   const remainingLabel = isEmpty
     ? '—'

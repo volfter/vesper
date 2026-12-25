@@ -1,9 +1,9 @@
 import type { TextStyle } from 'react-native';
 
 /**
- * Type scale — structural only. Colors come from `useColors()` so the same
- * token works in both themes. Numbers use tight tracking and heavy weight
- * so money figures read as the loudest element on the screen.
+ * Шкала шрифтов — только структура. Цвета приходят из `useColors()`, так что
+ * один токен работает в обеих темах. Числа используют плотный трекинг и тяжёлый
+ * вес, чтобы денежные суммы читались громче всего на экране.
  */
 export const typography = {
   display: {
@@ -35,7 +35,7 @@ export const typography = {
     fontWeight: '600',
     letterSpacing: 0.4,
   },
-  /** Small uppercase text above a section. */
+  /** Мелкий текст заглавными над секцией. */
   overline: {
     fontSize: 11,
     lineHeight: 14,

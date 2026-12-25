@@ -19,7 +19,7 @@ import { hapticSelection } from '@/utils/haptics';
 import type { HintTarget } from './OnboardingTour';
 
 export interface FeedTab {
-  /** Category name, or `all` for the unfiltered tab. */
+  /** Название категории или `all` для вкладки без фильтра. */
   key: string;
   label: string;
 }
@@ -28,21 +28,20 @@ interface CategoryTabsProps {
   tabs: readonly FeedTab[];
   value: string;
   onChange: (key: string) => void;
-  /** Spot of the hints: the whole row, its outer plate where the theme has one. */
+  /** Место подсказок: вся строка, а там, где у темы есть внешняя плашка, — она. */
   tabsRef?: HintTarget;
 }
 
 /**
- * Feed tabs: a scrollable row with a hairline indicator under the active
- * label. The row never wraps, so a long category list stays one swipe away.
- * The monochrome themes drop the indicator for inverse pills instead — white
- * on graphite for the OLED theme, ink on paper for the Swiss one — and vellum
- * floats card-coloured pills instead of the hairline indicator. Kraft paper
- * wraps the whole row in one open ink outline and bolds only the active label.
- * BWR swaps the filled pill for a quiet outline switch with a carmine dot
- * beside it. Vesper keeps the pills but seats the whole row in one glass
- * capsule, and the glass themes float frosted capsule pills instead of the
- * underline.
+ * Вкладки ленты: прокручиваемый ряд с тонким индикатором под активной подписью.
+ * Ряд никогда не переносится, так что длинный список категорий остаётся в одном свайпе.
+ * Монохромные темы убирают индикатор в пользу инверсных пилюль — белые на графите
+ * для OLED-темы, чернильные на бумаге для швейцарской, — а vellum поднимает
+ * пилюли цвета карточки вместо тонкого индикатора. Крафтовая бумага оборачивает
+ * весь ряд в один открытый чернильный контур и жирнит только активную подпись.
+ * BWR меняет залитую пилюлю на тихий контурный переключатель с карминовой точкой
+ * рядом. Vesper оставляет пилюли, но сажает весь ряд в одну стеклянную капсулу,
+ * а стеклянные темы поднимают матовые капсульные пилюли вместо подчёркивания.
  */
 export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsProps) {
   const styles = useThemedStyles(createStyles);
@@ -50,9 +49,9 @@ export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsPro
   const isMono = theme.variant === 'mono';
   const isVellum = theme.variant === 'vellum';
   const isGlass = theme.variant === 'glass';
-  /** Vesper wears the same pill row as vellum, filled with the amber accent. */
+  /** Vesper носит тот же ряд пилюль, что vellum, но залитый янтарным акцентом. */
   const isVesper = theme.id === 'vesper';
-  /** Kraft notebook: one outer ink frame with a bold-only active label. */
+  /** Крафтовый блокнот: одна внешняя чернильная рамка и жирная только активная подпись. */
   const isLightMinimal = theme.id === 'light-minimal';
   const isPillRow = isVellum || isVesper || isGlass || isLightMinimal;
   const attachScroll = useWebScrollEnhancements('horizontal');
@@ -90,8 +89,8 @@ export function CategoryTabs({ tabs, value, onChange, tabsRef }: CategoryTabsPro
   );
 
   if (!isVesper) {
-    /* The plain variants have no plate of their own: the row itself is the plate.
-       Kraft frames the whole row in one outer rounded ink outline. */
+    /* У обычных вариантов нет своей плашки: сама строка и есть плашка.
+       Крафт обрамляет весь ряд одним внешним скруглённым чернильным контуром. */
     return (
       <View ref={tabsRef} style={isLightMinimal ? styles.paperStrip : undefined}>
         {row}
@@ -112,10 +111,10 @@ interface TabChipProps {
 }
 
 /**
- * One tab. The pill variants keep a plate of their own and fade it in, and the
- * second copy of the ink fades with it — white never lands on a white pill.
- * The chip dips a hair under the finger. Every move is opacity or scale, so a
- * tab keeps its exact box and the neighbours never shift.
+ * Одна вкладка. Варианты с пилюлей держат свою плашку и плавно её проявляют,
+ * а вторая копия чернил гаснет вместе с ней — белое никогда не попадает на белую пилюлю.
+ * Чип чуть проседает под пальцем. Все движения — только прозрачность или масштаб,
+ * поэтому вкладка сохраняет точный бокс, а соседи не сдвигаются.
  */
 function TabChip({ tab, isActive, onSelect }: TabChipProps) {
   const theme = useTheme();
@@ -123,22 +122,22 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
   const isMono = theme.variant === 'mono';
   const isVellum = theme.variant === 'vellum';
   const isGlass = theme.variant === 'glass';
-  /** Vesper: gold-filled active pill with the deep night ink on top. */
+  /** Vesper: активная пилюля с золотой заливкой и тёмно-синими чернилами поверх. */
   const isVesper = theme.id === 'vesper';
-  /** Warm paper: bare labels inside one outer strip; the active one is bold. */
+  /** Тёплая бумага: голые подписи внутри одной внешней полосы; активная — жирная. */
   const isLightMinimal = theme.id === 'light-minimal';
-  /** BWR: an outline switch instead of the inverse filled pill. */
+  /** BWR: контурный переключатель вместо инверсной залитой пилюли. */
   const isBwr = theme.id === 'bwr';
   const isPill = isMono || isVellum || isVesper || isGlass || isLightMinimal;
   const indicatorColors = theme.gradients.accent;
-  /** `1` for the active tab: the plate and the active ink fade by it. */
+  /** `1` для активной вкладки: по нему проявляются плашка и активные чернила. */
   const [active] = useState(() => new Animated.Value(isActive ? 1 : 0));
   /**
-   * BWR: the dot grows the chip, so this value drives `width` and a margin
-   * on the JS driver — native animations cannot touch layout.
+   * BWR: точка расширяет чип, поэтому это значение управляет `width` и margin
+   * на JS-драйвере — нативные анимации не трогают layout.
    */
   const [dotReveal] = useState(() => new Animated.Value(isActive ? 1 : 0));
-  /** `1` at rest, `0.97` under the finger. */
+  /** `1` в покое, `0.97` под пальцем. */
   const [press] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
@@ -182,7 +181,7 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
       : isVesper || isVellum || isGlass
         ? styles.labelPill
         : null;
-  /** Pill themes: both copies of the ink share one centred, fixed line box. */
+  /** Темы с пилюлями: обе копии чернил делят одну центрированную фиксированную строку. */
   const alignInk = isVesper || isGlass || isVellum || isLightMinimal
     ? styles.labelPillCenter
     : null;
@@ -195,9 +194,9 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
         : isVesper || isVellum || isGlass
           ? styles.labelPillActive
           : styles.labelActive;
-  /** The idle ink steps aside exactly as fast as the active one steps in. */
+  /** Праздные чернила уходят ровно с той же скоростью, с какой входит активная. */
   const idleFade = active.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  /** BWR: the dot opens the chip, so the label slides instead of jumping. */
+  /** BWR: точка раскрывает чип, поэтому подпись сдвигается, а не прыгает. */
   const dotWidth = dotReveal.interpolate({ inputRange: [0, 1], outputRange: [0, 5] });
   const dotGap = dotReveal.interpolate({ inputRange: [0, 1], outputRange: [0, 6] });
 
@@ -231,8 +230,8 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
         pressed && styles.pressed,
       ]}
     >
-      {/* Covers the whole pill box, its hairline included: the idle border
-          fades out only as the active one fades in. Kraft keeps the row bare. */}
+      {/* Покрывает весь бокс пилюли вместе с тонкой обводкой: праздная рамка
+          гаснет только по мере появления активной. Крафт оставляет ряд пустым. */}
       {isPill && !isLightMinimal ? (
         <Animated.View
           pointerEvents="none"
@@ -256,8 +255,8 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
         ]}
       >
         {isBwr ? (
-          /* Outline switch: the idle chip reserves no dot, so both horizontal
-             insets stay 14 px and the label sits dead centre. */
+          /* Контурный переключатель: праздный чип не резервирует точку, поэтому
+             оба горизонтальных отступа остаются 14 px, а подпись стоит ровно по центру. */
           <View style={styles.tabSwitch}>
             <Animated.View
               style={[
@@ -288,10 +287,10 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
           </View>
         ) : isLightMinimal ? (
           <>
-            {/* Kraft sizes the box from the bold active copy, so the winning
-                tab always reserves its full ink width and never truncates.
-                The medium idle copy lies centred over it and steps aside as the
-                active one arrives. */}
+            {/* Крафт считает бокс по жирной активной копии, поэтому активная вкладка
+                всегда резервирует всю ширину своих чернил и не обрезается.
+                Неактивная полужирная копия лежит по центру поверх и уступает
+                место, когда входит активная. */}
             <Animated.Text
               style={[styles.label, idleInk, alignInk, activeInk, { opacity: active }]}
               accessibilityElementsHidden
@@ -313,10 +312,9 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
           </>
         ) : isPill ? (
           <>
-            {/* The bold active copy sizes the box, so the idle ink and the
-                active ink share the widest measure and never wrap or clip.
-                The idle copy lies on top and steps aside as the active one
-                arrives. */}
+            {/* Жирная активная копия задаёт размер бокса, поэтому праздные и активные
+                чернила делят самую широкую мерку и никогда не переносятся и не обрезаются.
+                Праздная копия лежит сверху и уступает место, когда входит активная. */}
             <Animated.Text
               style={[styles.label, idleInk, alignInk, activeInk, { opacity: active }]}
             >
@@ -344,8 +342,8 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
           </Text>
         )}
 
-        {/* Kraft notebook: the active tab wears the same crisp ink underline as
-            the segmented control, out of flow so labels share one midline. */}
+        {/* Крафтовый блокнот: активная вкладка носит то же чёткое чернильное подчёркивание,
+            что сегментированный контрол, но вне потока, чтобы подписи делили одну среднюю линию. */}
         {isLightMinimal ? (
           <Animated.View
             pointerEvents="none"
@@ -354,7 +352,7 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
         ) : null}
       </Animated.View>
 
-      {/* The plain variants keep the gradient rule instead of a pill. */}
+      {/* Обычные варианты оставляют градиентную линию вместо пилюли. */}
       {isPill ? null : (
         <Animated.View style={{ opacity: active }}>
           <LinearGradient
@@ -370,9 +368,9 @@ function TabChip({ tab, isActive, onSelect }: TabChipProps) {
 }
 
 /**
- * Web: without a one-line clamp every tab keeps its natural glyph width, so
- * Chrome rounding can no longer turn «Все» into «В…». The overflow guard
- * keeps the fractional glyph spill visible instead of clipping the last glyph.
+ * Веб: без однострочного ограничения каждая вкладка сохраняет натуральную ширину
+ * глифов, так что округление Chrome больше не превращает «Все» в «В…». Защита
+ * от переполнения оставляет дробный выступ глифов видимым, а не обрезает последний глиф.
  */
 const NO_ELLIPSIS: TextStyle =
   Platform.OS === 'web'
@@ -382,10 +380,10 @@ const NO_ELLIPSIS: TextStyle =
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     /**
-     * Size to the pills. A horizontal ScrollView carries `flexGrow: 1` by
-     * default; in a column that free space lands on the vertical axis, the row
-     * stretches to fill the feed and its bottom-aligned pills leave a phantom
-     * band where the period card should be.
+     * Размер по пилюлям. Горизонтальный ScrollView по умолчанию несёт `flexGrow: 1`;
+     * в колонке это свободное место уходит на вертикальную ось, ряд растягивается
+     * на всю ленту, а выровненные по низу пилюли оставляют фантомную полосу там,
+     * где должна быть карточка периода.
      */
     scroll: {
       flexGrow: 0,
@@ -401,7 +399,7 @@ const createStyles = (theme: Theme) =>
       paddingRight: spacing.lg,
       paddingVertical: 2,
     },
-    /** Kraft notebook: one outlined strip holds the whole row. */
+    /** Крафтовый блокнот: одна контурная полоса держит весь ряд. */
     contentPaper: {
       gap: spacing.xxs,
       paddingHorizontal: spacing.xs,
@@ -414,15 +412,15 @@ const createStyles = (theme: Theme) =>
       paddingRight: spacing.lg,
       paddingVertical: 2,
     },
-    /** Vesper: the capsule supplies the padding symmetrically on both edges. */
+    /** Vesper: капсула даёт отступы симметрично с обеих сторон. */
     contentVesper: {
       gap: 6,
       paddingHorizontal: 0,
       paddingVertical: 0,
     },
     /**
-     * Vesper: one glass capsule holds the whole tab row, so the chips read as
-     * one control instead of loose plates on the feed.
+     * Vesper: одна стеклянная капсула держит весь ряд вкладок, чтобы чипы читались
+     * как один контрол, а не разрозненные плашки на ленте.
      */
     capsule: {
       alignSelf: 'stretch',
@@ -435,7 +433,7 @@ const createStyles = (theme: Theme) =>
       paddingVertical: 3,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
-    /** Kraft notebook: one open rounded outline around the whole tab row. */
+    /** Крафтовый блокнот: один открытый скруглённый контур вокруг всего ряда вкладок. */
     paperStrip: {
       alignSelf: 'stretch',
       borderRadius: radius.pill,
@@ -448,13 +446,13 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'center',
       gap: 6,
       paddingTop: spacing.xxs,
-      /** Pure intrinsic width: «Все» keeps every glyph. */
+      /** Чистая натуральная ширина: «Все» сохраняет каждый глиф. */
       flexGrow: 0,
       flexShrink: 0,
       flexBasis: 'auto',
     },
-    /** Monochrome pill geometry; the indicator line is gone in this variant.
-        Active and idle share one box, so the row never reflows on a tap. */
+    /** Геометрия монохромной пилюли; линии-индикатора в этом варианте нет.
+        Активная и покоевая делят один бокс, поэтому ряд не перестраивается при тапе. */
     tabMono: {
       height: 36,
       minHeight: 36,
@@ -467,13 +465,13 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.monoTabIdle,
     },
     tabBwr: {
-      /** BWR: quiet ink outline on the void, no filled plate at rest. */
+      /** BWR: тихий чернильный контур на пустоте, без залитой плашки в покое. */
       backgroundColor: 'transparent',
       borderColor: theme.colors.border,
     },
     /**
-     * Vellum pills: card-coloured idle, accent-filled active. Idle pills
-     * carry the same soft shadow as the period card.
+     * Пилюли Vellum: в покое цвета карточки, активная залита акцентом. Покойные
+     * пилюли несут ту же мягкую тень, что карточка периода.
      */
     tabPill: {
       height: 36,
@@ -487,27 +485,27 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surface,
       ...(theme.isDark ? {} : theme.shadows.pill),
     },
-    /** Vesper: idle chips sit one step lighter than the capsule they live in. */
+    /** Vesper: праздные чипы на ступень светлее капсулы, в которой живут. */
     tabPillVesper: {
       alignItems: 'center',
       borderColor: theme.colors.borderSubtle,
       backgroundColor: theme.colors.surfaceAlt,
     },
-    /** Kraft notebook: bare tab boxes inside the shared outer outline. */
+    /** Крафтовый блокнот: голые боксы вкладок внутри общего внешнего контура. */
     tabPaperPill: {
       height: 36,
       minHeight: 36,
       gap: 0,
       paddingTop: 0,
       paddingHorizontal: 14,
-      /** Never squeezed by the strip: «Все» keeps its full label. */
+      /** Полосу не сжимаем: «Все» сохраняет подпись целиком. */
       flexGrow: 0,
       flexShrink: 0,
     },
     /**
-     * Glass themes: clean frosted capsule pills instead of an underline. Idle
-     * pills use the quiet control fill and its light edge; the active plate
-     * takes the accent.
+     * Стеклянные темы: чистые матовые капсульные пилюли вместо подчёркивания.
+     * Покойные пилюли используют тихую заливку контрола и её светлый край;
+     * активная плашка берёт акцент.
      */
     tabPillGlass: {
       height: 36,
@@ -523,9 +521,9 @@ const createStyles = (theme: Theme) =>
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
     /**
-     * Active pill of the mono and vellum variants. Laid over the idle box and
-     * the hairline of its own pill, so the state change is a single opacity
-     * and the tab keeps its exact size.
+     * Активная пилюля вариантов mono и vellum. Лежит поверх покоевого бокса
+     * и собственной тонкой обводки, так что смена состояния — одна прозрачность,
+     * и вкладка сохраняет точный размер.
      */
     plate: {
       position: 'absolute',
@@ -544,7 +542,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.accent,
       backgroundColor: theme.colors.accent,
     },
-    /** BWR: deep graphite plate under a matte silver hairline. */
+    /** BWR: тёмно-графитовая плашка под матовой серебристой обводкой. */
     plateBwr: {
       borderColor: theme.colors.textPrimary,
       backgroundColor: theme.colors.surface,
@@ -570,12 +568,12 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.monoTabActiveInk,
       fontWeight: '600',
     },
-    /** BWR: the active outline keeps the same weight, only its ink lifts. */
+    /** BWR: активный контур сохраняет ту же толщину, поднимаются только чернила. */
     labelBwrActive: {
       color: theme.colors.textPrimary,
       fontWeight: '600',
     },
-    /** BWR: no reserved slot at idle — the dot's own margin is the gap. */
+    /** BWR: в покое слот не резервируется — поле самой точки и есть зазор. */
     tabSwitch: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -596,9 +594,9 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
     },
     /**
-     * Pill variants: one intrinsic line box for both inks — the idle and the
-     * active copy then share one optical centre and the label never sits low
-     * in the pill, whatever the platform's default line height is.
+     * Варианты с пилюлями: одна натуральная строка для обеих копий чернил —
+     * праздная и активная копии тогда делят один оптический центр, и подпись
+     * никогда не сидит низко в пилюле, какая бы высота строки ни была по умолчанию на платформе.
      */
     labelPillCenter: {
       textAlign: 'center',
@@ -609,8 +607,9 @@ const createStyles = (theme: Theme) =>
       fontWeight: '800',
     },
     /**
-     * Warm paper tabs: medium bare labels inside one outer ink strip that never
-     * shrink into an ellipsis, and a bold ink label on the active tab.
+     * Вкладки тёплой бумаги: полужирные голые подписи внутри одной внешней
+     * чернильной полосы, которые никогда не сжимаются в многоточие, и жирные
+     * чернила на активной вкладке.
      */
     labelPaper: {
       fontSize: 13,
@@ -624,30 +623,30 @@ const createStyles = (theme: Theme) =>
       fontWeight: '800',
       flexShrink: 0,
     },
-    /** The active ink lies exactly over the idle one while it fades in. */
+    /** Активные чернила лежат ровно поверх праздных, пока проявляются. */
     labelOverlay: {
       position: 'absolute',
       top: 0,
       right: 0,
       left: 0,
     },
-    /** Kraft idle ink: full-width centred overlay under the active copy. */
+    /** Праздные чернила крафта: центрированный оверлей на всю ширину под активной копией. */
     labelOverlayPaper: {
       position: 'absolute',
       top: 0,
       left: 0,
       right: 0,
     },
-    /** Tab label wrapper: pure intrinsic width, never squeezed by the row. */
+    /** Обёртка подписи вкладки: чистая натуральная ширина, ряд её никогда не сжимает. */
     labelWrap: {
       flexShrink: 0,
     },
-    /** Kraft label wrapper: never squeezed by the tab row. */
+    /** Обёртка подписи крафта: ряд вкладок её никогда не сжимает. */
     labelWrapPaper: {
       flexShrink: 0,
       alignItems: 'center',
     },
-    /** Kraft active underline: crisp ink bar out of flow, sized to the label. */
+    /** Активное подчёркивание крафта: чёткая чернильная полоса вне потока по размеру подписи. */
     underlinePaper: {
       position: 'absolute',
       left: 0,

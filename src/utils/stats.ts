@@ -18,58 +18,58 @@ import {
   roundMoney,
 } from './format';
 
-/** Group of charges filed under no category tab. */
+/** Группа платежей, не попавших ни под одну вкладку категорий. */
 export const UNCATEGORIZED = 'Без категории';
 
-/** Tail of the donut chart: everything past the loudest slices merges here. */
+/** Хвост кольцевой диаграммы: всё, что дальше самых крупных кусков, сливается сюда. */
 export const OTHER_SLICE = 'Другое';
 
-/** Money flow of one currency inside the chosen stretch. */
+/** Денежный поток одной валюты внутри выбранного отрезка. */
 export interface StatsCurrencyFlow {
   currency: Currency;
-  /** Priced receipts of the stretch. */
+  /** Поступления с ценой за отрезок. */
   income: number;
-  /** Priced charges of the stretch. */
+  /** Расходы с ценой за отрезок. */
   expense: number;
-  /** Charges already settled. */
+  /** Уже закрытые расходы. */
   paid: number;
   /** `income − expense`. */
   balance: number;
 }
 
-/** One line of the expense rating. */
+/** Одна строка рейтинга расходов. */
 export interface CategorySlice {
   category: string;
   currency: Currency;
   total: number;
-  /** Charges of the group already settled. */
+  /** Уже закрытые платежи группы. */
   paidAmount: number;
-  /** Charges of the group still to settle; `total − paidAmount`. */
+  /** Платежи группы, которые ещё предстоит закрыть; `total − paidAmount`. */
   remainingAmount: number;
-  /** Occurrences of the group, oldest first. */
+  /** Вхождения группы, от старых к новым. */
   rows: ScheduledPayment[];
-  /** Share of the currency's priced charges, 0…1. */
+  /** Доля расходов с ценой в этой валюте, 0…1. */
   share: number;
 }
 
 export interface StatsSlice {
-  /** Currencies carrying priced money, in the preset order. */
+  /** Валюты, в которых есть суммы с ценой, в порядке пресетов. */
   flows: StatsCurrencyFlow[];
-  /** `null` while two currencies are in play: their sums are not comparable. */
+  /** `null`, пока в игре две валюты: их суммы несравнимы. */
   balance: number | null;
   income: number | null;
   expense: number | null;
   paid: number | null;
-  /** Expense rating, largest first. */
+  /** Рейтинг расходов, от крупных к мелким. */
   categories: CategorySlice[];
   incomeCount: number;
   expenseCount: number;
   paidCount: number;
-  /** Occurrences without an amount, receipts and charges alike. */
+  /** Вхождения без суммы, и поступления, и расходы. */
   unpricedCount: number;
 }
 
-/** Category names are free text, so the group key needs an impossible separator. */
+/** Названия категорий — свободный текст, поэтому ключу группы нужен невозможный разделитель. */
 const GROUP_SEPARATOR = '\u0000';
 
 function groupKey(currency: Currency, category: string): string {
@@ -93,9 +93,9 @@ function emptyGroup(currency: Currency, category: string): CategorySlice {
 }
 
 /**
- * Money picture of one stretch: receipts against charges per currency plus the
- * expense rating by category. Only priced occurrences are summed — an
- * amountless row is a fact, not a sum — and paused records never count.
+ * Денежная картина одного отрезка: поступления против расходов по валютам плюс
+ * рейтинг расходов по категориям. Суммируются только вхождения с ценой — строка
+ * без суммы это факт, а не сумма — и записи на паузе никогда не считаются.
  */
 export function buildStats(rows: readonly ScheduledPayment[]): StatsSlice {
   const flowMap = new Map<Currency, StatsCurrencyFlow>();
@@ -160,7 +160,7 @@ export function buildStats(rows: readonly ScheduledPayment[]): StatsSlice {
     groupMap.set(key, group);
   }
 
-  // Preset order keeps the flows stable between renders and stretches.
+  // Порядок пресетов держит потоки стабильными между рендерами и отрезками.
   const flows = CURRENCY_PRESETS.flatMap(({ value }) => {
     const flow = flowMap.get(value);
     if (!flow || (flow.income <= 0 && flow.expense <= 0)) {
@@ -201,7 +201,7 @@ export function buildStats(rows: readonly ScheduledPayment[]): StatsSlice {
   };
 }
 
-/** Per-currency sums of one flow field, ready for the shared formatters. */
+/** Суммы одного поля потока по валютам, готовые для общих форматтеров. */
 export function totalsByCurrency(
   stats: StatsSlice,
   field: 'income' | 'expense' | 'paid',
@@ -215,19 +215,19 @@ export function totalsByCurrency(
   return totals;
 }
 
-/** "+22 700 ₽" for money in, "−3 200 ₽" for a loss, "0 ₽" at zero. */
+/** "+22 700 ₽" для прихода, "−3 200 ₽" для убытка, "0 ₽" при нуле. */
 export function signedMoney(value: number, currency: Currency = DEFAULT_CURRENCY): string {
   const rounded = roundMoney(value);
   return rounded > 0 ? `+${formatMoney(rounded, currency)}` : formatMoney(rounded, currency);
 }
 
-/** The loud figure of the balance card: one signed label per currency. */
+/** Громкая цифра карточки баланса: одна подпись со знаком на валюту. */
 export function balanceLabel(stats: StatsSlice): string {
   const labels = stats.flows.map((flow) => signedMoney(flow.balance, flow.currency));
   return labels.length > 0 ? labels.join(' · ') : formatMoney(0);
 }
 
-/** Scale of the dashboard: one to four calendar weeks, months or years. */
+/** Масштаб дашборда: от одной до четырёх календарных недель, месяцев или лет. */
 export type StatsScale =
   | 'week'
   | 'twoWeeks'
@@ -236,32 +236,32 @@ export type StatsScale =
   | 'month'
   | 'year';
 
-/** Top-level period scales offered by the stats switcher. */
+/** Верхние масштабы периода, предлагаемые переключателем статистики. */
 export type StatsPeriodScale = 'week' | 'month' | 'year';
 
-/** Week-mode span picked in the chart header: one to four weeks per column. */
+/** Размах недельного режима из шапки графика: от одной до четырёх недель на колонку. */
 export type WeekSpan = 'week' | 'twoWeeks' | 'threeWeeks' | 'fourWeeks';
 
-/** Effective chart scale: week mode applies its picked span, others pass through. */
+/** Действующий масштаб графика: недельный режим применяет выбранный размах, остальные передаются как есть. */
 export function resolveStatsScale(period: StatsPeriodScale, weekSpan: WeekSpan): StatsScale {
   return period === 'week' ? weekSpan : period;
 }
 
-/** One stretch a chart column and a breakdown speak for. */
+/** Один отрезок, за который говорят колонка графика и разбивка. */
 export interface ChartStretch {
-  /** Stable id: the first day of the stretch, so a pick survives a rebuild. */
+  /** Стабильный id: первый день отрезка, чтобы выбор пережил пересборку. */
   key: string;
-  /** Inclusive lower bound, ISO date. */
+  /** Включённая нижняя граница, ISO-дата. */
   start: string;
-  /** Inclusive upper bound, ISO date. */
+  /** Включённая верхняя граница, ISO-дата. */
   end: string;
-  /** Full spoken name: «Декабрь 2026», «8 — 14 декабря», «2025 год». */
+  /** Полное название словами: «Декабрь 2026», «8 — 14 декабря», «2025 год». */
   label: string;
-  /** Caption under a column of the bar chart: «Дек», «8–14», «30.11», «2025». */
+  /** Подпись под колонкой столбчатого графика: «Дек», «8–14», «30.11», «2025». */
   shortLabel: string;
 }
 
-/** Money of one flow inside one currency; other currencies stay out. */
+/** Деньги одного потока внутри одной валюты; другие валюты не участвуют. */
 export interface StretchMoney {
   income: number;
   expense: number;
@@ -269,18 +269,18 @@ export interface StretchMoney {
   balance: number;
 }
 
-/** Lowercase start of a sentence turned into a standalone caption. */
+/** Начало предложения со строчной, превращённое в отдельную подпись. */
 function capitalize(text: string): string {
   return text.length > 0 ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
-/** Monday of the calendar week holding `iso` (weeks run Пн–Вс). */
+/** Понедельник календарной недели, содержащей `iso` (недели идут Пн–Вс). */
 function mondayOf(iso: string): string {
   const date = dayjs(iso);
   return toISODate(date.subtract((date.day() + 6) % 7, 'day'));
 }
 
-/** Spoken range of two days inside one month: «7 — 20 декабря». */
+/** Диапазон двух дней внутри одного месяца словами: «7 — 20 декабря». */
 function dayRangeLabel(first: string, last: string): string {
   const start = dayjs(first);
   const end = dayjs(last);
@@ -290,9 +290,9 @@ function dayRangeLabel(first: string, last: string): string {
 }
 
 /**
- * Column caption of two days: bare numbers inside one month («7–13»); a range
- * crossing the border names the start day with its month («30.11»), so the
- * caption never needs an ellipsis under a narrow column.
+ * Подпись колонки из двух дней: голые числа внутри одного месяца («7–13»); диапазон
+ * через границу называет день начала с месяцем («30.11»), чтобы подписи не нужно
+ * было многоточие под узкой колонкой.
  */
 function dayRangeCaption(first: string, last: string): string {
   const start = dayjs(first);
@@ -302,7 +302,7 @@ function dayRangeCaption(first: string, last: string): string {
     : `${start.date()}.${String(start.month() + 1).padStart(2, '0')}`;
 }
 
-/** Monday-first weeks a week scale covers, or `null` for month and year. */
+/** Недели с понедельника, которые покрывает недельный масштаб, или `null` для месяца и года. */
 function weekScaleCount(scale: StatsScale): number | null {
   switch (scale) {
     case 'week':
@@ -318,7 +318,7 @@ function weekScaleCount(scale: StatsScale): number | null {
   }
 }
 
-/** A stretch of `length` days: one calendar week or a multi-week block. */
+/** Отрезок в `length` дней: одна календарная неделя или блок из нескольких недель. */
 function dayRangeStretch(start: string, length: number): ChartStretch {
   const end = shiftISODate(start, length - 1);
   return {
@@ -352,7 +352,7 @@ function yearStretch(start: string): ChartStretch {
   };
 }
 
-/** Payroll start day stays inside 1..28 so every month owns that date. */
+/** День начала зарплатного месяца держится в 1..28, чтобы эта дата была в любом месяце. */
 function normalizeCycleDay(day: number): number {
   if (!Number.isFinite(day)) {
     return 1;
@@ -360,7 +360,7 @@ function normalizeCycleDay(day: number): number {
   return Math.min(28, Math.max(1, Math.trunc(day)));
 }
 
-/** First day of the payroll month that holds `iso`. */
+/** Первый день зарплатного месяца, которому принадлежит `iso`. */
 function cycleStartFor(iso: string, day: number): string {
   const date = dayjs(iso);
   const start =
@@ -368,18 +368,18 @@ function cycleStartFor(iso: string, day: number): string {
   return toISODate(start.startOf('day'));
 }
 
-/** Day 1..28 is safe in every month, so month steps never clamp. */
+/** День 1..28 безопасен в любом месяце, так что шаги по месяцам никогда не прижимаются. */
 function addCycleMonths(start: string, months: number): string {
   return toISODate(dayjs(start).add(months, 'month'));
 }
 
-/** Absolute month index of a payroll cycle start, for counting history. */
+/** Абсолютный индекс месяца начала зарплатного цикла, для подсчёта истории. */
 function cycleOrdinal(start: string): number {
   const date = dayjs(start);
   return date.year() * 12 + date.month();
 }
 
-/** Payroll month: `15 дек — 14 янв`, captioned by the month it starts in. */
+/** Зарплатный месяц: `15 дек — 14 янв`, подписывается месяцем, с которого начинается. */
 function cycleMonthStretch(start: string): ChartStretch {
   const end = shiftISODate(addCycleMonths(start, 1), -1);
   const startDate = dayjs(start);
@@ -395,15 +395,15 @@ function cycleMonthStretch(start: string): ChartStretch {
   };
 }
 
-/** Which half of the payroll month holds `iso` (0 or 1). */
+/** Какая половина зарплатного месяца содержит `iso` (0 или 1). */
 function cycleHalfOf(iso: string, day: number): { start: string; half: 0 | 1 } {
   const start = cycleStartFor(iso, day);
   return { start, half: iso <= shiftISODate(start, 13) ? 0 : 1 };
 }
 
 /**
- * Payroll half-period: the first half is always 14 days from the anchor, the
- * second runs from day 15 to the eve of the next payroll month.
+ * Половина зарплатного месяца: первая всегда 14 дней от якоря, вторая идёт
+ * с 15-го до кануна следующего зарплатного месяца.
  */
 function cycleHalfStretch(cycleStart: string, half: 0 | 1): ChartStretch {
   if (half === 0) {
@@ -421,12 +421,11 @@ function cycleHalfStretch(cycleStart: string, half: 0 | 1): ChartStretch {
 }
 
 /**
- * Stretches of the chosen scale, oldest first, the last one holding `today`:
- * week blocks of one to four calendar weeks ending with the current week,
- * calendar months or calendar years. With
- * `cycleStartDay > 1` the month and two-week scales follow the payroll month
- * instead; single weeks, three/four-week blocks and years stay calendar-bound.
- * `count` is the number of columns.
+ * Отрезки выбранного масштаба, от старых к новым, последний содержит `today`:
+ * недельные блоки от одной до четырёх календарных недель с окончанием на текущей
+ * неделе, календарные месяцы или календарные годы. При `cycleStartDay > 1` месяцы
+ * и двухнедельные отрезки следуют зарплатному месяцу; одиночные недели,
+ * трёх/четырёхнедельные блоки и годы остаются календарными. `count` — число колонок.
  */
 export function buildStretches(
   scale: StatsScale,
@@ -466,7 +465,7 @@ export function buildStretches(
       return cycleHalfStretch(addCycleMonths(current.start, delta), half);
     });
   }
-  // The block ends with the current week, so it never reaches into the future.
+  // Блок заканчивается текущей неделей, поэтому никогда не уходит в будущее.
   const weeks = weekScaleCount(scale) ?? 1;
   const span = weeks * 7;
   const anchor = shiftISODate(mondayOf(today), -7 * (weeks - 1));
@@ -475,7 +474,7 @@ export function buildStretches(
   );
 }
 
-/** Fewest stretches a history keeps, so a young book still reads a full chart. */
+/** Минимум отрезков, который держит история, чтобы молодой журнал всё равно читался полным графиком. */
 export const MIN_STRETCHES: Record<StatsScale, number> = {
   week: 12,
   twoWeeks: 12,
@@ -485,7 +484,7 @@ export const MIN_STRETCHES: Record<StatsScale, number> = {
   year: 5,
 };
 
-/** Earliest start among active records; `null` when nothing is planned. */
+/** Самый ранний старт среди активных записей; `null`, если ничего не запланировано. */
 export function earliestActiveDate(payments: readonly Payment[]): string | null {
   let earliest: string | null = null;
   for (const payment of payments) {
@@ -500,9 +499,9 @@ export function earliestActiveDate(payments: readonly Payment[]): string | null 
 }
 
 /**
- * Stretches of the chart from the earliest record up to today, inclusive,
- * never fewer than the scale floor. The count speaks the same calendar grid
- * `buildStretches` walks, so the history ends exactly on the current stretch.
+ * Отрезки графика от самой ранней записи до сегодня включительно, не меньше минимума
+ * масштаба. Счёт идёт по той же календарной сетке, что обходит `buildStretches`,
+ * поэтому история заканчивается ровно на текущем отрезке.
  */
 export function historyCount(
   scale: StatsScale,
@@ -538,12 +537,12 @@ export function historyCount(
       (end.year() - start.year()) * 12 + end.month() - start.month() + 1,
     );
   }
-  // Weeks run Пн–Вс, so the span counts whole weeks from the earliest Monday.
+  // Недели идут Пн–Вс, поэтому отрезок считает целые недели от самого раннего понедельника.
   const weeks = Math.floor(dayjs(mondayOf(today)).diff(dayjs(mondayOf(earliest)), 'day') / 7) + 1;
   return Math.max(floor, Math.ceil(weeks / (weekScaleCount(scale) ?? 1)));
 }
 
-/** Money of the chosen flow inside one currency. */
+/** Деньги выбранного потока внутри одной валюты. */
 export function stretchMoney(stats: StatsSlice, currency: Currency): StretchMoney {
   const flow = stats.flows.find((candidate) => candidate.currency === currency);
   const income = flow?.income ?? 0;
@@ -551,14 +550,14 @@ export function stretchMoney(stats: StatsSlice, currency: Currency): StretchMone
   return { income, expense, balance: roundMoney(income - expense) };
 }
 
-/** Settled part of the charges of one currency inside the stretch. */
+/** Закрытая часть расходов одной валюты внутри отрезка. */
 export function stretchPaid(stats: StatsSlice, currency: Currency): number {
   return stats.flows.find((candidate) => candidate.currency === currency)?.paid ?? 0;
 }
 
 /**
- * The currency the charts speak: the one carrying the most money across the
- * stretches. A tie follows the preset order, so one render never flips it.
+ * Валюта, о которой говорят графики: та, где больше всего денег по отрезкам.
+ * При равенстве решает порядок пресетов, так что один рендер никогда не переключит её.
  */
 export function primaryCurrency(statsList: readonly StatsSlice[]): Currency | null {
   const totals = new Map<Currency, number>();
@@ -580,7 +579,7 @@ export function primaryCurrency(statsList: readonly StatsSlice[]): Currency | nu
   return best;
 }
 
-/** Currencies other than the picked one that carry priced money. */
+/** Валюты, кроме выбранной, в которых есть суммы с ценой. */
 export function otherCurrencies(
   statsList: readonly StatsSlice[],
   currency: Currency,
@@ -596,41 +595,41 @@ export function otherCurrencies(
   return CURRENCY_PRESETS.flatMap(({ value }) => (others.has(value) ? [value] : []));
 }
 
-/** Categories of one flow (charges or receipts) inside one currency. */
+/** Категории одного потока (расходы или поступления) внутри одной валюты. */
 export interface FlowCategory {
   category: string;
   currency: Currency;
   total: number;
-  /** Charges: settled part. Receipts: money already received. */
+  /** Расходы: закрытая часть. Поступления: уже полученные деньги. */
   paidAmount: number;
-  /** Charges: open rest. Receipts: money still expected. */
+  /** Расходы: открытый остаток. Поступления: деньги, которые ещё ждут. */
   remainingAmount: number;
-  /** Share of this flow's priced money in the currency, 0…1. */
+  /** Доля денег с ценой этого потока в валюте, 0…1. */
   share: number;
-  /** Occurrences of the group, oldest first. */
+  /** Вхождения группы, от старых к новым. */
   rows: ScheduledPayment[];
 }
 
-/** Flow the breakdown speaks: planned charges, settled charges or receipts. */
+/** Поток, о котором говорит разбивка: плановые расходы, закрытые расходы или поступления. */
 export type FlowKind = 'expense' | 'actual' | 'income';
 
 export interface FlowBreakdown {
   currency: Currency;
-  /** All priced money of the flow in the currency; zero while nothing landed. */
+  /** Все деньги с ценой этого потока в валюте; ноль, пока ничего не пришло. */
   total: number;
-  /** Lines, largest first. */
+  /** Строки, от крупных к мелким. */
   categories: FlowCategory[];
-  /** Occurrences of the flow without an amount, oldest first: facts, not sums. */
+  /** Вхождения потока без суммы, от старых к новым: факты, а не суммы. */
   unpricedRows: ScheduledPayment[];
-  /** Count twin of `unpricedRows`, ready for a plain sentence. */
+  /** Счётчик-двойник `unpricedRows`, готовый для обычного предложения. */
   unpriced: number;
 }
 
 /**
- * Grouping of one flow by category inside one currency, feeding the donut and
- * the accordion of the breakdown card. `actual` keeps only settled charges
- * («оплачено»); amountless rows are carried for the quiet note, never summed;
- * records of the other currency stay out of the sums.
+ * Группировка одного потока по категориям внутри одной валюты — для кольцевой
+ * диаграммы и аккордеона карточки разбивки. `actual` оставляет только закрытые
+ * расходы («оплачено»); строки без суммы идут в тихую сноску и не суммируются;
+ * записи другой валюты в суммы не попадают.
  */
 export function categoryTotals(
   rows: readonly ScheduledPayment[],
@@ -710,8 +709,8 @@ export function categoryTotals(
 }
 
 /**
- * Display label of a category share: tiny non-zero shares read «<1%» and
- * rounding to 100 while another category still holds money reads «>99%».
+ * Подпись доли категории на экране: крошечные ненулевые доли читаются как «<1%»,
+ * а округление до 100, пока у другой категории ещё есть деньги, — как «>99%».
  */
 export function formatSharePercent(amount: number, total: number): string {
   if (total <= 0 || amount <= 0) {
@@ -727,17 +726,17 @@ export function formatSharePercent(amount: number, total: number): string {
   return `${percent}%`;
 }
 
-/** One sector of the donut chart. */
+/** Один сектор кольцевой диаграммы. */
 export interface DonutSlice {
   category: string;
   total: number;
-  /** Share of the whole, 0…1. */
+  /** Доля целого, 0…1. */
   share: number;
 }
 
 /**
- * Sectors of the donut: the loudest `limit` categories, everything else merged
- * into one quiet «Другое», so a long tail never turns the ring into confetti.
+ * Секторы кольцевой диаграммы: самые громкие `limit` категорий, всё остальное
+ * сливается в тихое «Другое», чтобы длинный хвост не превращал кольцо в конфетти.
  */
 export function donutSlices(categories: readonly FlowCategory[], limit = 5): DonutSlice[] {
   const whole = categories.reduce((sum, category) => sum + category.total, 0);
@@ -760,7 +759,7 @@ export function donutSlices(categories: readonly FlowCategory[], limit = 5): Don
 }
 
 /**
- * Spending motion of the selected stretch against the previous one:
+ * Динамика трат выбранного отрезка относительно предыдущего:
  * «На 3 200 ₽ меньше» / «больше» / «На том же уровне».
  */
 export function compareExpenseLabel(delta: number, currency: Currency): string {
@@ -772,7 +771,7 @@ export function compareExpenseLabel(delta: number, currency: Currency): string {
   return rounded < 0 ? `На ${amount} меньше` : `На ${amount} больше`;
 }
 
-/** FNV-1a hash of a category name; stable across runs and platforms. */
+/** Хеш FNV-1a имени категории; стабилен между запусками и платформами. */
 function hashName(name: string): number {
   let hash = 0x811c9dc5;
   for (let index = 0; index < name.length; index += 1) {
@@ -783,9 +782,9 @@ function hashName(name: string): number {
 }
 
 /**
- * Fixed chart colour of a category: the same name always lands on the same
- * shade of the active theme, so one category keeps one colour on every chart.
- * Mono and BWR palettes carry greys and their brand ink instead of a rainbow.
+ * Фиксированный цвет категории на графике: одно имя всегда даёт один и тот же
+ * оттенок активной темы, так что категория держит один цвет на всех графиках.
+ * Палитры Mono и BWR несут серые и свой брендовый цвет вместо радуги.
  */
 export function getCategoryChartColor(
   categoryName: string,

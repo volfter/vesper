@@ -8,7 +8,7 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { AppTextInput } from './AppTextInput';
 import { ChoiceChip } from './ChoiceChip';
 
-/** Step size of an `interval` schedule, mirrored by the payment form. */
+/** Размер шага расписания `interval`, повторяется в форме платежа. */
 export type RepeatUnit = 'month' | 'week' | 'day' | 'year';
 
 const UNIT_OPTIONS: readonly { value: RepeatUnit; label: string }[] = [
@@ -19,21 +19,21 @@ const UNIT_OPTIONS: readonly { value: RepeatUnit; label: string }[] = [
 ];
 
 interface RepeatStepFieldsProps {
-  /** Raw step input; digits are filtered here. */
+  /** Сырой ввод шага; цифры фильтруются здесь. */
   stepText: string;
   unit: RepeatUnit;
   onStepChange: (text: string) => void;
   onUnitChange: (unit: RepeatUnit) => void;
   error?: string;
-  /** Scrolls the host form to the step input when it takes focus (#32). */
+  /** Прокручивает форму-хост к полю шага, когда оно получает фокус (#32). */
   onInputFocus?: InputFocusHandler;
 }
 
 /**
- * "Каждые N раз в …" control shared by the payment and income forms. Both
- * write the same `interval` schedule, so the input must not drift apart.
- * Everything sits in one wrapping row: wide screens get a single line, narrow
- * ones fold the unit chips underneath instead of hiding them behind "Ещё".
+ * Контрол "Каждые N раз в …", общий для форм платежа и поступления. Обе
+ * пишут одно и то же расписание `interval`, поэтому ввод не должен разойтись.
+ * Всё лежит в одном ряду с переносом: широкие экраны получают одну строку, узкие
+ * складывают чипы единиц ниже, а не прячут их за "Ещё".
  */
 export function RepeatStepFields({
   stepText,

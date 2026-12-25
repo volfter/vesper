@@ -28,21 +28,21 @@ import { GlassBackdrop } from './GlassSurface';
 import type { HintTarget } from './OnboardingTour';
 import { PeriodSummaryBar } from './PeriodSummaryBar';
 
-/** Paid-share matrix of the BWR theme: three rows of 5 px dots. */
+/** Матрица доли оплаченного в теме BWR: три ряда точек по 5 px. */
 const DOT_ROWS = 3;
 const DOT_SIZE = 5;
 const DOT_GAP = 6;
-/** Columns before the first layout pass reports the plate width. */
+/** Колонки до первого layout-прохода, который сообщит ширину плашки. */
 const DOT_FALLBACK_COLUMNS = 24;
-/** Narrowest grid that still reads as a matrix on a small phone. */
+/** Самая узкая сетка, которая ещё читается как матрица на маленьком телефоне. */
 const DOT_MIN_COLUMNS = 16;
 
-/** Columns of dots that fit the plate: 5 px dot + 6 px fixed step. */
+/** Колонки точек, помещающиеся в плашку: точка 5 px + фиксированный шаг 6 px. */
 function dotColumnsFor(width: number): number {
   return Math.max(DOT_MIN_COLUMNS, Math.floor((width + DOT_GAP) / (DOT_SIZE + DOT_GAP)));
 }
 
-/** Vellum vine rail: compact 14 px bed for a thin stem and tiny leaves. */
+/** Веленевая лоза-рейка: компактное ложе 14 px для тонкого стебля и крошечных листьев. */
 const VINE_HEIGHT = 14;
 const VINE_CENTER = VINE_HEIGHT / 2;
 const VINE_STEM_WIDTH = 1.5;
@@ -53,20 +53,20 @@ const VINE_LEAF_SPACING = 36;
 const VINE_LEAF_TIP = 3.4;
 const VINE_LEAF_LIFT = 4.2;
 
-/** Kraft notebook: one continuous Z-shaped marker flourish under the remaining sum. */
+/** Крафтовый блокнот: один сплошной Z-образный росчерк-маркер под оставшейся суммой. */
 const KRAFT_UNDERLINE_PATH = 'M2,7 Q60,3.5 118,2.5 L26,10.5 Q62,8.5 96,11';
 /**
- * Kraft notebook: the exact Vesper wordmark star pair (main + companion),
- * kept in the logo's artwork units and centered inside the postmark ring.
+ * Крафтовый блокнот: точная пара звёзд вордмарка Vesper (главная + спутница),
+ * в единицах арта логотипа и по центру кольца почтового штампа.
  */
 const KRAFT_STAMP_STAR_MAIN_PATH =
   'M293.43,33.56c-3.64-7.86-9.53-11.35-17.94-13.31,3.1-.91,6.16-1.74,9-3.39,2.72-1.48,4.97-3.43,6.71-6,2.37-3.26,3.51-6.94,4.53-10.86,1.2,5.32,3.05,9.81,6.66,13.53,3.76,3.45,8.26,5.41,13.49,6.67-11.54,2.88-17.31,8.19-20.14,20.26L293.43,33.56Z';
 const KRAFT_STAMP_STAR_SMALL_PATH =
   'M324.07,60.08c-.86-2.7-1.63-5.24-3.55-7.27-2.13-2.29-4.89-3.41-8.1-4.27,3.15-.74,6.15-1.89,8.32-4.37,1.78-1.96,2.5-4.34,3.36-7.04,1.76,7.01,5.03,9.68,11.65,11.46-3.31.76-6.11,1.97-8.26,4.34C325.64,54.87,324.97,57.24,324.07,60.08Z';
-/** Scales the 60 x 60 star pair to 0.29 and centers it on the stamp's (15, 15). */
+/** Масштабирует пару звёзд 60 x 60 к 0.29 и центрирует её в (15, 15) штампа. */
 const KRAFT_STAMP_STAR_TRANSFORM = 'matrix(0.29 0 0 0.29 -73.63 6.29)';
 
-/** One minimalist leaf silhouette rooted on the stem, tilted up or down. */
+/** Один минималистичный силуэт листа на стебле, наклонённый вверх или вниз. */
 function vineLeafPath(x: number, up: boolean): string {
   const dir = up ? -1 : 1;
   const tipY = VINE_CENTER + dir * VINE_LEAF_TIP;
@@ -78,7 +78,7 @@ function vineLeafPath(x: number, up: boolean): string {
   );
 }
 
-/** One flat single-colour pass of the vine: stem plus evenly spaced leaves. */
+/** Один плоский одноцветный проход лозы: стебель плюс равномерно расставленные листья. */
 function VellumVineLayer({ width, color }: { width: number; color: string }) {
   const span = Math.max(0, width - VINE_LEAF_INSET * 2);
   const count = span > 0 ? Math.floor(span / VINE_LEAF_SPACING) + 1 : 0;
@@ -105,8 +105,9 @@ function VellumVineLayer({ width, color }: { width: number; color: string }) {
 }
 
 /**
- * Cold top wash of the polished stone plates. Rendered only when the theme
- * defines `cardGlow`, so every other palette keeps its flat card fill.
+ * Холодная верхняя заливка полированных каменных плашек. Рисуется только когда
+ * тема задаёт `cardGlow`, так что все остальные палитры держат свою плоскую
+ * заливку карточки.
  */
 function CardGlow({ colors, radius }: { colors: readonly [string, string]; radius: number }) {
   return (
@@ -123,35 +124,35 @@ function CardGlow({ colors, radius }: { colors: readonly [string, string]; radiu
 interface PeriodStatsCardProps {
   startDate: string;
   endDate: string;
-  /** Inclusive day count of the period. */
+  /** Число дней периода включительно. */
   days: number;
-  /** A day filter is active, so the calendar button reads as pressed. */
+  /** Фильтр по дню активен, поэтому кнопка календаря выглядит нажатой. */
   isDayFiltered: boolean;
-  /** Opens `PeriodSheet` — the only place the window is edited. */
+  /** Открывает `PeriodSheet` — единственное место, где правится окно. */
   onEditPeriod: () => void;
-  /** Opens the month grid that filters the feed by day. */
+  /** Открывает сетку месяца, которая фильтрует ленту по дню. */
   onOpenCalendar: () => void;
-  /** Opens `CalculatorSheet` over the screen. */
+  /** Открывает `CalculatorSheet` поверх экрана. */
   onOpenCalculator: () => void;
-  /** Opens the extended statistics screen of the window. */
+  /** Открывает расширенный экран статистики окна. */
   onOpenStats: () => void;
-  /** Charges of the active window only. */
+  /** Траты только активного окна. */
   summary: OccurrenceSummary;
-  /** Carried-over debts before the window; falls back to `summary` when omitted. */
+  /** Перенесённые долги до окна; если не передано — `summary`. */
   overdueSummary?: OccurrenceSummary;
-  /** Full unpriced list of the card anchor; falls back to `summary.unpriced`. */
+  /** Полный список без цены у якоря карточки; если не передано — `summary.unpriced`. */
   unpricedItems?: readonly UnpricedOccurrence[];
-  /** Money in over the active period, already summed by the store. */
+  /** Деньги пришедшие за активный период, уже просуммированные хранилищем. */
   periodIncome: PeriodIncome;
-  /** Nearest receipt still ahead, resolved by the store from today on. */
+  /** Ближайшее поступление впереди, посчитанное хранилищем от сегодня. */
   nextIncome: NextIncome | null;
   lastIncome: NextIncome | null;
-  /** Opens `IncomeFormSheet` from the empty receipt plate. */
+  /** Открывает `IncomeFormSheet` с пустой плашки поступлений. */
   onAddIncome: () => void;
   onViewIncomes: () => void;
-  /** Opens `UnpricedSheet`: every unpaid occurrence without an amount (#52). */
+  /** Открывает `UnpricedSheet`: все неоплаченные вхождения без суммы (#52). */
   onOpenUnpriced: () => void;
-  /** Spots of the hint badges: the date capsule, the icon plates, the summary. */
+  /** Места бейджей подсказок: капсула даты, плашки-иконки, сводка. */
   periodRef?: HintTarget;
   statsRef?: HintTarget;
   calculatorRef?: HintTarget;
@@ -160,11 +161,11 @@ interface PeriodStatsCardProps {
 }
 
 /**
- * Bento of the period block: three standalone plates instead of one framed
- * box. The first card owns the editable period header and the full-width
- * "Всего за период" row with its paid bar; two equal cards under it close the
- * block — money left and money in. Every sum keeps one line and scales down
- * instead of being cut on a 360 px screen.
+ * Бенто блока периода: три отдельные плашки вместо одной коробки в рамке.
+ * Первая карточка держит редактируемую шапку периода и строку «Всего за период»
+ * во всю ширину со своей полосой оплаченного; две равные карточки под ней
+ * закрывают блок — осталось и пришло. Каждая сумма держится в одну строку и
+ * уменьшается, а не обрезается на экране 360 px.
  */
 export function PeriodStatsCard({
   startDate,
@@ -193,40 +194,40 @@ export function PeriodStatsCard({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** BWR swaps the solid paid bar for its dot-matrix scale. */
+  /** BWR меняет сплошную полосу оплаченного на свою точечную шкалу. */
   const isBwr = theme.id === 'bwr';
-  /** Obsidian: the flat progress rail reads as a recessed instrument scale. */
+  /** Обсидиан: плоская полоса прогресса читается как утопленная шкала прибора. */
   const isDarkMinimal = theme.id === 'dark-minimal';
-  /** Vellum: a slim editorial hairline bar instead of a heavy progress rail. */
+  /** Веленевая: тонкая редакционная полоска-волосок вместо тяжёлой полосы прогресса. */
   const isVellum = theme.id === 'vellum';
-  /** Kraft notebook: open statistics sitting straight on the kraft page. */
+  /** Крафтовый блокнот: открытая статистика прямо на крафтовой странице. */
   const isLightMinimal = theme.id === 'light-minimal';
   const labels = describePeriodSummary(summary);
   const overdueLabels = describePeriodSummary(overdueSummary ?? summary);
   const isMixed = summary.byCurrency.length > 1;
 
-  // The bar reads the paid share of everything priced in the period.
+  // Полоса читает долю оплаченного от всего с ценой за период.
   const pricedTotal = (summary.paidTotal ?? 0) + (summary.remainingTotal ?? 0);
   const paidPercent = isMixed ? labels.paidProgress * 100
     : pricedTotal > 0 ? ((summary.paidTotal ?? 0) / pricedTotal) * 100 : 0;
   const paidShare = Math.max(0, Math.min(100, Math.round(paidPercent)));
-  /** Measured column count of the BWR matrix, dense on every screen. */
+  /** Измеренное число колонок матрицы BWR, плотное на любом экране. */
   const [dotColumns, setDotColumns] = useState(DOT_FALLBACK_COLUMNS);
-  /** Measured width of the Vellum vine rail, reported on its first layout. */
+  /** Измеренная ширина веленевой рейки-лозы, сообщается при первом layout. */
   const [vineWidth, setVineWidth] = useState(0);
-  /** Lit columns: all three dots of a column share the same ink. */
+  /** Залитые колонки: все три точки колонки делят одни чернила. */
   const filledColumns = Math.round((paidShare / 100) * dotColumns);
-  /** An empty period keeps its remaining dots graphite instead of white. */
+  /** Пустой период держит оставшиеся точки графитовыми, а не белыми. */
   const hasPricedTotal = pricedTotal > 0;
 
-  // The fill travels by transform alone, so a changing share never re-lays out
-  // the card. It starts at rest and only moves when the share itself changes.
-  // Native-driven scale and Vellum's JS-driven width interpolation must never
-  // share a value: once a node is attached to one driver it rejects the other.
+  // Заливка ездит только трансформом, поэтому меняющаяся доля никогда не вызывает
+  // перерасчёт карточки. Она стартует в покое и двигается, только когда меняется сама доля.
+  // Нативный scale и JS-интерполяция ширины для веленевой не должны
+  // делить одно значение: привязанный к одному драйверу узел отвергает другой.
   const [paidBar] = useState(() => new Animated.Value(paidShare / 100));
-  /** Vellum-only JS-driven value: its width interpolation needs the JS driver. */
+  /** Значение только для веленевой на JS-драйвере: интерполяции ширины нужен JS-драйвер. */
   const [paidVineBar] = useState(() => new Animated.Value(paidShare / 100));
-  /** Vellum fills the vine by clipping its width; other themes scale the fill. */
+  /** Веленевая заполняет лозу обрезкой ширины; другие темы масштабируют заливку. */
   const paidVineWidth = paidVineBar.interpolate({
     inputRange: [0, 1],
     outputRange: [0, vineWidth],
@@ -244,12 +245,12 @@ export function PeriodStatsCard({
     return () => animation.stop();
   }, [isVellum, paidBar, paidVineBar, paidShare]);
 
-  // Bottom anchor of "Осталось": one fact line, one figure line. Overdue money
-  // only exists for priced charges: unpriced overdue rows live in the list.
+  // Нижний якорь «Осталось»: одна строка факта, одна строка цифр. Просроченная сумма
+  // существует только для трат с ценой: просроченные строки без цены живут в списке.
   const overdueAmount = overdueLabels.overdueAmountLabel !== ''
     ? overdueLabels.overdueAmountLabel
     : null;
-  /** Occurrences, not unique names: the sheet lists exactly these (#52). */
+  /** Вхождения, а не уникальные имена: шит перечисляет именно их (#52). */
   const unpricedOccurrences = (unpricedItems ?? summary.unpriced).length;
   const hasUnpriced = unpricedOccurrences > 0;
   const remainingSpoken = [
@@ -261,14 +262,14 @@ export function PeriodStatsCard({
     .join(', ');
 
   const incomeValue = formatIncomeTotals(periodIncome.totals);
-  // One quiet anchor: the nearest receipt wins, the last one is a fallback.
+  // Один тихий якорь: побеждает ближайшее поступление, последнее — запасной вариант.
   const incomeNeighbor = nextIncome ?? lastIncome;
   const incomeWhenLabel = nextIncome ? 'Ближайшее' : lastIncome ? 'Последнее' : null;
-  // The date lives on its own line: a combined caption gets ellipsized in a
-  // half-width plate, and a clipped date is worse than a missing one.
+  // Дата живёт на своей строке: совмещённая подпись обрезается в
+  // полуширинную плашку, а обрезанная дата хуже отсутствующей.
   const incomeDate = incomeNeighbor ? formatDayMonth(incomeNeighbor.dueDate) : null;
-  // A lone receipt equal to the big total above is already on screen: repeating
-  // the same sum under the date is noise, so only the date stays.
+  // Одинокое поступление, равное большой сумме выше, уже на экране: повторять
+  // ту же сумму под датой — шум, поэтому остаётся только дата.
   const totalEntries = Object.entries(periodIncome.totals).filter(
     (entry): entry is [string, number] => typeof entry[1] === 'number',
   );
@@ -286,7 +287,7 @@ export function PeriodStatsCard({
     : null;
   const showIncomeAmount = incomeAmount !== null && !isSingleReceipt;
 
-  /** Second line of the left plate opens the dated unpriced list (#52). */
+  /** Вторая строка левой плашки открывает датированный список без цены (#52). */
   const openUnpriced = () => {
     hapticSelection();
     onOpenUnpriced();
@@ -339,8 +340,8 @@ export function PeriodStatsCard({
           </View>
         </>
       ) : null}
-      {/* Card 1: the editable period and the money it sums up. The evening
-          colour lives in the backdrop scene and reads through this glass. */}
+      {/* Карточка 1: редактируемый период и деньги, которые она суммирует.
+          Вечерний цвет живёт в сцене фона и просвечивает сквозь это стекло. */}
       <View style={[styles.card, isLightMinimal && styles.cardPaper]}>
         <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
         {theme.cardGlow ? (
@@ -383,7 +384,7 @@ export function PeriodStatsCard({
           ) : null}
         </View>
 
-        {/* Full-width total: the one figure that owns the card. */}
+        {/* Итог на всю ширину: единственная цифра, владеющая карточкой. */}
         <View
           style={styles.totalBlock}
           accessible
@@ -403,7 +404,7 @@ export function PeriodStatsCard({
             </Text>
           </View>
           {isBwr ? (
-            /* BWR: a dense 3 × N matrix reads the paid share instead of a bar. */
+            /* BWR: плотная матрица 3 × N читает долю оплаченного вместо полосы. */
             <View
               style={styles.dotMatrix}
               accessibilityElementsHidden
@@ -474,7 +475,7 @@ export function PeriodStatsCard({
                     ]}
                   >
                     {theme.progressRamp !== null ? (
-                      /* Brand bar: sunset coral into amber gold under the star halo. */
+                      /* Фирменная полоса: закатный коралл в янтарное золото под ореолом звезды. */
                       <LinearGradient
                         colors={theme.progressRamp}
                         start={{ x: 0, y: 0.5 }}
@@ -520,11 +521,11 @@ export function PeriodStatsCard({
         </View>
       </View>
 
-      {/* Two standalone plates under it: charge facts left, money in right. */}
+      {/* Две самостоятельные плашки под ней: факты трат слева, пришедшие деньги справа. */}
       <View ref={summaryRef} style={[styles.miniRow, isLightMinimal && styles.miniRowPaper]}>
         <View
           style={[styles.miniCard, isLightMinimal && styles.miniCardPaper]}
-          /* The opener below is its own button: a merged plate would swallow it. */
+          /* Раскрывашка ниже — своя кнопка: общая плашка проглотила бы её. */
           accessible={!hasUnpriced}
           accessibilityLabel={hasUnpriced ? undefined : remainingSpoken}
         >
@@ -587,8 +588,8 @@ export function PeriodStatsCard({
               </Text>
             )}
           </View>
-          {/* Two lines, never four: an overdue sum and the unpriced tail share
-              one clickable figure line, so both plates keep the same floor. */}
+          {/* Две строки, никогда четыре: сумма просрочки и хвост без цены делят
+              одну кликабельную строку цифр, так что обе плашки держат один пол. */}
           <View style={styles.miniBottom}>
             {overdueAmount !== null ? (
               <>
@@ -604,8 +605,8 @@ export function PeriodStatsCard({
                     hitSlop={spacing.xs}
                     style={({ pressed }) => [styles.anchorButton, pressed && styles.pressed]}
                   >
-                    {/* No single line here: the figure wraps between the sum
-                        and its tail instead of cutting either with an ellipsis. */}
+                    {/* Без запрета переноса: цифра переносится между суммой
+                        и её хвостом, а не режется многоточием. */}
                     <View style={styles.anchorFigure}>
                       <Text style={[styles.anchorValue, styles.overdueValue]}>{overdueAmount}</Text>
                       <Text style={[styles.anchorValue, styles.unpricedTail]}>
@@ -709,8 +710,8 @@ export function PeriodStatsCard({
             {incomeNeighbor ? (
               <View style={styles.miniBottom}>
                 <View style={styles.bottomStack}>
-                  {/* Label and date share a wrapping row: the date moves to its
-                      own line on a narrow plate instead of being ellipsized. */}
+                  {/* Подпись и дата делят переносимую строку: дата переезжает на
+                      свою строку на узкой плашке, а не обрезается. */}
                   <View style={styles.bottomLine}>
                     <Text
                       style={[styles.bottomKicker, nextIncome ? styles.kickerNext : styles.kickerLast]}
@@ -766,7 +767,7 @@ export function PeriodStatsCard({
 
 const createStyles = (theme: Theme) => {
   const isLightMinimal = theme.id === 'light-minimal';
-  /** One fill, hairline, top bevel and glass optics shared by all three plates. */
+  /** Одна заливка, разделитель, верхний скос и стеклянная оптика для всех трёх плашек. */
   const plateChrome = isLightMinimal
     ? { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0 }
     : {
@@ -777,13 +778,13 @@ const createStyles = (theme: Theme) => {
       };
 
   return StyleSheet.create({
-    /** Card 1, then the two plates of the lower row as its siblings. */
+    /** Карточка 1, затем две плашки нижнего ряда её соседи. */
     stack: {
       gap: 10,
-      /** The 12 px feed gap plus 4 here keeps 16 px before the section header. */
+      /** Зазор ленты 12 px плюс 4 здесь дают 16 px до заголовка секции. */
       marginBottom: spacing.xxs,
     },
-    /** Kraft notebook: opaque postage-stamp frame around the stats block. */
+    /** Крафтовый блокнот: непрозрачная рамка почтовой марки вокруг блока статистики. */
     stackPaperStamp: {
       position: 'relative',
       padding: spacing.md,
@@ -792,7 +793,7 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.sm,
       backgroundColor: theme.colors.surface,
     },
-    /** Kraft notebook: inset dashed hairline that evokes a printed stamp. */
+    /** Крафтовый блокнот: внутренняя пунктирная линия, напоминающая печатную марку. */
     stampInnerFrame: {
       position: 'absolute',
       top: spacing.xxs,
@@ -805,7 +806,7 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.xs,
       opacity: 0.4,
     },
-    /** Kraft notebook: low-opacity postmark ring in the bottom-right corner. */
+    /** Крафтовый блокнот: полупрозрачное кольцо почтового штампа в нижнем правом углу. */
     stampMark: {
       position: 'absolute',
       right: spacing.xs,
@@ -814,23 +815,23 @@ const createStyles = (theme: Theme) => {
       height: 30,
       opacity: 0.18,
     },
-    /** Card 1: the editable period and the total it sums up. */
+    /** Карточка 1: редактируемый период и итог, который она суммирует. */
     card: {
       padding: 18,
       ...plateChrome,
     },
-    /** Kraft notebook: the stamp frame supplies the outer air around the block. */
+    /** Крафтовый блокнот: рамка марки сама даёт внешний воздух вокруг блока. */
     cardPaper: {
       padding: spacing.xs,
     },
-    /** Hairline between the period header and the money block. */
+    /** Разделитель между шапкой периода и денежным блоком. */
     rule: {
       height: 1,
       marginTop: 14,
       marginBottom: 12,
       backgroundColor: theme.colors.border,
     },
-    /** Kraft notebook: the divider is painted as a dashed ink line instead. */
+    /** Крафтовый блокнот: разделитель рисуется пунктирной чернильной линией. */
     rulePaper: {
       backgroundColor: 'transparent',
     },
@@ -843,7 +844,7 @@ const createStyles = (theme: Theme) => {
       justifyContent: 'space-between',
       gap: spacing.xs,
     },
-    /** The label gives way first: the sum never wraps or gets cut. */
+    /** Подпись уступает первой: сумма никогда не переносится и не режется. */
     totalLabel: {
       flexShrink: 1,
       fontSize: typography.label.fontSize,
@@ -852,7 +853,7 @@ const createStyles = (theme: Theme) => {
       color: theme.colors.textSecondary,
     },
     totalValue: {
-      /* Sum first: the label gives way, kopecks never become an ellipsis. */
+      /* Сначала сумма: подпись уступает, копейки никогда не превращаются в многоточие. */
       flexShrink: 0,
       textAlign: 'right',
       fontSize: 20,
@@ -866,7 +867,7 @@ const createStyles = (theme: Theme) => {
       overflow: 'hidden',
       backgroundColor: theme.colors.progressTrack,
     },
-    /** Obsidian: a 6 px recessed rail with a crisp cool hairline and no glow. */
+    /** Обсидиан: утопленная рейка 6 px с чётким холодным разделителем без свечения. */
     progressTrackObsidian: {
       height: 6,
       borderRadius: 3,
@@ -875,7 +876,7 @@ const createStyles = (theme: Theme) => {
       backgroundColor: theme.colors.wellFill,
     },
     progressFill: {
-      /** Full width at rest: the paid share only scales it from the left edge. */
+      /** На всю ширину в покое: доля оплаченного только масштабирует её от левого края. */
       width: '100%',
       height: '100%',
       borderRadius: radius.pill,
@@ -886,7 +887,7 @@ const createStyles = (theme: Theme) => {
       borderRadius: 2,
       backgroundColor: theme.colors.accent,
     },
-    /** Quarter marks of the obsidian rail: quiet etched divisions over the fill. */
+    /** Четвертные метки обсидиановой рейки: тихие гравированные деления поверх заливки. */
     progressMark: {
       position: 'absolute',
       top: 0,
@@ -896,7 +897,7 @@ const createStyles = (theme: Theme) => {
       backgroundColor: theme.colors.wellEdge,
       opacity: 0.75,
     },
-    /** Subtle inner highlight along the bottom lip of the recessed track. */
+    /** Тонкий внутренний блик вдоль нижней губы утопленного трека. */
     progressTrackEdge: {
       position: 'absolute',
       left: 0,
@@ -906,7 +907,7 @@ const createStyles = (theme: Theme) => {
       backgroundColor: theme.colors.wellEdge,
       opacity: 0.45,
     },
-    /** Right-edge indicator of partial progress: frost-blue instrument notch. */
+    /** Индикатор частичного прогресса у правого края: морозно-синяя метка прибора. */
     progressCursor: {
       position: 'absolute',
       top: 0,
@@ -917,19 +918,19 @@ const createStyles = (theme: Theme) => {
       backgroundColor: theme.colors.sparkleSoft,
     },
     /**
-     * Brand bar: the halo of the amber star has to spill past the 4 px rail,
-     * so its track lets the shadow out while the fill keeps the pill corners.
+     * Фирменная полоса: ореол янтарной звезды должен выходить за рейку 4 px,
+     * поэтому её трек выпускает тень, а заливка держит скругления пилюли.
      */
     progressTrackVesper: {
       overflow: 'visible',
     },
-    /** Vellum: compact 14 px bed for the botanical vine indicator. */
+    /** Веленевая: компактное ложе 14 px для ботанического индикатора-лозы. */
     progressTrackVellum: {
       height: VINE_HEIGHT,
       borderRadius: 0,
       backgroundColor: 'transparent',
     },
-    /** Kraft notebook: open ink-outlined rail over the bare kraft page. */
+    /** Крафтовый блокнот: открытая рейка с контуром чернил на голой крафтовой странице. */
     progressTrackPaper: {
       height: 6,
       borderRadius: 3,
@@ -941,12 +942,12 @@ const createStyles = (theme: Theme) => {
       borderRadius: 2,
       backgroundColor: theme.colors.progressFill,
     },
-    /** Vellum: full-width canvas for the stem and its evenly spaced leaves. */
+    /** Веленевая: холст на всю ширину для стебля и равномерных листьев. */
     vineLayer: {
       width: '100%',
       height: VINE_HEIGHT,
     },
-    /** Vellum: left-to-right clip that fills the same vine in accent ink. */
+    /** Веленевая: обрезка слева направо, заполняющая ту же лозу акцентными чернилами. */
     vineClip: {
       position: 'absolute',
       top: 0,
@@ -955,7 +956,7 @@ const createStyles = (theme: Theme) => {
       overflow: 'hidden',
     },
     progressFillGlow: {
-      /* The glow colour is the theme accent; web gets the CSS halo on top. */
+      /* Цвет свечения — акцент темы; веб получает CSS-ореол сверху. */
       shadowColor: theme.colors.progressFill,
       shadowOffset: { width: 0, height: 0 },
       shadowOpacity: 0.55,
@@ -967,7 +968,7 @@ const createStyles = (theme: Theme) => {
       height: '100%',
       borderRadius: radius.pill,
     },
-    /** BWR: a dense 3 × N grid with a fixed 6 px step on both axes. */
+    /** BWR: плотная сетка 3 × N с фиксированным шагом 6 px по обеим осям. */
     dotMatrix: {
       rowGap: DOT_GAP,
       paddingVertical: 2,
@@ -991,21 +992,21 @@ const createStyles = (theme: Theme) => {
       color: theme.colors.textSecondary,
       letterSpacing: 0.2,
     },
-    /** Kraft notebook: the paid caption stays ink instead of pastel mint. */
+    /** Крафтовый блокнот: подпись «оплачено» остаётся чернильной, а не пастельно-мятной. */
     paidNotePaper: {
       color: theme.colors.textPrimary,
     },
-    /** Two standalone plates under the card, one bottom anchor in each. */
+    /** Две самостоятельные плашки под карточкой, по одному нижнему якорю в каждой. */
     miniRow: {
       flexDirection: 'row',
       alignItems: 'stretch',
       gap: 10,
     },
-    /** Kraft notebook: balanced air on both sides of the dashed column rule. */
+    /** Крафтовый блокнот: уравновешенный воздух по обе стороны пунктирной линии колонки. */
     miniRowPaper: {
       gap: spacing.xs,
     },
-    /** Kraft notebook: soft dashed divider between the remaining and income columns. */
+    /** Крафтовый блокнот: мягкий пунктирный разделитель между колонками «осталось» и «приход». */
     miniDividerPaper: {
       alignSelf: 'stretch',
       borderLeftWidth: 1,
@@ -1022,21 +1023,21 @@ const createStyles = (theme: Theme) => {
       padding: 14,
       ...plateChrome,
     },
-    /** Kraft notebook: compact gutters inside the stamp frame keep sums readable. */
+    /** Крафтовый блокнот: компактные поля внутри рамки марки держат суммы читаемыми. */
     miniCardPaper: {
       padding: spacing.xs,
     },
     miniHead: {
       gap: 4,
     },
-    /** Heading plus its optional BWR marker: the dot never eats the label. */
+    /** Заголовок плюс необязательный маркер BWR: точка никогда не съедает подпись. */
     dotLabelRow: {
       flexDirection: 'row',
       alignItems: 'center',
       minWidth: 0,
       flexShrink: 1,
     },
-    /** BWR: a 5 px carmine marker opens the two lower plates. */
+    /** BWR: маркер-кармин 5 px открывает две нижние плашки. */
     headDot: {
       width: 5,
       height: 5,
@@ -1058,14 +1059,14 @@ const createStyles = (theme: Theme) => {
       letterSpacing: -0.5,
       color: theme.colors.textPrimary,
     },
-    /** Kraft notebook: self-sized wrapper so the pen stroke hugs the sum. */
+    /** Крафтовый блокнот: обёртка по контенту, чтобы перо-росчерк прижималось к сумме. */
     remainingValueWrap: {
       alignSelf: 'flex-start',
       maxWidth: '100%',
       position: 'relative',
       paddingBottom: 5,
     },
-    /** Kraft notebook: continuous Z-shaped marker underline under the remaining sum. */
+    /** Крафтовый блокнот: сплошное Z-образное подчёркивание-маркер под оставшейся суммой. */
     remainingUnderline: {
       position: 'absolute',
       left: -4,
@@ -1073,7 +1074,7 @@ const createStyles = (theme: Theme) => {
       bottom: -6,
       height: 10,
     },
-    /** Both plates pin their anchor to the same bottom line. */
+    /** Обе плашки привязывают свой якорь к одной нижней линии. */
     miniBottom: {
       justifyContent: 'flex-end',
       gap: 2,
@@ -1083,7 +1084,7 @@ const createStyles = (theme: Theme) => {
       fontWeight: '500',
       color: theme.colors.textMuted,
     },
-    /** Two-line anchor: the fact on top, its figures right under it. */
+    /** Двухстрочный якорь: факт сверху, цифры прямо под ним. */
     bottomStack: {
       gap: 2,
     },
@@ -1092,7 +1093,7 @@ const createStyles = (theme: Theme) => {
       fontWeight: '500',
       color: theme.colors.textMuted,
     },
-    /** Date of the nearest or last receipt: never truncated with an ellipsis. */
+    /** Дата ближайшего или последнего поступления: никогда не обрезается многоточием. */
     bottomLine: {
       flexDirection: 'row',
       alignItems: 'baseline',
@@ -1112,15 +1113,15 @@ const createStyles = (theme: Theme) => {
     overdueValue: {
       color: theme.colors.overdueText,
     },
-    /** Clickable figure line: value, unpriced tail and one chevron. */
+    /** Кликабельная строка цифр: значение, хвост без цены и один шеврон. */
     anchorButton: {
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'flex-start',
       maxWidth: '100%',
       gap: 1,
-      /** Content-sized, so its ink sits on the same floor as the right plate;
-       *  the finger target comes from the hit slop instead of extra height. */
+      /** По ширине контента, чтобы её чернила сидели на одном полу с правой плашкой;
+       *  тач-таргет берётся из hit slop, а не из лишней высоты. */
       paddingRight: 4,
       borderRadius: radius.xs,
     },
@@ -1131,7 +1132,7 @@ const createStyles = (theme: Theme) => {
       fontWeight: '600',
       color: theme.colors.textPrimary,
     },
-    /** The figure may break between the sum and the tail, never inside them. */
+    /** Цифра может ломаться между суммой и хвостом, но не внутри них. */
     anchorFigure: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -1140,13 +1141,13 @@ const createStyles = (theme: Theme) => {
       minWidth: 0,
       columnGap: 4,
     },
-    /** The arrow trails the last wrapped line instead of floating mid-block. */
+    /** Стрелка идёт за последней перенесённой строкой, а не висит посреди блока. */
     anchorChevron: {
       alignSelf: 'flex-end',
       flexShrink: 0,
       marginBottom: 1,
     },
-    /** «+ 5 без суммы»: calm ink next to the overdue sum. */
+    /** «+ 5 без суммы»: спокойные чернила рядом с просроченной суммой. */
     unpricedTail: {
       color: theme.colors.textSecondary,
     },
@@ -1162,14 +1163,14 @@ const createStyles = (theme: Theme) => {
       fontWeight: '500',
       color: theme.colors.textSecondary,
     },
-    /** Receipt neighbour: nearest first, the last one as a fallback. */
+    /** Соседнее поступление: сначала ближайшее, последнее — запасной вариант. */
     kickerNext: {
       color: theme.colors.textSecondary,
     },
     kickerLast: {
       color: theme.colors.textMuted,
     },
-    /** Opens the income list; the add button stays a sibling, never a child. */
+    /** Открывает список поступлений; кнопка добавления — сосед, никогда не ребёнок. */
     incomeOpen: {
       flexGrow: 1,
       justifyContent: 'space-between',

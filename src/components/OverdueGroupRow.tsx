@@ -18,7 +18,7 @@ import { SwipeableStrip } from './SwipeableStrip';
 
 interface OverdueGroupRowProps {
   payment: Payment;
-  /** Occurrences of this payment, oldest first. */
+  /** Повторы этого платежа, от старых к новым. */
   rows: readonly ScheduledPayment[];
   today: string;
   onToggle: (occurrenceId: string) => void;
@@ -26,15 +26,15 @@ interface OverdueGroupRowProps {
   onEditAmount: (payment: Payment, occurrence: PaymentOccurrence) => void;
   onTogglePause: (payment: Payment) => void;
   onDelete: (payment: Payment) => void;
-  /** First row only: a one-time peek that hints at the hidden actions (#31). */
+  /** Только первая строка: одноразовый подгляд, намекающий на скрытые действия (#31). */
   peekEdit?: boolean;
-  /** Fires as the peek starts, so the hint is never replayed (#31). */
+  /** Срабатывает в начале подгляда, чтобы подсказка не повторялась (#31). */
   onPeekEditShown?: () => void;
-  /** Spot of the tour: the strip of the first row of the feed. */
+  /** Точка тура: полоска первой строки ленты. */
   spotlightRef?: HintTarget;
 }
 
-/** "15 авг" inside the current year, "15 авг 2025" once the year differs. */
+/** «15 авг» в текущем году, «15 авг 2025», когда год другой. */
 function dueDateLabel(iso: string, today: string): string {
   const day = formatDayMonth(iso);
   const year = iso.slice(0, 4);
@@ -42,10 +42,10 @@ function dueDateLabel(iso: string, today: string): string {
 }
 
 /**
- * Several overdue months of one payment as a single card. The header carries
- * the total owed and the count; a tap unfolds every due date with its own sum
- * and check, without a bulk "mark all paid" switch. Swipe actions still edit,
- * pause or delete the underlying payment.
+ * Несколько просроченных месяцев одного платежа одной карточкой. В шапке —
+ * общий долг и число платежей; тап раскрывает все даты с их суммами и
+ * галочками, без массовой кнопки «отметить всё оплаченным». Свайп по-прежнему
+ * редактирует, ставит на паузу или удаляет сам платёж.
  */
 export function OverdueGroupRow({
   payment,
@@ -356,7 +356,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.pendingBorder,
       backgroundColor: theme.colors.pendingSurface,
     },
-    /** Obsidian: the top hairline catches light like a bevelled stone edge. */
+    /** Obsidian: верхняя тонкая линия ловит свет, как фаска каменного края. */
     cardDarkMinimal: {
       borderTopColor: theme.colors.cardTopHighlight,
     },
@@ -365,14 +365,14 @@ const createStyles = (theme: Theme) =>
       borderBottomColor: theme.colors.divider,
       backgroundColor: theme.colors.surface,
     },
-    /** Vesper: one evening glass plate for every state, with a moon sheen. */
+    /** Vesper: одна вечерняя стеклянная плашка для любого состояния, с лунным бликом. */
     cardVesper: {
       borderColor: theme.colors.border,
       borderTopColor: theme.cardHighlight ?? theme.colors.border,
       backgroundColor: theme.colors.surface,
       ...glassBackdropFilter(theme, theme.cardBackdropBlur),
     },
-    /** Glass themes float the card on a frosted pane instead of a tinted plate. */
+    /** Стеклянные темы кладут карточку на матовую панель вместо тонированной плашки. */
     cardGlass: {
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.glass,
@@ -402,12 +402,12 @@ const createStyles = (theme: Theme) =>
     headerMono: {
       minHeight: 56,
     },
-    /** OLED has no accent bar, so the text keeps its own 18 px inset. */
+    /** В OLED нет акцентной полосы, поэтому текст сохраняет свой отступ 18 px. */
     headerMonoOled: {
       paddingLeft: 18,
       paddingRight: 14,
     },
-    /** Overdue: the white bar sits flush on the card's inner edge. */
+    /** Просрочка: белая полоса вплотную к внутреннему краю карточки. */
     headerOverdueMono: {
       paddingLeft: 0,
     },
@@ -438,7 +438,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: 0,
       backgroundColor: theme.colors.monoRingArc,
     },
-    /** BWR feed glyph: three round dots stacked where the slim bar sits. */
+    /** Значок BWR в ленте: три круглые точки столбиком там, где у остальных тонкая полоса. */
     glyphDots: {
       alignItems: 'center',
       justifyContent: 'center',

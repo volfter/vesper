@@ -10,31 +10,31 @@ import {
 
 import { loadOnboardingSeen, saveOnboardingSeen } from '@/storage/onboardingStore';
 
-/** What the home screen shows right now: nothing, the invitation or the hints. */
+/** Что сейчас показывает главный экран: ничего, приглашение или подсказки. */
 export type OnboardingPhase = 'idle' | 'welcome' | 'hints';
 
 interface OnboardingContextValue {
-  /** The stored flag answered: the first-launch invitation waits for this. */
+  /** Сохранённый флаг ответил: приглашение при первом запуске ждёт именно его. */
   isReady: boolean;
-  /** The hints were seen or dismissed at least once. */
+  /** Подсказки уже видели или закрывали хотя бы раз. */
   hasSeenTour: boolean;
   phase: OnboardingPhase;
-  /** First launch: show the compact invitation over the dimmed screen. */
+  /** Первый запуск: показываем компактное приглашение поверх затемнённого экрана. */
   requestWelcome: () => void;
-  /** «Показать подсказки» and the settings row: the badges appear at once. */
+  /** «Показать подсказки» и строка в настройках: бейджи появляются сразу. */
   startHints: () => void;
-  /** «Позже»: the invitation never comes back on its own. */
+  /** «Позже»: приглашение само больше не вернётся. */
   dismissWelcome: () => void;
-  /** «Готово» and «Выйти из подсказок»: the mode folds and the flag is stored. */
+  /** «Готово» и «Выйти из подсказок»: режим сворачивается, флаг сохраняется. */
   finishHints: () => void;
 }
 
 const OnboardingContext = createContext<OnboardingContextValue | null>(null);
 
 /**
- * Controller of the contextual hints. The flag lives in its own storage key,
- * so the badge mode can be replayed from the settings screen at any moment
- * without touching the feed hints or the settings blob.
+ * Контроллер контекстных подсказок. Флаг живёт в отдельном ключе хранилища,
+ * так что режим бейджей можно в любой момент перезапустить с экрана настроек,
+ * не задевая подсказки ленты и общий блоб настроек.
  */
 export function OnboardingProvider({ children }: { children: ReactNode }) {
   const [isReady, setReady] = useState(false);
@@ -61,7 +61,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const requestWelcome = useCallback(() => {
-    // A running mode or an already finished one never re-opens the invitation.
+    // Уже запущенный или завершённый режим приглашение никогда не открывает заново.
     setPhase((current) => (current === 'idle' ? 'welcome' : current));
   }, []);
 

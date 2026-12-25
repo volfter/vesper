@@ -3,34 +3,39 @@ import dayjs from 'dayjs';
 import type { IntervalUnit, Payment, PaymentDefaults, PaymentFormValues, RepeatMode } from '@/types';
 import { normalizeCurrency, parseAmountInput, validateDateInput } from './format';
 
-/** Missing legacy fields inherit known values; explicit false/null remain edits. */
+/** Отсутствующие легаси-поля наследуют известные значения; явные false/null остаются правками. */
 export function paymentDefaults(
   value: { [K in keyof PaymentDefaults]?: unknown },
   fallback: Partial<PaymentDefaults> = {},
 ): Required<PaymentDefaults> {
   const lead = value.remindDaysBefore ?? fallback.remindDaysBefore;
   const end = value.endDate === undefined ? fallback.endDate : value.endDate;
+  const windowStart = value.windowStartDate === undefined
+    ? fallback.windowStartDate : value.windowStartDate;
   return {
     currency: normalizeCurrency(value.currency === undefined ? fallback.currency : value.currency),
     kind: value.kind === 'income' || value.kind === 'expense'
       ? value.kind
       : fallback.kind ?? 'expense',
     endDate: typeof end === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : null,
+    // Открытое окно даты живёт, пока не подтверждено точной датой; легаси-записи получают `null`.
+    windowStartDate: typeof windowStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(windowStart)
+      ? windowStart : null,
     isActive: typeof value.isActive === 'boolean' ? value.isActive : fallback.isActive ?? true,
     remindOnDate: typeof value.remindOnDate === 'boolean'
       ? value.remindOnDate : fallback.remindOnDate ?? false,
     remindEnabled: typeof value.remindEnabled === 'boolean'
       ? value.remindEnabled : fallback.remindEnabled ?? false,
-    // 0 is valid: such a nudge fires on the due day itself.
+    // 0 валиден: такое напоминание срабатывает в сам день срока.
     remindDaysBefore: typeof lead === 'number' && Number.isInteger(lead) && lead >= 0 && lead <= 30
       ? lead : 3,
   };
 }
 
 /**
- * "YYYY-MM-DDTHH:mm" → local Date; `null` for a malformed or impossible
- * value. Plain `new Date(string)` happily rolls "31.02" over to March, so the
- * parsed parts are compared back to the input.
+ * «YYYY-MM-DDTHH:mm» → локальный Date; `null` для кривого или невозможного
+ * значения. Простой `new Date(string)` с радостью перекатывает «31.02» в
+ * март, поэтому разобранные части сверяются обратно со входом.
  */
 export function parseReminderMoment(value: string | null | undefined): Date | null {
   if (typeof value !== 'string') {
@@ -55,13 +60,13 @@ export function parseReminderMoment(value: string | null | undefined): Date | nu
   return same ? date : null;
 }
 
-/** Canonical storage form of a picked moment; `null` when the parts overflow. */
+/** Каноническая форма хранения выбранного момента; `null`, когда части переполняются. */
 export function normalizeReminderMoment(raw: string | null | undefined): string | null {
   const date = parseReminderMoment(raw);
   return date === null ? null : dayjs(date).format('YYYY-MM-DDTHH:mm');
 }
 
-/** Raw inputs stay separate from saved values so invalid drafts are not lost. */
+/** Сырые вводы держатся отдельно от сохранённых значений, чтобы не терять невалидные черновики. */
 export interface PaymentDraft {
   title: string;
   amountText: string;
@@ -80,7 +85,7 @@ export type PaymentFormErrors = Partial<
   Record<'title' | 'amount' | 'variance' | 'step' | 'dayOfMonth' | 'startDate' | 'endDate', string>
 >;
 
-/** Empty or exact amounts never retain a hidden estimate/spread. */
+/** Пустая или точная сумма никогда не хранит скрытую оценку/разброс. */
 export function paymentAmountValues(
   draft: Pick<PaymentDraft, 'amountText' | 'varianceText' | 'isApproximate'>,
 ) {
@@ -93,7 +98,7 @@ export function paymentAmountValues(
   };
 }
 
-/** Keeps legacy month-day anchors when unrelated fields are edited. */
+/** Сохраняет легаси-привязки «месяц-день» при правке несвязанных полей. */
 export function paymentScheduleValues(
   draft: Pick<PaymentDraft, 'repeat' | 'unit' | 'stepText' | 'dayOfMonthText'>,
   startDate: string,
@@ -108,7 +113,7 @@ export function paymentScheduleValues(
   };
 }
 
-/** Called on submit; returns messages in visual field order. */
+/** Вызывается при отправке; возвращает сообщения в визуальном порядке полей. */
 export function validatePaymentDraft(draft: PaymentDraft): PaymentFormErrors {
   const errors: PaymentFormErrors = {};
   const { amount, variance } = paymentAmountValues(draft);
@@ -144,8 +149,8 @@ export function validatePaymentDraft(draft: PaymentDraft): PaymentFormErrors {
 }
 
 /**
- * Maps a stored definition back to form values so the same form can edit it
- * from the main screen and from "Все платежи" (#16).
+ * Переводит сохранённое определение обратно в значения формы, чтобы та же
+ * форма могла редактировать его и с главного экрана, и из «Все платежи» (#16).
  */
 export function toFormValues(payment: Payment): PaymentFormValues {
   return {
@@ -167,7 +172,7 @@ export function toFormValues(payment: Payment): PaymentFormValues {
     remindEnabled: payment.remindEnabled,
     remindDaysBefore: payment.remindDaysBefore,
     remindTime: payment.remindTime,
-    // Absent and `null` both mean "no pinned moment": the presets decide.
+    // Отсутствие и `null` оба значат «нет закреплённого момента»: решают пресеты.
     remindAt: payment.remindAt,
   };
 }

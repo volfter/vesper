@@ -50,15 +50,15 @@ jest.mock('lucide-react-native', () => ({
   Coins: () => null, Clock: () => null, Info: 'Info',
   MoreVertical: () => null,
 }));
-// Reanimated's entry point boots the Worklets native module, which jest cannot
-// load; the row only needs the hooks and an `Animated.View` host.
+// Точка входа Reanimated поднимает нативный модуль Worklets, который jest не
+// загружает; строке нужны только хуки и хост `Animated.View`.
 jest.mock('react-native-reanimated', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     __esModule: true,
     default: { View, createAnimatedComponent: <T,>(component: T): T => component },
     useSharedValue: <T,>(init: T) => {
-      // Mirrors the real handle: `value` plus the `get`/`set` pair the rows use.
+      // Повторяет настоящий handle: `value` и пара `get`/`set`, которой пользуются строки.
       const shared = {
         value: init,
         get: () => shared.value,
@@ -75,13 +75,13 @@ jest.mock('react-native-reanimated', () => {
     cancelAnimation: () => undefined,
   };
 });
-// The swipe strip pulls Reanimated and Worklets native modules in; the row's own
-// tree is what these tests read, so the shell is replaced with a plain host.
+// Свайп-полоса тянет нативные модули Reanimated и Worklets; тесты читают
+// только дерево самой строки, так что оболочка заменена простым хостом.
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   const React = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const progress = { value: 0 };
-  // React 19 hands `ref` to a function component as a plain prop.
+  // React 19 передаёт `ref` в функциональный компонент обычным пропсом.
   const Swipeable = (props: {
     ref?: Ref<unknown>;
     children?: ReactNode;
@@ -89,7 +89,7 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
     renderLeftActions?: (progress: unknown, translation: unknown, api: unknown) => ReactNode;
     renderRightActions?: (progress: unknown, translation: unknown, api: unknown) => ReactNode;
   }) => {
-    // `close()` lands on the end-of-close event, as it does in the real strip.
+    // `close()` вызывается на событии конца закрытия, как и в настоящей полосе.
     React.useImperativeHandle(props.ref, () => ({
       close: () => props.onSwipeableClose?.(),
       openLeft() {},
@@ -111,8 +111,8 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
     SwipeDirection: { LEFT: 'left', RIGHT: 'right' },
   };
 });
-// The sheets import the reminder scheduler, so stub the native module instead of
-// letting expo-notifications print its Expo Go warning in every test file.
+// Шторки импортируют планировщик напоминаний, поэтому нативный модуль заменяем
+// заглушкой, чтобы expo-notifications не печатал предупреждение Expo Go в каждом тесте.
 jest.mock('expo-notifications', () => ({
   __esModule: true,
   AndroidImportance: { DEFAULT: 3 },
@@ -179,7 +179,7 @@ const payment: Payment = {
   updatedAt: '2026-12-01T00:00:00.000Z',
 };
 let mockThemeId: ThemeId = 'dark-minimal';
-/** The compact link in the reminder block turns the global switch on. */
+/** Компактная ссылка в блоке напоминаний включает общий переключатель. */
 const mockUpdateSettings = jest.fn();
 const mockRoute: { kind?: string } = {};
 const mockPeriod = {
@@ -188,7 +188,7 @@ const mockPeriod = {
   restorePayment: jest.fn(),
   sync: { status: 'synced' },
 };
-/** Period header props of every stats-card render. */
+/** Пропсы заголовка периода для каждого рендера карточки статистики. */
 const periodHeader = {
   startDate: '2026-12-09', endDate: '2026-12-22', days: 14, isDayFiltered: false,
   onEditPeriod: jest.fn(), onOpenCalendar: jest.fn(), onOpenCalculator: jest.fn(),
@@ -203,7 +203,7 @@ beforeEach(() => {
 let root: Root;
 const byType = (type: string) => root.container.queryAll((node) => node.type === type)[0]!;
 const byLabel = (label: string) => root.container.queryAll((node) => node.props.accessibilityLabel === label)[0]!;
-/** One screen can hold several dialogs, so they are read by their heading. */
+/** На одном экране может быть несколько диалогов, поэтому ищем их по заголовку. */
 const dialog = (title: string) => root.container.queryAll(
   (node) => node.type === 'ConfirmDialog' && node.props.title === title,
 )[0]!;
@@ -242,7 +242,7 @@ describe('Vesper theme', () => {
     ]);
     expect(THEME_META.find((meta) => meta.id === 'vesper')).toMatchObject({
       name: 'Vesper', group: 'Тёмные', isDark: true,
-      /** Page, card, gold accent and the twilight-indigo marker. */
+      /** Страница, карточка, золотой акцент и маркер цвета сумеречного индиго. */
       preview: {
         background: '#0C101D', surface: '#182034', accent: '#D4984A', paid: '#8B98D8',
       },
@@ -257,15 +257,15 @@ describe('Vesper theme', () => {
     expect(theme).toMatchObject({
       variant: 'minimal', isDark: true, borderWidth: 1,
       cardRadius: 20, controlRadius: 14, checkSize: 22, checkRadius: 999,
-      /** Web glass: the vector ribbons are blurred into a clean tint under every plate. */
+      /** Веб-стекло: векторные ленты размываются в чистый оттенок под каждой плашкой. */
       cardBackdropBlur: 12, backdropSaturate: 165,
       cardHighlight: 'rgba(255, 255, 255, 0.22)',
       backdropGradient: null,
-      /** The halo of the muted amber star and the coral-to-amber paid bar. */
+      /** Ореол приглушённой янтарной звезды и полоса оплаченного от коралла к янтарю. */
       progressRamp: ['#F28B66', '#D4984A'],
       accentGlow: 'rgba(212, 152, 74, 0.45)',
       gradients: {
-        /** The paid check stays one solid amber disc, never a ramp. */
+        /** Галочка оплаченного остаётся сплошным янтарным диском, без градиента. */
         paid: ['#D4984A', '#D4984A'],
       },
       colors: {
@@ -297,13 +297,13 @@ describe('Vesper theme', () => {
     const scene = buildTheme('vesper').backdropScene;
     expect(scene).toMatchObject({
       base: '#0C101D',
-      /** The list keeps one whisper of indigo, the ribbons live above it. */
+      /** В списке остаётся лишь лёгкий оттенок индиго, а ленты живут выше. */
       orbs: [{ color: '#312E81', opacity: 0.14 }],
     });
     const ribbons = scene!.ribbons ?? [];
-    /** The ribbon sweep is gone: Vesper now relies on arcs and corner accents. */
+    /** Росчерк-лента убран: Vesper теперь держится на дугах и угловых акцентах. */
     expect(ribbons).toHaveLength(0);
-    /** Every arc takes the aurora ramp: bloom, glow and one lighter core. */
+    /** Каждая дуга берёт полярное сияние: свечение, ореол и один более светлый контур. */
     expect(scene!.neon).toEqual({
       halo: ['#F59E0B', '#F43F5E', '#4F46E5'],
       glow: ['#F59E0B', '#F43F5E', '#4F46E5'],
@@ -311,7 +311,7 @@ describe('Vesper theme', () => {
       shadow: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.25))',
     });
     expect(buildTheme('dark-glass').backdropScene?.ribbons).toBeUndefined();
-    /** Only the brand theme glows: the frosted scene stays orb-only. */
+    /** Светится только брендовая тема: матовая сцена остаётся только со светящимися шарами. */
     expect(buildTheme('dark-glass').backdropScene?.neon).toBeUndefined();
   });
 
@@ -332,7 +332,7 @@ describe('Vesper theme', () => {
       start: { x: 0, y: 0.5 },
       end: { x: 1, y: 0.5 },
     });
-    /** No gradient is drawn inside the card: the colour comes from the scene. */
+    /** Внутри карточки градиент не рисуется: цвет приходит от сцены. */
     expect(root.container.queryAll((node) =>
       StyleSheet.flatten(node.props.style)?.boxShadow === '0 0 12px rgba(212, 152, 74, 0.45)'))
       .toHaveLength(1);
@@ -473,7 +473,7 @@ describe('Vellum theme', () => {
     for (const key of ['cardRadius', 'controlRadius', 'sheetRadius'] as const) {
       expect(theme[key]).toBe(minimal[key]);
     }
-    /** Kraft notebook keeps crisp 1.5 px ink outlines where Vellum stays 1 px. */
+    /** Крафтовый блокнот держит чёткие чернильные обводки 1.5 px, а веленевая — 1 px. */
     expect(minimal.borderWidth).toBe(1.5);
   });
 
@@ -557,7 +557,7 @@ describe('Vellum theme', () => {
     expect(onOpenAccount).toHaveBeenCalledTimes(1);
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
 
-    // Signed in: the same plate carries the cloud state instead of a letter.
+    // Если пользователь вошёл, та же плашка показывает состояние облака вместо буквы.
     await act(() => root.render(render(true, 'synced')));
     expect(byLabel('Аккаунт и синхронизация')).toBeTruthy();
     expect(byType('Cloud').props).toMatchObject({ color: '#3C7462', opacity: 1 });
@@ -665,7 +665,7 @@ describe('Vellum theme', () => {
     expect(onToggle).toHaveBeenCalledWith(occurrence.id);
     expect(onTogglePause).toHaveBeenCalledWith(entry);
     expect(onDelete).toHaveBeenCalledWith(entry);
-    /* Long press no longer hides the form behind the sum field (#31). */
+    /* Долгое нажатие больше не прячет форму за полем суммы (#31). */
     expect(controls().some((node) => node.props.onLongPress !== undefined)).toBe(false);
     await act(() => root.render(render(true)));
     const amount = root.container.queryAll((node) => node.props.minimumFontScale === 0.75)[0]!;
@@ -719,7 +719,7 @@ describe('decimal money input (#51)', () => {
     const amountLabel = kind === 'expense' ? 'Сумма платежа' : 'Сумма поступления';
     expect(byLabel(amountLabel).props.value).toBe('3\u00A0487,50');
     expect(byLabel('Вилка отклонения, RUB').props.value).toBe('500,50');
-    // A pasted currency string collapses to the field grammar.
+    // Вставленная строка с валютой приводится к грамматике поля.
     await act(() => byLabel(amountLabel).props.onChangeText('1 234,56 ₽'));
     expect(byLabel(amountLabel).props.value).toBe('1\u00A0234,56');
     await act(() => byLabel(kind === 'expense' ? 'Сохранить платёж' : 'Сохранить поступление').props.onPress());
@@ -737,11 +737,11 @@ describe('decimal money input (#51)', () => {
     const field = () => byLabel('Сумма платежа');
     expect(field().props.value).toBe('3\u00A0487,50');
     expect(field().props.selection).toBeUndefined();
-    // A digit typed right after the grouping space: "3 487,50" → "39 487,50".
+    // Цифра сразу после пробела-разделителя: «3 487,50» → «39 487,50».
     await act(() => field().props.onChangeText('3 9487,50'));
     expect(field().props.value).toBe('39\u00A0487,50');
     expect(field().props.selection).toEqual({ start: 2, end: 2 });
-    // The field reports the same caret back, so control is released.
+    // Поле возвращает ту же позицию курсора, так что управление отпускается.
     await act(() => field().props.onSelectionChange({
       nativeEvent: { selection: { start: 2, end: 2 } },
     }));
@@ -840,7 +840,7 @@ describe('period sheet stepping', () => {
     node.parent?.props.accessibilityLabel === label)[0]!;
   const applyControl = () => root.container.queryAll((node) =>
     node.type === 'Pressable' && node.props.accessibilityState?.disabled !== undefined)[0]!;
-  /** Chips keep their copy on a Text node; the press sits on its parent. */
+  /** Чипы держат текст на узле Text, а нажатие — на родителе. */
   const pressChip = async (label: string) => {
     const text = root.container.queryAll((node) => node.props.children === label)[0]!;
     await act(() => text.parent!.props.onPress());
@@ -858,12 +858,12 @@ describe('period sheet stepping', () => {
     expect(endChip('2026-12-22').props.accessibilityState.selected).toBe(true);
     expect(root.container.queryAll((node) => node.props.children === '· 22\u00A0дн.')).toHaveLength(1);
 
-    // The band starts under the start circle and stops under the end one.
+    // Полоса начинается под кружком начала и заканчивается под кружком конца.
     expect(StyleSheet.flatten(bandOf(`${formatDayMonth('2026-12-01')}, начало`).props.style))
       .toMatchObject({ left: '50%', right: 0 });
     expect(StyleSheet.flatten(bandOf(`${formatDayMonth('2026-12-22')}, конец`).props.style))
       .toMatchObject({ left: 0, right: '50%' });
-    // The band turns the corner on Sunday and reopens it on Monday.
+    // В воскресенье полоса заворачивает за угол и продолжается в понедельник.
     expect(StyleSheet.flatten(bandOf(formatDayMonth('2026-12-13')).props.style))
       .toMatchObject({ borderTopRightRadius: 8, borderBottomRightRadius: 8 });
     expect(StyleSheet.flatten(bandOf(formatDayMonth('2026-12-14')).props.style))
@@ -956,7 +956,7 @@ describe('period sheet stepping', () => {
   it('keeps the status line light and the action pair equal', async () => {
     await mount();
     const chip = (node: any) => StyleSheet.flatten(node.props.style({ pressed: false }));
-    // Both bounds are content-sized pills, not halves of a wide plate.
+    // Обе границы — пилюли по ширине текста, а не половины широкой плашки.
     expect(chip(startChip('2026-12-01'))).toMatchObject({
       height: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1,
     });
@@ -1256,8 +1256,8 @@ describe('expense editing', () => {
   it('falls back to the due-day preset when a relative nudge is already past', async () => {
     const onSubmit = jest.fn();
     root = createRoot();
-    // A charge that already ended has no upcoming date, so a 1–3 day lead would
-    // fire in the past; the switch must move to «В день платежа» instead.
+    // У платежа, который уже закончился, нет ближайшей даты, поэтому срок 1–3 дня
+    // сработал бы в прошлом; переключатель должен перейти на «В день платежа».
     await act(() => root.render(createElement(PaymentFormSheet, {
       initialPayment: {
         ...payment, kind: 'expense', scheduleType: 'once', startDate: '2020-01-10',
@@ -1286,7 +1286,7 @@ describe('expense editing', () => {
     await act(async () => {
       byLabel('Уведомления выключены в Настройках. Включить').props.onPress();
     });
-    // The link fixes the switch in place instead of sending the draft to /settings.
+    // Ссылка чинит переключатель на месте, а не отправляет черновик в /settings.
     expect(mockUpdateSettings).toHaveBeenCalledWith({ remindersEnabled: true });
   });
 });
@@ -1310,7 +1310,7 @@ describe('reminder layout', () => {
     await act(async () => {
       byLabel('Напомнить о платеже').props.onPress();
     });
-    // No chip row any more: the day and the clock read as equal pills.
+    // Строки чипов больше нет: день и время читаются как равные пилюли.
     expect(datePill().props.accessibilityLabel).toMatch(
       /^Дата напоминания \d{2}\.\d{2}\.\d{4}\. Изменить$/,
     );
@@ -1320,7 +1320,7 @@ describe('reminder layout', () => {
     await act(async () => {
       datePill().props.onPress();
     });
-    // The lead chips sit under the grid and still mean relative days.
+    // Чипы срока лежат под сеткой и по-прежнему означают относительные дни.
     await act(async () => {
       byLabel('За 1 день').props.onPress();
     });
@@ -1570,7 +1570,7 @@ describe('income discovery', () => {
     })));
     const text = (value: string) => root.container.queryAll((node) => node.props.children === value)[0]!;
     expect(text(`+${formatMoney(488)}`).props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
-    // Caption and date share a stack: the date is never clipped into "15 д…".
+    // Подпись и дата делят стопку: дата никогда не обрезается до «15 д…».
     expect(text('Ближайшее').props.numberOfLines).toBe(1);
     expect(text(formatDayMonth('2026-12-10')).props.numberOfLines).toBe(1);
     expect(text(`+${formatMoney(1000, 'USD')}`).props)
@@ -1641,7 +1641,7 @@ describe('income discovery', () => {
   });
 
   it.each([null, 44])('falls back to the last receipt with amount %s', async (amount) => {
-    /** Expectations follow the rendered palette, not the first-launch default. */
+    /** Ожидания следуют отрисованной палитре, а не значению по умолчанию при первом запуске. */
     const theme = buildTheme(mockThemeId);
     const onViewIncomes = jest.fn();
     const onAddIncome = jest.fn();
@@ -1664,8 +1664,8 @@ describe('income discovery', () => {
       const sum = text('Зачисление');
       expect(sum.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
     } else {
-      // A lone receipt equal to the period total is already in the header: the
-      // same sum is not repeated under the date.
+      // Единственное поступление, равное итогу периода, уже есть в шапке:
+      // та же сумма не повторяется под датой.
       const sums = root.container.queryAll(
         (node) => node.props.children === `+${formatMoney(amount)}`,
       );
@@ -1767,11 +1767,11 @@ describe('calculator result commitment and precision', () => {
   const keys = async (...labels: string[]) => {
     for (const label of labels) await act(async () => { byLabel(label).props.onPress(); });
   };
-  /** Top line: the active entry; its grouping spaces are plain, not non-breaking. */
+  /** Верхняя строка: активный ввод; пробелы-разделители обычные, не неразрывные. */
   const expectEntry = (text: string) => {
     expect(byLabel('Ввод').props.children).toBe(text.replace(/\u00A0/g, ' '));
   };
-  /** Bottom line: the live result, present only while the entry holds an operator. */
+  /** Нижняя строка: живой результат, виден только когда во вводе есть оператор. */
   const expectResult = (text: string, symbol = '₽') => {
     expect(root.container.queryAll((node) => node.props.children === `= ${text}\u00A0${symbol}`).length).toBeGreaterThan(0);
   };
@@ -1873,7 +1873,7 @@ describe('calculator result commitment and precision', () => {
     await keys('1', '0', 'Платежи периода, 1');
     const checkbox = () => root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox')[0]!;
     await act(() => checkbox().props.onPress());
-    // A ticked charge joins the entry with a plus, never a forced minus.
+    // Отмеченный платёж присоединяется к вводу с плюсом, а не с принудительным минусом.
     expectEntry('10 + 3');
     expectResult('13', '$');
     await keys('Равно');
@@ -1896,16 +1896,16 @@ describe('calculator result commitment and precision', () => {
     const boxes = () => root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox');
     await keys('3', '3', '4', '−', 'Платежи периода, 2');
     await act(() => boxes()[0]!.props.onPress());
-    // One charge needs no brackets: `334 − 456`.
+    // Одному платежу скобки не нужны: `334 − 456`.
     expectEntry('334 − 456');
     await act(() => boxes()[1]!.props.onPress());
     expectEntry('334 − (456 + 44)');
     expectResult('−166', '$');
-    // Unticking one charge unwraps the group and keeps the minus.
+    // Снятие отметки разворачивает группу и оставляет минус.
     await act(() => boxes()[1]!.props.onPress());
     expectEntry('334 − 456');
     await act(() => boxes()[1]!.props.onPress());
-    // Backspace takes the whole bracket and its operator away.
+    // Backspace стирает всю скобку вместе с оператором.
     await keys('Удалить последний символ');
     expectEntry('334');
     expect(boxes().every((node) => node.props.accessibilityState.checked === false)).toBe(true);
@@ -1945,7 +1945,7 @@ describe('currency-isolated calculator', () => {
   });
 });
 
-/** Unpriced occurrence: neither the definition nor the override carries money. */
+/** Вхождение без цены: ни определение, ни переопределение не несут сумму. */
 const unpricedRow = (id: string, dueDate: string, title = `Счёт ${id}`) => ({
   payment: {
     ...payment, id, title, kind: 'expense' as const, amount: null,
@@ -2005,7 +2005,7 @@ describe('unpriced occurrences of the period card (#52)', () => {
       nextIncome: null, lastIncome: null,
       onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced,
     })));
-    // No overdue money exists, so the list itself owns the overdue rows.
+    // Просроченных сумм нет, поэтому просроченные строки рисует сам список.
     expect(root.container.queryAll((node) => node.props.children === 'Просрочено')).toHaveLength(0);
     expect(text('Без суммы')).toBeTruthy();
     const opener = byLabel('Показать 2 платежа без суммы');
@@ -2048,8 +2048,8 @@ describe('unpriced occurrences of the period card (#52)', () => {
       nextIncome: null, lastIncome: null,
       onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced,
     })));
-    // One label line, one figure: the overdue sum and the tail sit side by side
-    // and wrap between each other instead of being truncated.
+    // Одна строка подписи, одна цифра: просроченная сумма и хвост стоят рядом
+    // и переносятся друг под друга вместо обрезки.
     expect(root.container.queryAll((node) => node.props.children === 'Просрочено')).toHaveLength(1);
     expect(root.container.queryAll((node) => node.props.children === '+ 5 без суммы'))
       .toHaveLength(1);
@@ -2101,9 +2101,9 @@ describe('narrow row actions', () => {
     mockPeriod.payments = [{ ...payment, title: 'Salary', isActive: true }];
     root = createRoot();
     await act(() => root.render(createElement(AllPaymentsScreen)));
-    // The short search label stays whole inside the field beside the filter.
+    // Короткая подпись поиска остаётся целиком внутри поля рядом с фильтром.
     expect(byLabel('Поиск по названию платежа').props.placeholder).toBe('Поиск');
-    // Three stacked lines: title 16/600, the whole sum 17/700, schedule at 13.
+    // Три строки стопкой: заголовок 16/600, вся сумма 17/700, расписание 13.
     const title = root.container.queryAll(
       (node) => node.props.children === 'Salary' && node.props.numberOfLines === 1,
     )[0]!;
@@ -2116,18 +2116,18 @@ describe('narrow row actions', () => {
       node.props.children.includes(formatScheduleLabel(payment)))[0]!;
     expect(meta.props.numberOfLines).toBe(2);
     expect(StyleSheet.flatten(meta.props.style)).toMatchObject({ fontSize: 13 });
-    // Both circles are gone: the row keeps a single trigger.
+    // Оба кружка убраны: у строки остался один триггер.
     expect(byLabel('Приостановить Salary')).toBeUndefined();
     expect(byLabel('Удалить Salary')).toBeUndefined();
     expect(byLabel('Действия: Salary').props.accessibilityState.expanded).toBe(false);
-    // The «⋮» is a sibling of the tappable card, never its descendant: web
-    // renders both roles as real <button> elements, and one may not nest.
+    // «⋮» — сосед кликабельной карточки, а не её потомок: на вебе
+    // обе роли рендерятся как настоящие <button>, а вкладывать их нельзя.
     let outer = byLabel('Действия: Salary').parent;
     while (outer !== null) {
       expect(outer.props.accessibilityRole).not.toBe('button');
       outer = outer.parent;
     }
-    // Only the trigger owns the press.
+    // Нажатие принадлежит только триггеру.
     await act(() => byLabel('Действия: Salary').props.onPress());
     expect(byLabel('Сохранить поступление')).toBeUndefined();
     expect(byLabel('Действия: Salary').props.accessibilityState.expanded).toBe(true);
@@ -2156,7 +2156,7 @@ describe('summary card height', () => {
       );
     const headline = () =>
       root.container.queryAll((node) => node.props.adjustsFontSizeToFit === true)[0]!;
-    // «Все» carries the third income line inside the same fixed plate.
+    // «Все» несёт третью строку поступлений внутри той же фиксированной плашки.
     expect(plates()).toHaveLength(1);
     expect(root.container.queryAll((node) => Array.isArray(node.props.children) &&
       node.props.children.join('').startsWith('+ ')).length).toBeGreaterThan(0);
@@ -2164,14 +2164,14 @@ describe('summary card height', () => {
       await act(() => byLabel('Тип записей').props.onChange(tab));
       expect(plates()).toHaveLength(1);
       expect(headline().props).toMatchObject({ numberOfLines: 1, minimumFontScale: 0.85 });
-      // The direction never returns to the headline: «… в месяц» stays one line.
+      // Направление никогда не возвращается в заголовок: «… в месяц» остаётся одной строкой.
       expect(headline().props.children.join('')).not.toContain('поступлений');
     }
   });
 });
 
 describe('deletions ask for a confirmation (#57)', () => {
-  /** The text of a button lives in a nested node; the press sits on its Pressable. */
+  /** Текст кнопки лежит во вложенном узле, а нажатие — на её Pressable. */
   const button = (label: string) => {
     let node = root.container.queryAll((child) => child.props.children === label)[0]!;
     while (node.type !== 'Pressable' && node.parent) {
@@ -2197,7 +2197,7 @@ describe('deletions ask for a confirmation (#57)', () => {
     expect(deleteDialog().props).toMatchObject({
       visible: true, cancelLabel: 'Оставить', confirmLabel: 'Удалить',
     });
-    // The danger tone is the default, so the field stays unset here.
+    // Опасный тон используется по умолчанию, поэтому поле здесь не задано.
     expect(deleteDialog().props.tone).toBeUndefined();
     await act(() => deleteDialog().props.onCancel());
     expect(deleteDialog().props.visible).toBe(false);
@@ -2277,7 +2277,7 @@ describe('deletions ask for a confirmation (#57)', () => {
     mockPeriod.payments = [{ ...payment, title: 'Salary' }];
     root = createRoot();
     await act(() => root.render(createElement(AllPaymentsScreen)));
-    // The phone row hides both actions behind its «⋮» button.
+    // Телефонная строка прячет оба действия за кнопкой «⋮».
     const openRowMenu = async () => {
       await act(() => byLabel('Действия: Salary').props.onPress());
       await act(() => byLabel('Удалить Salary').props.onPress());
@@ -2347,13 +2347,13 @@ describe('unified category picker (#59)', () => {
     for (const name of ['Home', 'Food', 'Transport']) {
       expect(labels(name)).toHaveLength(1);
     }
-    // Selection mode stays clean: no add row and no inline rename/delete icons.
+    // Режим выбора остаётся чистым: без строки добавления и без иконок переименования/удаления.
     expect(labels('Название новой категории')).toHaveLength(0);
     expect(labels('Добавить категорию')).toHaveLength(0);
     expect(labels('Переименовать категорию Home')).toHaveLength(0);
     expect(labels('Удалить категорию Transport')).toHaveLength(0);
 
-    // The header pencil switches the same sheet into the one-column editor.
+    // Карандаш в шапке переключает ту же шторку в одноколоночный редактор.
     expect(labels('Управление категориями')).toHaveLength(1);
     await act(() => byLabel('Управление категориями').props.onPress());
     expect(labels('Название новой категории')).toHaveLength(1);
@@ -2406,14 +2406,14 @@ describe('unified category picker (#59)', () => {
     expect(byLabel('Food').props.accessibilityState.selected).toBe(true);
     await act(() => byLabel('Управление категориями').props.onPress());
 
-    // A new category lands in the editor and becomes the current selection.
+    // Новая категория попадает в редактор и сразу становится выбранной.
     await act(() => byLabel('Название новой категории').props.onChangeText('Travel'));
     await act(() => byLabel('Добавить категорию').props.onPress());
     expect(pickerOpen()).toBe(true);
     expect(byLabel('Переименовать категорию Travel')).toBeTruthy();
     expect(byLabel('Категория: Travel')).toBeTruthy();
 
-    // A rejected name keeps the sheet and shows the validation line inline.
+    // Отклонённое имя оставляет шторку открытой и показывает строку ошибки прямо в ней.
     await act(() => byLabel('Название новой категории').props.onChangeText('Home'));
     await act(() => byLabel('Добавить категорию').props.onPress());
     expect(root.container.queryAll(
@@ -2421,7 +2421,7 @@ describe('unified category picker (#59)', () => {
     )).toHaveLength(1);
     expect(pickerOpen()).toBe(true);
 
-    // Renaming the selected category updates the editor row and the trigger.
+    // Переименование выбранной категории обновляет строку редактора и триггер.
     await act(() => byLabel('Переименовать категорию Travel').props.onPress());
     expect(byLabel('Новое название категории Travel').props.value).toBe('Travel');
     await act(() => byLabel('Новое название категории Travel').props.onChangeText('Trips'));
@@ -2431,7 +2431,7 @@ describe('unified category picker (#59)', () => {
     expect(byLabel('Категория: Trips')).toBeTruthy();
     expect(pickerOpen()).toBe(true);
 
-    // Switching back to selection shows the updated grid without closing the sheet.
+    // Возврат к выбору показывает обновлённую сетку, не закрывая шторку.
     await act(() => byLabel('Управление категориями').props.onPress());
     expect(labels('Название новой категории')).toHaveLength(0);
     expect(labels('Trips')).toHaveLength(1);
@@ -2439,7 +2439,7 @@ describe('unified category picker (#59)', () => {
     expect(pickerOpen()).toBe(true);
     await act(() => byLabel('Управление категориями').props.onPress());
 
-    // Deleting asks first and falls the payment back to «Без категории».
+    // Удаление сначала спрашивает и возвращает платёж в «Без категории».
     await act(() => byLabel('Удалить категорию Trips').props.onPress());
     const deleteDialog = () => dialog('Удалить категорию?');
     expect(deleteDialog().props).toMatchObject({
@@ -2542,7 +2542,7 @@ describe('overdue grouping and strict statistics', () => {
 
     await act(() => fold().props.onPress());
     expect(fold().props.accessibilityState).toEqual({ expanded: true });
-    // One card for the three missed months; the lone debt stays a plain strip.
+    // Одна карточка на три пропущенных месяца; одиночный долг остаётся простой строкой.
     const groupHeaders = () => root.container.queryAll(
       (node) => node.props.accessibilityHint === 'Показать просроченные платежи',
     );
@@ -2573,7 +2573,7 @@ describe('overdue grouping and strict statistics', () => {
         (node) => node.props.accessibilityLabel === subLabel(date),
       )).toHaveLength(1);
     }
-    // Individual checks only: three months, the lone rent strip and the window row.
+    // Отмечаем по отдельности: три месяца, одиночная строка аренды и строка окна.
     expect(root.container.queryAll((node) => node.props.accessibilityRole === 'checkbox')).toHaveLength(5);
 
     const amountLabel = `Изменить сумму платежа за ${formatDayMonth('2026-09-15')}: ${formatMoney(1000, 'RUB')}`;
@@ -2658,10 +2658,10 @@ describe('overdue grouping and strict statistics', () => {
       onOpenUnpriced,
     })));
 
-    // Window only: 5 000 + 5 000 (the past-due window charge stays here).
+    // Только окно: 5 000 + 5 000 (просроченный платёж окна остаётся здесь).
     expect(hasText(formatMoney(10000, 'RUB'))).toBe(true);
     expect(hasText(formatMoney(15000, 'RUB'))).toBe(false);
-    // The overdue line counts only the tail: 2 000, never the window's 5 000.
+    // Строка просрочки считает только хвост: 2 000, а не 5 000 окна.
     expect(hasText('Просрочено')).toBe(true);
     expect(hasText(formatMoney(2000, 'RUB'))).toBe(true);
     expect(hasText(formatMoney(7000, 'RUB'))).toBe(false);

@@ -37,30 +37,31 @@ import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
 import type { HintTarget } from './OnboardingTour';
 
-/** Revealed width of the «Изменить» panel: the pill plus its 8 px air. */
+/** Ширина открытой панели «Изменить»: пилюля плюс её 8 px воздуха. */
 const LEFT_ACTION_WIDTH = 104;
 /**
- * Panel behind a left swipe: two equal pills plus the 8 px that keeps the last
- * one clear of the clip edge.
+ * Панель за левым свайпом: две равные пилюли плюс 8 px, которые держат
+ * последнюю на расстоянии от края обрезки.
  */
 const RIGHT_ACTION_WIDTH = 148;
-/** Air between the slid strip and the panel that follows its edge (#31). */
+/** Воздух между сдвинутой полосой и панелью, следующей за её краем (#31). */
 const ACTION_GAP = 8;
-/** Horizontal travel that activates the pan, so vertical scrolling stays free. */
+/** Горизонтальный ход, активирующий пан, чтобы вертикальный скролл оставался свободным. */
 const SWIPE_ACTIVATE_X = 20;
-/** Travel at which a released row settles into its open position. */
+/** Ход, при котором отпущенная строка встаёт в открытое положение. */
 const SWIPE_THRESHOLD = 44;
 /**
- * Travel that turns a press into a drag. The browser fires `click` right after
- * the release, so a tap that moved is never a tap (#31).
+ * Ход, превращающий нажатие в драг. Браузер шлёт `click` сразу после
+ * отпускания, поэтому сдвинувшийся тап никогда не является тапом (#31).
  */
 const TAP_SLOP = 5;
-/** First-row hint: a light peek that shows the edit action is one swipe away. */
+/** Подсказка первой строки: лёгкий заглядывающий пик, что действие правки в одном свайпе. */
 const HINT_PEEK = 36;
 
 /**
- * Web keeps native vertical panning and kills text selection, so a horizontal
- * drag in iOS Safari / a PWA never lands on the browser's own gestures.
+ * Веб сохраняет нативную вертикальную прокрутку и убивает выделение текста,
+ * так что горизонтальный драг в iOS Safari / PWA никогда не попадает в
+ * собственные жесты браузера.
  */
 const WEB_DRAG_STYLE: ViewStyle =
   Platform.OS === 'web'
@@ -68,12 +69,12 @@ const WEB_DRAG_STYLE: ViewStyle =
     : {};
 
 /**
- * RNGH 3.x paints `touch-action: none` on the web view it attaches to, and an
- * inline value beats the `pan-y` from `WEB_DRAG_STYLE`. `none` cancels the
- * browser's own vertical panning, so a touch that starts on a row can no longer
- * scroll the feed on mobile Safari or in a PWA. Put `pan-y` back once the
- * library has attached, and keep it pinned: the value is rewritten whenever a
- * handler is attached, enabled or disabled.
+ * RNGH 3.x пишет `touch-action: none` на веб-представление, к которому
+ * привязывается, а инлайн-значение бьёт `pan-y` из `WEB_DRAG_STYLE`. `none`
+ * отменяет собственную вертикальную прокрутку браузера, так что касание,
+ * начавшееся на строке, больше не может прокрутить ленту в мобильном Safari
+ * или PWA. Возвращаем `pan-y`, как только библиотека привязалась, и держим
+ * его прибитым: значение переписывается при каждом attach/enable/disable обработчика.
  */
 function useWebPanYTouchAction(hostId: string) {
   useEffect(() => {
@@ -96,8 +97,8 @@ function useWebPanYTouchAction(hostId: string) {
       }
     };
     pinAll();
-    /* The strip rewrites its own transform every frame, so the watch stays on
-       one attribute and only reads a string before writing anything. */
+    /* Полоса переписывает свой трансформ каждый кадр, поэтому следим за
+       одним атрибутом и читаем строку только перед записью. */
     const observer = new MutationObserver(pinAll);
     observer.observe(host, { subtree: true, attributes: true, attributeFilter: ['style'] });
     return () => observer.disconnect();
@@ -105,17 +106,17 @@ function useWebPanYTouchAction(hostId: string) {
 }
 
 /**
- * The action panel rides the strip's own edge instead of sitting still under it
- * (#31). `ReanimatedSwipeable` mounts both panels as `absoluteFill` layers
- * behind the children, so a panel that never moves shows through every
- * translucent card — glass and horizon themes included. Here the panel is
- * pushed fully outside the clip while the strip is closed and follows the pan
- * one-to-one, which keeps it strictly inside the space the strip has vacated.
- * `reveal` carries the one-time hint, which nudges the strip without a pan.
+ * Панель действий едет по самому краю полосы, а не стоит под ней (#31).
+ * `ReanimatedSwipeable` монтирует обе панели слоями `absoluteFill` позади
+ * детей, поэтому неподвижная панель просвечивает сквозь каждую
+ * полупрозрачную карточку — включая стеклянные и горизонтную темы. Здесь
+ * панель выдвинута полностью за обрезку, пока полоса закрыта, и идёт за паном
+ * один к одному, оставаясь строго в пространстве, освобождённом полосой.
+ * `reveal` несёт одноразовую подсказку, которая толкает полосу без пана.
  *
- * The panel box paints nothing: a fill across the whole width ran a full-height
- * stripe through the 8 px air beside the strip (#31), so the fill, the frame
- * and the corners belong to the pills alone.
+ * Короб панели ничего не рисует: заливка на всю ширину давала полосу во всю
+ * высоту по 8 px воздуха рядом с полосой (#31), поэтому заливка, рамка и
+ * скругления принадлежат только пилюлям.
  */
 function SwipePlate({
   side,
@@ -127,14 +128,14 @@ function SwipePlate({
   box,
   children,
 }: {
-  /** Side of the strip the panel emerges from. */
+  /** Сторона полосы, из которой появляется панель. */
   side: 'left' | 'right';
   progress: SharedValue<number>;
   translation: SharedValue<number>;
   width: number;
   reveal?: SharedValue<number>;
   style: ViewStyle;
-  /** Transparent box that travels with the strip and only carries the pills. */
+  /** Прозрачный короб, едущий с полосой и несущий только пилюли. */
   box: ViewStyle;
   children: ReactNode;
 }) {
@@ -152,9 +153,9 @@ function SwipePlate({
     };
   });
 
-  // The box stays untransformed on purpose: the strip measures the panel through
-  // a sibling spacer, and a shifted box reports a shifted edge, which makes the
-  // row settle at the wrong width. Only the box travels.
+  // Короб намеренно остаётся без трансформа: полоса измеряет панель через
+  // соседний спейсер, а сдвинутый короб сообщает сдвинутый край, и
+  // строка встаёт на неправильную ширину. Двигается только анимированный слой.
   return (
     <View style={style}>
       <Animated.View style={[box, slide]} onTouchStart={noteSwipeActionTouch}>
@@ -164,35 +165,35 @@ function SwipePlate({
   );
 }
 
-/** Press guards handed to the strip content so taps and swipes never collide. */
+/** Защиты нажатия, переданные содержимому полосы, чтобы тапы и свайпы не сталкивались. */
 export interface SwipeableStripHandlers {
   takePress: (event: GestureResponderEvent) => void;
   tap: (action: () => void) => (event: GestureResponderEvent) => void;
 }
 
 interface SwipeableStripProps {
-  /** Stable row key: drives the swipe host id and the one-open-row registry. */
+  /** Стабильный ключ строки: ведёт id свайп-хоста и реестр одной открытой строки. */
   id: string;
   payment: Payment;
-  /** Noun for action labels: «платёж» or «поступление». */
+  /** Существительное для подписей действий: «платёж» или «поступление». */
   entryLabel: string;
-  /** First row only: a one-time peek that hints at the hidden actions (#31). */
+  /** Только первая строка: одноразовый пик, намекающий на скрытые действия (#31). */
   peekEdit?: boolean;
-  /** Fires as the peek starts, so the hint is never replayed (#31). */
+  /** Срабатывает при старте пика, чтобы подсказка никогда не повторялась (#31). */
   onPeekEditShown?: () => void;
-  /** Spot of the tour: the strip of the first row of the feed. */
+  /** Место тура: полоса первой строки ленты. */
   spotlightRef?: HintTarget;
   onEdit: (payment: Payment) => void;
   onTogglePause: (payment: Payment) => void;
   onDelete: (payment: Payment) => void;
-  /** Row body; receives the press guards for its tap zones. */
+  /** Тело строки; получает защиты нажатия для своих тап-зон. */
   children: (handlers: SwipeableStripHandlers) => ReactNode;
 }
 
 /**
- * Renders the strip body behind a component boundary: the press guards close
- * over refs, so invoking the render prop inside `SwipeableStrip` itself reads
- * them during render and trips the React compiler's refs rule.
+ * Рендерит тело полосы за границей компонента: защиты нажатия замыкаются на
+ * рефы, так что вызов render prop внутри самого `SwipeableStrip` читал бы их
+ * во время рендера и нарушал правило рефов компилятора React.
  */
 function StripBody({
   render,
@@ -205,10 +206,10 @@ function StripBody({
 }
 
 /**
- * Shared swipe shell of the feed: right reveals «Изменить», left keeps two
- * compact plates — pause/resume and delete — pinned open (#31). The content
- * owns its own layout and tap zones while the strip owns the gesture, the
- * action panels and the one-time peek hint.
+ * Общая свайп-оболочка ленты: вправо открывает «Изменить», влево держит две
+ * компактные плашки — пауза/продолжить и удалить — закреплёнными (#31).
+ * Контент отвечает за свою раскладку и зоны нажатия, а полоса — за жест,
+ * панели действий и одноразовую подсказку-подгляд.
  */
 export function SwipeableStrip({
   id,
@@ -227,34 +228,34 @@ export function SwipeableStrip({
   const isMono = theme.variant === 'mono';
   const isPaused = !payment.isActive;
 
-  /** The web container of the strip; `useWebPanYTouchAction` finds it by id. */
+  /** Веб-контейнер полосы; `useWebPanYTouchAction` находит его по id. */
   const swipeHostId = swipeRowHostId(id);
   useWebPanYTouchAction(swipeHostId);
 
   const swipeRef = useRef<SwipeableMethods>(null);
-  /** «Пауза» tapped: flip the record once the strip has folded (#31). */
+  /** Нажата «Пауза»: переключаем запись, как только полоса свернулась (#31). */
   const pendingPause = useRef(false);
   const closeSwipe = useCallback(() => {
     swipeRef.current?.close();
   }, []);
 
-  /** X the current press started at, so a moved press is not a tap (#31). */
+  /** X, где началось текущее нажатие, чтобы сдвинутое нажатие не считалось тапом (#31). */
   const pressStartX = useRef<number | null>(null);
-  /** The pan took over, so the release is a drag and not a tap (#31). */
+  /** Пан перехватил управление, поэтому отпускание — драг, а не тап (#31). */
   const dragMoved = useRef(false);
-  /** A panel is pinned open, so a tap on the strip only folds it back (#31). */
+  /** Панель закреплена открытой, поэтому тап по полосе только сворачивает её (#31). */
   const swipeOpen = useRef(false);
 
-  /** Remembers where the press began; runs for every tap zone of the strip. */
+  /** Запоминает, где началось нажатие; срабатывает для каждой тап-зоны полосы. */
   const takePress = useCallback((event: GestureResponderEvent) => {
     pressStartX.current = event.nativeEvent.pageX;
     dragMoved.current = false;
   }, []);
 
   /**
-   * A real tap: it neither travelled nor landed on a pinned-open strip. A drag
-   * release reaches here as `click` on web — that one is dropped, and a tap on
-   * an opened row folds the panel instead of opening the form (#31).
+   * Настоящий тап: не сдвигался и не попал на закреплённую открытую полосу.
+   * Отпускание драга доходит сюда как `click` в вебе — его отбрасываем, а тап
+   * по открытой строке сворачивает панель вместо открытия формы (#31).
    */
   const tap = useCallback(
     (action: () => void) => (event: GestureResponderEvent) => {
@@ -274,10 +275,10 @@ export function SwipeableStrip({
     [closeSwipe],
   );
 
-  // One open strip at a time: the next swipe folds the previous row (#31).
+  // Одна открытая полоса за раз: следующий свайп сворачивает предыдущую строку (#31).
   useEffect(() => registerSwipeRow(id, closeSwipe), [closeSwipe, id]);
 
-  /** Right swipe settled: the row reveals the form and folds itself. */
+  /** Правый свайп завершён: строка открывает форму и сворачивается сама. */
   const editFromSwipe = useCallback(() => {
     onEdit(payment);
     closeSwipe();
@@ -285,8 +286,8 @@ export function SwipeableStrip({
 
   const togglePause = useCallback(() => {
     hapticSelection();
-    // A paused charge leaves the feed, so let the strip fold first: dropping it
-    // while the pan is still alive races the gesture handler's teardown (#31).
+    // Приостановленная трата уходит из ленты, поэтому даём полосе сначала свернуться: удалять её
+    // пока пан ещё жив — гонка с демонтажом жестового обработчика (#31).
     pendingPause.current = true;
     closeSwipe();
   }, [closeSwipe]);
@@ -305,7 +306,7 @@ export function SwipeableStrip({
     onDelete(payment);
   }, [closeSwipe, onDelete, payment]);
 
-  // The one-time hint moves the strip itself, so the plate behind it shows.
+  // Одноразовая подсказка двигает саму полосу, чтобы плашка позади неё показалась.
   const hint = useSharedValue(0);
   const hintPlayed = useRef(false);
 
@@ -329,8 +330,8 @@ export function SwipeableStrip({
   return (
     <ReanimatedSwipeable
       ref={swipeRef}
-      /* `id` is a plain `View` prop that reaches RNGH's web container; the
-         swipeable's own prop types just do not list the pass-through. */
+      /* `id` — обычный проп `View`, доходящий до веб-контейнера RNGH;
+         типы самого swipeable просто не перечисляют этот pass-through. */
       {...({ id: swipeHostId } as object)}
       leftThreshold={SWIPE_THRESHOLD}
       rightThreshold={SWIPE_THRESHOLD}
@@ -349,7 +350,7 @@ export function SwipeableStrip({
       onSwipeableWillOpen={() => hapticSelection()}
       onSwipeableOpen={(direction) => {
         swipeOpen.current = true;
-        // A right swipe is a shortcut for the form itself (#31).
+        // Правый свайп — это шорткат к самой форме (#31).
         if (direction === SwipeDirection.RIGHT) {
           editFromSwipe();
         }
@@ -430,7 +431,7 @@ export function SwipeableStrip({
         </SwipePlate>
       )}
     >
-      {/* The hint moves the strip only, so the plate behind it shows through. */}
+      {/* Подсказка двигает только полосу, чтобы плашка позади неё просвечивала. */}
       <Animated.View ref={spotlightRef} style={hintPeek}>
         <StripBody render={children} handlers={{ takePress, tap }} />
       </Animated.View>
@@ -440,28 +441,28 @@ export function SwipeableStrip({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    /** Clips the plates behind the strip and keeps the row's own corners. */
+    /** Обрезает плашки позади полосы и сохраняет собственные углы строки. */
     swipe: {
       overflow: 'hidden',
       borderRadius: theme.controlRadius,
     },
     swipeMono: {
-      /** Same corner as the monochrome capsule it holds. */
+      /** Тот же угол, что у монохромной капсулы внутри. */
       borderRadius: theme.isDark ? 18 : theme.controlRadius,
     },
     /**
-     * Width anchor of a swipe panel. It never moves: the strip measures its
-     * panels through a sibling spacer, so the box must keep its layout edge.
+     * Якорь ширины свайп-панели. Он никогда не двигается: полоса измеряет свои
+     * панели через соседний спейсер, так что короб должен сохранять вёрсточный край.
      */
     actionEditPlate: {
       width: LEFT_ACTION_WIDTH,
-      /** No plate of its own: the air around the pills stays see-through. */
+      /** Без собственной плашки: воздух вокруг пилюль остаётся прозрачным. */
       backgroundColor: 'transparent',
     },
     /**
-     * The box that slides out of the clip together with the strip. It only
-     * carries the pills — a fill of its own painted the 8 px air beside the
-     * strip as a full-height stripe (#31).
+     * Короб, выезжающий из обрезки вместе с полосой. Несёт только пилюли —
+     * собственная заливка закрашивала 8 px воздуха рядом с полосой в полосу
+     * на всю высоту (#31).
      */
     plateBox: {
       position: 'absolute',
@@ -472,18 +473,19 @@ const createStyles = (theme: Theme) =>
       backgroundColor: 'transparent',
     },
     /**
-     * «Изменить» pill: the only painted surface on this side, with its own
-     * fill, frame and corners, so the air before the strip reads as one gap.
+     * Пилюля «Изменить»: единственная окрашенная поверхность с этой стороны,
+     * со своей заливкой, рамкой и скруглениями, так что воздух перед полосой
+     * читается как один зазор.
      */
     actionEdit: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      /** The leading 8 px stay inside the clip, clear of the pill. */
+      /** Ведущие 8 px остаются внутри обрезки, вдали от пилюли. */
       marginLeft: ACTION_GAP,
       paddingLeft: 10,
-      /** The trailing 8 px sit outside the clip, so the ink stays whole. */
+      /** Завершающие 8 px сидят снаружи обрезки, чтобы чернила остались целыми. */
       paddingRight: ACTION_GAP,
       borderRadius: theme.cardRadius,
       borderWidth: theme.borderWidth,
@@ -497,10 +499,10 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.1,
       color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
-    /** Left swipe: two equal pills pinned open until the next gesture. */
+    /** Левый свайп: две равные пилюли, закреплённые открытыми до следующего жеста. */
     actionsPlate: {
       width: RIGHT_ACTION_WIDTH,
-      /** No plate of its own: the air around the pills stays see-through. */
+      /** Без собственной плашки: воздух вокруг пилюль остаётся прозрачным. */
       backgroundColor: 'transparent',
     },
     actions: {
@@ -508,7 +510,7 @@ const createStyles = (theme: Theme) =>
       flexDirection: 'row',
       alignItems: 'stretch',
       gap: 6,
-      /** No left inset: the 8 px air before «Пауза» is the slide's own gap. */
+      /** Без левого отступа: 8 px воздуха перед «Паузой» — собственный зазор слайда. */
       paddingRight: ACTION_GAP,
     },
     action: {
@@ -521,7 +523,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.glassStrong,
     },
-    /** Destructive plate: the danger wash of the active palette. */
+    /** Разрушительная плашка: опасная заливка активной палитры. */
     actionDanger: {
       borderColor: theme.colors.dangerBorder,
       backgroundColor: theme.colors.dangerSoft,

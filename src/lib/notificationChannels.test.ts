@@ -12,8 +12,8 @@ import {
 import { DEFAULT_SETTINGS } from '@/storage/settingsStore';
 
 /**
- * The channel row is the contract between the app and the bot: the client half
- * of the payload is tested here, and `schema.sql` keeps the column names.
+ * Строка канала — контракт между приложением и ботом: здесь тестируется
+ * клиентская половина полезной нагрузки, а `schema.sql` держит имена колонок.
  */
 
 jest.mock('@/lib/supabase', () => ({ isSupabaseConfigured: false, supabase: {} }));
@@ -25,7 +25,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
     removeItem: async (): Promise<void> => undefined,
   },
 }));
-/** Deterministic bytes: the alphabet index is the byte itself. */
+/** Детерминированные байты: индекс в алфавите и есть байт. */
 jest.mock('expo-crypto', () => ({
   __esModule: true,
   getRandomValues: (bytes: Uint8Array): Uint8Array => {
@@ -82,7 +82,7 @@ describe('channelFromRow', () => {
 
     expect(channelFromRow({ ...base, link_code_expires_at: past() })?.linkCode).toBeNull();
     expect(channelFromRow({ ...base, link_code_expires_at: future() })?.linkCode).toBe('ABCDEFGHJK');
-    // A code without an expiry never becomes permanent: the app sets one.
+    // Код без срока жизни не должен становиться вечным: приложение само ставит срок.
     expect(channelFromRow({ ...base, link_code_expires_at: null })?.linkCode).toBe('ABCDEFGHJK');
   });
 

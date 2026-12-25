@@ -59,7 +59,7 @@ describe('summarizeOccurrences unpriced occurrences (#52)', () => {
       { title: 'Интернет', dueDate: '2026-12-05' },
       { title: 'Интернет', dueDate: '2026-12-20' },
     ]);
-    // The compact tag line still folds equal names into one (#52).
+    // Компактная строка тегов всё равно сворачивает одинаковые имена в одно (#52).
     expect(summary.unpricedTitles).toEqual(['Интернет']);
   });
 

@@ -14,16 +14,16 @@ import {
 import type { ResponsiveLayout } from './layout';
 
 /**
- * Visual character of a palette (#36). Components read it to change geometry,
- * blur and chrome — not just colours: minimal is matte, glass is translucent,
- * mono is editorial and flat, vellum is warm paper. BWR rides the flat
- * `mono` chrome and only swaps its hues for the black/graphite/red set.
+ * Визуальный характер палитры (#36). Компоненты читают его, чтобы менять геометрию,
+ * размытие и отделку — не только цвета: minimal матовый, glass полупрозрачный,
+ * mono редакционный и плоский, vellum — тёплая бумага. BWR едет на плоской
+ * отделке `mono` и лишь меняет оттенки на чёрно-графитово-красный набор.
  */
 export type ThemeVariant = 'minimal' | 'glass' | 'mono' | 'vellum';
 
 /**
- * Gradient ramps. Both stops come from the theme accent, so segmented
- * controls and check marks follow every palette without hardcoded hues.
+ * Градиентные переходы. Обе точки берутся из акцента темы, так что сегменты
+ * и галочки следуют любой палитре без захардкоженных цветов.
  */
 type GradientSet = {
   accent: readonly [string, string];
@@ -32,63 +32,63 @@ type GradientSet = {
 
 interface Structure {
   variant: ThemeVariant;
-  /** Radius of sections and cards: 16 matte, 22 glass, 10 editorial. */
+  /** Радиус секций и карточек: 16 матовый, 22 стекло, 10 редакционный. */
   cardRadius: number;
-  /** Radius of inputs, keys, list rows and action buttons. */
+  /** Радиус полей ввода, клавиш, строк списка и кнопок действий. */
   controlRadius: number;
-  /** Top corners of bottom sheets. */
+  /** Верхние скругления нижних шторок. */
   sheetRadius: number;
   borderWidth: number;
-  /** Diameter of the paid checkbox control. */
+  /** Диаметр контрола галочки оплаты. */
   checkSize: number;
-  /** Corners of that control: a circle, or a rounded tile on BWR. */
+  /** Скругления этого контрола: круг или скруглённая плитка в BWR. */
   checkRadius: number;
-  /** Hairline of an overdue row on monochrome themes. */
+  /** Тонкая линия просроченной строки на монохромных темах. */
   overdueBorderWidth: number;
-  /** Web-only backdrop blur behind translucent glass cards. */
+  /** Веб-размытие фона за полупрозрачными стеклянными карточками. */
   cardBackdropBlur: number;
-  /** Stronger blur of the sheet bodies over the same backdrop (#44). */
+  /** Более сильное размытие тел шторок на том же фоне (#44). */
   sheetBackdropBlur: number;
-  /** Lighter top edge of glass cards; `null` on matte and mono themes. */
+  /** Более светлый верхний край стеклянных карточек; `null` на матовых и моно-темах. */
   cardHighlight: string | null;
-  /** Soft top sheen colour of glass panes; absent keeps them flat. */
+  /** Мягкий верхний блик стеклянных панелей; если не задан, они остаются плоскими. */
   glassSheen?: string | null;
-  /** Height of that sheen band in px; ignored when `glassSheen` is absent. */
+  /** Высота этой полосы блика в px; не используется, если `glassSheen` не задан. */
   glassSheenHeight?: number;
   /**
-   * Cold light spill of a polished matte card: a two-stop gradient from the
-   * top sheen into clear surface. `null` keeps the plate flat.
+   * Холодный световой залив полированной матовой карточки: градиент из двух точек
+   * от верхнего блика к чистому фону. `null` оставляет плашку плоской.
    */
   cardGlow?: readonly [string, string] | null;
   /**
-   * Lighter top edge of the modal sheets. Only the brand palette lifts it, so
-   * the attribute stays absent on every other theme.
+   * Более светлый верхний край модальных шторок. Поднимает его только брендовая
+   * палитра, поэтому у остальных тем атрибут отсутствует.
    */
   sheetHighlight?: string;
-  /** Web halo colour around the active chip and the primary button. */
+  /** Цвет веб-ореола вокруг активного чипа и основной кнопки. */
   controlGlow?: string | null;
   /**
-   * Ready-to-spread web `boxShadow` of that halo, so its blur and offset live
-   * with the palette instead of being re-typed inline on every screen.
+   * Готовый к разворачиванию веб-`boxShadow` этого ореола, чтобы его размытие и смещение
+   * жили в палитре, а не перенабирались инлайном на каждом экране.
    */
   controlGlowShadow: string | null;
-  /** Screen wash; `null` keeps the backdrop a single solid plate. */
+  /** Заливка экрана; `null` оставляет фон одной сплошной плашкой. */
   backdropGradient: readonly string[] | null;
-  /** Light-spot composition painted under the glass cards (#44). */
+  /** Композиция световых пятен под стеклянными карточками (#44). */
   backdropScene: BackdropScene | null;
   /**
-   * Saturation of the web `backdrop-filter`; glass themes keep 160 %.
-   * Only read when a blur is actually painted.
+   * Насыщенность веб-`backdrop-filter`; стеклянные темы держат 160 %.
+   * Читается только когда размытие реально рисуется.
    */
   backdropSaturate?: number;
   /**
-   * Ramp of the paid-share bar. Only the brand palette lights it — from the
-   * sunset coral into the amber-gold star; `null` keeps the flat fill.
+   * Градиент полосы доли оплаченного. Светит её только брендовая палитра — от
+   * закатного коралла к янтарно-золотой звезде; `null` оставляет плоскую заливку.
    */
   progressRamp: readonly [string, string] | null;
   /**
-   * Halo around accent controls on web (`boxShadow`) and a shadow colour cue
-   * for native. `null` keeps every control flat.
+   * Ореол вокруг акцентных контролов на вебе (`boxShadow`) и цвет тени для натива.
+   * `null` оставляет все контролы плоскими.
    */
   accentGlow: string | null;
 }
@@ -98,31 +98,31 @@ const VESPER_CONTROL_GLOW = 'rgba(212, 152, 74, 0.16)';
 const STRUCTURES: Record<ThemeId, Structure> = {
   'vesper': {
     variant: 'minimal',
-    /** Evening glass: 20 px plates, 14 px controls, fully round checks. */
+    /** Вечернее стекло: плашки 20 px, контролы 14 px, полностью круглые галочки. */
     cardRadius: 20,
     controlRadius: 14,
     sheetRadius: 22,
     borderWidth: 1,
-    /** One 22 px moon ring holds the gold check. */
+    /** Одно лунное кольцо 22 px держит золотую галочку. */
     checkSize: 22,
     checkRadius: 999,
     overdueBorderWidth: 1,
-    /** Web: the vector ribbons are blurred into a clean glass tint behind every plate. */
+    /** Веб: векторные ленты размываются в чистый стеклянный оттенок за каждой плашкой. */
     cardBackdropBlur: 12,
-    /** Sheets hold a denser pane, so the ribbons never glare through a form. */
+    /** Шторки держат более плотную панель, чтобы ленты не бликовали сквозь форму. */
     sheetBackdropBlur: 28,
-    /** Moon-white sheen along the top edge of every glass plate. */
+    /** Лунно-белый блик по верхнему краю каждой стеклянной плашки. */
     cardHighlight: 'rgba(255, 255, 255, 0.22)',
-    /** Same sheen over the dusk glass of the modal sheets. */
+    /** Тот же блик поверх сумеречного стекла модальных шторок. */
     sheetHighlight: 'rgba(243, 241, 237, 0.22)',
-    /** Amber halo of the active chip and the primary action. */
+    /** Янтарный ореол активного чипа и основного действия. */
     controlGlow: VESPER_CONTROL_GLOW,
-    /** Tight halo of the brand controls: small screens stay crisp. */
+    /** Плотный ореол брендовых контролов: на маленьких экранах всё остаётся чётким. */
     controlGlowShadow: `0 2px 8px ${VESPER_CONTROL_GLOW}`,
     backdropGradient: null,
     backdropScene: backdropSceneFor('vesper'),
     backdropSaturate: 165,
-    /** Coral sunset into muted amber, with the star's halo around the bar. */
+    /** Коралловый закат в приглушённый янтарь, с ореолом звезды вокруг полосы. */
     progressRamp: ['#F28B66', '#D4984A'],
     accentGlow: 'rgba(212, 152, 74, 0.45)',
   },
@@ -138,9 +138,9 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
     cardHighlight: null,
-    /** Icy wash falling from the top edge of the obsidian plates. */
+    /** Ледяная заливка, падающая с верхнего края обсидиановых плашек. */
     cardGlow: ['rgba(56, 189, 248, 0.08)', 'rgba(20, 21, 23, 0)'],
-    /** Obsidian controls stay matte: no halo, only the crisp chip hairline. */
+    /** Контролы Obsidian остаются матовыми: без ореола, только чёткая тонкая линия чипа. */
     controlGlow: null,
     controlGlowShadow: null,
     backdropGradient: null,
@@ -159,11 +159,11 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     overdueBorderWidth: 1,
     cardBackdropBlur: 24,
     sheetBackdropBlur: 28,
-    /** Crisp, thin top edge of the nocturnal glass instead of a wide bloom. */
+    /** Чёткий тонкий верхний край ночного стекла вместо широкого свечения. */
     cardHighlight: 'rgba(255, 255, 255, 0.14)',
-    /** Deep nocturnal sky: clean night blue from the zenith to the skyline. */
+    /** Глубокое ночное небо: чистый ночной синий от зенита к горизонту. */
     backdropGradient: ['#04060B', '#070B14', '#0B1220'],
-    /** No 96 px top wash: the nocturnal glass keeps only its crisp 1 px edge. */
+    /** Без верхней заливки 96 px: ночное стекло держит только чёткий край 1 px. */
     glassSheen: null,
     backdropScene: backdropSceneFor('dark-glass'),
     progressRamp: null,
@@ -172,15 +172,15 @@ const STRUCTURES: Record<ThemeId, Structure> = {
   },
   'dark-mono': {
     variant: 'mono',
-    /** Bento geometry: large card wells, tighter controls (OLED widget UI). */
+    /** Геометрия бенто: крупные колодцы карточек, более плотные контролы (виджетный UI OLED). */
     cardRadius: 24,
     controlRadius: 14,
     sheetRadius: 28,
     borderWidth: 1,
-    /** The bento check collapses to one tight 22 px circle. */
+    /** Галочка бенто сжимается в один плотный кружок 22 px. */
     checkSize: 22,
     checkRadius: 999,
-    /** Overdue rows keep the same hairline; contrast comes from the fill. */
+    /** Просроченные строки держат ту же тонкую линию; контраст даёт заливка. */
     overdueBorderWidth: 1,
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
@@ -193,15 +193,15 @@ const STRUCTURES: Record<ThemeId, Structure> = {
   },
   'bwr': {
     variant: 'mono',
-    /** BWR plates: 20 px cards, 14 px controls, fully round pills. */
+    /** Плашки BWR: карточки 20 px, контролы 14 px, полностью круглые пилюли. */
     cardRadius: 20,
     controlRadius: 14,
     sheetRadius: 20,
     borderWidth: 1,
-    /** The check is a 22 px white tile with 7 px corners, not a circle. */
+    /** Галочка — белая плитка 22 px со скруглением 7 px, а не круг. */
     checkSize: 22,
     checkRadius: 7,
-    /** A late charge keeps a thin red frame instead of a glowing shadow. */
+    /** Опоздавший платёж держит тонкую красную рамку вместо светящейся тени. */
     overdueBorderWidth: 1,
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
@@ -214,21 +214,21 @@ const STRUCTURES: Record<ThemeId, Structure> = {
   },
   'light-minimal': {
     variant: 'minimal',
-    /** Kraft notebook geometry: 16/12 plates framed by crisp 1.5 px ink outlines. */
+    /** Геометрия крафтового блокнота: плашки 16/12 в чётких чернильных обводках 1.5 px. */
     cardRadius: 16,
     controlRadius: 12,
     sheetRadius: 22,
     borderWidth: 1.5,
-    /** A tighter 24 px ink check ring reads lighter on kraft than Obsidian's 28 px chip. */
+    /** Более плотное чернильное кольцо галочки 24 px читается легче на крафте, чем чип Obsidian 28 px. */
     checkSize: 24,
     checkRadius: 12,
     overdueBorderWidth: 1.5,
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
     cardHighlight: null,
-    /** Warm paper stays flat: no icy card wash, only clean white plates. */
+    /** Тёплая бумага остаётся плоской: без ледяного залива карточки, только чистые белые плашки. */
     cardGlow: null,
-    /** Paper controls stay matte: no halo, only the crisp chip hairline. */
+    /** Бумажные контролы остаются матовыми: без ореола, только чёткая тонкая линия чипа. */
     controlGlow: null,
     controlGlowShadow: null,
     backdropGradient: null,
@@ -249,7 +249,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     sheetBackdropBlur: 28,
     cardHighlight: 'rgba(255, 255, 255, 0.95)',
     backdropGradient: ['#E8EEF5', '#E7E6FB', '#EDE9FE'],
-    /** Frosted glass keeps its bright sheen band; the dark theme tones it down. */
+    /** Матовое стекло держит свою яркую полосу блика; тёмная тема её приглушает. */
     glassSheen: 'rgba(255, 255, 255, 0.95)',
     glassSheenHeight: 96,
     backdropScene: backdropSceneFor('light-glass'),
@@ -263,7 +263,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     controlRadius: 8,
     sheetRadius: 12,
     borderWidth: 1,
-    /** The Swiss ledger squares the check off on its 8 px grid. */
+    /** Швейцарский журнал выравнивает галочку по своей сетке 8 px. */
     checkSize: 22,
     checkRadius: 999,
     overdueBorderWidth: 1.5,
@@ -288,7 +288,7 @@ const STRUCTURES: Record<ThemeId, Structure> = {
     cardBackdropBlur: 0,
     sheetBackdropBlur: 0,
     cardHighlight: null,
-    /** Paper stays flat and matte: no icy wash, sheen or halo. */
+    /** Бумага остаётся плоской и матовой: без ледяного залива, блика и ореола. */
     cardGlow: null,
     controlGlow: null,
     controlGlowShadow: null,
@@ -306,7 +306,7 @@ export interface Theme extends Structure {
   name: string;
   isDark: boolean;
   colors: Colors;
-  /** Seven fixed shades of the category charts, tuned to this palette. */
+  /** Семь фиксированных оттенков графиков категорий, настроенных под эту палитру. */
   chartPalette: readonly string[];
   gradients: GradientSet;
   shadows: { card: ViewStyle; pill: ViewStyle };
@@ -319,9 +319,9 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME_ID): Theme {
   const structure = STRUCTURES[id] ?? FALLBACK_STRUCTURE;
   const isFlat = structure.variant === 'mono' || structure.variant === 'vellum';
   /**
-   * The brand palette keeps its soft elevation but paints the paid check as
-   * one solid amber disc — no ramp across the 22 px tile. Kraft keeps its
-   * paid check one flat mint plate with ink tick, matching the pastel cards.
+   * Брендовая палитра сохраняет мягкий подъём, но рисует галочку оплаты одним
+   * сплошным янтарным диском — без градиента по плитке 22 px. Крафт держит галочку
+   * оплаты одной плоской мятной плашкой с чернильной отметкой, в тон пастельным карточкам.
    */
   const isSolidCheck = isFlat || id === 'vesper' || id === 'light-minimal';
 
@@ -333,13 +333,13 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME_ID): Theme {
     colors,
     chartPalette: chartPaletteFor(id),
     gradients: {
-      /* Monochrome stays flat: the same tone twice, no sheen, no ramp. */
+      /* Монохром остаётся плоским: один и тот же тон дважды, без блика и градиента. */
       accent:
         isFlat
           ? [colors.accent, colors.accent]
           : [colors.accent, lighten(colors.accent, 0.22)],
-      /* The paid check follows the checkbox cue: `paid` unless a theme
-         separates the small indicator from the reserved paid colour. */
+      /* Галочка оплаты следует цвету чекбокса: `paid`, если тема не отделяет маленький
+         индикатор от зарезервированного цвета оплаты. */
       paid:
         isSolidCheck
           ? [colors.checkboxChecked, colors.checkboxChecked]
@@ -365,10 +365,10 @@ export function buildTheme(id: ThemeId = DEFAULT_THEME_ID): Theme {
 }
 
 /**
- * Web-only `backdrop-filter` for the translucent panes (#44). Native builds get
- * the real thing from `expo-blur` in `GlassSurface`; the brand glass relies on
- * the translucent fills alone. A zero blur paints nothing, so the matte themes
- * keep their flat plates.
+ * Веб-`backdrop-filter` для полупрозрачных панелей (#44). Нативные сборки получают
+ * настоящее размытие из `expo-blur` в `GlassSurface`; брендовое стекло полагается
+ * только на полупрозрачные заливки. Нулевое размытие ничего не рисует, так что
+ * матовые темы держат плоские плашки.
  */
 export function glassBackdropFilter(theme: Theme, blur: number): ViewStyle {
   if (Platform.OS !== 'web' || blur <= 0) {
@@ -381,8 +381,8 @@ export function glassBackdropFilter(theme: Theme, blur: number): ViewStyle {
 }
 
 /**
- * Shared chrome of a section card: radius, hairline, glass top sheen and the
- * web-only backdrop blur. Spread it into a card style after paddings.
+ * Общая отделка карточки секции: радиус, тонкая линия, верхний стеклянный блик и
+ * веб-размытие фона. Разворачивай в стиль карточки после отступов.
  */
 export function surfaceChrome(theme: Theme): ViewStyle {
   return {
@@ -395,10 +395,10 @@ export function surfaceChrome(theme: Theme): ViewStyle {
 }
 
 /**
- * Canonical surface of a card on every screen: the active theme's card fill
- * plus the shared card chrome (radius, hairline, top sheen, web backdrop blur).
- * Pair it with `GlassBackdrop tone="card"` inside the card so native glass
- * themes get the same frosted pane as the main feed.
+ * Каноническая поверхность карточки на любом экране: заливка карточки активной темы
+ * плюс общая отделка (радиус, тонкая линия, верхний блик, веб-размытие).
+ * Внутри карточки сочетай с `GlassBackdrop tone="card"`, чтобы нативные стеклянные
+ * темы получили ту же матовую панель, что и главная лента.
  */
 export function cardSurface(theme: Theme): ViewStyle {
   return {
@@ -407,7 +407,7 @@ export function cardSurface(theme: Theme): ViewStyle {
   };
 }
 
-/** Chrome of a list row: same glass optics, control-sized corners. */
+/** Отделка строки списка: та же стеклянная оптика, скругления под высоту контрола. */
 export function rowChrome(theme: Theme): ViewStyle {
   return {
     borderRadius: theme.controlRadius,
@@ -418,9 +418,9 @@ export function rowChrome(theme: Theme): ViewStyle {
 }
 
 /**
- * Width frame of any modal pane (#38): full width on a phone, and on a wide
- * screen a pane centred in the window and capped by the shared sheet width.
- * Dialogs that keep their own height cap and radius spread this first.
+ * Рамочная ширина любой модальной панели (#38): во всю ширину на телефоне, а на
+ * широком экране — панель по центру окна, ограниченная общей шириной шторки.
+ * Диалоги со своей высотой и радиусом разворачивают это первым.
  */
 export function sheetFrame(
   layout: ResponsiveLayout,
@@ -434,10 +434,10 @@ export function sheetFrame(
 }
 
 /**
- * Shell of a bottom sheet (#38): the shared width frame, the height cap of the
- * current screen and the pane corners — top only while the sheet is docked to
- * the bottom of a phone, all four once it becomes a centred pane on a wide
- * screen. Spread it into the sheet style before its own paddings.
+ * Оболочка нижней шторки (#38): общая рама ширины, ограничение высоты текущего
+ * экрана и скругления панели — только сверху, пока шторка прижата к низу телефона,
+ * и со всех четырёх сторон, когда она становится центрированной панелью на широком
+ * экране. Разворачивай в стиль шторки до её собственных отступов.
  */
 export function sheetShell(
   theme: Theme,
@@ -457,16 +457,16 @@ export function sheetShell(
 }
 
 /**
- * Web-only reset of the browser focus ring. Chrome and Safari paint an orange
- * `outline` around a focused input that ignores the theme's own treatment, so
- * every form `TextInput` spreads this into its style.
+ * Веб-сброс фокусного кольца браузера. Chrome и Safari рисуют оранжевый `outline`
+ * вокруг сфокусированного поля, игнорируя оформление темы, поэтому каждый
+ * форм-`TextInput` разворачивает это в свой стиль.
  */
 export const webInputReset: TextStyle =
   Platform.OS === 'web'
     ? ({ outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle)
     : {};
 
-/** Glass themes show a dual gradient; the other four stay flat matte. */
+/** Стеклянные темы показывают двойной градиент; остальные четыре остаются плоскими матовыми. */
 export {
   DEFAULT_THEME_ID,
   THEME_IDS,

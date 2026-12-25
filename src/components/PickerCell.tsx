@@ -8,16 +8,16 @@ interface PickerCellProps {
   label: string | number;
   onPress: () => void;
   accessibilityLabel: string;
-  /** Active pick of the grid: solid accent plate with the glow of the theme. */
+  /** Активный выбор сетки: сплошная акцентная плашка со свечением темы. */
   selected?: boolean;
-  /** Today's day or month: a quiet accent ring instead of a fill. */
+  /** Сегодняшний день или месяц: тихое акцентное кольцо вместо заливки. */
   current?: boolean;
 }
 
 /**
- * One cell of the compact picker grids (payroll anchor day, month wheel).
- * Shared geometry and typography keep both wheels reading as one control:
- * equal share of the row, full touch height and one accent plate for the pick.
+ * Одна ячейка компактных сеток выбора (день привязки зарплаты, колесо месяцев).
+ * Общая геометрия и типографика держат оба колеса одним контролом: равная
+ * доля строки, полная высота касания и одна акцентная плашка для выбора.
  */
 export function PickerCell({
   label,
@@ -51,7 +51,7 @@ export function PickerCell({
 const createStyles = (theme: Theme) => {
   const isMono = theme.variant === 'mono';
   const isLightMinimal = theme.id === 'light-minimal';
-  /** Active plate: mono themes invert their tab plate instead of the accent. */
+  /** Активная плашка: моно-темы инвертируют свою плашку вкладки вместо акцента. */
   const plate = isMono ? theme.colors.monoTabActive : theme.colors.accent;
   const plateInk = isMono ? theme.colors.monoTabActiveInk : theme.colors.textOnAccent;
 

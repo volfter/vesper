@@ -4,10 +4,10 @@ import { rekeyOccurrenceKey, rekeyPaymentIds, type RekeyedPayments } from '@/lib
 import type { Payment } from '@/types';
 import { isUUID, randomUUID } from '@/utils/uuid';
 
-/** Strict v4 shape: the version nibble must be 4, the variant bits 8/9/a/b. */
+/** Строгий формат v4: версионный ниббл должен быть 4, биты варианта — 8/9/a/b. */
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** Indexed access under `noUncheckedIndexedAccess`: fail loudly instead of `undefined`. */
+/** Доступ по индексу при `noUncheckedIndexedAccess`: падаем громко вместо `undefined`. */
 function at<T>(items: readonly T[], index: number): T {
   const value = items[index];
   if (value === undefined) {
@@ -115,7 +115,7 @@ describe('rekeyPaymentIds', () => {
     });
     expect(JSON.stringify(legacy)).toBe(originalJSON);
 
-    // Persist only local data, not the transient replacement map.
+    // Сохраняем только локальные данные, без временной карты замен.
     const stored = JSON.stringify({
       payments: migrated.payments,
       paid: migrated.paid,

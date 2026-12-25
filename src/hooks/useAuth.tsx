@@ -14,9 +14,9 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { assessPassword, MIN_PASSWORD_LENGTH } from '@/utils/password';
 
 /**
- * Real identity through Supabase Auth (#7). The app stays fully usable without
- * an account: no session simply means "guest" and the payments live only in
- * the local cache. Signing in attaches that cache to a cloud workspace.
+ * Настоящая личность через Supabase Auth (#7). Приложение полностью работает
+ * и без аккаунта: нет сессии — значит «гость», и платежи живут только в
+ * локальном кэше. Вход привязывает этот кэш к облачному workspace.
  */
 export interface AuthUser {
   id: string;
@@ -27,7 +27,7 @@ export interface AuthUser {
 export type AuthStatus = 'loading' | 'guest' | 'signedIn';
 
 export interface SignUpResult {
-  /** True when the project requires the user to confirm the e-mail first. */
+  /** True, когда проект требует, чтобы пользователь сначала подтвердил e-mail. */
   needsConfirmation: boolean;
 }
 
@@ -35,7 +35,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   status: AuthStatus;
   isReady: boolean;
-  /** False when `.env` has no Supabase credentials. */
+  /** False, когда в `.env` нет данных Supabase. */
   isConfigured: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<SignUpResult>;
@@ -68,8 +68,8 @@ function validateCredentials(
   if (password.length === 0) {
     throw new Error('Введи пароль');
   }
-  // The rules only guard new passwords (#20): an old account may hold a
-  // shorter or a leaked one, and rejecting it would lock the owner out.
+  // Правила проверяют только новые пароли (#20): у старого аккаунта может быть
+  // короткий или утёкший пароль, и отказ просто заблокировал бы владельца.
   if (mode === 'signUp') {
     const assessment = assessPassword(password, email);
     if (!assessment.isValid) {
@@ -98,8 +98,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setReady(true);
     });
 
-    // Fires on sign-in, sign-out and token refresh; keeps the UI in sync with
-    // the persisted session without polling.
+    // Срабатывает при входе, выходе и обновлении токена; держит UI в синхроне
+    // с сохранённой сессией без опроса.
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);
       setReady(true);
@@ -150,7 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await supabase.auth.signOut();
       } catch {
-        // Offline: drop the local session so the device becomes a guest again.
+        // Офлайн: сбрасываем локальную сессию, чтобы устройство снова стало гостем.
         await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
       }
     }

@@ -11,11 +11,11 @@ import { formatDayMonth, pluralRu, WEEKDAYS_SHORT } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 
 interface PeriodCalendarProps {
-  /** Month to render; the calendar sheet owns the navigation. */
+  /** Месяц для отрисовки; навигацией владеет шторка календаря. */
   anchor: string;
   today: string;
   marks: ReadonlyMap<string, DateMark>;
-  /** Day opened in the sheet; drives the contrast ring of the grid. */
+  /** День, открытый в шторке; управляет контрастным кольцом сетки. */
   selectedDate: string | null;
   onSelectDate: (iso: string) => void;
 }
@@ -23,17 +23,18 @@ interface PeriodCalendarProps {
 const CELL_WIDTH = `${100 / 7}%` as `${number}%`;
 
 /**
- * Fixed row budget of the month grid: five- and six-week months reserve the
- * same height, so flipping months never moves the sheet edge or the day block.
+ * Фиксированный бюджет строк сетки месяца: месяцы на пять и шесть недель
+ * резервируют одинаковую высоту, поэтому перелистывание месяцев никогда не
+ * двигает край шторки или блок дня.
  */
 const GRID_ROWS = 6;
 const EMPTY_WEEK = Array.from({ length: 7 }, () => null);
 
-/** Spacing of the monochrome dot grid behind the month. */
+/** Шаг монохромной сетки точек за месяцем. */
 const DOT_STEP = 12;
 const DOT_RADIUS = 1;
 
-/** Indicator tones of one day: overdue debt, upcoming charge, paid charge, money in. */
+/** Тона индикаторов одного дня: просроченный долг, предстоящая трата, оплаченная трата, поступление. */
 export type MarkTone = 'overdue' | 'pending' | 'paid' | 'income';
 
 interface CalendarMarkGlyphProps {
@@ -42,10 +43,9 @@ interface CalendarMarkGlyphProps {
 }
 
 /**
- * B&W calendar marks: the four event kinds read by shape alone, painted in
- * the achromatic palette of the theme. A triangle for a debt, a rounded
- * square for a charge ahead, a hollow ring for a settled charge and a plus
- * for money in.
+ * Отметки календаря B&W: четыре типа событий читаются одной формой и нарисованы
+ * ахроматической палитрой темы. Треугольник для долга, скруглённый квадрат для
+ * предстоящей траты, полое кольцо для закрытой траты и плюс для поступления.
  */
 export function CalendarMarkGlyph({ tone, theme }: CalendarMarkGlyphProps) {
   if (tone === 'overdue') {
@@ -105,9 +105,9 @@ function toMonth(iso: string): Dayjs {
 }
 
 /**
- * Up to four compact dots under a day: red for a debt, accent for a charge
- * still ahead, muted for a paid charge, emerald (hollow ring on mono) for
- * money in. Every kind of record present on the day gets its own dot.
+ * До четырёх компактных точек под днём: красная для долга, акцентная для ещё
+ * предстоящей траты, приглушённая для оплаченной, изумрудная (полое кольцо в
+ * mono) для поступления. Каждый вид записи на дне получает свою точку.
  */
 function markTones(mark: DateMark): MarkTone[] {
   const tones: MarkTone[] = [];
@@ -126,7 +126,7 @@ function markTones(mark: DateMark): MarkTone[] {
   return tones;
 }
 
-/** Screen-reader text with the day's charges and receipts (#1, #14). */
+/** Текст для скринридера с тратами и поступлениями дня (#1, #14). */
 function dayAccessibilityLabel(iso: string, mark: DateMark | undefined): string {
   const parts = [formatDayMonth(iso)];
   if (mark && mark.total > 0) {
@@ -155,11 +155,10 @@ function dayAccessibilityLabel(iso: string, mark: DateMark | undefined): string 
 }
 
 /**
- * Month overview behind the calendar button. The window belongs to
- * `PeriodSheet`, so this grid only answers "what happens on which day": one
- * quiet ring marks today, a contrast ring marks the opened day, and compact
- * dots under the numbers carry every event — debt, upcoming charge, paid
- * charge, money in.
+ * Обзор месяца за кнопкой календаря. Окно принадлежит `PeriodSheet`, поэтому
+ * эта сетка лишь отвечает "что и в какой день": тихое кольцо отмечает сегодня,
+ * контрастное — открытый день, а компактные точки под числами несут каждое
+ * событие — долг, предстоящую трату, оплаченную трату, поступление.
  */
 export function PeriodCalendar({
   anchor,
@@ -251,9 +250,9 @@ export function PeriodCalendar({
 
       <View style={[styles.grid, !isMono ? styles.gridPlate : null]}>
         {isMono ? (
-          // Dot-matrix texture of the monochrome month: a quiet grey grid the
-          // payment markers sit on top of. The hide lives on the wrapper, so
-          // the decorative layer never leaks props onto the web <svg>.
+          // Точечная текстура монохромного месяца: тихая серая сетка, поверх которой
+          // сидят маркеры платежей. Скрытие живёт на обёртке, чтобы
+          // декоративный слой не протекал пропсами в веб-`<svg>`.
           <View
             style={[StyleSheet.absoluteFill, styles.gridTexture]}
             pointerEvents="none"
@@ -315,10 +314,10 @@ const createStyles = (theme: Theme) =>
     grid: {
       width: '100%',
       borderRadius: theme.cardRadius,
-      /** Clips the texture to the rounded plate. */
+      /** Обрезает текстуру по скруглённой плашке. */
       overflow: 'hidden',
     },
-    /** Colour themes: the grid rests on a matte plate instead of the bare sheet. */
+    /** Цветные темы: сетка лежит на матовой плашке, а не на голом листе. */
     gridPlate: {
       paddingTop: 10,
       paddingBottom: spacing.xxs,
@@ -327,8 +326,8 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surfaceAlt,
     },
     /**
-     * Mono: light ink at 8 % reads as a visible micro-grid on the black sheet
-     * without competing with the day numbers.
+     * Mono: светлые чернила 8 % читаются как видимая микро-сетка на чёрном листе
+     * и не спорят с числами дня.
      */
     gridTexture: {
       opacity: 0.08,
@@ -351,13 +350,13 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** Today stays a quiet accent ring while another day carries the list. */
+    /** Сегодня остаётся тихим акцентным кольцом, пока список несёт другой день. */
     dayToday: {
       borderWidth: 1.5,
       borderColor:
         theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
     },
-    /** Open day of the sheet: a contrasting ring the eye lands on first. */
+    /** Открытый день шторки: контрастное кольцо, на которое глаз падает первым. */
     daySelected: {
       borderWidth: 2,
       borderColor: theme.colors.textPrimary,
@@ -388,12 +387,12 @@ const createStyles = (theme: Theme) =>
       height: 5,
       borderRadius: 999,
     },
-    /** Debt: the overdue cue of the feed. */
+    /** Долг: сигнал просрочки из ленты. */
     dotOverdue: {
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.overdueAccent : theme.colors.danger,
     },
-    /** Charge still ahead: the open-money cue, never the debt red. */
+    /** Трата ещё впереди: сигнал открытых денег, никогда не красный долга. */
     dotPending: {
       backgroundColor:
         theme.variant === 'mono'
@@ -402,13 +401,13 @@ const createStyles = (theme: Theme) =>
             ? theme.colors.textPrimary
             : theme.colors.accent,
     },
-    /** Paid charge: a quiet neutral cue that reads even in a mixed day. */
+    /** Оплаченная трата: тихий нейтральный сигнал, читаемый даже в смешанном дне. */
     dotPaid: {
       backgroundColor: theme.colors.textMuted,
     },
     /**
-     * Money in: mono keeps the hollow ring of the receipt cue, colour themes
-     * keep the solid paid dot.
+     * Поступление: mono держит полое кольцо поступления, цветные темы
+     * оставляют сплошную точку оплаты.
      */
     dotIncome:
       theme.variant === 'mono'

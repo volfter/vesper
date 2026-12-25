@@ -2,24 +2,24 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { rekeyOccurrenceKey } from '@/lib/ids';
 
-/** Independent clocks prevent a paid toggle from overwriting a confirmed amount. */
+/** Независимые часы не дают переключателю оплаты перезаписать подтверждённую сумму. */
 export type OccurrenceField = 'paid' | 'amount';
 export type OccurrenceVersions = Record<string, Partial<Record<OccurrenceField, string>>>;
 const OCCURRENCE_FIELDS = ['paid', 'amount'] as const;
 
 /**
- * Offline-first sync metadata (#7): which local records still need to be
- * pushed, which deletions must propagate, and when the last pull happened.
+ * Метаданные офлайн-первой синхронизации (#7): какие локальные записи ещё нужно
+ * отправить, какие удаления должны распространиться и когда было последнее подтягивание.
  */
 export interface SyncMeta {
   lastSyncedAt: string | null;
-  /** Payment ids with local edits not yet pushed. */
+  /** Id платежей с локальными правками, ещё не отправленными. */
   dirty: Record<string, true | string>;
-  /** Payment id → deletion timestamp (tombstones). */
+  /** Id платежа → время удаления (надгробия). */
   tombstones: Record<string, string>;
-  /** Payment ids the cloud knew about after the last successful sync. */
+  /** Id платежей, о которых облако знало после последней успешной синхронизации. */
   remote: Record<string, true>;
-  /** Period/paid/amounts blob changed locally. */
+  /** Блоб периода/оплат/сумм изменился локально. */
   stateDirty: boolean;
   stateUpdatedAt: string | null;
   occurrenceDirty: OccurrenceVersions;
@@ -29,7 +29,7 @@ export interface SyncMeta {
 const KEY = 'vesper/sync/v1';
 const CLOUD_KEY = 'vesper/cloud/v1';
 
-/** Workspace the current session is attached to (cached across launches). */
+/** Workspace, к которому привязана текущая сессия (кэшируется между запусками). */
 export interface CloudLink {
   userId: string;
   workspaceId: string;
@@ -49,7 +49,7 @@ export const EMPTY_SYNC_META: SyncMeta = {
   occurrenceVersions: {},
 };
 
-/** Queued local work still waiting for the next upload. */
+/** Очередная локальная работа, ждущая следующей загрузки. */
 export function countPendingChanges(meta: SyncMeta): number {
   return (
     Object.keys(meta.dirty).length +
@@ -127,11 +127,11 @@ async function writeMeta(meta: SyncMeta): Promise<void> {
   try {
     await AsyncStorage.setItem(KEY, JSON.stringify(meta));
   } catch {
-    // Sync retries later; losing a dirty mark only delays the push.
+    // Синхронизация повторит позже; потеря грязной метки лишь отложит отправку.
   }
 }
 
-// Serialize read-modify-write cycles so parallel marks cannot lose updates.
+// Сериализуем циклы чтения-изменения-записи, чтобы параллельные метки не теряли обновления.
 let queue: Promise<unknown> = Promise.resolve();
 function enqueue<T>(task: () => Promise<T>): Promise<T> {
   const result = queue.then(task, task);
@@ -143,7 +143,7 @@ export function loadSyncMeta(): Promise<SyncMeta> {
   return enqueue(readMeta);
 }
 
-// A repeated edit in the same millisecond must still get a distinct token.
+// Повторная правка в ту же миллисекунду всё равно должна получить отдельный токен.
 let lastStamp = 0;
 function changeStamp(previous?: string | true | null): string {
   const parsed = typeof previous === 'string' ? Date.parse(previous) : 0;
@@ -200,7 +200,7 @@ export function markOccurrencesDirty(paidIds: readonly string[], amountIds: read
   });
 }
 
-/** Observe remote clocks and recover only individually identified legacy edits. */
+/** Наблюдать за облачными часами и восстанавливать только отдельно опознанные старые правки. */
 export function trackOccurrences(remote: OccurrenceVersions, recovered: OccurrenceVersions): Promise<void> {
   return enqueue(async () => {
     const meta = await readMeta();
@@ -223,7 +223,7 @@ export function trackOccurrences(remote: OccurrenceVersions, recovered: Occurren
   });
 }
 
-/** Queue a replacement import atomically, including deletions of known cloud rows. */
+/** Поставить атомарно импорт-замену, включая удаления известных облачных строк. */
 export function markPaymentsReplaced(previousIds: readonly string[], importedIds: readonly string[]): Promise<void> {
   return enqueue(async () => {
     const meta = await readMeta();
@@ -258,10 +258,10 @@ export function markAllPaymentsDirty(ids: readonly string[]): Promise<void> {
 }
 
 /**
- * Rewrites every queued key after legacy slug ids were replaced by uuids.
- * Dirty marks, tombstones and the "cloud knows this row" set all address
- * payment ids; leaving one of them on an old id would push nothing (or, for a
- * tombstone, fail with 22P02) while the re-keyed record stayed unsent.
+ * Переписывает каждый ключ в очереди после замены старых slug-id на uuid.
+ * Грязные метки, надгробия и набор «облако знает эту строку» адресуют id
+ * платежей; оставленный на старом id элемент не отправил бы ничего (а
+ * надгробие упало бы с 22P02), пока запись с новым ключом так и осталась бы неотправленной.
  */
 export function rekeySyncEntries(remap: ReadonlyMap<string, string>): Promise<void> {
   if (remap.size === 0) {
@@ -284,7 +284,7 @@ export function rekeySyncEntries(remap: ReadonlyMap<string, string>): Promise<vo
     for (const [id, at] of Object.entries(meta.tombstones)) {
       const next = remap.get(id) ?? id;
       changed = changed || next !== id;
-      // Keep the newest deletion when both ids end up on the same key.
+      // При совпадении ключей оставляем самое новое удаление.
       const previous = tombstones[next];
       tombstones[next] = previous === undefined || at > previous ? at : previous;
     }
@@ -328,8 +328,9 @@ export function resetSyncMeta(): Promise<void> {
 }
 
 /**
- * Clears the entries a push just uploaded. Marks made while the request was in
- * flight survive, including repeat edits to the same id: tokens must match.
+ * Очищает записи, которые только что загрузила отправка. Метки, поставленные
+ * пока запрос был в пути, выживают, включая повторные правки того же id:
+ * токены должны совпасть.
  */
 export function applyPushResult(snapshot: SyncMeta, at: string): Promise<SyncMeta> {
   return enqueue(async () => {
@@ -403,7 +404,7 @@ export function saveCloudLink(link: CloudLink): Promise<void> {
       await AsyncStorage.setItem(`${CLOUD_KEY}/${link.userId}`, JSON.stringify(link));
       await AsyncStorage.setItem(CLOUD_KEY, JSON.stringify(link));
     } catch {
-      // A lost cache only costs one extra membership lookup on the next launch.
+      // Потерянный кэш стоит лишь одной лишней проверки членства при следующем запуске.
     }
   });
 }
@@ -414,12 +415,12 @@ export function clearCloudLink(userId?: string): Promise<void> {
       if (userId) await AsyncStorage.removeItem(`${CLOUD_KEY}/${userId}`);
       await AsyncStorage.removeItem(CLOUD_KEY);
     } catch {
-      // No work to do: the cache is validated against the signed-in user.
+      // Работы нет: кэш сверяется с вошедшим пользователем.
     }
   });
 }
 
-/** Replaces the set of payment ids known to exist in the cloud right now. */
+/** Заменяет набор id платежей, о которых прямо сейчас известно, что они есть в облаке. */
 export function saveRemotePayments(ids: readonly string[]): Promise<void> {
   return enqueue(async () => {
     const meta = await readMeta();

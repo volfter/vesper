@@ -1,7 +1,7 @@
 /**
- * UUID helpers. Supabase stores ids as `uuid`, so every record that can be
- * pushed to the cloud needs a valid identifier — legacy local ids such as
- * `pay_rent` are re-keyed before they reach the queue (see `rekeyPaymentIds`).
+ * Хелперы UUID. Supabase хранит id как `uuid`, поэтому каждой записи, которую можно
+ * отправить в облако, нужен валидный идентификатор — старые локальные id вроде
+ * `pay_rent` перешифровываются до попадания в очередь (см. `rekeyPaymentIds`).
  */
 import * as Crypto from 'expo-crypto';
 
@@ -38,20 +38,20 @@ function format(bytes: Uint8Array): string {
 }
 
 /**
- * RFC 4122 version 4 identifier from the platform CSPRNG (`expo-crypto`).
- * The manual path covers environments where the native module is absent, or
- * where it is present but returns nothing (some web/test shims do).
+ * Идентификатор RFC 4122 версии 4 из платформенного CSPRNG (`expo-crypto`).
+ * Ручной путь покрывает окружения, где нативный модуль отсутствует или где он есть,
+ * но ничего не возвращает (такое бывает у веб/тестовых шимов).
  */
 export function randomUUID(): string {
   try {
     const generated = Crypto.randomUUID();
-    // Never hand an empty/unshaped id to the caller: Postgres would reject it
-    // and the whole batch with it (22P02).
+    // Никогда не отдаём вызывающему пустой/битый id: Postgres отверг бы его
+    // и всю пачку вместе с ним (22P02).
     if (typeof generated === 'string' && UUID_PATTERN.test(generated)) {
       return generated;
     }
   } catch {
-    // Fall through to the manual generator below.
+    // Переходим к ручному генератору ниже.
   }
   const bytes = new Uint8Array(16);
   fillRandom(bytes);
@@ -60,7 +60,7 @@ export function randomUUID(): string {
   return format(bytes);
 }
 
-/** xmur3: tiny deterministic seed generator used for stable occurrence ids. */
+/** xmur3: крошечный детерминированный генератор сида для стабильных id вхождений. */
 function seedHash(seed: string): () => number {
   let state = 1779033703 ^ seed.length;
   for (let index = 0; index < seed.length; index += 1) {
@@ -76,8 +76,8 @@ function seedHash(seed: string): () => number {
 }
 
 /**
- * Deterministic identifier for a value: the same text always maps to the same
- * uuid, so occurrence rows can be upserted without remembering server ids.
+ * Детерминированный идентификатор для значения: один текст всегда даёт один и тот же
+ * uuid, так что строки вхождений можно обновлять без запоминания серверных id.
  */
 export function uuidFromString(value: string): string {
   const next = seedHash(value);

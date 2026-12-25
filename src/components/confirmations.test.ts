@@ -23,7 +23,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
     setItem: jest.fn(async (_key: string, _value: string) => undefined),
   },
 }));
-/** Every icon of the two screens resolves to a host node with no drawing. */
+/** Каждая иконка двух экранов превращается в хост-узел без отрисовки. */
 jest.mock('lucide-react-native', () => {
   const Icon = () => null;
   return new Proxy({ __esModule: true } as Record<string, unknown>, {
@@ -86,7 +86,7 @@ jest.mock('@/storage/syncStore', () => ({
 const mockBundle = { version: 1, payments: [{ id: 'imported' }], paid: {}, amounts: {} };
 jest.mock('@/storage/localStore', () => ({
   clearAllData: jest.fn(async () => undefined),
-  // The real parser is covered by its own suite; here only the wiring matters.
+  // Настоящий парсер проверяется своим набором тестов; здесь важен только связующий слой.
   parseImportBundle: (text: string) => (text.trim() === 'bundle' ? mockBundle : null),
 }));
 jest.mock('@/hooks/useAuth', () => ({
@@ -98,7 +98,7 @@ jest.mock('@/hooks/useAuth', () => ({
 jest.mock('@/hooks/useSettings', () => ({
   useSettings: () => ({ settings: mockSettings, updateSettings: mockUpdateSettings }),
 }));
-/** The settings screen only offers the hint mode; its badges live on home. */
+/** Экран настроек предлагает только режим подсказок; его бейджи живут на главном. */
 jest.mock('@/hooks/useOnboarding', () => ({
   useOnboarding: () => ({
     isReady: true,
@@ -151,7 +151,7 @@ const mockPeriod = {
 };
 
 let root: Root;
-/** Fake timers keep the dialog's screen-reader focus timer out of the run. */
+/** Фейковые таймеры не дают таймеру фокуса диалога для скринридера сработать во время теста. */
 beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers();
@@ -171,7 +171,7 @@ const byLabel = (label: string) => root.container.queryAll(
   (node) => node.props.accessibilityLabel === label,
 )[0]!;
 const byText = (text: string) => root.container.queryAll((node) => node.props.children === text);
-/** The text lives in a nested node; the press sits on the enclosing Pressable. */
+/** Текст лежит во вложенном узле, а нажатие — на родительском Pressable. */
 const pressText = async (text: string) => {
   let node = byText(text)[0]!;
   while (node.type !== 'Pressable' && node.parent) {
@@ -181,7 +181,7 @@ const pressText = async (text: string) => {
 };
 const buttonStyle = (label: string) =>
   StyleSheet.flatten(byLabel(label).props.style({ pressed: false }));
-/** The account screen loads its sync meta in an effect, so the flush stays in act. */
+/** Экран аккаунта загружает мету синхронизации в эффекте, поэтому сброс остаётся внутри act. */
 const renderAccount = async () => {
   root = createRoot();
   await act(async () => { root.render(createElement(AccountScreen)); });
@@ -303,11 +303,11 @@ describe('settings confirmations (#57)', () => {
     await act(() => byLabel('Отмена').props.onPress());
     expect(mockApplyBundle).not.toHaveBeenCalled();
 
-    // The pasted backup is still in the sheet, so the second attempt is one tap.
+    // Вставленная копия всё ещё в шторке, так что вторая попытка — один тап.
     await pressText('Восстановить из резервной копии');
     expect(byLabel('Текст резервной копии').props.value).toBe('bundle');
     await pressText('Восстановить');
-    // The restore applies asynchronously, so the promise resolves inside act.
+    // Восстановление применяется асинхронно, поэтому промис резолвится внутри act.
     await act(async () => { await byLabel('Восстановить').props.onPress(); });
     expect(mockApplyBundle).toHaveBeenCalledWith(mockBundle);
     expect(notifyAction).toHaveBeenCalledWith('Копия восстановлена', 'Платежей: 1.');
@@ -333,7 +333,7 @@ describe('account confirmations (#57)', () => {
     expect(mockSignOut).not.toHaveBeenCalled();
     expect(byText('Выйти из аккаунта?')).toHaveLength(1);
     expect(byText('Платежи останутся в локальном кэше на этом устройстве.')).toHaveLength(1);
-    // Not a data loss: the confirmation wears the neutral tone.
+    // Это не потеря данных: подтверждение окрашено в нейтральный тон.
     expect(buttonStyle('Выйти')).toMatchObject({
       backgroundColor: buildTheme('dark-minimal').colors.accent,
     });

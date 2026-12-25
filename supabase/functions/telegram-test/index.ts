@@ -1,7 +1,7 @@
 /**
- * "Тест" button of the account card: sends one message to the caller's linked
- * chat. Runs with the caller's JWT (`auth: 'user'`), so the channel row is
- * read through their own RLS policy — no user id is taken from the body.
+ * Кнопка «Тест» в карточке аккаунта: отправляет одно сообщение в привязанный
+ * чат вызывающего. Работает с его JWT (`auth: 'user'`), поэтому строка канала
+ * читается через его собственную RLS-политику — id пользователя из тела не берётся.
  */
 
 import { withSupabase } from 'npm:@supabase/server@1';
@@ -10,8 +10,8 @@ import { pluralRu } from '../_shared/messages.ts';
 import { normalizeClock } from '../_shared/schedule.ts';
 import { isChatUnreachable, sendTelegramMessage } from '../_shared/telegram.ts';
 
-// A stray space or newline pasted into the secret would leak into the Bot API
-// URL, so the value is normalised straight at the source.
+// Случайный пробел или перевод строки, вставленные в секрет, попали бы в URL Bot API,
+// поэтому значение нормализуется сразу у источника.
 const BOT_TOKEN = (Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '').trim();
 
 interface ChannelRow {
@@ -29,8 +29,8 @@ export default {
     if (request.method !== 'POST') {
       return Response.json({ error: 'Method not allowed' }, { status: 405 });
     }
-    // Anything thrown below would otherwise crash the isolate and surface as an
-    // opaque 502, so the whole handler answers with a readable JSON error.
+    // Всё, что брошено ниже, иначе уронило бы изолят и вылезло как
+    // непрозрачная 502, поэтому весь обработчик отвечает читаемой JSON-ошибкой.
     try {
       if (BOT_TOKEN === '') {
         return Response.json({ error: 'Бот не настроен' }, { status: 500 });
@@ -69,7 +69,7 @@ export default {
       const result = await sendTelegramMessage(BOT_TOKEN, chatId, text);
       if (!result.ok) {
         if (isChatUnreachable(result)) {
-          // Blocked bot or deleted chat: drop the link so the cron stops retrying.
+          // Заблокированный бот или удалённый чат: удаляем привязку, чтобы cron перестал повторять.
           await ctx.supabase
             .from('user_notification_channels')
             .update({ telegram_chat_id: null, telegram_username: null })
@@ -82,8 +82,8 @@ export default {
 
       return Response.json({ ok: true });
     } catch (err) {
-      // `withSupabase` stamps the CORS headers on every response on its way
-      // out, including this one, so only the payload is built here.
+      // `withSupabase` ставит CORS-заголовки на каждый ответ по пути
+      // наружу, включая этот, так что здесь собирается только полезная нагрузка.
       console.error('telegram-test error:', err instanceof Error ? err.message : String(err));
       return Response.json({ error: GENERIC_ERROR }, { status: 500 });
     }

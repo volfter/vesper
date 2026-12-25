@@ -37,20 +37,20 @@ import { CategoryDonut } from './CategoryDonut';
 import { GlassBackdrop } from './GlassSurface';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 
-/** Three readings of the stretch: planned charges, settled ones or receipts. */
+/** Три чтения отрезка: запланированные траты, закрытые траты или поступления. */
 type BreakdownTab = 'expected' | 'actual' | 'income';
 
-/** Donut diameter + gap + widest legend row need this much card width. */
+/** Диаметр кольца + зазор + самая широкая строка легенды требуют столько ширины карточки. */
 const BREAKDOWN_SIDE_MIN = 440;
 
-/** Flow each tab sums. */
+/** Поток, который суммирует каждая вкладка. */
 const FLOW_BY_TAB: Record<BreakdownTab, FlowKind> = {
   expected: 'expense',
   actual: 'actual',
   income: 'income',
 };
 
-/** Ring caption of each tab. */
+/** Подпись кольца для каждой вкладки. */
 const CAPTION_BY_TAB: Record<BreakdownTab, string> = {
   expected: 'Расходы',
   actual: 'Оплачено',
@@ -64,18 +64,18 @@ const EMPTY_BY_TAB: Record<BreakdownTab, string> = {
 };
 
 interface StatsBreakdownCardProps {
-  /** Occurrences of the selected stretch, already carrying the overrides. */
+  /** Платежи выбранного отрезка, уже с переопределениями. */
   rows: readonly ScheduledPayment[];
   today: string;
-  /** Spoken name of the stretch, shown in the card header. */
+  /** Произносимое название отрезка, показанное в шапке карточки. */
   stretchLabel: string;
-  /** Currency of the slices; other currencies stay out of the ring. */
+  /** Валюта секторов; другие валюты не входят в кольцо. */
   currency: Currency;
-  /** Quiet line when the stretch also carries money in another currency. */
+  /** Тихая строка, когда в отрезке есть деньги и в другой валюте. */
   mixedNote: string | null;
 }
 
-/** "Оплачено" / "Просрочено" / "К оплате" of one occurrence. */
+/** "Оплачено" / "Просрочено" / "К оплате" для одного платежа. */
 function occurrenceStatus(
   row: ScheduledPayment,
   today: string,
@@ -92,7 +92,7 @@ function occurrenceStatus(
 
 interface FlowCategoryRowProps {
   slice: FlowCategory;
-  /** Priced money of the whole flow in this currency. */
+  /** Сумма всего потока в этой валюте. */
   total: number;
   flow: 'expense' | 'income';
   today: string;
@@ -102,9 +102,9 @@ interface FlowCategoryRowProps {
 }
 
 /**
- * One category of the breakdown. A tap unfolds its occurrences; a neighbour
- * stays open, so two categories can be read side by side. The block travels by
- * opacity and a short lift only, never by geometry.
+ * Одна категория разбивки. Тап разворачивает её платежи; сосед остаётся
+ * открытым, так что две категории можно читать рядом. Блок ходит только
+ * через прозрачность и короткий подъём, никогда через геометрию.
  */
 function FlowCategoryRow({
   slice,
@@ -206,9 +206,9 @@ interface UnpricedNoteProps {
 }
 
 /**
- * Amountless occurrences of the flow: the names first, the dates on a tap, so
- * an unpriced utility or subscription never slips out of sight. The reveal
- * travels by opacity and a short lift only, never by geometry.
+ * Платежи потока без суммы: сначала названия, по тапу даты, чтобы неоценённая
+ * коммуналка или подписка не ускользнула из виду. Раскрытие едет только через
+ * прозрачность и короткий подъём, никогда через геометрию.
  */
 function UnpricedNote({ rows }: UnpricedNoteProps) {
   const styles = useThemedStyles(createStyles);
@@ -248,9 +248,9 @@ function UnpricedNote({ rows }: UnpricedNoteProps) {
 }
 
 /**
- * Structure of the selected stretch: the donut of the chosen flow with its
- * legend, then the multi-accordion of every category. The card remounts on a
- * column pick, so it fades in with the fresh stretch instead of morphing.
+ * Структура выбранного отрезка: кольцо выбранного потока с легендой, потом
+ * мультиаккордеон всех категорий. Карточка монтируется заново при выборе
+ * столбца, поэтому проявляется вместе с новым отрезком, а не перетекает.
  */
 export function StatsBreakdownCard({
   rows,
@@ -264,7 +264,7 @@ export function StatsBreakdownCard({
   const responsive = useResponsive();
   const windowWidth = useWindowDimensions().width;
   const [cardWidth, setCardWidth] = useState<number | null>(null);
-  /** Before the first layout the window minus gutters stands in for the card. */
+  /** До первого layout окно минус отступы временно заменяет карточку. */
   const fallbackCardWidth = Math.max(
     0,
     Math.min(windowWidth, responsive.contentMaxWidth) - responsive.gutter * 2,
@@ -279,10 +279,10 @@ export function StatsBreakdownCard({
   const [reveal] = useState(() => new Animated.Value(0));
   const [openKeys, setOpenKeys] = useState<Record<string, boolean>>({});
   const stats = useMemo(() => buildStats(rows), [rows]);
-  /** Planned charges lead by default; the other readings are one tap away. */
+  /** Запланированные траты ведут по умолчанию; другие чтения в одном тапе. */
   const [tab, setTab] = useState<BreakdownTab>('expected');
 
-  /** The receipts tab appears only when the stretch actually carries them. */
+  /** Вкладка поступлений появляется, только когда в отрезке они реально есть. */
   const options = useMemo<readonly SegmentOption<BreakdownTab>[]>(
     () =>
       stats.incomeCount > 0
@@ -319,7 +319,7 @@ export function StatsBreakdownCard({
   }, [reveal]);
 
   const lift = reveal.interpolate({ inputRange: [0, 1], outputRange: [MOTION_SHIFT.list, 0] });
-  /** The accordion speaks charges for both expense tabs and receipts otherwise. */
+  /** Аккордеон говорит о тратах для обеих вкладок расходов и о поступлениях в остальных случаях. */
   const rowFlow: 'expense' | 'income' = tab === 'income' ? 'income' : 'expense';
 
   return (
@@ -360,7 +360,7 @@ export function StatsBreakdownCard({
               currency={currency}
               caption={CAPTION_BY_TAB[tab]}
             />
-            {/* Legend rows keep their figures close: bounded beside, stretched below. */}
+            {/* Строки легенды держат цифры близко: ограничены по бокам, растянуты снизу. */}
             <View style={[styles.legend, sideBySide && styles.legendWide]}>
               {breakdown.categories.map((slice) => (
                 <View key={slice.category} style={styles.legendRow}>
@@ -408,8 +408,8 @@ export function StatsBreakdownCard({
         </>
       )}
 
-      {/* Settled charges never hide money: the amountless note belongs to the
-          planned and the receipts readings. */}
+      {/* Закрытые траты никогда не прячут деньги: заметка о платежах без суммы
+          относится к запланированному и поступлениям. */}
       {tab !== 'actual' && breakdown.unpricedRows.length > 0 ? (
         <UnpricedNote rows={breakdown.unpricedRows} />
       ) : null}
@@ -428,7 +428,7 @@ const createStyles = (theme: Theme) => {
   const positiveInk =
     theme.variant === 'mono' || isLightMinimal ? theme.colors.textPrimary : theme.colors.emerald;
   const isVellum = theme.id === 'vellum';
-  /** Vellum and kraft hairlines stay finer and neutral over the bare page. */
+  /** Тонкие линии Vellum и крафта остаются тоньше и нейтральнее на голой странице. */
   const hairline = isVellum || isLightMinimal ? theme.colors.divider : theme.colors.border;
 
   return StyleSheet.create({
@@ -437,7 +437,7 @@ const createStyles = (theme: Theme) => {
       padding: spacing.md,
       ...(isLightMinimal
         ? {
-            /** Kraft notebook: open block sitting straight on the page, closed by a hairline. */
+            /** Крафтовый блокнот: открытый блок прямо на странице, закрытый тонкой линией. */
             paddingHorizontal: 0,
             paddingTop: 0,
             paddingBottom: spacing.sm,
@@ -469,13 +469,13 @@ const createStyles = (theme: Theme) => {
     toggleRow: {
       marginTop: spacing.xxs,
     },
-    /** Ring centred above a full-width vertical legend. */
+    /** Кольцо по центру над вертикальной легендой на всю ширину. */
     donutBlock: {
       alignItems: 'center',
       gap: spacing.md,
       marginVertical: spacing.sm,
     },
-    /** Wide screens: ring on the left, its bounded legend list next to it. */
+    /** Широкие экраны: кольцо слева, ограниченный список легенды рядом. */
     donutBlockWide: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -535,7 +535,7 @@ const createStyles = (theme: Theme) => {
       fontWeight: '500',
       color: theme.colors.textMuted,
     },
-    /** One card holds the whole rating: hairlines instead of a fence of frames. */
+    /** Одна карточка держит всю разбивку: тонкие линии вместо забора из рамок. */
     rating: {
       marginTop: spacing.xs,
     },
@@ -561,7 +561,7 @@ const createStyles = (theme: Theme) => {
       fontWeight: '600',
       color: theme.colors.textSecondary,
     },
-    /** Paid state under the row: a quiet note, a settled badge when done. */
+    /** Состояние оплаты под строкой: тихая заметка, бейдж закрытия, когда всё сделано. */
     categoryPayNote: {
       marginTop: -2,
       marginBottom: 4,
@@ -583,7 +583,7 @@ const createStyles = (theme: Theme) => {
       gap: spacing.xs,
       paddingVertical: 6,
     },
-    /** Fixed date seat: the titles of one category start on one axis. */
+    /** Фиксированное место даты: заголовки категории начинаются на одной оси. */
     payDate: {
       width: 54,
       fontSize: 11.5,
@@ -622,7 +622,7 @@ const createStyles = (theme: Theme) => {
       height: 1,
       backgroundColor: hairline,
     },
-    /** Amountless occurrences: one quiet line that unfolds its titles and dates. */
+    /** Платежи без суммы: одна тихая строка, которая разворачивает их названия и даты. */
     unpricedLabel: {
       flex: 1,
       minWidth: 0,

@@ -11,16 +11,16 @@ import { AppIconButton } from './AppIconButton';
 interface ScreenHeaderProps {
   title: string;
   onBack: () => void;
-  /** Right plate content: an icon or a short initial. Omit for a plain title. */
+  /** Наполнение правой плашки: иконка или короткая начальная буква. Не указывайте для простого заголовка. */
   right?: ReactNode;
   onOpenRight?: () => void;
   rightLabel?: string;
 }
 
 /**
- * Secondary-screen header: back plate, centred title and an optional right
- * plate. It repeats the feed header geometry exactly — 40 px circles, 20 px
- * side inset and 4 px top air — so the buttons never jump between screens.
+ * Шапка вторичного экрана: кнопка назад, центрированный заголовок и необязательная
+ * правая плашка. Точно повторяет геометрию шапки ленты — круги 40 px, боковой
+ * отступ 20 px и 4 px воздуха сверху, — чтобы кнопки не прыгали между экранами.
  */
 export function ScreenHeader({
   title,
@@ -82,7 +82,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 17,
       color: theme.colors.textPrimary,
     },
-    /** Balances the back plate so the title stays centred. */
+    /** Балансирует кнопку назад, чтобы заголовок остался по центру. */
     spacer: {
       width: 40,
       height: 40,

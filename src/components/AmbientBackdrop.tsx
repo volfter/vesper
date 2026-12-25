@@ -28,9 +28,9 @@ import { withAlpha } from '@/theme/colors';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
- * Every decorative arc is painted three times: a wide bloom, a mid glow and one
- * thin core. The layers stay dim on purpose: the orbits are a distant afterglow
- * behind the interface, not a neon sign competing with it.
+ * Каждая декоративная дуга рисуется трижды: широкое свечение, средний ореол и
+ * тонкое ядро. Слои намеренно приглушены: орбиты — далёкий отсвет позади
+ * интерфейса, а не неоновая вывеска, спорящая с ним.
  */
 const NEON_LAYERS = [
   { key: 'halo', width: 14, opacity: 0.08 },
@@ -38,28 +38,28 @@ const NEON_LAYERS = [
   { key: 'core', width: 1.6, opacity: 0.58 },
 ] as const;
 
-/** Ramp stops of a neon layer, spread evenly over the arc box. */
+/** Опорные точки градиента неонового слоя, равномерно распределённые по квадрату дуги. */
 const NEON_OFFSETS = ['0%', '50%', '100%'] as const;
 
-/** Concave four-point Vesper star glyph (24 × 24 artwork box). */
+/** Вогнутая четырёхлучевая звезда Vesper (артборд 24 × 24). */
 const SPARKLE_PATH =
   'M12 2c.5 5 4.5 9 9.5 9.5-5 .5-9 4.5-9.5 9.5-.5-5-4.5-9-9.5-9.5C7.5 11 11.5 7 12 2Z';
 
 /**
- * Reference width the desktop corner stars were drawn for. Narrow screens
- * scale the artwork down proportionally so it stays a delicate edge accent.
+ * Эталонная ширина, под которую рисовали угловые звёзды десктопа. Узкие экраны
+ * пропорционально уменьшают арт, чтобы он оставался деликатным акцентом у края.
  */
 const VESPER_STAR_REFERENCE_WIDTH = 900;
 const VESPER_STAR_MIN_SCALE = 0.34;
 const VESPER_STAR_MAX_SCALE = 0.46;
 
-/** One corner leaf PNG of the vellum backdrop with its natural proportions. */
+/** Один угловой PNG-лист веленевого фона с естественными пропорциями. */
 interface VellumLeafAsset {
   corner: VellumLeafCorner;
   source: ImageSourcePropType;
-  /** Natural width / height of the artwork, so `contain` never stretches. */
+  /** Натуральная ширина / высота арта, чтобы `contain` никогда его не растягивал. */
   aspect: number;
-  /** Visual-mass multiplier balancing narrow and wide sprigs. */
+  /** Множитель визуальной массы, уравновешивающий узкие и широкие веточки. */
   scale: number;
 }
 
@@ -72,12 +72,12 @@ interface VellumLeafPlacement {
 type VellumLeafCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 const VELLUM_LEAF_MAX_SIDE = 220;
-/** Tiny phones trim the sprigs very gently instead of hiding them. */
+/** Крошечные телефоны чуть подрезают веточки, а не прячут их. */
 const VELLUM_LEAF_TINY_WIDTH = 360;
 const VELLUM_LEAF_TINY_SCALE = 0.88;
 const VELLUM_LEAF_OPACITY = 0.55;
 
-/** Four transparent watercolor leaves mapped to the vellum backdrop corners. */
+/** Четыре прозрачных акварельных листа, привязанных к углам веленевого фона. */
 const VELLUM_CORNER_LEAVES: readonly VellumLeafAsset[] = [
   {
     corner: 'top-left',
@@ -95,22 +95,23 @@ const VELLUM_CORNER_LEAVES: readonly VellumLeafAsset[] = [
     corner: 'bottom-left',
     source: require('../../assets/vellum-leaf-bl.png'),
     aspect: 482 / 727,
-    /** Tall, narrow sprig: boost so it matches the wider top corners. */
+    /** Высокая узкая веточка: усиливаем, чтобы совпадала с более широкими верхними углами. */
     scale: 1.22,
   },
   {
     corner: 'bottom-right',
     source: require('../../assets/vellum-leaf-br.png'),
     aspect: 346 / 465,
-    /** Slight lift to sit visually level with the top corners. */
+    /** Лёгкий подъём, чтобы визуально стоять вровень с верхними углами. */
     scale: 1.08,
   },
 ];
 
 /**
- * Positions the four vellum leaf PNGs flush in their outer corners at a stable
- * generous size across phones, tablets and desktop. Only the tiniest phones
- * trim them gently; leaves may sit behind opaque cards without affecting layout.
+ * Расставляет четыре PNG-листа веленевого фона вплотную к внешним углам,
+ * держа стабильный щедрый размер на телефонах, планшетах и десктопе. Только
+ * самые крошечные телефоны чуть их подрезают; листья могут лежать за непрозрачными
+ * карточками, не влияя на вёрстку.
  */
 function buildVellumLeaves(width: number): VellumLeafPlacement[] {
   if (width <= 0) {
@@ -146,12 +147,13 @@ function buildVellumLeaves(width: number): VellumLeafPlacement[] {
   });
 }
 
-/** 9 × 7 micro-dot grid: 56px steps fading radially from the centre. */
+/** Сетка из микро-точек 9 × 7: шаг 56 px, затухающая по радиусу от центра. */
 const DOT_GRID = { cols: 9, rows: 7, step: 56, radius: 2.2 } as const;
 
 /**
- * Kraft notebook (light-minimal): a quiet 20 px dot-grid texture over the kraft
- * page and one dashed margin rule centred in the content column's left gutter.
+ * Крафтовый блокнот (light-minimal): тихая точечная текстура с шагом 20 px
+ * по крафтовой странице и одна пунктирная линия поля по центру левого жёлоба
+ * контентной колонки.
  */
 const KRAFT_DOT_STEP = 20;
 const KRAFT_DOT_RADIUS = 1;
@@ -181,7 +183,7 @@ interface DotMatrixProps {
   cy: number;
   color: string;
   peakOpacity: number;
-  /** Shrinks the grid pitch and dot radius together on narrow screens. */
+  /** Уменьшает шаг сетки и радиус точек вместе на узких экранах. */
   scale?: number;
 }
 
@@ -235,7 +237,7 @@ function StarGlyph({
   );
 }
 
-/** Sparse upper-sky stars of the nocturnal glass: viewport fractions and dim sizes. */
+/** Редкие звёзды верхнего неба «ночного стекла»: доли экрана и приглушённые размеры. */
 const NIGHT_STARS = [
   { x: 0.05, y: 0.08, r: 1.1, opacity: 0.44 },
   { x: 0.12, y: 0.18, r: 0.8, opacity: 0.28 },
@@ -258,39 +260,39 @@ const NIGHT_STARS = [
   { x: 0.88, y: 0.43, r: 0.7, opacity: 0.16 },
 ] as const;
 
-/** Small penthouse or mechanical box on the roof (fractions of the roof). */
+/** Небольшая надстройка или технический короб на крыше (доли крыши). */
 interface RooftopBoxSpec {
   readonly fx: number;
   readonly w: number;
   readonly h: number;
 }
 
-/** Thin mast or spire rising from the roof; `beacon` adds a dim warning dot. */
+/** Тонкая мачта или шпиль с крыши; `beacon` добавляет тусклую сигнальную точку. */
 interface RooftopMastSpec {
   readonly fx: number;
   readonly h: number;
   readonly beacon?: boolean;
 }
 
-/** One flat-topped or stepped rectangular building block of a skyline layer. */
+/** Один прямоугольный блок скайлайна с плоской или ступенчатой крышей. */
 interface SkylineBlock {
   readonly w: number;
   readonly h: number;
-  /** Narrower top tier (setback) that turns a plain block into a stepped one. */
+  /** Более узкий верхний ярус (уступ), превращающий простой блок в ступенчатый. */
   readonly tier?: { readonly inset: number; readonly rise: number };
-  /** Penthouses, mechanical boxes and parapet ledges scattered along the roof. */
+  /** Надстройки, технические короба и выступы парапета, разбросанные по крыше. */
   readonly boxes?: readonly RooftopBoxSpec[];
-  /** Thin antennas, masts and an occasional slender spire. */
+  /** Тонкие антенны, мачты и изредка стройный шпиль. */
   readonly masts?: readonly RooftopMastSpec[];
 }
 
 /**
- * Normalized widths and heights of the three silhouette layers (each sums to
- * 1): bold mid-rise apartment blocks and wider low buildings, never dense
- * towers. Layer bases sit at 37 / 35 / 33 % of the viewport, so the average
- * building mass fills roughly the bottom third on phones and desktop alike.
- * Rooftop boxes, parapet offsets and masts break the roofline into an
- * asymmetric, lived-in city skyline.
+ * Нормализованные ширины и высоты трёх слоёв силуэтов (каждая сумма равна 1):
+ * плотные среднеэтажные жилые блоки и более широкие низкие здания, никогда не
+ * частокол башен. Основания слоёв сидят на 37 / 35 / 33 % экрана, так что
+ * средняя масса зданий занимает примерно нижнюю треть и на телефонах, и на
+ * десктопе. Короба на крышах, уступы парапетов и мачты ломают линию крыш в
+ * асимметричный, живой городской скайлайн.
  */
 const SKYLINE_FAR: readonly SkylineBlock[] = [
   {
@@ -303,7 +305,7 @@ const SKYLINE_FAR: readonly SkylineBlock[] = [
     w: 0.14,
     h: 1,
     tier: { inset: 0.24, rise: 0.14 },
-    /** The tallest distant tower carries the slender spire and its warning dot. */
+    /** Самая высокая дальняя башня несёт стройный шпиль и его сигнальную точку. */
     masts: [{ fx: 0.5, h: 0.18, beacon: true }],
   },
   {
@@ -396,10 +398,10 @@ const SKYLINE_NEAR: readonly SkylineBlock[] = [
 ];
 
 /**
- * Shared window geometry and finish (px): all panes keep the same crisp box,
- * subtle corner radius and floor/column grid pitch, while warmth and opacity
- * vary across three calm levels drawn from the warm scene tokens. The same
- * levels are scaled down behind the content column on narrow screens.
+ * Общая геометрия и отделка окон (px): у всех стёкол один чёткий короб,
+ * мягкий радиус углов и шаг сетки этажей/колонок, а теплота и непрозрачность
+ * меняются по трём спокойным уровням из тёплых токенов сцены. На узких экранах
+ * те же уровни масштабируются под контентной колонкой.
  */
 const NIGHT_WINDOW_SIZE = { width: 8, height: 12 } as const;
 const NIGHT_WINDOW_RADIUS = 2.2;
@@ -408,17 +410,17 @@ const NIGHT_WINDOW_FLOOR_PITCH = 28;
 const NIGHT_WINDOW_FACADE_PAD = 8;
 const NIGHT_WINDOW_TOP_PAD = 10;
 const NIGHT_WINDOW_BOTTOM_PAD = 10;
-/** Chance that a lit group starts at a grid column; short strips are rare. */
+/** Вероятность, что освещённая группа начинается с колонки сетки; короткие полосы редки. */
 const NIGHT_WINDOW_START_CHANCE = 0.14;
 const NIGHT_WINDOW_STRIP_SHARE = 0.12;
 const NIGHT_WINDOW_PAIR_SHARE = 0.38;
-/** Three calm levels: soft dim gold, warm amber, a little brighter amber. */
+/** Три спокойных уровня: мягкое тусклое золото, тёплый янтарь, чуть более яркий янтарь. */
 const NIGHT_WINDOW_LEVELS = [
   { soft: true, opacity: 0.44, glow: 0.28 },
   { soft: false, opacity: 0.56, glow: 0.38 },
   { soft: false, opacity: 0.7, glow: 0.5 },
 ] as const;
-/** Behind translucent cards the warmth is dimmed so text contrast stays calm. */
+/** За полупрозрачными карточками теплота приглушается, чтобы контраст текста оставался спокойным. */
 const NIGHT_WINDOW_CENTER_OPACITY_SCALE = 0.42;
 const NIGHT_WINDOW_CENTER_GLOW_SCALE = 0.35;
 const NIGHT_MAST_WIDTH = 1.2;
@@ -444,12 +446,12 @@ interface SkylineSegment {
   x: number;
   width: number;
   height: number;
-  /** Height of the body below the top tier; equals `height` for plain blocks. */
+  /** Высота корпуса ниже верхнего яруса; равна `height` у простых блоков. */
   bodyHeight: number;
-  /** Width of the top tier; equals `width` for plain blocks. */
+  /** Ширина верхнего яруса; равна `width` у простых блоков. */
   tierWidth: number;
   tiered: boolean;
-  /** Roof boxes and masts resolved to pixel coordinates on the top roof. */
+  /** Короба на крыше и мачты, разрешённые в пиксельные координаты на верхней крыше. */
   boxes: RooftopBox[];
   masts: RooftopMast[];
 }
@@ -457,7 +459,7 @@ interface SkylineSegment {
 interface NightWindow {
   x: number;
   y: number;
-  /** Uses the softer gold token instead of the warm amber one. */
+  /** Использует более мягкий золотой токен вместо тёплого янтаря. */
   soft: boolean;
   opacity: number;
   glow: number;
@@ -505,7 +507,7 @@ function buildSkyline(
   });
 }
 
-/** One flat-topped or stepped silhouette path anchored to the bottom edge. */
+/** Один путь силуэта с плоской или ступенчатой крышей, привязанный к нижнему краю. */
 function skylinePath(
   segments: readonly SkylineSegment[],
   width: number,
@@ -533,7 +535,7 @@ function skylinePath(
   return `${d}V${roundPx(height)}Z`;
 }
 
-/** Deterministic pseudo-random value in [0, 1): stable per building, row, col. */
+/** Детерминированное псевдослучайное значение в [0, 1): стабильно для здания, ряда, колонки. */
 function nightHash(seed: number, col: number, row: number): number {
   let h = Math.imul(seed + 1, 374761393);
   h = (h + Math.imul(col + 1, 668265263)) | 0;
@@ -543,12 +545,13 @@ function nightHash(seed: number, col: number, row: number): number {
 }
 
 /**
- * Warm lit windows of the night city, snapped to each near building's floor
- * and column grid. Every floor mixes single panes, pairs and occasional short
- * strips of three, with calm gaps and per-building asymmetric hashing. The
- * layout is identical on every viewport: brightness alone follows the window's
- * horizontal position — full calm glow outside the centred content column and
- * dimmed opacity/glow where it sits behind the content so cards stay legible.
+ * Тёплые светящиеся окна ночного города, привязанные к сетке этажей и колонок
+ * каждого ближнего здания. На каждом этаже смешаны одиночные стёкла, пары и
+ * изредка короткие полосы по три, со спокойными промежутками и асимметричным
+ * хешированием по зданиям. Раскладка одинакова на любом экране: яркость следует
+ * только горизонтальной позиции окна — полное спокойное свечение снаружи
+ * центрированной контентной колонки и приглушённая непрозрачность/свечение
+ * там, где окно за контентом, чтобы карточки оставались читаемыми.
  */
 function buildNightWindows(
   segments: readonly SkylineSegment[],
@@ -563,7 +566,7 @@ function buildNightWindows(
   segments.forEach((segment, segmentIndex) => {
     const facadeLeft = segment.x + NIGHT_WINDOW_FACADE_PAD;
     const facadeRight = segment.x + segment.width - NIGHT_WINDOW_FACADE_PAD;
-    /** Stay below the full-width body roof, even on stepped buildings. */
+    /** Остаёмся ниже крыши корпуса на всю ширину, даже у ступенчатых зданий. */
     const roofTop = height - segment.bodyHeight + NIGHT_WINDOW_TOP_PAD;
     const firstFloorY = height - NIGHT_WINDOW_BOTTOM_PAD - NIGHT_WINDOW_SIZE.height;
     const maxCols = Math.floor(
@@ -572,7 +575,7 @@ function buildNightWindows(
     if (maxCols < 0 || firstFloorY < roofTop) {
       return;
     }
-    /** Each building owns its own seed: left and right stay asymmetric. */
+    /** У каждого здания свой seed: левая и правая части остаются асимметричными. */
     const seed = segmentIndex * 131 + 17;
     for (let row = 0; ; row += 1) {
       const y = firstFloorY - row * NIGHT_WINDOW_FLOOR_PITCH;
@@ -585,7 +588,7 @@ function buildNightWindows(
           col += 1;
           continue;
         }
-        /** Singles dominate; pairs follow, short strips of three are occasional. */
+        /** Одиночки доминируют; пары идут следом, короткие полосы по три — изредка. */
         const lengthRoll = nightHash(seed + 71, col, row);
         let length = 1;
         if (lengthRoll < NIGHT_WINDOW_STRIP_SHARE) {
@@ -602,7 +605,7 @@ function buildNightWindows(
         }
         for (let offset = 0; offset < length && col + offset <= maxCols; offset += 1) {
           const x = facadeLeft + (col + offset) * NIGHT_WINDOW_COL_PITCH;
-          /** Keep every pane clear of the screen edges on all viewports. */
+          /** Каждое стекло держится подальше от краёв экрана на любом вьюпорте. */
           if (
             x < NIGHT_EDGE_PAD ||
             x + NIGHT_WINDOW_SIZE.width > width - NIGHT_EDGE_PAD
@@ -616,7 +619,7 @@ function buildNightWindows(
             opacity: level.opacity,
             glow: level.glow,
           };
-          /** Outer side margins keep full calm brightness; the content column dims. */
+          /** Внешние боковые поля держат полную спокойную яркость; контентная колонка приглушается. */
           if (x + NIGHT_WINDOW_SIZE.width <= contentLeft) {
             if (left.length < NIGHT_WINDOWS_PER_SIDE) {
               left.push(pane);
@@ -636,12 +639,12 @@ function buildNightWindows(
             });
           }
         }
-        /** One dark column after every group keeps gaps natural, never touching. */
+        /** Одна тёмная колонка после каждой группы делает промежутки естественными, без касаний. */
         col += length + 1;
       }
     }
   });
-  /** Sparse warmth behind the content, hash-ranked so every building gets its share. */
+  /** Редкая теплота за контентом, ранжированная хешем, чтобы каждому зданию досталась доля. */
   const center =
     centerPool.length > NIGHT_WINDOWS_BEHIND_CONTENT
       ? [...centerPool]
@@ -659,7 +662,7 @@ interface SkylineRooftopsProps {
   beaconColor: string;
 }
 
-/** Penthouses, parapet ledges, masts and the distant beacon on each layer. */
+/** Надстройки, выступы парапета, мачты и дальний маяк на каждом слое. */
 function SkylineRooftops({ segments, height, fill, beaconColor }: SkylineRooftopsProps) {
   return (
     <>
@@ -705,43 +708,44 @@ function SkylineRooftops({ segments, height, fill, beaconColor }: SkylineRooftop
 }
 
 /**
- * Screen backdrop (#36, #44, #64). Paint only: the layer is pinned to the
- * screen box and stays out of the layout flow, so it never adds height to the
- * scrolling content above it. Matte themes are one solid plate; the glass and
- * brand themes paint a scene of soft light orbs, anchored orbital arcs and,
- * for Vesper, subtle sparkle and dot-matrix accents in the opposite corners.
- * The nocturnal glass theme instead opens a quiet window onto a night city.
+ * Фон экрана (#36, #44, #64). Только рисование: слой прибит к коробке экрана
+ * и выведен из потока вёрстки, поэтому никогда не добавляет высоту
+ * прокручиваемому контенту над ним. Матовые темы — одна сплошная плашка;
+ * стеклянные и фирменная темы рисуют сцену из мягких световых орбов,
+ * закреплённых орбитальных дуг и, для Vesper, тонких искр и точечных акцентов
+ * в противоположных углах. «Ночное стекло» вместо этого открывает тихое окно
+ * в ночной город.
  */
 export function AmbientBackdrop() {
   const uid = useId().replace(/:/g, '');
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const { colors, backdropGradient, backdropScene } = theme;
-  /** The scene owns its own deepest plate; glass themes share it with the palette. */
+  /** Сцена сама владеет самой глубокой плашкой; стеклянные темы делят её с палитрой. */
   const base = backdropScene?.base ?? colors.background;
-  /** Neon styling lives in the scene; without it the arcs stay hair-thin. */
+  /** Неоновая стилизация живёт в сцене; без неё дуги остаются волосяными. */
   const neon = backdropScene?.neon ?? null;
   const hasViewport = width > 0 && height > 0;
   const layout = getResponsiveLayout(width);
   const columnWidth = Math.min(width, CONTENT_MAX_WIDE);
   const contentLeft = (width - columnWidth) / 2;
   const contentRight = contentLeft + columnWidth;
-  /** Kraft paper paints a dot grid and margin rule; other themes keep none. */
+  /** Крафтовая бумага рисует точечную сетку и линию поля; остальные темы не рисуют ничего. */
   const isKraft = theme.id === 'light-minimal';
-  /** Vellum only: four watermark-style leaf PNGs in the outer viewport corners. */
+  /** Только веленевая: четыре PNG-листа-водяных знака во внешних углах экрана. */
   const vellumLeaves = theme.id === 'vellum' ? buildVellumLeaves(width) : [];
-  /** Dashed margin rule sits half a gutter inside the reading column edge. */
+  /** Пунктирная линия поля сидит на полжелоба внутрь от края читающей колонки. */
   const kraftMarginX = isKraft ? contentLeft + layout.gutter / 2 : 0;
-  /** Night city exists only on the nocturnal glass theme. */
+  /** Ночной город существует только в теме «ночное стекло». */
   const nightCity = theme.id === 'dark-glass' ? (backdropScene?.nightCity ?? null) : null;
-  /** Three tonal layers; their bases put the average mass near the bottom third. */
+  /** Три тональных слоя; их основания ставят среднюю массу около нижней трети. */
   const nightFar = nightCity ? buildSkyline(SKYLINE_FAR, width, height * 0.37) : [];
   const nightMid = nightCity ? buildSkyline(SKYLINE_MID, width, height * 0.35) : [];
   const nightNear = nightCity ? buildSkyline(SKYLINE_NEAR, width, height * 0.33) : [];
   const nightWindows = nightCity
     ? buildNightWindows(nightNear, width, height, contentLeft, contentRight)
     : [];
-  /** Two concentric arcs hug the viewport's top-right; one rises from its lower-left. */
+  /** Две концентрические дуги прижимаются к верхнему правому углу экрана; одна поднимается из нижнего левого. */
   const neonArcs = neon
     ? [
         { cx: width + 40, cy: -20, r: 220 },
@@ -751,9 +755,10 @@ export function AmbientBackdrop() {
     : [];
   const viewBox = `0 0 ${width} ${height}`;
   /**
-   * Upper-left and lower-right sparkle clusters mirror each other across the
-   * column. On wide screens they keep their generous framing; on phones they
-   * shrink with the viewport and tuck into the outer corners as quiet accents.
+   * Скопления искр верхнего левого и нижнего правого углов зеркалят друг
+   * друга относительно колонки. На широких экранах они держат щедрое
+   * обрамление; на телефонах уменьшаются вместе с экраном и прячутся во
+   * внешние углы как тихие акценты.
    */
   const starScale = layout.isWide
     ? 1
@@ -790,9 +795,10 @@ export function AmbientBackdrop() {
         />
       ) : null}
 
-      {/* Kraft notebook (light-minimal): a full-viewport dot grid in soft ink
-          plus one dashed terracotta margin rule down the left reading gutter.
-          Pure paint pinned to the screen box, never in the layout flow. */}
+      {/* Крафтовый блокнот (light-minimal): точечная сетка на весь экран
+          мягкими чернилами плюс одна пунктирная терракотовая линия поля вдоль
+          левого читающего жёлоба. Чистое рисование, прибитое к коробке экрана,
+          никогда не в потоке вёрстки. */}
       {isKraft && hasViewport ? (
         <View
           pointerEvents="none"
@@ -845,11 +851,10 @@ export function AmbientBackdrop() {
         </View>
       ) : null}
 
-      {/* Vesper: the decorative orbits glow. Each arc is drawn three times and
-          the whole group carries a CSS drop-shadow where the browser can paint
-          one, so the lines read as neon rather than as grey threads. The
-          viewport-sized viewBox anchors them to the reading column instead of
-          cropping a fixed canvas. */}
+      {/* Vesper: декоративные орбиты светятся. Каждая дуга рисуется трижды,
+          а вся группа несёт CSS drop-shadow там, где браузер может его нарисовать,
+          так что линии читаются как неон, а не как серые нити. viewBox размером
+          с экран привязывает их к читающей колонке вместо обрезки фиксированного холста. */}
       {neon && hasViewport && neonArcs.length > 0 ? (
         <Svg
           width="100%"
@@ -878,8 +883,8 @@ export function AmbientBackdrop() {
             ))}
           </Defs>
 
-          {/* The shadow is a web-only CSS function; the three strokes alone
-              carry the glow on native. */}
+          {/* Тень — CSS-функция только для веба; три штриха сами по себе
+              несут свечение на нативе. */}
           <G filter={Platform.OS === 'web' ? neon.shadow : undefined}>
             {neonArcs.map((arc, index) => (
               <G key={`arc-${index}`}>
@@ -901,9 +906,9 @@ export function AmbientBackdrop() {
         </Svg>
       ) : null}
 
-      {/* Orbs keep the classic 0…100 square: they are soft light, so stretching
-          with the screen is exactly the intent. The faint hairline circles only
-          survive on themes without a neon recipe — vesper draws its own arcs. */}
+      {/* Орбы держат классический квадрат 0…100: это мягкий свет, так что
+          растягиваться по экрану — ровно то, что задумано. Бледные волосяные
+          окружности выживают только на темах без неонового рецепта — vesper рисует свои дуги. */}
       {backdropScene ? (
         <Svg
           width="100%"
@@ -937,9 +942,9 @@ export function AmbientBackdrop() {
             />
           ))}
 
-          {/* Concentric orbital arcs: barely visible structure, no noise. The
-              brand scene swaps these threads for its own neon orbits, and the
-              night city keeps an open sky for its stars. */}
+          {/* Концентрические орбитальные дуги: едва видимая структура, без шума.
+              Фирменная сцена меняет эти нити на свои неоновые орбиты, а ночной город
+              оставляет открытое небо для звёзд. */}
           {neon || nightCity ? null : (
             <>
               <Circle
@@ -974,9 +979,9 @@ export function AmbientBackdrop() {
         </Svg>
       ) : null}
 
-      {/* Vellum (#67): transparent watercolor leaf PNGs anchored flush to the
-          four outer corners as quiet watermark accents. They keep one stable
-          generous size across viewports and may tuck behind opaque cards. */}
+      {/* Веленевая (#67): прозрачные акварельные PNG-листья, прибитые вплотную к
+          четырём внешним углам как тихие акценты-водяные знаки. Держат один
+          стабильный щедрый размер на всех экранах и могут прятаться за непрозрачными карточками. */}
       {vellumLeaves.length > 0 ? (
         <View
           pointerEvents="none"
@@ -997,8 +1002,8 @@ export function AmbientBackdrop() {
         </View>
       ) : null}
 
-      {/* Vesper corner accents: mirrored sparkle + dot-matrix clusters in the
-          upper-left and lower-right keep wide and phone corners balanced. */}
+      {/* Угловые акценты Vesper: зеркальные скопления искр и точечной матрицы в
+          верхнем левом и нижнем правом углах уравновешивают широкие и телефонные углы. */}
       {neon && hasViewport ? (
         <Svg
           width="100%"
@@ -1064,7 +1069,7 @@ export function AmbientBackdrop() {
         </Svg>
       ) : null}
 
-      {/* Extra accent sweep of the frosted themes; the brand scene is complete. */}
+      {/* Дополнительный акцентный мазок морозных тем; фирменная сцена уже полная. */}
       {backdropGradient && theme.variant === 'glass' ? (
         <LinearGradient
           colors={['transparent', withAlpha(colors.accent, 0.12), 'transparent']}
@@ -1074,13 +1079,14 @@ export function AmbientBackdrop() {
         />
       ) : null}
 
-      {/* Nocturnal glass (#64): a quiet window onto a night city — sparse stars
-          high in the sky, three tonal layers of bold flat-topped apartment
-          blocks with penthouses, parapets and masts filling the bottom third,
-          soft horizon mist between them and warm lit windows on each facade's
-          floor grid. One layout spans every width: panes outside the centred
-          content column glow at full calm brightness, while panes behind the
-          glass cards dim down so text and amounts stay legible. */}
+      {/* Ночное стекло (#64): тихое окно в ночной город — редкие звёзды высоко в
+          небе, три тональных слоя плотных жилых блоков с плоскими крышами,
+          надстройками, парапетами и мачтами, заполняющие нижнюю треть, мягкая
+          дымка у горизонта между ними и тёплые светящиеся окна на сетке этажей
+          каждого фасада. Одна раскладка на любую ширину: стёкла снаружи
+          центрированной контентной колонки светятся полной спокойной яркостью,
+          а стёкла за стеклянными карточками приглушаются, чтобы текст и суммы
+          оставались читаемыми. */}
       {nightCity && hasViewport ? (
         <Svg
           width="100%"
@@ -1111,8 +1117,8 @@ export function AmbientBackdrop() {
               />
             ))}
           </G>
-          {/* Mist rising from the horizon separates the silhouettes from the
-              sky and each tonal layer from the next one. */}
+          {/* Дымка, поднимающаяся от горизонта, отделяет силуэты от неба
+              и один тональный слой от следующего. */}
           <Rect
             x={0}
             y={height * 0.28}
@@ -1182,8 +1188,8 @@ export function AmbientBackdrop() {
 }
 
 /**
- * Strictly a background layer: pinned to all four edges of the screen with no
- * intrinsic size, so it paints behind the content and never takes flow space.
+ * Строго фоновый слой: прибит ко всем четырём краям экрана без собственного
+ * размера, так что рисуется позади контента и никогда не занимает место в потоке.
  */
 const styles = StyleSheet.create({
   root: {

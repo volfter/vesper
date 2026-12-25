@@ -1,11 +1,11 @@
 import type { Payment } from '@/types';
 
-/** Tab key that shows every payment, regardless of its category. */
+/** Ключ вкладки, показывающий все платежи независимо от категории. */
 export const ALL_CATEGORY_TAB = 'all';
 
 /**
- * Suggested categories offered by the form. The feed derives its tabs from
- * the categories actually used, so this list only seeds new payments.
+ * Предлагаемые категории в форме. Лента выводит вкладки из реально используемых
+ * категорий, так что этот список только засевает новые платежи.
  */
 export const CATEGORY_PRESETS = [
   'Кредиты',
@@ -17,15 +17,15 @@ export const CATEGORY_PRESETS = [
   'Обучение',
 ] as const;
 
-/** Trimmed category of a payment, `null` when it belongs to no tab. */
+/** Обрезанная категория платежа, `null`, если он не относится ни к одной вкладке. */
 export function paymentCategory(payment: Payment): string | null {
   const value = payment.category?.trim();
   return value ? value : null;
 }
 
 /**
- * Unique categories in a stable order: presets first (the familiar ones stay
- * in place), then custom names alphabetically.
+ * Уникальные категории в стабильном порядке: сначала пресеты (привычные остаются
+ * на месте), потом свои названия по алфавиту.
  */
 export function collectCategories(payments: readonly Payment[]): string[] {
   const seen = new Set<string>();
@@ -46,9 +46,9 @@ export function collectCategories(payments: readonly Payment[]): string[] {
 }
 
 /**
- * Stored order first, then names that only exist on records (payments saved
- * before the list moved to its own store). Keeps a legacy tab visible instead
- * of hiding its payments behind no tab at all.
+ * Сначала сохранённый порядок, потом имена, которые есть только в записях (платежи,
+ * сохранённые до того, как список переехал в своё хранилище). Держит старую вкладку
+ * видимой, а не прячет её платежи вообще без вкладки.
  */
 export function mergeCategories(
   stored: readonly string[],

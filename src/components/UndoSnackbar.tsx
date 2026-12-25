@@ -11,23 +11,23 @@ import { hapticSelection } from '@/utils/haptics';
 import { AppButton } from './AppButton';
 import { AppIconButton } from './AppIconButton';
 
-/** Long enough to notice the change and still change your mind. */
+/** Достаточно долго, чтобы заметить изменение, и всё ещё можно передумать. */
 const UNDO_TIMEOUT_MS = 5000;
-/** Shift of the ink duplicate tucked behind a Kraft notebook toast card. */
+/** Сдвиг чернильного дубликата, спрятанного за тост-карточкой крафтового блокнота. */
 const PAPER_SHADOW_OFFSET = 4;
 
 interface UndoSnackbarProps {
   message: string;
   actionLabel: string;
   onAction: () => void;
-  /** Called after the action and when the timeout elapses. */
+  /** Вызывается после действия и по истечении таймаута. */
   onDismiss: () => void;
 }
 
 /**
- * Bottom snackbar with a single undo action (#19). Lives on the screen, so it
- * survives closing the form that produced the change. While the pointer or
- * keyboard focus sits on it the countdown pauses (#23).
+ * Нижний снекбар с одним действием отмены (#19). Живёт на экране, поэтому
+ * переживает закрытие формы, породившей изменение. Пока курсор или фокус
+ * клавиатуры на нём, отсчёт на паузе (#23).
  */
 export function UndoSnackbar({ message, actionLabel, onAction, onDismiss }: UndoSnackbarProps) {
   const styles = useThemedStyles(createStyles);
@@ -37,7 +37,7 @@ export function UndoSnackbar({ message, actionLabel, onAction, onDismiss }: Undo
 
   useEffect(() => {
     if (isPaused) {
-      // Reading or tabbing through the bar must not race the timer (#23).
+      // Чтение или таб по полосе не должны гоняться с таймером (#23).
       return;
     }
     const timer = setTimeout(onDismiss, UNDO_TIMEOUT_MS);
@@ -106,7 +106,7 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.lg,
       ...(isLightMinimal
         ? {
-            /** Kraft notebook: opaque cream toast with the payment-card ink duplicate. */
+            /** Крафтовый блокнот: непрозрачный кремовый тост с чернильным дубликатом карточки платежа. */
             borderWidth: theme.borderWidth,
             borderColor: theme.colors.border,
             backgroundColor: theme.colors.surface,

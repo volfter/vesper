@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, type ScrollViewInstance } from 'react-native';
 
-/** Axis the container scrolls along; the wheel mapping only applies horizontally. */
+/** Ось, по которой скроллится контейнер; маппинг колеса работает только по горизонтали. */
 export type WebScrollEnhancementMode = 'horizontal' | 'vertical';
 
-/** Movement before a mouse press becomes a drag, so taps and clicks still land. */
+/** Сдвиг до того, как нажатие мыши станет драгом, чтобы тапы и клики всё ещё срабатывали. */
 const DRAG_THRESHOLD = 5;
 
 interface DomScrollable extends HTMLElement {
@@ -26,8 +26,8 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * Resolves the DOM node that actually scrolls behind a react-native-web
- * ScrollView ref. Native nodes and test renderers have no DOM counterpart.
+ * Находит DOM-узел, который реально скроллится за рефом ScrollView из
+ * react-native-web. У нативных узлов и тестовых рендереров DOM-двойника нет.
  */
 function resolveScrollableNode(instance: unknown): DomScrollable | null {
   if (instance === null || instance === undefined || typeof HTMLElement === 'undefined') {
@@ -48,10 +48,10 @@ function resolveScrollableNode(instance: unknown): DomScrollable | null {
 }
 
 /**
- * Desktop-web scrolling helpers (no-op on iOS/Android): horizontal strips map
- * the vertical mouse wheel to `scrollLeft`, and any scrollable container can be
- * dragged with the mouse. A 5 px threshold keeps clicks and taps intact, and a
- * drag only suppresses the click it actually produced.
+ * Помощники скролла для десктопного веба (на iOS/Android — пустышка):
+ * горизонтальные ленты переводят вертикальное колесо мыши в `scrollLeft`, а
+ * любой скроллящийся контейнер можно тащить мышью. Порог в 5 px сохраняет
+ * клики и тапы, а драг подавляет только тот клик, который сам же и породил.
  */
 export function useWebScrollEnhancements(
   mode: WebScrollEnhancementMode,
@@ -83,7 +83,7 @@ export function useWebScrollEnhancements(
       const unit =
         event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientWidth : 1;
       const delta = event.deltaY * unit;
-      // Only take the wheel when the strip can still move that way.
+      // Берём колесо только тогда, когда лента ещё может двигаться в эту сторону.
       if (delta > 0 ? element.scrollLeft >= maxScroll - 0.5 : element.scrollLeft <= 0.5) {
         return;
       }
@@ -135,7 +135,7 @@ export function useWebScrollEnhancements(
       document.body.style.userSelect = previousUserSelect;
       element.style.userSelect = '';
       element.style.cursor = previousCursor;
-      // A drag that ends over a Pressable should not activate it as a click.
+      // Драг, закончившийся над Pressable, не должен активировать его как клик.
       const clickHandler = (event: MouseEvent) => {
         event.preventDefault();
         event.stopPropagation();

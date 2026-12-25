@@ -12,10 +12,10 @@ interface ChoiceChipProps {
   label: string;
   selected?: boolean;
   onPress: () => void;
-  /** `sm` is the compact 30 px row, `md` the 36 px plate. */
+  /** `sm` — компактная строка 30 px, `md` — плашка 36 px. */
   size?: ChoiceChipSize;
   disabled?: boolean;
-  /** Small emerald dot before the label: receipt-driven presets. */
+  /** Маленькая изумрудная точка перед подписью: пресеты, зависящие от поступлений. */
   dot?: boolean;
   leading?: ReactNode;
   trailing?: ReactNode;
@@ -23,14 +23,14 @@ interface ChoiceChipProps {
   accessibilityHint?: string;
   accessibilityRole?: 'button' | 'tab' | 'radio';
   style?: StyleProp<ViewStyle>;
-  /** Disable the built-in selection tick when the host already fires one. */
+  /** Отключает встроенную галочку выбора, когда хост уже шлёт свой сигнал. */
   haptic?: boolean;
 }
 
 /**
- * One chip for every single/multi-select list: pill silhouette, two sizes,
- * a 44 px touch target via hitSlop and the shared chip tokens with mono
- * inversion for the active state.
+ * Один чип для всех списков с одиночным/множественным выбором: силуэт пилюли,
+ * два размера, цель касания 44 px через hitSlop и общие токены чипа с
+ * монохромной инверсией для активного состояния.
  */
 export function ChoiceChip({
   label,

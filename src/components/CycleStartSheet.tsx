@@ -17,7 +17,7 @@ import { GlassBackdrop } from './GlassSurface';
 import { PickerCell } from './PickerCell';
 import { SheetHeader } from './SheetHeader';
 
-/** Payroll anchor days: 1..28 keeps every month represented. */
+/** Дни привязки расчётного периода: 1..28, чтобы все месяцы были представлены. */
 const CYCLE_DAYS = Array.from({ length: 28 }, (_, index) => index + 1);
 const GRID_COLUMNS = 4;
 const GRID_ROWS = Array.from({ length: 7 }, (_, row) =>
@@ -26,17 +26,17 @@ const GRID_ROWS = Array.from({ length: 7 }, (_, row) =>
 
 interface CycleStartSheetProps {
   visible: boolean;
-  /** Currently saved payroll start day (1..28). */
+  /** Текущий сохранённый день старта расчётного периода (1..28). */
   value: number;
-  /** Picks a day; the caller persists it, recalculates and closes the sheet. */
+  /** Выбирает день; вызывающий сохраняет его, пересчитывает и закрывает шторку. */
   onSelect: (day: number) => void;
   onClose: () => void;
 }
 
 /**
- * Compact picker of the payroll month anchor. Each number saves on tap, so
- * there is no confirmation step; the reset sits under the grid only while the
- * anchor differs from the calendar first of the month.
+ * Компактный выбор привязки расчётного месяца. Каждое число сохраняется по тапу,
+ * без шага подтверждения; сброс стоит под сеткой, только пока привязка
+ * отличается от календарного первого числа месяца.
  */
 export function CycleStartSheet({ visible, value, onSelect, onClose }: CycleStartSheetProps) {
   const theme = useTheme();
@@ -140,7 +140,7 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'flex-end',
       backgroundColor: theme.colors.overlay,
     },
-    /** Wide screens turn the compact sheet into a centred card. */
+    /** Широкие экраны превращают компактную шторку в центрированную карточку. */
     overlayWide: {
       justifyContent: 'center',
     },
@@ -157,7 +157,7 @@ const createStyles = (theme: Theme) =>
           : theme.variant === 'glass'
             ? 'transparent'
             : theme.colors.sheetGlass,
-      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      /* Панель бренда: лунно-белый блеск основных карточек поверх сумеречного стекла. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),

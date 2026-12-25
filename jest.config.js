@@ -6,9 +6,10 @@ module.exports = {
   },
   testMatch: ['<rootDir>/src/**/*.test.ts'],
   /**
-   * Provider suites await fake-timer chains that re-enter the store several
-   * times. Under a parallel run the default 5 s window can trip on machine load
-   * alone, so every test gets a wider one; a real regression still fails fast.
+   * Наборы тестов провайдеров ждут цепочки с fake-timers, которые несколько раз
+   * заходят в хранилище. При параллельном запуске стандартные 5 с могут сорваться
+   * просто от нагрузки на машину, поэтому каждому тесту даём запас; реальная
+   * регрессия всё равно упадёт достаточно быстро.
    */
   testTimeout: 15000,
 };

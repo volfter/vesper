@@ -4,10 +4,10 @@ import { DEFAULT_THEME_ID } from '@/theme/colors';
 
 import { DEFAULT_SETTINGS, loadSettings } from '@/storage/settingsStore';
 
-/** The key `loadSettings` reads; mirrored here so the blob can be seeded. */
+/** Ключ, который читает `loadSettings`; продублирован здесь, чтобы засеять блоб. */
 const KEY = 'vesper/settings/v1';
 
-/** In-memory AsyncStorage: the stored blob is the whole subject of the tests. */
+/** AsyncStorage в памяти: сохранённый блоб — весь предмет тестов. */
 jest.mock('@react-native-async-storage/async-storage', () => {
   const storage = new Map<string, string>();
   return {
@@ -22,7 +22,7 @@ jest.mock('@react-native-async-storage/async-storage', () => {
         storage.delete(key);
         return Promise.resolve();
       },
-      /** Test hooks: seed a blob, read it back and wipe the store. */
+      /** Тестовые хуки: засеять блоб, прочитать его обратно и очистить хранилище. */
       __seed: (value: string) => storage.set(KEY, value),
       __raw: () => storage.get(KEY) ?? null,
       __clear: () => storage.clear(),
@@ -30,7 +30,7 @@ jest.mock('@react-native-async-storage/async-storage', () => {
   };
 });
 
-/** Hooks the in-memory mock exposes next to the AsyncStorage surface. */
+/** Хуки, которые мок в памяти выставляет рядом с поверхностью AsyncStorage. */
 interface StorageHooks {
   __seed: (value: string) => void;
   __raw: () => string | null;
@@ -68,7 +68,7 @@ describe('settings load', () => {
     storage.__seed(JSON.stringify({ themeId: 'nothing', quotesEnabled: false }));
     const settings = await loadSettings();
     expect(settings.themeId).toBe('bwr');
-    // The rest of the blob survives the migration untouched.
+    // Остальная часть блоба переживает миграцию без изменений.
     expect(settings.quotesEnabled).toBe(false);
     expect(stored().themeId).toBe('bwr');
   });

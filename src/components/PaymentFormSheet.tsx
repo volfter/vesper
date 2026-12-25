@@ -74,7 +74,7 @@ import { SheetHeader, SheetHelpButton } from './SheetHeader';
 
 const AMOUNT_INPUT_MIN_WIDTH = 56;
 const AMOUNT_CONTROL_GAP = 6;
-/** Largest sum type size; the input drops below it only to stay on one line. */
+/** Максимальный размер суммы; инпут уменьшается ниже него, только чтобы остаться в одну строку. */
 const AMOUNT_FONT_MAX = 28;
 
 const QUICK_DATES = [
@@ -83,7 +83,7 @@ const QUICK_DATES = [
   { label: '+7 дн.', offset: 7 },
 ] as const;
 
-/** Lead times of the per-payment reminder (#41); a pinned day overrides them. */
+/** Опережения напоминания конкретного платежа (#41); выбранный день их перекрывает. */
 const REMIND_PRESETS: readonly { days: number; label: string }[] = [
   { days: 0, label: 'В день платежа' },
   { days: 1, label: 'За 1 день' },
@@ -91,23 +91,23 @@ const REMIND_PRESETS: readonly { days: number; label: string }[] = [
 ];
 
 interface PaymentFormSheetProps {
-  /** `null` opens the form in create mode. */
+  /** `null` открывает форму в режиме создания. */
   initialPayment: Payment | null;
-  /** Pre-selected date for new payments (picked day or today). */
+  /** Предвыбранная дата для новых платежей (выбранный день или сегодня). */
   defaultDate: string;
-  /** Starting schedule for new payments; the add menu sends `recurring`. */
+  /** Стартовое расписание новых платежей; меню добавления шлёт `recurring`. */
   initialRepeat?: RepeatMode;
-  /** Category pre-selected when the form opens from a narrowed feed. */
+  /** Категория, предвыбранная при открытии формы из суженной ленты. */
   initialCategory?: string;
-  /** Categories offered in the chip row (presets plus already used ones). */
+  /** Категории, предложенные в ряду чипов (пресеты плюс уже использованные). */
   categories?: readonly string[];
-  /** Category manager hooks; the picker shows manage controls only when all three are given. */
+  /** Хуки менеджера категорий; выбор показывает управление, только когда переданы все три. */
   onAddCategory?: (name: string) => string | null;
   onRenameCategory?: (from: string, to: string) => string | null;
   onRemoveCategory?: (name: string) => void;
   onClose: () => void;
   onSubmit: (values: PaymentFormValues) => void;
-  /** Only present when an existing payment is being edited. */
+  /** Есть только при редактировании существующего платежа. */
   onDelete: (() => void) | null;
 }
 
@@ -126,8 +126,8 @@ function initialStep(payment: Payment | null): number {
 }
 
 /**
- * Compact rule editor with open name and amount fields. The add menu supplies
- * the schedule mode; confirmed occurrence amounts stay in their own modal.
+ * Компактный редактор правила с открытыми полями названия и суммы. Режим
+ * расписания задаёт меню добавления; подтверждённые суммы платежей живут в отдельной модалке.
  */
 export function PaymentFormSheet({
   initialPayment,
@@ -150,7 +150,7 @@ export function PaymentFormSheet({
   const { settings, updateSettings } = useSettings();
   const isEditing = initialPayment !== null;
 
-  /** Help of the «?» plate in the header: the same dense card of the mode. */
+  /** Подсказка для плашки «?» в шапке: та же плотная карточка режима. */
   const [isHelpOpen, setHelpOpen] = useState(false);
 
   const [currency, setCurrency] = useState(() => normalizeCurrency(initialPayment?.currency));
@@ -186,7 +186,7 @@ export function PaymentFormSheet({
       : initialPayment.scheduleType === 'once'
         ? 'once'
         : 'recurring';
-  /** The heading names the schedule, so it matches the record being saved. */
+  /** Заголовок называет расписание, чтобы совпадать с сохраняемой записью. */
   const sheetTitleText = isEditing
     ? 'Изменить платёж'
     : repeat === 'recurring'
@@ -196,7 +196,7 @@ export function PaymentFormSheet({
   const [stepText, setStepText] = useState(() => String(initialStep(initialPayment)));
   const [startDate, setStartDate] = useState(initialPayment?.startDate ?? defaultDate);
   const [startDateText, setStartDateText] = useState(() => formatDateInput(startDate));
-  // Preserve a clamped 29–31 anchor only while the original date is unchanged.
+  // Сохраняем привязанную дату 29–31, только пока исходная дата не изменена.
   const dayOfMonthText =
     startDate === initialPayment?.startDate && initialPayment.dayOfMonth != null
       ? String(initialPayment.dayOfMonth)
@@ -205,30 +205,30 @@ export function PaymentFormSheet({
   const [endDate, setEndDate] = useState(initialPayment?.endDate ?? '');
   const [endDateText, setEndDateText] = useState(() => (endDate ? formatDateInput(endDate) : ''));
   const [isActive, setActive] = useState(initialPayment?.isActive ?? true);
-  // Per-payment reminders (#41): off by default, even when the global switch is on.
+  // Напоминания конкретного платежа (#41): выключены по умолчанию, даже когда глобальный переключатель включён.
   const [remindEnabled, setRemindEnabled] = useState(initialPayment?.remindEnabled === true);
   const [remindDaysBefore, setRemindDaysBefore] = useState(() =>
     clampRemindDays(initialPayment?.remindDaysBefore ?? settings.remindDaysBefore),
   );
-  /** Own clock; older records have none and keep the settings time. */
+  /** Свои часы; у старых записей их нет, и они берут время из настроек. */
   const [remindTime, setRemindTime] = useState(
     initialPayment?.remindTime ?? settings.reminderTime,
   );
-  /** «Своё» pins an absolute moment; the presets clear it again. */
+  /** «Своё» фиксирует абсолютный момент; пресеты его снова сбрасывают. */
   const [remindAt, setRemindAt] = useState<string | null>(initialPayment?.remindAt ?? null);
-  /** The clock and the pinned day live in their own compact sheets. */
+  /** Часы и выбранный день живут в своих компактных шторках. */
   const [isTimePickerOpen, setTimePickerOpen] = useState(false);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [errors, setErrors] = useState<PaymentFormErrors>({});
   const [isConfirmOpen, setConfirmOpen] = useState(false);
-  /** The delete button asks first; the discard dialog above keeps the draft. */
+  /** Кнопка удаления сначала спрашивает; диалог сброса выше сохраняет черновик. */
   const [isDeleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [isCategoryPickerOpen, setCategoryPickerOpen] = useState(false);
-  /** The whole sum line focuses the digits, not just the rendered text. */
+  /** Тап по всей строке суммы фокусирует цифры, а не только по отрисованному тексту. */
   const amountInputRef = useRef<TextInputInstance>(null);
   const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
-  /** Footer rides above the keyboard while the sheet top stays put (#32). */
+  /** Футер едет над клавиатурой, пока верх шторки стоит на месте (#32). */
   const { inset: keyboardInset, topGap, onLayout: onHostLayout } = useKeyboardInset();
 
   const formContentRef = useRef<ViewInstance>(null);
@@ -307,7 +307,7 @@ export function PaymentFormSheet({
   };
 
   const [baseline] = useState(() => JSON.stringify(draft));
-  // Compare raw fields, including incomplete dates and disabled optional values.
+  // Сравниваем сырые поля, включая неполные даты и отключённые необязательные значения.
   const isDirty = JSON.stringify(draft) !== baseline;
 
   const clearError = (field: keyof PaymentFormErrors) =>
@@ -347,7 +347,7 @@ export function PaymentFormSheet({
     onSubmit(buildValues());
   };
 
-  /** The edited record or a narrowed feed may carry a legacy category. */
+  /** У редактируемой записи или суженной ленты может быть устаревшая категория. */
   const categoryNames = useMemo(() => {
     const own = (initialPayment?.category ?? initialCategory)?.trim();
     return own !== undefined && own !== '' && !categories.includes(own)
@@ -358,7 +358,7 @@ export function PaymentFormSheet({
   const canManageCategories =
     onAddCategory !== undefined && onRenameCategory !== undefined && onRemoveCategory !== undefined;
 
-  /** The same inputs the scheduler will read once the form is submitted. */
+  /** Те же входы, которые прочитает планировщик после отправки формы. */
   const reminderInput = {
     kind: initialPayment?.kind ?? 'expense',
     remindOnDate: initialPayment?.remindOnDate ?? false,
@@ -372,35 +372,35 @@ export function PaymentFormSheet({
   } satisfies ReminderPreviewInput;
   const remindPreview = previewReminder(reminderInput, settings.reminderTime);
   /**
-   * One moment feeds both pills and the note under them: a pinned day keeps
-   * the clock of the time row, so picking a date can never leave the note on
-   * the old relative lead.
+   * Один момент питает обе пилюли и заметку под ними: выбранный день сохраняет
+   * часы строки времени, так что выбор даты не оставит заметку на старом
+   * относительном опережении.
    */
   const remindMoment = reminderPillMoment(reminderInput, remindTime, remindPreview);
-  /** "Напомнит 07.12.2026 в 09:00", red only when that moment is already down. */
+  /** "Напомнит 07.12.2026 в 09:00", красным — только если этот момент уже прошёл. */
   const remindSummary = remindEnabled && remindMoment !== null
     ? {
         text: `Напомнит ${describeReminderMoment(remindMoment)}`,
-        // The preview flags say exactly whether the shown moment is behind:
-        // a spent pin raises `customPast`, a spent lead raises `past`.
+        // Флаги предпросмотра говорят точно, позади ли показанный момент:
+        // просроченный пин поднимает `customPast`, просроченное опережение — `past`.
         warn: remindPreview.past || remindPreview.customPast,
       }
     : null;
-  /** At most one compact line below the summary; a blocked permission wins. */
+  /** Не больше одной компактной строки под сводкой; заблокированное разрешение побеждает. */
   const reminderNotice = permissionDenied
     ? Platform.OS === 'web'
       ? 'Браузер не дал разрешение на уведомления'
       : 'Нет разрешения на уведомления'
     : null;
-  /** The global switch is the only thing left to fix, so offer it right here. */
+  /** Осталось починить только глобальный переключатель, поэтому предлагаем его прямо здесь. */
   const remindersOff = !settings.remindersEnabled;
   const today = dayjs().format('YYYY-MM-DD');
-  /** The date sheet opens on the pinned day, or on the first day still ahead. */
+  /** Шторка даты открывается на выбранном дне или на первом ещё предстоящем дне. */
   const customDateValue =
     remindAt !== null ? remindAt.slice(0, 10) : startDate > today ? startDate : today;
-  /** The day pill reads the very same moment as the note beneath it. */
+  /** Пилюля дня читает тот же самый момент, что и заметка под ней. */
   const remindDay = remindMoment !== null ? toISODate(remindMoment) : customDateValue;
-  /** Lead chips live under the calendar grid and stay relative days. */
+  /** Чипы опережения живут под сеткой календаря и остаются относительными днями. */
   const dueDate = remindPreview.dueDate;
   const reminderQuickPicks = dueDate === null
     ? []
@@ -409,7 +409,7 @@ export function PaymentFormSheet({
         date: shiftISODate(dueDate, -preset.days),
       }));
 
-  /** Turns the global switch on from the form; the provider reschedules itself. */
+  /** Включает глобальный переключатель прямо из формы; провайдер сам перестроит расписание. */
   const enableGlobalReminders = async () => {
     hapticSelection();
     setPermissionDenied(false);
@@ -425,8 +425,8 @@ export function PaymentFormSheet({
     if (!value) {
       return;
     }
-    // A charge due today would land in the past with a 1–3 day lead, so the
-    // day-of-charge nudge is the only one that can still be ahead.
+    // Трата со сроком сегодня с опережением 1–3 дня уже ушла бы в прошлое, так что
+    // напоминание в день платежа — единственное, которое ещё может быть впереди.
     const leadPreview = previewReminder(
       { ...reminderInput, remindEnabled: true },
       settings.reminderTime,
@@ -438,8 +438,8 @@ export function PaymentFormSheet({
     if (lead !== remindDaysBefore) {
       setRemindDaysBefore(lead);
     }
-    // The default 09:00 is already spent on some days: a nudge that lands
-    // today moves to the next free hour instead of a red "already passed".
+    // Стандартные 09:00 в некоторые дни уже прошли: напоминание на сегодня
+    // переносится на следующий свободный час, а не в красное "уже прошло".
     const moment = previewReminder(
       { ...reminderInput, remindEnabled: true, remindDaysBefore: lead },
       settings.reminderTime,
@@ -452,17 +452,17 @@ export function PaymentFormSheet({
         setRemindAt(`${remindAt.slice(0, 10)}T${clock}`);
       }
     }
-    // The permission prompt belongs to this explicit switch, not to launch (#15).
+    // Запрос разрешения принадлежит этому явному переключателю, а не запуску (#15).
     const granted = await requestNotificationPermission();
-    // The choice stays saved even when delivery is blocked: the note below
-    // explains what the system or the browser still needs.
+    // Выбор сохраняется, даже когда доставка заблокирована: заметка ниже
+    // объясняет, что ещё нужно от системы или браузера.
     setPermissionDenied(!granted);
   };
 
   const applyRemindTime = (value: string) => {
     setTimePickerOpen(false);
     setRemindTime(value);
-    // A pinned moment keeps its day and takes the new clock.
+    // Выбранный момент сохраняет свой день и берёт новые часы.
     if (remindAt !== null) {
       setRemindAt(`${remindAt.slice(0, 10)}T${value}`);
     }
@@ -471,7 +471,7 @@ export function PaymentFormSheet({
   const applyRemindDate = (iso: string) => {
     setDatePickerOpen(false);
     setRemindAt(`${iso}T${remindTime}`);
-    // Later repeats keep the lead time the picked day implies.
+    // Следующие повторы сохраняют опережение, которое подразумевает выбранный день.
     const relative = previewReminder({ ...reminderInput, remindAt: null }, settings.reminderTime);
     if (relative.dueDate !== null) {
       const lead = dayjs(relative.dueDate).startOf('day').diff(dayjs(iso).startOf('day'), 'day');
@@ -479,7 +479,7 @@ export function PaymentFormSheet({
     }
   };
 
-  /** A lead chip stores the relative day, so later repeats keep the same lead. */
+  /** Чип опережения хранит относительный день, поэтому следующие повторы держат то же опережение. */
   const applyRemindPreset = (iso: string) => {
     setDatePickerOpen(false);
     setRemindAt(null);
@@ -489,8 +489,8 @@ export function PaymentFormSheet({
   };
 
   /**
-   * A moved payment date drags its reminder along: a pinned day keeps the same
-   * distance from the new date, a relative preset is recomputed by its lead.
+   * Перенос даты платежа тянет за собой и напоминание: выбранный день сохраняет
+   * расстояние от новой даты, а относительный пресет пересчитывается по своему опережению.
    */
   const applyStartDate = (iso: string) => {
     setRemindAt(shiftPinnedReminder(remindAt, remindTime, startDate, iso));
@@ -498,7 +498,7 @@ export function PaymentFormSheet({
     clearError('startDate');
   };
 
-  /** Adds a tab and, on success, files the current draft under it. */
+  /** Добавляет вкладку и при успехе прикрепляет к ней текущий черновик. */
   const createCategory = (raw: string): string | null => {
     if (!onAddCategory) {
       return null;
@@ -588,7 +588,7 @@ export function PaymentFormSheet({
               showsHorizontalScrollIndicator={false}
             >
               <View ref={formContentRef} collapsable={false} style={styles.scrollContent}>
-                {/* Two open lines: the name and the sum share one underline (#45). */}
+                {/* Две открытые строки: название и сумма делят одно подчёркивание (#45). */}
                 <View style={styles.hero}>
                   <View
                     ref={titleFieldRef}
@@ -604,7 +604,7 @@ export function PaymentFormSheet({
                         }
                       }}
                       placeholder="Название"
-                      /* Muted ink drops to ~2.9:1 on the dark palettes; secondary reads. */
+                      /* Приглушённые чернила на тёмных палитрах падают до ~2.9:1; вторичные читаются. */
                       placeholderTextColor={theme.colors.textSecondary}
                       maxLength={64}
                       autoCorrect={false}
@@ -624,8 +624,8 @@ export function PaymentFormSheet({
                       setCurrencyLayout((current) => ({ ...current, row: width }))}
                     style={[styles.heroField, errors.amount ? styles.heroFieldInvalid : null]}
                   >
-                    {/* The hit area spans the whole line: a tap anywhere left of
-                      the toggle jumps straight into the digits. */}
+                    {/* Зона нажатия занимает всю строку: тап в любом месте левее
+                        переключателя сразу ведёт в цифры. */}
                     <Pressable
                       onPress={() => amountInputRef.current?.focus()}
                       style={styles.amountHit}
@@ -735,7 +735,7 @@ export function PaymentFormSheet({
                 </View>
 
                 <View style={styles.section}>
-                  {/* One tactile selector: the label stays on the left, the value hugs the edge. */}
+                  {/* Один тактильный селектор: подпись слева, значение прижато к краю. */}
                   <View style={styles.categoryRow}>
                     <Text style={styles.fieldLabel}>Категория</Text>
                     <SelectTrigger
@@ -1031,8 +1031,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'flex-end',
     },
     /**
-     * Pinned between the fixed top gap and the keyboard: the scroll area gives
-     * way, the header and the footer stay exactly where they are.
+     * Закреплено между фиксированным верхним зазором и клавиатурой: область скролла
+     * уступает место, шапка и футер остаются точно на месте.
      */
     sheet: {
       flex: 1,
@@ -1040,13 +1040,13 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor: theme.colors.sheetGlassBorder,
       backgroundColor: theme.variant === 'glass' ? 'transparent' : theme.colors.sheetGlass,
-      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      /* Панель бренда: лунно-белый блеск основных карточек поверх сумеречного стекла. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
     },
-    /** Monochrome: matte graphite pane with one crisp hairline. */
+    /** Монохром: матовая графитовая панель с одной чёткой тонкой обводкой. */
     sheetMono: {
       borderColor: theme.colors.monoInputBorder,
       backgroundColor: theme.colors.monoSheet,
@@ -1066,12 +1066,12 @@ const createStyles = (theme: Theme) =>
       paddingTop: 0,
       paddingBottom: 24,
     },
-    /* ---------- Hero: the name and the sum are two open underline lines ---------- */
+    /* ---------- Герой: название и сумма — две открытые строки с подчёркиванием ---------- */
     hero: {
       gap: 14,
       paddingBottom: 2,
     },
-    /** Open row: no frame, only the hairline that closes the line. */
+    /** Открытая строка: без рамки, только тонкая линия, закрывающая строку. */
     heroField: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1094,7 +1094,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 16,
       fontWeight: '500',
     },
-    /** The sum keeps a real hit width, so the caret is never squeezed to "0". */
+    /** Сумма держит реальную ширину нажатия, чтобы курсор никогда не сжался в "0". */
     heroAmountShell: {
       flex: 1,
       minWidth: 0,
@@ -1117,7 +1117,7 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
       flexShrink: 1,
     },
-    /** Whole left half of the sum line: a tap here focuses the input. */
+    /** Вся левая половина строки суммы: тап здесь фокусирует ввод. */
     amountHit: {
       flex: 1,
       flexShrink: 1,
@@ -1135,19 +1135,19 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.6,
       color: theme.colors.textSecondary,
     },
-    /** Category row: label left, the value selector right. */
+    /** Строка категории: подпись слева, селектор значения справа. */
     categoryRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: spacing.sm,
     },
-    /** Category selector: one 36 px line with the value at the edge. */
+    /** Селектор категории: одна строка 36 px со значением у края. */
     categorySelect: {
       flexShrink: 1,
       maxWidth: 200,
     },
-    /** Shared variance field configuration, mirrored by the income form. */
+    /** Общая конфигурация поля нестандартной суммы, повторяемая в форме поступления. */
     varianceBlock: {
       maxWidth: 180,
       width: '100%',
@@ -1193,7 +1193,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 11.5,
       color: theme.colors.textMuted,
     },
-    /** A moment that cannot fire is a warning, not a quiet note. */
+    /** Момент, который не может сработать, — это предупреждение, а не тихая заметка. */
     remindWarn: {
       ...typography.caption,
       fontSize: 11.5,
@@ -1206,7 +1206,7 @@ const createStyles = (theme: Theme) =>
     permissionText: {
       flexShrink: 1,
     },
-    /** A quiet accent line that fixes the global switch without leaving the form. */
+    /** Тихая акцентная строка, которая включает глобальный переключатель, не уходя из формы. */
     reminderLink: {
       alignSelf: 'flex-start',
     },

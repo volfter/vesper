@@ -23,15 +23,15 @@ const MODE_OPTIONS: readonly SegmentOption<AuthMode>[] = [
 ];
 
 interface AuthFormProps {
-  /** Called after the session is established; ignored when confirmation is pending. */
+  /** Вызывается после установления сессии; игнорируется, пока ждёт подтверждение. */
   onSignedIn?: () => void;
-  /** Scrolls the host screen to the focused field (#33). */
+  /** Прокручивает экран-хост к полю в фокусе (#33). */
   onInputFocus?: InputFocusHandler;
 }
 
 /**
- * Email + password form backed by Supabase Auth. Used by the account sheet and
- * by the `/sign-in` screen, so both entry points stay identical.
+ * Форма email + пароль на Supabase Auth. Используется шитом аккаунта и
+ * экраном `/sign-in`, чтобы обе точки входа оставались одинаковыми.
  */
 export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
   const theme = useTheme();
@@ -64,8 +64,8 @@ export function AuthForm({ onSignedIn, onInputFocus }: AuthFormProps) {
     if (isBusy) {
       return;
     }
-    // The same rule guards the submit below and `signUp()` in useAuth (#20):
-    // the field can never send a password the policy rejects.
+    // То же правило стережёт отправку ниже и `signUp()` в useAuth (#20):
+    // поле никогда не отправит пароль, который отклоняет политика.
     if (mode === 'signUp' && !passwordCheck.isValid) {
       setError(passwordCheck.hint ?? `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов`);
       hapticWarning();

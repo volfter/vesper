@@ -1,79 +1,79 @@
 /**
- * One vocabulary of motion for the whole app. Every reveal, status flip and
- * list swap reads its timing, curve and travel from here, so the same gesture
- * looks identical on every screen and in every theme.
+ * Единый словарь движения для всего приложения. Каждое появление, смена статуса
+ * и подмена списка берут тайминг, кривую и сдвиг отсюда, так что один и тот же
+ * жест выглядит одинаково на каждом экране и в каждой теме.
  *
- * Only GPU-friendly properties are animated — `opacity` and `transform`
- * (`translateY`, `scale`, `scaleX`, `rotate`) with `useNativeDriver: true`.
- * No timing here animates geometry, and none loops on its own: a screen at
- * rest costs no frames.
+ * Анимируются только дружелюбные к GPU свойства — `opacity` и `transform`
+ * (`translateY`, `scale`, `scaleX`, `rotate`) с `useNativeDriver: true`.
+ * Ни один тайминг здесь не анимирует геометрию и не крутится сам по себе:
+ * экран в покое не тратит кадры.
  */
 export const MOTION_DURATION = {
-  /** Chips and the smallest state flips. */
+  /** Чипы и самые мелкие смены состояния. */
   fast: 150,
-  /** A bottom sheet entering or a row changing status. */
+  /** Вход нижней шторки или смена статуса строки. */
   normal: 220,
-  /** Reserved for modals that take over their own exit. */
+  /** Зарезервировано для модалок, которые сами ведут свой выход. */
   exit: 160,
-  /** A sheet pane that became a centred card on a wide screen. */
+  /** Панель шторки, ставшая центрированной карточкой на широком экране. */
   pane: 200,
-  /** A centred confirmation dialog. */
+  /** Центрированный диалог подтверждения. */
   dialog: 180,
-  /** A rotating arrow, the block it opens, the speed dial. */
+  /** Вращающаяся стрелка, раскрываемый ею блок, спид-диал. */
   reveal: 180,
-  /** The paid bar of the period card. */
+  /** Полоса оплаченного на карточке периода. */
   progress: 300,
-  /** The feed after a tab or day swap: dimmer and a little lower. */
+  /** Лента после смены вкладки или дня: чуть тусклее и чуть ниже. */
   swap: 200,
-  /** A check dipping under the finger and settling back: one length both ways. */
+  /** Галочка, проседающая под пальцем и возвращающаяся: одна длительность в обе стороны. */
   touch: 120,
 } as const;
 
 /*
- * The curves are hand-written worklets instead of RN's `Easing` helpers:
- * Reanimated runs the curve on the UI thread, and a function that is not a
- * worklet cannot be called from there. Written this way, one token serves the
- * `Animated` driver and the Reanimated worklets alike.
+ * Кривые — рукописные worklet'ы, а не хелперы `Easing` из RN:
+ * Reanimated гоняет кривую на UI-потоке, а функцию, которая не
+ * worklet, оттуда вызвать нельзя. Так один токен служит
+ * драйверу `Animated` и worklet'ам Reanimated.
  */
 
-/** The one curve of the app: everything leaves its start quickly and settles. */
+/** Единственная кривая приложения: всё быстро срывается со старта и мягко оседает. */
 export const MOTION_EASING = (t: number) => {
   'worklet';
   return 1 - (1 - t) ** 3;
 };
 
-/** The paid bar eases a touch wider: a long value change stays quiet. */
+/** Полоса оплаченного тянется чуть шире: долгая смена значения остаётся тихой. */
 export const MOTION_EASING_PROGRESS = (t: number) => {
   'worklet';
   return 1 - (1 - t) ** 2;
 };
 
-/** Travel of the transforms, in points. */
+/** Сдвиг трансформаций в пунктах. */
 export const MOTION_SHIFT = {
-  /** Bottom sheet on a phone: a short lift under the native slide. */
+  /** Нижняя шторка на телефоне: короткий подъём под нативным слайдом. */
   sheet: 28,
-  /** A block that opens under its own trigger. */
+  /** Блок, открывающийся под своим триггером. */
   reveal: 6,
-  /** The feed list after a tab or day switch. */
+  /** Список ленты после смены вкладки или дня. */
   list: 8,
 } as const;
 
-/** Scale targets; `1` always means rest. */
+/** Цели масштаба; `1` всегда значит покой. */
 export const MOTION_SCALE = {
-  /** Centred sheet pane on a wide screen. */
+  /** Центрированная панель шторки на широком экране. */
   pane: 0.96,
-  /** Centred confirmation dialog. */
+  /** Центрированный диалог подтверждения. */
   dialog: 0.94,
-  /** A tab chip dipping under the finger. */
+  /** Чип вкладки, проседающий под пальцем. */
   press: 0.97,
-  /** The paid check sinking under the finger. */
+  /** Галочка оплаты, опускающаяся под пальцем. */
   check: 0.94,
 } as const;
 
-/** Opacity targets of a settled state. */
+/** Цели непрозрачности состояния в покое. */
 export const MOTION_OPACITY = {
-  /** The feed starts dim before it comes back in after a tab or day switch. */
+  /** Лента стартует приглушённой, прежде чем вернуться после смены вкладки или дня. */
   listRestart: 0.15,
-  /** A paid row steps back without losing its legibility. */
+  /** Оплаченная строка отступает назад, не теряя читаемости. */
   rowPaid: 0.72,
 } as const;

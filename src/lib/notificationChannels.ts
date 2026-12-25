@@ -5,39 +5,39 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { clampRemindDays, normalizeReminderTime, type AppSettings } from '@/storage/settingsStore';
 
 /**
- * Telegram delivery channel of the signed-in account (`user_notification_channels`).
+ * Канал доставки Telegram для вошедшего аккаунта (`user_notification_channels`).
  *
- * The app writes the reminder settings, the device time zone and the one-time
- * link code; the bot webhook writes the chat id once the user presses Start.
- * Every helper degrades quietly when the migration has not been applied yet,
- * so an older deployment keeps working without Telegram.
+ * Приложение пишет настройки напоминаний, часовой пояс устройства и одноразовый
+ * код привязки; вебхук бота пишет chat id, как только пользователь нажимает Start.
+ * Все хелперы тихо деградируют, если миграция ещё не применена, так что старый
+ * деплой продолжает работать без Telegram.
  */
 
 const TABLE = 'user_notification_channels';
-/** Where the bot lives; without it the card can only explain the setup. */
+/** Где живёт бот; без него карточка может только объяснить настройку. */
 const BOT_USERNAME = (process.env.EXPO_PUBLIC_TELEGRAM_BOT_USERNAME ?? '')
   .trim()
   .replace(/^@/, '');
 
 export const DEFAULT_TIME_ZONE = 'Europe/Moscow';
 
-/** The code is typed by hand in Telegram, so ambiguous glyphs are dropped. */
+/** Код вводят руками в Telegram, поэтому неоднозначные символы убраны. */
 const LINK_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LINK_CODE_LENGTH = 10;
-/** Enough time to switch apps and press Start, short enough to stay one-time. */
+/** Достаточно времени переключить приложение и нажать Start, но коротко, чтобы код остался одноразовым. */
 const LINK_CODE_TTL_MS = 15 * 60 * 1000;
 
 export interface TelegramChannel {
   userId: string;
-  /** Telegram chat id; `null` until the bot confirms the link code. */
+  /** Chat id в Telegram; `null`, пока бот не подтвердит код привязки. */
   chatId: number | null;
   username: string | null;
   timezone: string;
   remindersEnabled: boolean;
-  /** "HH:mm", already normalized. */
+  /** "HH:mm", уже нормализованное. */
   reminderTime: string;
   daysBefore: number;
-  /** Pending one-time code, still valid. */
+  /** Ожидающий одноразовый код, ещё действительный. */
   linkCode: string | null;
   updatedAt: string;
 }
@@ -48,7 +48,7 @@ export function telegramBotUsername(): string {
   return BOT_USERNAME;
 }
 
-/** `null` when the platform has no usable Intl time zone. */
+/** `null`, если у платформы нет пригодного часового пояса Intl. */
 export function deviceTimeZone(): string {
   try {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -87,7 +87,7 @@ function toText(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
-/** PostgREST row → channel; `null` when the row has no owner. */
+/** Строка PostgREST → канал; `null`, если у строки нет владельца. */
 export function channelFromRow(row: Row | null): TelegramChannel | null {
   if (row === null) {
     return null;
@@ -112,7 +112,7 @@ export function channelFromRow(row: Row | null): TelegramChannel | null {
   };
 }
 
-/** Settings patch for the first pull on a device; empty fields are omitted. */
+/** Патч настроек для первого подтягивания на устройстве; пустые поля опускаются. */
 export function settingsFromChannel(channel: TelegramChannel): Partial<AppSettings> {
   const patch: Partial<AppSettings> = {
     remindersEnabled: channel.remindersEnabled,
@@ -125,7 +125,7 @@ export function settingsFromChannel(channel: TelegramChannel): Partial<AppSettin
   return patch;
 }
 
-/** Columns the app owns; the chat id and the username belong to the bot. */
+/** Колонки, которыми владеет приложение; chat id и username принадлежат боту. */
 export function channelPayload(
   settings: Pick<AppSettings, 'remindersEnabled' | 'reminderTime' | 'remindDaysBefore'>,
   timezone: string,
@@ -138,7 +138,7 @@ export function channelPayload(
   };
 }
 
-/** The schema half of this feature may not be deployed yet. */
+/** Схемная половина этой фичи может быть ещё не задеплоена. */
 export function isMissingChannelSchema(error: unknown): boolean {
   const code = errorCode(error);
   return code === '42P01' || code === '42703' || code === 'PGRST204' || code === 'PGRST205';
@@ -148,7 +148,7 @@ export function isChannelConfigured(): boolean {
   return isSupabaseConfigured && BOT_USERNAME !== '';
 }
 
-/** Current channel row of the account; `null` before the first write. */
+/** Текущая строка канала аккаунта; `null` до первой записи. */
 export async function loadChannel(userId: string): Promise<TelegramChannel | null> {
   const { data, error } = await supabase
     .from(TABLE)
@@ -164,7 +164,7 @@ export async function loadChannel(userId: string): Promise<TelegramChannel | nul
   return channelFromRow(data as Row | null);
 }
 
-/** Upserts the reminder settings and the device time zone. */
+/** Обновляет настройки напоминаний и часовой пояс устройства. */
 export async function saveChannelSettings(userId: string, settings: AppSettings): Promise<void> {
   const { error } = await supabase.from(TABLE).upsert(
     {
@@ -179,7 +179,7 @@ export async function saveChannelSettings(userId: string, settings: AppSettings)
   }
 }
 
-/** Fresh one-time code plus the deep link the app opens. */
+/** Свежий одноразовый код и диплинк, который открывает приложение. */
 export async function generateTelegramLink(
   userId: string,
   settings: AppSettings,
@@ -219,9 +219,9 @@ export async function unlinkTelegram(userId: string): Promise<void> {
 }
 
 /**
- * `functions.invoke` reports a non-2xx answer as an error whose `context` is
- * the raw response. The functions put `{ error }` there, which explains more
- * than the generic "non-2xx status code" of the client.
+ * `functions.invoke` сообщает о не-2xx ответе как об ошибке, у которой `context` —
+ * сырой ответ. Функции кладут туда `{ error }`, и это говорит больше, чем общее
+ * "non-2xx status code" от клиента.
  */
 async function functionFailure(error: unknown): Promise<string | null> {
   const context = typeof error === 'object' && error !== null && 'context' in error
@@ -238,7 +238,7 @@ async function functionFailure(error: unknown): Promise<string | null> {
   }
 }
 
-/** One real message to the linked chat, through the JWT-guarded function. */
+/** Одно реальное сообщение в привязанный чат через функцию, защищённую JWT. */
 export async function sendTelegramTest(): Promise<void> {
   const { data, error } = await supabase.functions.invoke('telegram-test', { body: {} });
   const payload = data as { error?: unknown } | null;

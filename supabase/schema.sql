@@ -1,21 +1,21 @@
--- Vesper · Supabase schema, policies and Realtime wiring.
+-- Vesper · схема Supabase, политики и подключение Realtime.
 --
--- Run this file once in the Supabase SQL Editor (Dashboard > SQL Editor > New query).
--- It is idempotent: safe to run again after later changes.
+-- Запусти этот файл один раз в Supabase SQL Editor (Dashboard > SQL Editor > New query).
+-- Он идемпотентный: его можно безопасно запустить снова после поздних правок.
 --
--- Why it is required: the deployed project already has the four tables, but the
--- row-level-security policies on `workspace_members` reference the same table,
--- so every request fails with `42P17 infinite recursion detected in policy`.
--- This script drops the existing policies, replaces them with policies built on
--- a SECURITY DEFINER helper, adds the "join by invite code" RPC and publishes
--- `payments` / `payment_occurrences` to Realtime. Memberships are written only
--- by the SECURITY DEFINER functions below: clients get no INSERT on
--- `workspace_members` and no way to rewrite `created_by` (#24).
+-- Зачем он нужен: в задеплоенном проекте уже есть четыре таблицы, но политики
+-- row-level-security на `workspace_members` ссылаются на ту же таблицу,
+-- поэтому каждый запрос падает с `42P17 infinite recursion detected in policy`.
+-- Этот скрипт удаляет существующие политики, заменяет их политиками на
+-- helper с SECURITY DEFINER, добавляет RPC «вход по коду приглашения» и публикует
+-- `payments` / `payment_occurrences` в Realtime. Членства пишут только
+-- функции SECURITY DEFINER ниже: клиенты не получают INSERT на
+-- `workspace_members` и никакого способа переписать `created_by` (#24).
 
 create extension if not exists pgcrypto;
 
 -- --------------------------------------------------------------------------
--- Tables (guarded: the linked project already has them)
+-- Таблицы (с проверкой: в связанном проекте они уже есть)
 -- --------------------------------------------------------------------------
 create table if not exists public.workspaces (
   id uuid primary key default gen_random_uuid(),
@@ -49,6 +49,7 @@ create table if not exists public.payments (
   day_of_month integer,
   start_date text not null,
   end_date text,
+  window_start_date text,
   is_active boolean not null default true,
   remind_on_date boolean not null default false,
   remind_enabled boolean not null default false,
@@ -70,9 +71,9 @@ create table if not exists public.payment_occurrences (
   updated_at timestamptz not null default now()
 );
 
--- Telegram delivery: one row per account. The app writes the reminder
--- settings, the device time zone and the one-time link code; the bot webhook
--- writes the chat id after `/start <code>`.
+-- Доставка в Telegram: одна строка на аккаунт. Приложение пишет настройки
+-- напоминаний, часовой пояс устройства и одноразовый код привязки; вебхук
+-- бота записывает chat id после `/start <code>`.
 create table if not exists public.user_notification_channels (
   user_id uuid primary key references auth.users (id) on delete cascade,
   telegram_chat_id bigint,
@@ -86,8 +87,8 @@ create table if not exists public.user_notification_channels (
   updated_at timestamptz not null default now()
 );
 
--- Every delivered nudge, so a re-run of the cron function never sends the
--- same reminder twice. Written and read only by the service role.
+-- Каждое доставленное напоминание, чтобы повторный запуск cron-функции никогда не
+-- отправлял одно и то же напоминание дважды. Пишет и читает только service role.
 create table if not exists public.sent_reminder_logs (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -109,8 +110,8 @@ create index if not exists payment_occurrences_workspace_idx on public.payment_o
 create index if not exists payment_occurrences_payment_idx on public.payment_occurrences (payment_id);
 create index if not exists workspace_members_user_idx on public.workspace_members (user_id);
 
--- Columns that arrived after the first release. `create table if not exists`
--- above is a no-op on an existing project, so they are added here as well.
+-- Колонки, появившиеся после первого релиза. Оператор create table if not exists
+-- выше ничего не делает в существующем проекте, поэтому они добавляются и здесь.
 alter table public.payments add column if not exists kind text not null default 'expense';
 alter table public.payments add column if not exists currency text not null default 'RUB';
 alter table public.payments alter column currency set default 'RUB';
@@ -118,26 +119,28 @@ update public.payments set currency = 'RUB'
   where currency is null or currency not in ('RUB', 'USD', 'EUR', 'KZT');
 alter table public.payments alter column currency set not null;
 alter table public.payments add column if not exists remind_on_date boolean not null default false;
--- Per-payment reminders (#41): off unless the user turns one on for a charge.
+-- Напоминания по платежам (#41): выключены, пока пользователь не включит для траты.
 alter table public.payments add column if not exists remind_enabled boolean not null default false;
 alter table public.payments add column if not exists remind_days_before integer default 3;
 alter table public.payments alter column remind_days_before set default 3;
--- Per-record reminder clock ("HH:mm") and an absolute "YYYY-MM-DDTHH:mm" nudge.
--- Both stay nullable: rows without them fall back to the settings time.
+-- Часы записи («HH:mm») и абсолютное напоминание «YYYY-MM-DDTHH:mm».
+-- Обе остаются nullable: строки без них падают на время из настроек.
 alter table public.payments add column if not exists remind_time text;
 alter table public.payments add column if not exists remind_at text;
 alter table public.payments add column if not exists end_date text;
+-- Начало неподтверждённого окна даты поступления; NULL — дата точная.
+alter table public.payments add column if not exists window_start_date text;
 alter table public.payments add column if not exists is_active boolean not null default true;
 alter table public.payments add column if not exists updated_at timestamptz not null default now();
 alter table public.payments add column if not exists deleted_at timestamptz;
 alter table public.payment_occurrences add column if not exists paid_updated_at timestamptz;
 alter table public.payment_occurrences add column if not exists amount_updated_at timestamptz;
 
--- `remind_time` is the per-record clock the Telegram dispatcher reads; a row
--- without it falls back to the channel's global time.
+-- `remind_time` — часы записи, которые читает диспетчер Telegram; строка
+-- без них падает на глобальное время канала.
 
--- The channel table is created above; these lines keep an older deployment in
--- step when only part of the columns arrived.
+-- Таблица каналов создаётся выше; эти строки держат старый деплой
+-- в актуальном состоянии, когда приехала только часть колонок.
 alter table public.user_notification_channels add column if not exists telegram_chat_id bigint;
 alter table public.user_notification_channels add column if not exists telegram_username text;
 alter table public.user_notification_channels add column if not exists link_code text;
@@ -153,7 +156,7 @@ alter table public.user_notification_channels
 alter table public.user_notification_channels
   add column if not exists updated_at timestamptz not null default now();
 
--- Legacy rows keep loading; new writes obey the same domains as the client.
+-- Легаси-строки продолжают загружаться; новые записи подчиняются тем же доменам, что у клиента.
 do $$
 begin
   if not exists (
@@ -197,7 +200,7 @@ begin
 end $$;
 
 -- --------------------------------------------------------------------------
--- Membership helpers (SECURITY DEFINER: breaks the policy recursion)
+-- Помощники членства (SECURITY DEFINER: разрывает рекурсию политик)
 -- --------------------------------------------------------------------------
 create or replace function public.is_workspace_member(target_workspace uuid)
 returns boolean
@@ -235,9 +238,9 @@ revoke all on function public.is_workspace_owner(uuid) from public;
 grant execute on function public.is_workspace_member(uuid) to authenticated;
 grant execute on function public.is_workspace_owner(uuid) to authenticated;
 
--- A row's `payment_id` must point at a payment of the same budget (#24). The
--- policy below only saw the row's own `workspace_id`, so an occurrence could
--- be attached to a foreign payment.
+-- `payment_id` строки должен указывать на платёж того же бюджета (#24).
+-- Политика ниже видела только собственный `workspace_id` строки, так что вхождение
+-- можно было прицепить к чужому платежу.
 create or replace function public.is_payment_in_workspace(target_payment uuid, target_workspace uuid)
 returns boolean
 language sql
@@ -257,7 +260,7 @@ revoke all on function public.is_payment_in_workspace(uuid, uuid) from public;
 grant execute on function public.is_payment_in_workspace(uuid, uuid) to authenticated;
 
 -- --------------------------------------------------------------------------
--- Replace every policy on the four tables
+-- Заменяем все политики на четырёх таблицах
 -- --------------------------------------------------------------------------
 do $$
 declare
@@ -279,7 +282,7 @@ alter table public.workspace_members enable row level security;
 alter table public.payments enable row level security;
 alter table public.payment_occurrences enable row level security;
 
--- workspaces
+-- Политики для workspaces
 create policy workspaces_select_member on public.workspaces
   for select to authenticated
   using (public.is_workspace_member(workspaces.id));
@@ -288,9 +291,9 @@ create policy workspaces_insert_own on public.workspaces
   for insert to authenticated
   with check (workspaces.created_by = auth.uid());
 
--- Owner only (#24): a plain member could rotate the invite code. `created_by`
--- and `id` are additionally kept out of every update by the column grants
--- further down.
+-- Только владелец (#24): обычный участник мог бы переиздать код приглашения. `created_by`
+-- и `id` дополнительно закрыты от любого update грантами колонок
+-- ниже.
 create policy workspaces_update_owner on public.workspaces
   for update to authenticated
   using (public.is_workspace_owner(workspaces.id))
@@ -300,7 +303,7 @@ create policy workspaces_delete_owner on public.workspaces
   for delete to authenticated
   using (public.is_workspace_owner(workspaces.id));
 
--- workspace_members
+-- Политики для workspace_members
 create policy workspace_members_select on public.workspace_members
   for select to authenticated
   using (
@@ -308,15 +311,15 @@ create policy workspace_members_select on public.workspace_members
     or public.is_workspace_member(workspace_members.workspace_id)
   );
 
--- No INSERT policy on purpose (#24): it only checked that the row was about
--- the caller, so any signed-in user could join a foreign budget directly with
--- `role: 'owner'`, skipping the invite code. Memberships are created solely by
--- the SECURITY DEFINER functions `ensure_workspace()` / `join_workspace_by_code()
--- (both bypass RLS and grant nothing to the caller).
+-- Политики INSERT намеренно нет (#24): она проверяла только, что строка про
+-- самого вызывающего, так что любой вошедший пользователь мог присоединиться к чужому бюджету напрямую с
+-- `role: 'owner'`, обойдя код приглашения. Членства создают только
+-- функции SECURITY DEFINER `ensure_workspace()` / `join_workspace_by_code()`
+-- (обе обходят RLS и ничего не дают вызывающему).
 --
--- Roles are equally frozen for plain members: the UPDATE policy below admits
--- only `is_workspace_owner(workspace_id)`, so nobody can promote themselves,
--- and INSERT is revoked from every client role further down.
+-- Роли так же заморожены для обычных участников: UPDATE-политика ниже
+-- допускает только `is_workspace_owner(workspace_id)`, так что никто не повысит себя сам,
+-- а INSERT отозван у всех клиентских ролей ниже.
 
 create policy workspace_members_update_owner on public.workspace_members
   for update to authenticated
@@ -330,7 +333,7 @@ create policy workspace_members_delete on public.workspace_members
     or public.is_workspace_owner(workspace_members.workspace_id)
   );
 
--- payments
+-- Политики для payments
 create policy payments_select_member on public.payments
   for select to authenticated
   using (public.is_workspace_member(payments.workspace_id));
@@ -348,7 +351,7 @@ create policy payments_delete_member on public.payments
   for delete to authenticated
   using (public.is_workspace_member(payments.workspace_id));
 
--- payment_occurrences
+-- Политики для payment_occurrences
 create policy payment_occurrences_select_member on public.payment_occurrences
   for select to authenticated
   using (public.is_workspace_member(payment_occurrences.workspace_id));
@@ -382,7 +385,7 @@ grant select, insert, update, delete on public.payments to authenticated;
 grant select, insert, update, delete on public.payment_occurrences to authenticated;
 
 -- --------------------------------------------------------------------------
--- Telegram channel: the owner is the only one who may touch the row
+-- Telegram-канал: владелец — единственный, кто может трогать строку
 -- --------------------------------------------------------------------------
 alter table public.user_notification_channels enable row level security;
 alter table public.sent_reminder_logs enable row level security;
@@ -399,38 +402,38 @@ create policy user_notification_channels_insert_own on public.user_notification_
   for insert to authenticated
   with check (user_id = auth.uid());
 
--- Both `using` and `with check` pin the row to the caller: a rewritten
--- `user_id` would move the row to somebody else, so it is rejected.
+-- И `using`, и `with check` привязывают строку к вызывающему: переписанный
+-- `user_id` перенёс бы строку на кого-то другого, поэтому его отклоняют.
 create policy user_notification_channels_update_own on public.user_notification_channels
   for update to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
--- No DELETE policy on purpose: unlinking clears `telegram_chat_id`, and the
--- row itself disappears with the account (cascade on auth.users).
+-- Политики DELETE намеренно нет: отвязка очищает `telegram_chat_id`, а сама
+-- строка исчезает вместе с аккаунтом (cascade на auth.users).
 grant select, insert, update on public.user_notification_channels to authenticated;
 
--- The delivery log stays server-only: RLS without policies denies every
--- client, and the service role used by the cron function bypasses it.
+-- Лог доставок остаётся только серверным: RLS без политик запрещает всё
+-- клиентам, а service role у cron-функции его обходит.
 revoke all on public.sent_reminder_logs from anon, authenticated;
 
--- Memberships: read, plus leaving / owner-removal. INSERT is deliberately not
--- granted (#24); the SECURITY DEFINER functions write as their owner, so they
--- are unaffected by the revoke. `anon` is revoked as well: the `workspace_members_insert_self`
--- policy of the first release is gone, and no client role may recreate a row.
+-- Членства: чтение плюс выход / удаление владельцем. INSERT намеренно не
+-- выдан (#24); функции SECURITY DEFINER пишут от имени своего владельца, так что их
+-- revoke не задевает. `anon` тоже отозван: политика `workspace_members_insert_self`
+-- первого релиза удалена, и ни одна клиентская роль не может пересоздать строку.
 revoke insert on public.workspace_members from authenticated, anon;
 grant select, update, delete on public.workspace_members to authenticated;
 
--- `id` and `created_by` are never editable, not even by the owner (#24).
+-- `id` и `created_by` никогда не редактируются, даже владельцем (#24).
 revoke update on public.workspaces from authenticated;
 grant select, insert, delete on public.workspaces to authenticated;
 grant update (name, invite_code) on public.workspaces to authenticated;
 
 -- --------------------------------------------------------------------------
--- Join a shared budget by invite code
--- Reading a foreign workspace is impossible under RLS before membership, and
--- inserting a membership for a workspace you cannot read is equally blocked;
--- this SECURITY DEFINER function performs the lookup + join atomically.
+-- Присоединение к общему бюджету по коду приглашения
+-- Прочитать чужой воркспейс под RLS до членства невозможно, а
+-- вставить членство для воркспейса, который не можешь прочитать, так же заблокировано;
+-- эта функция SECURITY DEFINER делает поиск + присоединение атомарно.
 -- --------------------------------------------------------------------------
 create or replace function public.join_workspace_by_code(code text)
 returns table (workspace_id uuid, invite_code text, role text, name text)
@@ -495,10 +498,10 @@ revoke all on function public.join_workspace_by_code(text) from public;
 grant execute on function public.join_workspace_by_code(text) to authenticated;
 
 -- --------------------------------------------------------------------------
--- Personal workspace bootstrap
--- A plain client-side insert cannot read its own new workspace through RLS
--- (the membership row that grants visibility does not exist yet), so the
--- workspace and its owner membership are created atomically here.
+-- Создание личного воркспейса
+-- Обычный клиентский insert не может прочитать свой новый воркспейс через RLS
+-- (строки членства, дающей видимость, ещё нет), поэтому
+-- воркспейс и его членство владельца создаются атомарно здесь.
 -- --------------------------------------------------------------------------
 create or replace function public.generate_invite_code()
 returns text
@@ -585,8 +588,8 @@ $$;
 revoke all on function public.ensure_workspace() from public;
 grant execute on function public.ensure_workspace() to authenticated;
 
--- An explicitly restored selection must never fall back to a different budget.
--- Keep the no-argument bootstrap available for new clients without a selection.
+-- Явно восстановленный выбор никогда не должен падать на другой бюджет.
+-- Держим bootstrap без аргументов доступным для новых клиентов без выбора.
 create or replace function public.ensure_workspace(preferred_workspace uuid)
 returns table (workspace_id uuid, invite_code text, role text, name text)
 language plpgsql
@@ -615,9 +618,9 @@ $$;
 revoke all on function public.ensure_workspace(uuid) from public;
 grant execute on function public.ensure_workspace(uuid) to authenticated;
 
--- Per-field LWW under the row lock taken by ON CONFLICT. A client sends only
--- clocks for fields it actually edited; omission is not a deletion. The RPC
--- runs as the caller so all existing membership/parent-workspace RLS applies.
+-- Пополевой LWW под блокировкой строки, которую берёт ON CONFLICT. Клиент шлёт
+-- часы только для полей, которые реально правил; отсутствие — не удаление. RPC
+-- выполняется от имени вызывающего, так что вся существующая RLS членства/родительского воркспейса действует.
 create or replace function public.merge_occurrence_changes(changes jsonb)
 returns void
 language plpgsql
@@ -681,7 +684,7 @@ revoke all on function public.merge_occurrence_changes(jsonb) from public;
 grant execute on function public.merge_occurrence_changes(jsonb) to authenticated;
 
 -- --------------------------------------------------------------------------
--- Realtime: push partner edits to every device
+-- Realtime: пушим правки партнёра на каждое устройство
 -- --------------------------------------------------------------------------
 do $$
 begin

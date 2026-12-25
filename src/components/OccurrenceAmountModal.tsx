@@ -29,15 +29,15 @@ import { SheetHeader } from './SheetHeader';
 interface OccurrenceAmountModalProps {
   payment: Payment;
   occurrence: PaymentOccurrence;
-  /** Stored confirmed sum, `null` falls back to the payment amount. */
+  /** Сохранённая подтверждённая сумма; если `null`, берётся сумма платежа. */
   actualAmount: number | null;
   onSave: (amount: number | null) => void;
   onClose: () => void;
 }
 
 /**
- * Micro-window for the confirmed sum of one charge (#10). Editing the actual
- * bill no longer overwrites the payment definition.
+ * Микро-окошко для подтверждённой суммы одного платежа (#10). Редактирование
+ * фактического счёта больше не перезаписывает сам платёж.
  */
 export function OccurrenceAmountModal({
   payment,
@@ -57,13 +57,13 @@ export function OccurrenceAmountModal({
     { maxIntegerDigits: 9 },
   );
   const [error, setError] = useState<string | null>(null);
-  /** «Сбросить» and an empty sum both drop the confirmed amount (#57). */
+  /** «Сбросить» и пустая сумма одинаково очищают подтверждённую сумму (#57). */
   const [isResetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   const value = parseMoneyInput(amount.value);
   const fallback = payment.amount;
 
-  /** Writes the cleared sum only after the user has seen what it resets. */
+  /** Записывает очищенную сумму только после того, как пользователь увидел, что сбрасывает. */
   const applyEmptyAmount = () => {
     setResetConfirmOpen(false);
     hapticImpactLight();
@@ -76,7 +76,7 @@ export function OccurrenceAmountModal({
       return;
     }
     if (amount.value.trim() === '' && actualAmount !== null) {
-      // Clearing a stored sum is a deletion, so it asks first.
+      // Очистка сохранённой суммы — это удаление, поэтому сначала спрашиваем.
       Keyboard.dismiss();
       setResetConfirmOpen(true);
       return;
@@ -232,7 +232,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.sheetSurface,
       ...theme.shadows.card,
     },
-    /** Mono: matte plate, crisp hairline, no elevation halo. */
+    /** Моно: матовая плашка, чёткая тонкая линия, без ореола-подъёма. */
     cardMono: {
       borderRadius: theme.cardRadius,
       borderColor: theme.colors.monoInputBorder,
@@ -295,7 +295,7 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** Mono: a solid inverse primary instead of the accent ramp. */
+    /** Моно: сплошная инверсная основная кнопка вместо акцентного градиента. */
     saveMono: {
       borderRadius: radius.pill,
       backgroundColor: theme.colors.monoPrimary,

@@ -52,8 +52,8 @@ import { hapticImpactLight, hapticSelection, hapticSuccess } from '@/utils/hapti
 import { goBackOrHome } from '@/utils/navigation';
 
 /**
- * Shared-access card is parked until future multi-budget support returns.
- * Workspace APIs, handlers and state stay intact so re-enabling is one flag.
+ * Карточка общего доступа отложена до возвращения поддержки нескольких бюджетов.
+ * API рабочего пространства, обработчики и состояние на месте, так что включить её можно одним флагом.
  */
 const SHOW_SHARED_ACCESS = false;
 
@@ -66,7 +66,7 @@ const STATUS_TEXT: Record<SyncStatus, string> = {
   error: 'Ошибка синхронизации',
 };
 
-/** What the Local-First build promises under the Vesper Pro teaser. */
+/** Что обещает сборка Local-First под тизером Vesper Pro. */
 const PRO_FEATURES = [
   'Веб-версия и облачная синхронизация Android + Web',
   'Напоминания в Telegram (работают даже при закрытом приложении)',
@@ -76,8 +76,8 @@ const PRO_FEATURES = [
 ] as const;
 
 /**
- * One conflict resolution at a time: `busy` keeps every dialog action
- * disabled while the promise is pending, and a second call is ignored.
+ * Разрешаем конфликты только по одному: пока промис в работе, `busy` держит
+ * все кнопки диалога выключенными, а второй вызов просто игнорируется.
  */
 async function runConflictAction(
   busy: boolean,
@@ -104,10 +104,10 @@ function pendingChanges(meta: SyncMeta): number {
 }
 
 /**
- * Account screen (#40): sign-in, the Supabase workspace, partner invite and
- * the sync switch live here — settings only keep app preferences. Reached
- * from the header avatar; the plate on the right swaps to Settings in place,
- * so the back arrow always returns to the feed.
+ * Экран аккаунта (#40): здесь вход, рабочее пространство Supabase, приглашение
+ * партнёра и переключатель синхронизации — в настройках остались только настройки приложения.
+ * Открывается по аватару в шапке; кнопка справа на месте переключается на настройки,
+ * поэтому стрелка «назад» всегда возвращает в ленту.
  */
 export default function AccountScreen() {
   const theme = useTheme();
@@ -125,12 +125,12 @@ export default function AccountScreen() {
   const [joinCode, setJoinCode, clearJoinCode] = useSessionDraft(`join:${user?.id ?? 'guest'}`, '');
   const [joinError, setJoinError] = useState<string | null>(null);
   const [isJoining, setJoining] = useState(false);
-  /** Signing out and moving the records to the cloud wait for one dialog. */
+  /** Выход из аккаунта и перенос записей в облако ждут подтверждения в одном диалоге. */
   const [pendingAction, setPendingAction] = useState<'signOut' | 'migrate' | 'telegram' | null>(null);
-  /** One conflict resolution at a time: the dialog buttons stay disabled until it settles. */
+  /** Конфликты разрешаются по одному: кнопки диалога остаются выключенными, пока он не закроется. */
   const [resolvingConflict, setResolvingConflict] = useState(false);
 
-  // Re-read the queue every time a pass finishes so the counters stay honest.
+  // Перечитываем очередь после каждого завершённого прохода, чтобы счётчики не врали.
   useEffect(() => {
     let cancelled = false;
     loadSyncMeta().then((meta) => {
@@ -143,7 +143,7 @@ export default function AccountScreen() {
     };
   }, [sync.lastSyncedAt]);
 
-  /** "12 дек, 15:49" — the Russian short day of the last finished pass. */
+  /** "12 дек, 15:49" — короткая русская дата последнего завершённого прохода. */
   const lastSynced = sync.lastSyncedAt
     ? `${formatDayMonth(sync.lastSyncedAt)}, ${dayjs(sync.lastSyncedAt).format('HH:mm')}`
     : 'Ещё не было';
@@ -917,7 +917,7 @@ const createStyles = (theme: Theme) => {
       fontWeight: '600',
       color: theme.colors.textPrimary,
     },
-    /** The sync row: the label yields width, so the date stays off the card pad. */
+    /** Строка синхронизации: подпись отдаёт ширину, чтобы дата не заезжала на отступ карточки. */
     syncLabel: {
       flex: 1,
       flexShrink: 1,
@@ -974,7 +974,7 @@ const createStyles = (theme: Theme) => {
       alignItems: 'center',
       gap: spacing.xxs,
     },
-    /** Top-aligned so the kraft backplate hangs below the plate line. */
+    /** Прижато к верху, чтобы крафтовая подложка свисала ниже линии плашки. */
     joinRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -991,7 +991,7 @@ const createStyles = (theme: Theme) => {
     dangerText: {
       color: theme.colors.danger,
     },
-    /** Telegram card: two equal actions under one status line. */
+    /** Карточка Telegram: две равные кнопки под одной строкой статуса. */
     telegramRow: {
       flexDirection: 'row',
       gap: spacing.xs,

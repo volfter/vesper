@@ -14,12 +14,17 @@ import type { CompatiblePayment, Payment } from '@/types';
 import { isUUID } from '@/utils/uuid';
 
 /**
- * Columns the app can push without: older deployments may not have them yet,
- * and losing the reminder fields is always better than blocking the queue.
+ * Колонки, без которых приложение может обойтись при отправке: в старых
+ * деплоях их может ещё не быть, а потерять поля напоминания или окна даты
+ * всегда лучше, чем заблокировать очередь.
  */
-const OPTIONAL_PAYMENT_COLUMNS = new Set(['remind_at', 'remind_time']);
+const OPTIONAL_PAYMENT_COLUMNS = new Set([
+  'remind_at',
+  'remind_time',
+  'window_start_date',
+]);
 
-/** Workspace the signed-in user reads and writes. */
+/** Воркспейс, который читает и пишет вошедший пользователь. */
 export interface WorkspaceInfo {
   workspaceId: string;
   inviteCode: string;
@@ -31,7 +36,7 @@ export interface WorkspaceSnapshot {
   payments: CompatiblePayment[];
   paid: PaidRegistry;
   amounts: AmountRegistry;
-  /** Local ids of the occurrence rows the cloud holds right now. */
+  /** Локальные id строк occurrences, которые сейчас лежат в облаке. */
   occurrenceIds: string[];
   occurrenceVersions?: OccurrenceVersions;
 }
@@ -80,7 +85,7 @@ export async function fetchWorkspace(userId: string): Promise<WorkspaceInfo | nu
   return fetchWorkspaceInfo(membership.workspaceId, membership.role);
 }
 
-/** `ensure_workspace()` from schema.sql: workspace + owner membership atomically. */
+/** `ensure_workspace()` из schema.sql: воркспейс + членство владельца атомарно. */
 async function ensureWorkspaceWithRpc(preferredWorkspaceId?: string): Promise<WorkspaceInfo | null> {
   const { data, error } = preferredWorkspaceId
     ? await supabase.rpc('ensure_workspace', { preferred_workspace: preferredWorkspaceId })
@@ -88,7 +93,7 @@ async function ensureWorkspaceWithRpc(preferredWorkspaceId?: string): Promise<Wo
   if (error) {
     const code = errorCode(error);
     if (code === 'PGRST202' || code === '42883') {
-      // The migration has not been applied yet: fall back to plain writes.
+      // Миграцию ещё не применили: откатываемся на обычную запись.
       return null;
     }
     throw new Error(describeError(error));
@@ -106,7 +111,7 @@ async function ensureWorkspaceWithRpc(preferredWorkspaceId?: string): Promise<Wo
   };
 }
 
-/** Personal workspace of the user, created on first sign-in. */
+/** Личный воркспейс пользователя, создаётся при первом входе. */
 export async function ensureWorkspace(userId: string, preferredWorkspaceId?: string): Promise<WorkspaceInfo> {
   const viaRpc = await ensureWorkspaceWithRpc(preferredWorkspaceId);
   if (viaRpc !== null) {
@@ -121,9 +126,9 @@ export async function ensureWorkspace(userId: string, preferredWorkspaceId?: str
   if (existing !== null) {
     return existing;
   }
-  // #24: the client may not insert into `workspace_members` any more — the only
-  // creation path is the SECURITY DEFINER function above. Without it a fresh
-  // account has no budget, which means the SQL was never applied.
+  // #24: клиент больше не может вставлять в `workspace_members` — единственный
+  // путь создания — функция SECURITY DEFINER выше. Без неё у нового аккаунта
+  // нет бюджета, значит SQL так и не применили.
   throw new Error(
     'Не удалось создать бюджет: примени supabase/schema.sql в проекте Supabase',
   );
@@ -186,17 +191,17 @@ export async function fetchWorkspaceSnapshot(workspaceId: string): Promise<Works
 }
 
 export async function pushPayments(rows: readonly PaymentRow[]): Promise<void> {
-  // Guard rail: a single non-uuid id fails the whole upsert with 22P02, and the
-  // queue would then never drain. Callers re-key ids first; anything left over
-  // is skipped here instead of blocking every other payment.
+  // Страховка: один не-uuid id валит весь upsert с 22P02, и очередь
+  // никогда не разгрузится. Вызывающие сначала перевыпускают id; что осталось —
+  // пропускаем здесь, не блокируя остальные платежи.
   const valid = rows.filter((row) => isUUID(row.id));
   if (valid.length === 0) {
     return;
   }
 
-  // Reminder fields are new optional columns. A PostgREST schema cache that has
-  // not reloaded yet answers with PGRST204; dropping the column and retrying
-  // keeps the queue draining instead of blocking it forever.
+  // Поля напоминаний — новые необязательные колонки. Кэш схемы PostgREST, который
+  // ещё не перезагрузился, отвечает PGRST204; выкидываем колонку и повторяем —
+  // так очередь продолжает разгружаться, а не встаёт навсегда.
   let payload = valid.map((row) => ({ ...row }) as Record<string, unknown>);
   for (;;) {
     const { error } = await supabase.from('payments').upsert(payload, { onConflict: 'id' });
@@ -204,8 +209,8 @@ export async function pushPayments(rows: readonly PaymentRow[]): Promise<void> {
       return;
     }
     const column = missingColumnName(error);
-    // A required column is a real schema gap: keep the queue blocked and show
-    // the actionable message instead of silently dropping data.
+    // Обязательная колонка — это настоящая дыра в схеме: держим очередь заблокированной
+    // и показываем понятное сообщение, а не тихо теряем данные.
     if (
       column === null ||
       !OPTIONAL_PAYMENT_COLUMNS.has(column) ||
@@ -250,14 +255,14 @@ export async function pushOccurrences(
   if (rows.length === 0) {
     return;
   }
-  // No unsafe full-row fallback: an older schema must be upgraded before retry.
+  // Никакого небезопасного фолбэка на всю строку: старую схему надо обновить до повтора.
   const { error } = await supabase.rpc('merge_occurrence_changes', { changes: rows });
   if (error) {
     throw new Error(describeError(error));
   }
 }
 
-/** Postgres Changes for this workspace: partner edits land here as they happen. */
+/** Postgres Changes для этого воркспейса: правки партнёра приходят сюда сразу. */
 export function subscribeToWorkspace(
   workspaceId: string,
   onChange: (scope: 'payments' | 'occurrences') => void,

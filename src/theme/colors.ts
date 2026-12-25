@@ -1,8 +1,9 @@
 /**
- * Vesper palettes (#36). Nine complete themes — five dark, four light —
- * built from one core spec so every component keeps reading the same token
- * names. `paid` stays the reserved "оплачено" cue (#1) in every palette.
- * `vesper` is the brand palette and the first-launch default.
+ * Палитры Vesper (#36). Девять полных тем — пять тёмных, четыре светлых —
+ * собраны из одной основной спецификации, чтобы все компоненты читали одни и
+ * те же имена токенов. `paid` в каждой палитре остаётся зарезервированным
+ * сигналом «оплачено» (#1). `vesper` — фирменная палитра и выбор по умолчанию
+ * при первом запуске.
  */
 
 export type ThemeId =
@@ -23,53 +24,53 @@ export interface ThemeMeta {
   name: string;
   group: 'Тёмные' | 'Светлые';
   isDark: boolean;
-  /** Swatch preview: page, card, pending accent, paid accent. */
+  /** Превью свотча: страница, карточка, акцент ожидающего платежа, акцент оплаченного. */
   preview: { background: string; surface: string; accent: string; paid: string };
 }
 
 /**
- * Chrome of the flat themes. The two monochrome variants keep every value a
- * grey; the OLED bento goes white-on-graphite, the Swiss one ink-on-paper.
- * BWR reuses the same flat chrome with its own hues, so the red accent
- * replaces "graphite" plate #1C1C1C and white inverse #FFFFFF unify the theme.
+ * Хром плоских тем. В двух монохромных вариантах каждое значение — серый;
+ * OLED-бенто идёт белым по графиту, швейцарская — чернилами по бумаге.
+ * BWR берёт тот же плоский хром со своими оттенками: красный акцент заменяет
+ * «графитовую» плашку #1C1C1C, а белая инверсия #FFFFFF объединяет тему.
  */
 interface MonoSpec {
-  /** Payment row: card fill and its seams (single plate on the OLED theme). */
+  /** Строка платежа: заливка карточки и её швы (на OLED — одна сплошная плашка). */
   rowLeft: string;
   rowRight: string;
   rowBorder: string;
   rowDivider: string;
-  /** Settled row plate: it sinks below the open cards. */
+  /** Плашка оплаченной строки: она уходит ниже открытых карточек. */
   rowPaid: string;
-  /** Settled title, date and sum inside a paid row. */
+  /** Заголовок, дата и сумма внутри оплаченной строки. */
   rowDone: string;
-  /** Circular paid checkbox: idle edge, filled core and its ink. */
+  /** Круглый чекбокс оплаты: край в покое, заполненное ядро и его чернила. */
   checkBorder: string;
   checkFill: string;
   checkInk: string;
-  /** Paid-share ring: track, progress arc and the percent ink. */
+  /** Кольцо доли оплаченного: трек, дуга прогресса и подпись процента. */
   ringTrack: string;
   ringArc: string;
   ringInk: string;
-  /** Dot matrix of the calendar grid and the empty feed. */
+  /** Точечная сетка календаря и пустой ленты. */
   dotGrid: string;
   dotAccent: string;
-  /** 40×40 header and widget plates. */
+  /** Плашки шапки и виджетов 40×40. */
   plate: string;
   plateBorder: string;
   plateIcon: string;
-  /** Modal chrome: matte sheet, input wells and the primary action. */
+  /** Хром модалок: матовый шит, поля ввода и основное действие. */
   sheet: string;
   input: string;
   inputBorder: string;
   primary: string;
   primaryInk: string;
-  /** Feed tabs: inverted active pill and quiet idle pills. */
+  /** Вкладки ленты: инвертированная активная таблетка и тихие неактивные. */
   tabActive: string;
   tabActiveInk: string;
   tabIdle: string;
   tabIdleInk: string;
-  /** Custom switch: track on/off and the knob colours of both states. */
+  /** Свой переключатель: трек вкл/выкл и цвета ручки в обоих состояниях. */
   switchOn: string;
   switchOff: string;
   switchThumbOn: string;
@@ -80,84 +81,84 @@ interface PaletteSpec {
   id: ThemeId;
   name: string;
   group: ThemeMeta['group'];
-  /** Achromatic themes keep warning/danger in grey instead of a hue. */
+  /** Ахроматичные темы держат предупреждение/опасность в сером, а не в цвете. */
   achromatic?: boolean;
-  /** Per-theme grey chrome of the monochrome variants. */
+  /** Серый хром монохромных вариантов для каждой темы. */
   mono?: MonoSpec;
-  /** Translucent themes: controls and sheets read as frosted panes (#44). */
+  /** Полупрозрачные темы: контролы и шиты читаются как матовые стёкла (#44). */
   glass?: boolean;
-  /** Overrides for the uniform tactile controls of the four opaque themes. */
+  /** Переопределения для единообразных тактильных контролов четырёх непрозрачных тем. */
   controlFill?: string;
   controlEdge?: string;
-  /** Optional matte chrome and secondary cues for editorial palettes. */
+  /** Необязательный матовый хром и вторичные сигналы для редакционных палитр. */
   borderSubtle?: string;
   chipBorder?: string;
-  /** Optional warmer scrim override; otherwise the mode default is used. */
+  /** Необязательное переопределение более тёплого затемнения; иначе берётся значение режима. */
   overlay?: string;
-  /** Active chip overrides for palettes that avoid a lifted accent plate. */
+  /** Переопределения активного чипа для палитр, которые избегают приподнятой акцентной плашки. */
   chipActiveSurface?: string;
   chipActiveBorder?: string;
   chipActiveText?: string;
   headerIcon?: string;
   warning?: string;
   sparkle?: string;
-  /** Ink of the small logo star; falls back to the secondary text grey. */
+  /** Чернила маленькой звезды логотипа; по умолчанию серый вторичного текста. */
   sparkleSoft?: string;
   previewAccent?: string;
-  /** Preview swatch overrides: the plate and the settled dot of the card. */
+  /** Переопределения для превью-свотча: плашка и точка оплаченного на карточке. */
   previewSurface?: string;
   previewPaid?: string;
-  /** Left bar of an open payment row; BWR reads it as pure white. */
+  /** Левая полоса открытой строки платежа; в BWR она чисто белая. */
   rowAccent?: string;
-  /** Bright core of that bar on the brand palette; the same ink elsewhere. */
+  /** Яркое ядро этой полосы в фирменной палитре; в остальных — те же чернила. */
   rowAccentBright?: string;
-  /** Deep ink under the two-layer halo of the brand bar. */
+  /** Глубокие чернила под двухслойным ореолом фирменной полосы. */
   rowAccentDeep?: string;
-  /** Bright core of the incoming-money marker; the accent by default. */
+  /** Яркое ядро маркера поступления денег; по умолчанию акцент. */
   incomeAccentBright?: string;
-  /** Deep ink under the halo of that marker. */
+  /** Глубокие чернила под ореолом этого маркера. */
   incomeAccentDeep?: string;
-  /** Left bar of a settled row, where white would outshout the muted plate. */
+  /** Левая полоса оплаченной строки, где белый перекричал бы приглушённую плашку. */
   rowSettledAccent?: string;
-  /** Overrides of the overdue plate: monochrome needs contrast, not red. */
+  /** Переопределения плашки просрочки: монохрому нужен контраст, а не красный. */
   overdueSurface?: string;
   overdueBorder?: string;
-  /** Ink of the overdue bar when the plate itself stays quiet. */
+  /** Чернила полосы просрочки, когда сама плашка остаётся тихой. */
   overdueAccent?: string;
-  /** Bright core of the brand overdue bar; falls back to `overdueAccent`. */
+  /** Яркое ядро фирменной полосы просрочки; по умолчанию `overdueAccent`. */
   overdueAccentBright?: string;
   overdueText?: string;
-  /** Compact "Просрочено: N" badge; the fold plate keeps `overdueSurface`. */
+  /** Компактный бейдж «Просрочено: N»; плашка сворачивания держит `overdueSurface`. */
   overdueBadgeSurface?: string;
-  /** Overrides of the inverted overdue counter badge. */
+  /** Переопределения инвертированного бейджа-счётчика просрочки. */
   badgeSurface?: string;
   badgeText?: string;
-  /** Ring of the paid checkbox when the theme needs a softer edge. */
+  /** Обводка чекбокса оплаты, когда теме нужен более мягкий край. */
   checkboxBorder?: string;
-  /** Fill of the paid checkbox when it is not the paid cue itself. */
+  /** Заливка чекбокса оплаты, когда он сам не является сигналом paid. */
   checkFill?: string;
-  /** Ink of the tick; the hued themes fall back to pure white. */
+  /** Чернила галочки; цветные темы по умолчанию берут чисто белый. */
   checkInk?: string;
-  /** 40×40 header and summary plates when they differ from the card fill. */
+  /** Плашки шапки и сводки 40×40, когда они отличаются от заливки карточки. */
   headerPlate?: string;
   headerPlateBorder?: string;
-  /** Matte top bevel of a card: catches light like a cut stone edge. */
+  /** Матовый верхний скос карточки: ловит свет, как грань камня. */
   cardTopHighlight?: string;
-  /** Paid-share bar of the period card: rail and its fill. */
+  /** Полоса доли оплаченного в карточке периода: трек и его заливка. */
   progressTrack?: string;
   progressFill?: string;
-  /** Custom switch: resting track and the knob colour of each state. */
+  /** Свой переключатель: трек в покое и цвет ручки каждого состояния. */
   switchTrackOff?: string;
   switchThumbOn?: string;
   switchThumbOff?: string;
-  /** Seven fixed shades of the category charts; mono themes stay achromatic. */
+  /** Семь фиксированных оттенков графиков категорий; моно-темы остаются ахроматичными. */
   chart?: readonly string[];
   background: string;
   backgroundElevated: string;
-  /** Card fill; glass themes pass a translucent rgba here. */
+  /** Заливка карточки; стеклянные темы передают сюда полупрозрачный rgba. */
   surface: string;
   surfaceStrong: string;
-  /** Quiet fill of calculator keys, pills and grouped rows. */
+  /** Тихая заливка клавиш калькулятора, пилюль и сгруппированных строк. */
   surfaceAlt: string;
   border: string;
   borderStrong: string;
@@ -171,16 +172,16 @@ interface PaletteSpec {
   sheetSurface: string;
   inputFill: string;
   /**
-   * Evening glass of the brand theme. Every one of them falls back to the token
-   * it replaces, so the eight other palettes keep their exact plates: only
-   * `vesper` overrides the fill and the hairline.
+   * Вечернее стекло фирменной темы. Каждое значение падает обратно на токен,
+   * который оно заменяет, так что восемь остальных палитр сохраняют свои
+   * точные плашки: только `vesper` переопределяет заливку и разделитель.
    */
   sheetGlass?: string;
   sheetGlassBorder?: string;
-  /** Wells inside a sheet: inputs, chips, calculator keys. */
+  /** Поля внутри шита: инпуты, чипы, клавиши калькулятора. */
   wellFill?: string;
   wellEdge?: string;
-  /** Wells on the Settings / Account screens and the auth segment track. */
+  /** Поля на экранах Настройки / Аккаунт и трек сегмента авторизации. */
   fieldFill?: string;
   fieldEdge?: string;
   divider: string;
@@ -190,10 +191,10 @@ interface PaletteSpec {
 const SPECS: readonly PaletteSpec[] = [
   {
     /**
-     * Vesper — the brand palette: a deep sapphire night painted by the vector
-     * backdrop scene, translucent evening glass for every card, one amber-gold
-     * star accent with a soft halo and moon-milk ink. The upcoming charges
-     * point with a twilight indigo marker instead of the gold accent.
+     * Vesper — фирменная палитра: глубокая сапфировая ночь, нарисованная векторной
+     * сценой на фоне, полупрозрачное вечернее стекло для каждой карточки, одна
+     * янтарно-золотая звёздочка с мягким ореолом и лунно-молочные чернила.
+     * Будущие списания указывает сумеречно-индиговый маркер вместо золотого акцента.
      */
     id: 'vesper',
     name: 'Vesper',
@@ -201,8 +202,8 @@ const SPECS: readonly PaletteSpec[] = [
     background: '#0C101D',
     backgroundElevated: '#0E1322',
     /**
-     * Evening glass: a denser dusk plate so the stars and glowing arcs halo
-     * around the cards instead of bleeding through numbers and labels.
+     * Вечернее стекло: более плотная сумеречная плашка, чтобы звёзды и светящиеся
+     * дуги оставались в ореоле вокруг карточек, а не просвечивали сквозь цифры и подписи.
      */
     surface: 'rgba(14, 19, 34, 0.66)',
     surfaceStrong: '#202B45',
@@ -215,45 +216,45 @@ const SPECS: readonly PaletteSpec[] = [
     headerPlateBorder: 'rgba(148, 175, 230, 0.14)',
     textPrimary: '#F3F1ED',
     /**
-     * Silver labels and meta lines: bright enough to hold their own over the
-     * translucent cards and the sunset band behind them.
+     * Серебристые подписи и служебные строки: достаточно яркие, чтобы держаться
+     * на полупрозрачных карточках и полосе заката позади них.
      */
     textSecondary: '#C2CADB',
     textMuted: '#98A4BE',
     textOnAccent: '#111625',
     accent: '#D4984A',
-    /** Settled cue of the evening palette: a calm turquoise-moon teal. */
+    /** Сигнал оплаченного в вечерней палитре: спокойный бирюзово-лунный оттенок. */
     paid: '#5BB5A2',
     /**
-     * Chart shades of the dusk: amber gold, twilight indigo, emerald mint,
-     * sunset coral, sky blue, amethyst and warm amber — clean and glowing.
+     * Оттенки графиков сумерек: янтарное золото, сумеречный индиго, изумрудная мята,
+     * коралловый закат, небесно-голубой, аметист и тёплый янтарь — чистые и светящиеся.
      */
     chart: ['#E5A95C', '#8B98D8', '#4BB596', '#E06658', '#60A5FA', '#C084FC', '#FBBF24'],
     warning: '#D4984A',
     sparkle: '#D4984A',
-    /** The small logo star burns the twilight indigo of the evening sky. */
+    /** Маленькая звезда логотипа горит сумеречным индиго вечернего неба. */
     sparkleSoft: '#8B98D8',
     previewAccent: '#D4984A',
-    /** The swatch keeps the opaque card tone, not the on-screen glass fill. */
+    /** Свотч держит непрозрачный тон карточки, а не экранную стеклянную заливку. */
     previewSurface: '#182034',
-    /** Preview pair: the gold accent and the twilight-indigo marker. */
+    /** Превью-пара: золотой акцент и сумеречно-индиговый маркер. */
     previewPaid: '#8B98D8',
-    /** Upcoming charges point with indigo, settled ones with the moon teal. */
+    /** Будущие списания указывает индиго, оплаченные — лунная бирюза. */
     rowAccent: '#8B98D8',
-    /** The rail itself burns brighter than the marker, lit from inside. */
+    /** Сама полоса горит ярче маркера, как будто светится изнутри. */
     rowAccentBright: '#A5B4FC',
     rowAccentDeep: '#818CF8',
-    /** Gold core of an incoming charge over its amber halo. */
+    /** Золотое ядро поступления поверх янтарного ореола. */
     incomeAccentBright: '#FCD34D',
     incomeAccentDeep: '#F59E0B',
     rowSettledAccent: '#5BB5A2',
     danger: '#E05263',
-    /** Evening crimson is the debt cue: matte, balanced, never pastel or neon. */
+    /** Вечерний багровый — сигнал долга: матовый, уравновешенный, никогда не пастельный и не неоновый. */
     overdueSurface: 'rgba(224, 82, 99, 0.14)',
     overdueBorder: 'rgba(224, 82, 99, 0.34)',
     overdueBadgeSurface: 'rgba(224, 82, 99, 0.16)',
     overdueAccent: '#E05263',
-    /** The late rail glows in the same evening crimson, without a neon core. */
+    /** Полоса просрочки светится тем же вечерним багровым, но без неонового ядра. */
     overdueAccentBright: '#E05263',
     overdueText: '#E05263',
     checkboxBorder: '#647294',
@@ -265,12 +266,12 @@ const SPECS: readonly PaletteSpec[] = [
     switchThumbOn: '#111625',
     switchThumbOff: '#9AA6C4',
     sheetSurface: '#13192B',
-    /** Translucent well fill: inputs over glass cards never become opaque boxes. */
+    /** Полупрозрачная заливка полей: инпуты на стеклянных карточках не превращаются в непрозрачные коробки. */
     inputFill: 'rgba(24, 33, 58, 0.52)',
-    /** Evening glass of the sheets: a dusk pane instead of a solid plate. */
+    /** Вечернее стекло шитов: сумеречная панель вместо сплошной плашки. */
     sheetGlass: 'rgba(14, 20, 36, 0.64)',
     sheetGlassBorder: 'rgba(148, 175, 230, 0.18)',
-    /** Wells inside the sheets and the Settings plate. */
+    /** Поля внутри шитов и плашки Настроек. */
     wellFill: 'rgba(24, 33, 58, 0.52)',
     wellEdge: 'rgba(148, 175, 230, 0.16)',
     fieldFill: 'rgba(24, 33, 58, 0.52)',
@@ -280,9 +281,9 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     /**
-     * Obsidian: a matte graphite page with a cold icy accent, bevelled card
-     * edges and a quiet instrument-panel chrome. The icy sparkle brings the
-     * logo accent back while the header plates and wells stay deep graphite.
+     * Обсидиан: матовая графитовая страница с холодным ледяным акцентом,
+     * скошенными краями карточек и тихим хромом приборной панели. Ледяная искра
+     * возвращает акцент логотипа, а плашки шапки и поля остаются глубоко графитовыми.
      */
     id: 'dark-minimal',
     name: 'Обсидиан',
@@ -302,25 +303,25 @@ const SPECS: readonly PaletteSpec[] = [
     textMuted: '#6E7580',
     textOnAccent: '#062A3D',
     accent: '#38BDF8',
-    /** Icy star pair of the wordmark: the cut of the V and the big star. */
+    /** Ледяная пара звёзд вордмарка: срез V и большая звезда. */
     sparkle: '#38BDF8',
-    /** Small logo spark: a lighter frost blue over the obsidian page. */
+    /** Маленькая искра логотипа: более светлый морозный синий на обсидиановой странице. */
     sparkleSoft: '#7DD3FC',
     paid: '#34D399',
     danger: '#F87171',
     /**
-     * Chart shades: amber gold, twilight indigo, emerald mint, sunset coral,
-     * sky blue, amethyst and warm amber.
+     * Оттенки графиков: янтарное золото, сумеречный индиго, изумрудная мята,
+     * коралловый закат, небесно-голубой, аметист и тёплый янтарь.
      */
     chart: ['#E5A95C', '#8B98D8', '#4BB596', '#E06658', '#60A5FA', '#C084FC', '#FBBF24'],
     sheetSurface: '#121316',
     inputFill: '#1A1C21',
-    /** Recessed wells, chips and inputs of the instrument panel. */
+    /** Утопленные поля, чипы и инпуты приборной панели. */
     wellFill: '#1B1E24',
     wellEdge: '#313540',
     fieldFill: '#1B1E24',
     fieldEdge: '#313540',
-    /** Active chip: cold graphite wash, accent hairline and icy label. */
+    /** Активный чип: холодная графитовая заливка, акцентный разделитель и ледяная подпись. */
     chipActiveSurface: 'rgba(56, 189, 248, 0.12)',
     chipActiveBorder: '#38BDF8',
     chipActiveText: '#7DD3FC',
@@ -329,10 +330,10 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     /**
-     * Nocturnal glass: a clean window to a night city — a deep neutral-night
-     * sky, quiet silhouettes on the bottom edge, clean translucent plates and a
-     * restrained slate-sapphire accent. Warm starlight and calm jade/coral cues
-     * keep the note readable without neon.
+     * Ночное стекло: чистое окно в ночной город — глубокое нейтрально-ночное
+     * небо, тихие силуэты по нижнему краю, чистые полупрозрачные плашки и
+     * сдержанный сланцево-сапфировый акцент. Тёплый звёздный свет и спокойные
+     * сигналы нефрита/коралла держат запись читаемой без неона.
      */
     id: 'dark-glass',
     name: 'Ночь',
@@ -353,22 +354,22 @@ const SPECS: readonly PaletteSpec[] = [
     textMuted: '#748096',
     textOnAccent: '#0A0D16',
     accent: '#8B9BD1',
-    /** Warm starlight pair of the nocturnal sky. */
+    /** Пара тёплого звёздного света ночного неба. */
     sparkle: '#F0D29A',
     sparkleSoft: '#C9A56B',
-    /** Slate-sapphire rail and its moon-silver core for the feed marker. */
+    /** Сланцево-сапфировая полоса и её лунно-серебряное ядро для маркера ленты. */
     rowAccent: '#8B9BD1',
     rowAccentBright: '#B6C5E8',
     rowAccentDeep: '#5A699C',
-    /** Calm jade and coral cues: readable on glass, never neon. */
+    /** Спокойные сигналы нефрита и коралла: читаются на стекле, никогда не неон. */
     paid: '#46A68C',
     danger: '#D56A72',
     /**
-     * Chart shades: warm amber, slate-sapphire, jade, coral, steel blue,
-     * muted lavender and dusty rose.
+     * Оттенки графиков: тёплый янтарь, сланцевый сапфир, нефрит, коралл,
+     * стальной синий, приглушённая лаванда и пыльная роза.
      */
     chart: ['#D8A763', '#8B9BD1', '#58B09B', '#D56A72', '#6E9FC9', '#A78BC3', '#C58EA6'],
-    /** Paid-share rail: a cool glass track with the slate-sapphire fill. */
+    /** Полоса доли оплаченного: прохладный стеклянный трек с сланцево-сапфировой заливкой. */
     progressTrack: 'rgba(198, 212, 236, 0.12)',
     progressFill: '#8B9BD1',
     sheetSurface: 'rgba(9, 12, 20, 0.78)',
@@ -382,9 +383,10 @@ const SPECS: readonly PaletteSpec[] = [
     group: 'Тёмные',
     achromatic: true,
     /**
-     * Bento / widget UI on a deep charcoal-violet page: matte graphite cards,
-     * one even plate per payment row and 8 % white hairlines instead of hard
-     * outlines. Every value stays a warm grey so no hue can leak in.
+     * Bento / виджетный UI на глубокой угольно-фиолетовой странице: матовые
+     * графитовые карточки, одна ровная плашка на строку платежа и белые разделители
+     * 8 % вместо жёстких контуров. Каждое значение — тёплый серый, чтобы ни один
+     * оттенок не просочился.
      */
     mono: {
       rowLeft: '#26252B',
@@ -420,14 +422,14 @@ const SPECS: readonly PaletteSpec[] = [
     },
     overdueSurface: '#35333E',
     overdueBorder: 'rgba(255, 255, 255, 0.08)',
-    /** Soft slate chip: pure white read as a glaring spot on the graphite row. */
+    /** Мягкий сланцевый чип: чистый белый выглядел бы кричащим пятном на графитовой строке. */
     badgeSurface: '#C8C8CE',
     badgeText: '#0E0D12',
     background: '#0E0D12',
     backgroundElevated: '#18171D',
     surface: '#26252B',
     surfaceStrong: '#26252B',
-    /** Inputs and wells sit a step below the cards. */
+    /** Инпуты и поля сидят на ступеньку ниже карточек. */
     surfaceAlt: '#1D1C22',
     border: 'rgba(255, 255, 255, 0.08)',
     borderStrong: '#3A3940',
@@ -438,7 +440,7 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#DCDCE0',
     paid: '#8E8D94',
     danger: '#E4E4E8',
-    /** Chart shades: seven grey steps, no hue at all. */
+    /** Оттенки графиков: семь серых ступеней, без всякого оттенка. */
     chart: ['#E8E8E8', '#8E8E8E', '#B4B4B4', '#6E6E6E', '#DCDCDC', '#A3A3A3', '#555555'],
     sheetSurface: '#1B1A20',
     inputFill: '#26252B',
@@ -447,10 +449,11 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     /**
-     * BWR — black / white / red: an OLED page of pure black, matte graphite
-     * plates and one brand red. The flat chrome of the mono variants is reused
-     * verbatim — only its hues change: red marks progress, switches and debts,
-     * matte silver stays the ink of settled rows and of the inverse buttons.
+     * BWR — чёрный / белый / красный: OLED-страница чисто чёрного, матовые
+     * графитовые плашки и один фирменный красный. Плоский хром моно-вариантов
+     * берётся дословно — меняются только оттенки: красный отмечает прогресс,
+     * переключатели и долги, а матовое серебро остаётся чернилами оплаченных
+     * строк и инверсных кнопок.
      */
     id: 'bwr',
     name: 'BWR',
@@ -462,11 +465,11 @@ const SPECS: readonly PaletteSpec[] = [
       rowDivider: 'rgba(255, 255, 255, 0.10)',
       rowPaid: '#111111',
       rowDone: '#6E6E6E',
-      /** Upcoming check: graphite outline; settled one is a matte silver tile. */
+      /** Будущая галочка: графитовый контур; оплаченная — матовая серебряная плитка. */
       checkBorder: '#525252',
       checkFill: '#E4E4E8',
       checkInk: '#000000',
-      /** Progress dot matrix and the paid-share bar. */
+      /** Точечная сетка прогресса и полоса доли оплаченного. */
       ringTrack: '#2A2A2A',
       ringArc: '#C42B33',
       ringInk: '#E4E4E8',
@@ -483,34 +486,34 @@ const SPECS: readonly PaletteSpec[] = [
       tabActive: '#E4E4E8',
       tabActiveInk: '#000000',
       tabIdle: '#222222',
-      /** Idle tab ink of the outline switches: a calm mid grey. */
+      /** Чернила неактивной вкладки у контурных переключателей: спокойный средний серый. */
       tabIdleInk: '#8E8E8E',
       switchOn: '#C42B33',
       switchOff: '#262626',
       switchThumbOn: '#E4E4E8',
       switchThumbOff: '#9E9E9E',
     },
-    /** Open rows keep a matte silver indicator; red is reserved for the debt. */
+    /** Открытые строки держат матово-серебряный индикатор; красный зарезервирован за долгом. */
     rowAccent: '#E4E4E8',
-    /** Settled rows step back: the white bar would outshout their grey ink. */
+    /** Оплаченные строки отступают: белая полоса перекричала бы их серые чернила. */
     rowSettledAccent: '#6E6E6E',
-    /** Late charge: a quiet carmine wash instead of a sharp signal red. */
+    /** Просроченная трата: тихая карминовая заливка вместо резкого сигнального красного. */
     overdueSurface: 'rgba(196, 43, 51, 0.10)',
     overdueBorder: 'rgba(196, 43, 51, 0.28)',
     overdueAccent: '#C42B33',
     overdueText: '#C42B33',
-    /** Overdue counter: solid brand red with white ink. */
+    /** Счётчик просрочки: сплошной фирменный красный с белыми чернилами. */
     badgeSurface: '#C42B33',
     badgeText: '#FFFFFF',
     checkboxBorder: '#525252',
     headerIcon: '#E4E4E8',
     warning: '#C42B33',
     sparkle: '#C42B33',
-    /** Both logo stars burn the brand red, never a grey fallback. */
+    /** Обе звезды логотипа горят фирменным красным, никогда серым фолбэком. */
     sparkleSoft: '#C42B33',
     previewAccent: '#C42B33',
     previewSurface: '#191919',
-    /** Preview pair: brand red progress dot and the matte settled dot. */
+    /** Превью-пара: точка прогресса фирменного красного и матовая точка оплаченного. */
     previewPaid: '#E4E4E8',
     borderSubtle: 'rgba(255, 255, 255, 0.10)',
     background: '#000000',
@@ -527,7 +530,7 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#C42B33',
     paid: '#E4E4E8',
     danger: '#C42B33',
-    /** Chart shades: the brand red, near-white paper and graphite steps. */
+    /** Оттенки графиков: фирменный красный, почти белая бумага и графитовые ступени. */
     chart: ['#C42B33', '#E4E4E4', '#8C8C8C', '#D46A70', '#B8B8B8', '#F4F4F4', '#5A5A5A'],
     sheetSurface: '#111111',
     inputFill: '#1C1C1C',
@@ -536,10 +539,10 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     /**
-     * Kraft notebook: warm kraft paper (#DAC3A1) with dark sepia ink
-     * (#2A1C12), crisp 1.5 px ink outlines and pastel stationery accents —
-     * sky blue for upcoming charges, mint for settled money, butter, peach,
-     * dusty rose and lilac for categories and debts.
+     * Крафтовый блокнот: тёплая крафтовая бумага (#DAC3A1) с тёмными сепийными
+     * чернилами (#2A1C12), чёткими контурами 1.5 px и пастельными канцелярскими
+     * акцентами — небесно-голубой для будущих трат, мятный для оплаченных денег,
+     * сливочный, персиковый, пыльная роза и сирень для категорий и долгов.
      */
     id: 'light-minimal',
     name: 'Тёплая бумага',
@@ -552,35 +555,35 @@ const SPECS: readonly PaletteSpec[] = [
     border: '#2A1C12',
     borderStrong: '#2A1C12',
     borderSubtle: 'rgba(42, 28, 18, 0.20)',
-    /** Dark sepia ink of the kraft page. */
+    /** Тёмные сепийные чернила крафтовой страницы. */
     textPrimary: '#2A1C12',
-    /** Warm sepia companions derived from the ink, readable on kraft. */
+    /** Тёплые сепийные спутники, выведенные из чернил, читаемые на крафте. */
     textSecondary: '#4A3524',
     textMuted: '#5A3F27',
     textOnAccent: '#2A1C12',
-    /** Pastel sky blue marks upcoming charges and primary controls. */
+    /** Пастельный небесно-голубой отмечает будущие траты и основные контролы. */
     accent: '#9CCBF5',
-    /** Pastel mint marks settled money and receipts. */
+    /** Пастельная мята отмечает оплаченные деньги и поступления. */
     paid: '#A6E3C4',
-    /** Deep terracotta marks debts and expenses on kraft. */
+    /** Глубокая терракота отмечает долги и расходы на крафте. */
     danger: '#8E3B25',
-    /** Pastel stationery shades: sky, mint, butter, peach, rose, lilac, aqua. */
+    /** Пастельные канцелярские оттенки: небо, мята, сливочный, персик, роза, сирень, аква. */
     chart: ['#9CCBF5', '#A6E3C4', '#F2CE8B', '#E8A18C', '#D9A7C7', '#C9B8E6', '#8FD4CB'],
     warning: '#7A4A12',
-    /** Wax-seal star pair of the notebook: terracotta seal and sepia spark. */
+    /** Пара звёзд с сургучной печатью блокнота: терракотовая печать и сепийная искра. */
     sparkle: '#8E3B25',
     sparkleSoft: '#5A3F27',
     previewAccent: '#9CCBF5',
     previewSurface: '#F0E1C6',
     previewPaid: '#A6E3C4',
-    /** Row markers: pastel sky for open charges, mint for settled ones. */
+    /** Маркеры строк: пастельное небо для открытых трат, мята для оплаченных. */
     rowAccent: '#9CCBF5',
     rowAccentBright: '#9CCBF5',
     rowAccentDeep: '#2A1C12',
     incomeAccentBright: '#A6E3C4',
     incomeAccentDeep: '#2A1C12',
     rowSettledAccent: '#A6E3C4',
-    /** Late rows: a dusty terracotta card with the shared ink outline. */
+    /** Просроченные строки: пыльно-терракотовая карточка с общим контуром чернил. */
     overdueSurface: '#E7B3A1',
     overdueBorder: '#2A1C12',
     overdueBadgeSurface: '#E7B3A1',
@@ -591,11 +594,11 @@ const SPECS: readonly PaletteSpec[] = [
     checkboxBorder: '#2A1C12',
     checkFill: '#A6E3C4',
     checkInk: '#2A1C12',
-    /** Active chips wear a pastel sky plate, an ink hairline and ink label. */
+    /** Активные чипы носят пастельно-небесную плашку, чернильный разделитель и чернильную подпись. */
     chipActiveSurface: 'rgba(156, 203, 245, 0.70)',
     chipActiveBorder: '#2A1C12',
     chipActiveText: '#2A1C12',
-    /** Paid share of the period: mint fill over a quiet ink wash rail. */
+    /** Доля оплаченного за период: мятная заливка поверх тихого трека с чернильной заливкой. */
     progressTrack: 'rgba(42, 28, 18, 0.16)',
     progressFill: '#A6E3C4',
     switchTrackOff: 'rgba(42, 28, 18, 0.18)',
@@ -608,7 +611,7 @@ const SPECS: readonly PaletteSpec[] = [
     fieldFill: '#E4D0AF',
     fieldEdge: '#2A1C12',
     overlay: 'rgba(42, 28, 18, 0.56)',
-    /** Hairline rules ruled in sepia ink: visible on kraft, never heavy. */
+    /** Линии-разделители, проведённые сепийными чернилами: видны на крафте, но не тяжёлые. */
     divider: 'rgba(42, 28, 18, 0.28)',
     grabber: 'rgba(42, 28, 18, 0.45)',
   },
@@ -633,7 +636,7 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#4F46E5',
     paid: '#0D9488',
     danger: '#DC2626',
-    /** Chart shades: indigo, teal, amber, rose, purple, blue, olive. */
+    /** Оттенки графиков: индиго, бирюза, янтарь, роза, пурпур, синий, олива. */
     chart: ['#4F46E5', '#0D9488', '#D97706', '#E11D48', '#9333EA', '#2563EB', '#65A30D'],
     sheetSurface: 'rgba(248, 251, 255, 0.78)',
     inputFill: 'rgba(255, 255, 255, 0.72)',
@@ -646,9 +649,9 @@ const SPECS: readonly PaletteSpec[] = [
     group: 'Светлые',
     achromatic: true,
     /**
-     * Swiss editorial: ink on paper. Same grey-only discipline as the OLED
-     * theme, but the accent is black, hairlines are crisp and the plates
-     * read as a printed ledger instead of a lit widget.
+     * Швейцарская редакционная: чернила по бумаге. Та же серо-только дисциплина,
+     * что у OLED-темы, но акцент — чёрный, разделители чёткие, а плашки читаются
+     * как напечатанный гроссбух, а не светящийся виджет.
      */
     mono: {
       rowLeft: '#FFFFFF',
@@ -700,7 +703,7 @@ const SPECS: readonly PaletteSpec[] = [
     accent: '#18181B',
     paid: '#71717A',
     danger: '#3F3F46',
-    /** Chart shades: seven graphite steps of the Swiss ledger. */
+    /** Оттенки графиков: семь графитовых ступеней швейцарского гроссбуха. */
     chart: ['#181818', '#525252', '#A1A1A1', '#3F3F3F', '#717171', '#D4D4D4', '#272727'],
     sheetSurface: '#FFFFFF',
     inputFill: '#F4F4F5',
@@ -709,9 +712,9 @@ const SPECS: readonly PaletteSpec[] = [
   },
   {
     /**
-     * Vellum: warm paper, clean white plates and restrained pine/terracotta
-     * cues. Rows are split by hairlines, nothing floats on a heavy shadow, and
-     * a late charge keeps a graphite badge instead of an acid-red wash.
+     * Веленевая: тёплая бумага, чистые белые плашки и сдержанные сигналы
+     * сосны/терракоты. Строки разделены тонкими линиями, ничего не парит на
+     * тяжёлой тени, а просроченная трата держит графитовый бейдж вместо кислотно-красной заливки.
      */
     id: 'vellum',
     name: 'Vellum',
@@ -732,26 +735,26 @@ const SPECS: readonly PaletteSpec[] = [
     textOnAccent: '#FFFFFF',
     accent: '#3C7462',
     paid: '#3C7462',
-    /** Chart shades of the paper: pine, ochre, slate blue, clay, dust. */
+    /** Оттенки графиков бумаги: сосна, охра, сланцево-синий, глина, пыль. */
     chart: ['#3C7462', '#8A6D3B', '#5B7C99', '#B85C43', '#6B6B8A', '#7A8B53', '#9A7B8F'],
     warning: '#C88A2B',
-    /** Wordmark star pair echoes the pine accent instead of a stray amber. */
+    /** Пара звёзд вордмарка повторяет сосновый акцент вместо случайного янтаря. */
     sparkle: '#3C7462',
     sparkleSoft: '#5E8C7B',
     previewAccent: '#C88A2B',
     /**
-     * Expenses and debts: clean muted terracotta brick instead of a muddy
-     * burgundy. Holds 4.6:1 on cream and 5.1:1 on white cards.
+     * Расходы и долги: чистая приглушённая терракотовая глина вместо мутного
+     * бордо. Держит 4.6:1 на креме и 5.1:1 на белых карточках.
      */
     danger: '#B0523A',
     overdueSurface: '#FFFFFF',
     overdueBorder: '#9B968E',
-    /** Late rows mark the left rail in the same terracotta as the expense cue. */
+    /** Просроченные строки отмечают левую полосу той же терракотой, что и сигнал расходов. */
     overdueAccent: '#B0523A',
     overdueText: '#1C1E21',
     badgeSurface: '#E4E3D7',
     badgeText: '#1C1E21',
-    /** Paid share of the period: pine fill over a warm paper rail. */
+    /** Доля оплаченного за период: сосновая заливка поверх тёплого бумажного трека. */
     progressTrack: '#E9E4DA',
     progressFill: '#3C7462',
     checkboxBorder: '#6A6762',
@@ -759,7 +762,7 @@ const SPECS: readonly PaletteSpec[] = [
     inputFill: '#EFECE4',
     divider: 'rgba(31, 33, 36, 0.08)',
     grabber: '#E4DFD4',
-    /** Warm olive-charcoal scrim: blends sheets into the cream paper. */
+    /** Тёплое оливково-угольное затемнение: вписывает шиты в кремовую бумагу. */
     overlay: 'rgba(42, 40, 31, 0.56)',
   },
 ] as const;
@@ -780,13 +783,13 @@ function channels(hex: string): [number, number, number] {
   ];
 }
 
-/** `rgba()` from a hex cue, so soft plates follow the accent of each theme. */
+/** `rgba()` из hex-цвета, чтобы мягкие плашки следовали акценту каждой темы. */
 export function withAlpha(hex: string, alpha: number): string {
   const [r, g, b] = channels(hex);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-/** Mix toward white; used for brighter labels and gradient stops. */
+/** Смешивает с белым; нужно для более ярких подписей и стопов градиентов. */
 export function lighten(hex: string, amount: number): string {
   const [r, g, b] = channels(hex);
   const mix = (value: number) => Math.round(value + (255 - value) * amount);
@@ -795,40 +798,40 @@ export function lighten(hex: string, amount: number): string {
     .join('')}`;
 }
 
-/** Relative luminance shortcut, used to pick black or white ink on a plate. */
+/** Быстрый способ посчитать относительную яркость — выбирает чёрные или белые чернила на плашке. */
 function isLight(hex: string): boolean {
   const [r, g, b] = channels(hex);
   return (r * 0.299 + g * 0.587 + b * 0.114) / 255 > 0.55;
 }
 
-/** Ink that stays readable on a solid cue (checkbox ticks, badge text). */
+/** Чернила, остающиеся читаемыми на сплошном цвете (галочки чекбоксов, текст бейджей). */
 export function readableOn(hex: string): string {
   return isLight(hex) ? '#0A0A0A' : '#FFFFFF';
 }
 
-/** One soft light spot of the glass backdrop (#44). */
+/** Одно мягкое световое пятно стеклянного фона (#44). */
 export interface BackdropOrb {
-  /** Core colour of the spot. */
+  /** Цвет ядра пятна. */
   color: string;
-  /** Wider halo that fades into the base. */
+  /** Широкий ореол, растворяющийся в основе. */
   glow: string;
-  /** Peak opacity of the core. */
+  /** Пиковая непрозрачность ядра. */
   opacity: number;
-  /** Centre and radii as fractions of the screen (0…1). */
+  /** Центр и радиусы как доли экрана (0…1). */
   cx: number;
   cy: number;
   rx: number;
   ry: number;
 }
 
-/** One colour stop of a ribbon's linear ramp (offset `0…1`). */
+/** Один цветовой стоп линейного градиента ленты (offset `0…1`). */
 export interface BackdropRibbonStop {
   offset: number;
   color: string;
   opacity: number;
 }
 
-/** A hairline of light traced along one edge of a ribbon. */
+/** Волосяная линия света, проведённая вдоль одного края ленты. */
 export interface BackdropRibbonContour {
   d: string;
   color: string;
@@ -837,76 +840,76 @@ export interface BackdropRibbonContour {
 }
 
 /**
- * Broad vector ribbon painted behind the top of the feed. Ribbons keep their
- * own 390 × 844 canvas, so an S-curve holds its proportions on any screen
- * instead of being squeezed with the orbs into a 0…100 square.
+ * Широкая векторная лента, нарисованная позади верхней части ленты. У лент
+ * свой холст 390 × 844, чтобы S-образный изгиб сохранял пропорции на любом
+ * экране, а не сплющивался вместе с орбами в квадрат 0…100.
  */
 export interface BackdropRibbon {
-  /** Filled outline in the ribbon canvas (390 × 844). */
+  /** Контур заливки в холсте ленты (390 × 844). */
   d: string;
-  /** Sunset-to-sapphire ramp running along the ribbon. */
+  /** Градиент от заката к сапфиру вдоль ленты. */
   stops: readonly BackdropRibbonStop[];
-  /** Peak opacity of the fill. */
+  /** Пиковая непрозрачность заливки. */
   opacity: number;
-  /** Light hairlines over the edges; drawn outside the fill opacity. */
+  /** Тонкие световые линии по краям; рисуются вне непрозрачности заливки. */
   contours?: readonly BackdropRibbonContour[];
 }
 
 /**
- * Neon treatment of the decorative arcs: every line is painted as three stacked
- * strokes on the aurora ramp — a wide bloom, a mid glow and one bright core —
- * so the arcs read as light instead of grey threads.
+ * Неоновая обработка декоративных дуг: каждая линия рисуется тремя
+ * наложенными штрихами по градиенту авроры — широкое свечение, средний ореол
+ * и одно яркое ядро, — чтобы дуги читались как свет, а не серые нити.
  */
 export interface BackdropNeon {
-  /** Wide, barely there bloom (`strokeWidth: 14`). */
+  /** Широкое, едва заметное свечение (`strokeWidth: 14`). */
   halo: readonly [string, string, string];
-  /** Mid glow (`strokeWidth: 5`). */
+  /** Средний ореол (`strokeWidth: 5`). */
   glow: readonly [string, string, string];
-  /** Bright core of the line (`strokeWidth: 1.6`). */
+  /** Яркое ядро линии (`strokeWidth: 1.6`). */
   core: readonly [string, string, string];
-  /** Web-only CSS shadow painted around the whole arc group. */
+  /** CSS-тень только для веба, рисуется вокруг всей группы дуг. */
   shadow: string;
 }
 
-/** Night-city silhouette of the nocturnal glass theme (#64). */
+/** Силуэт ночного города темы «ночное стекло» (#64). */
 export interface BackdropNightCity {
-  /** Distant skyline layer: paler blue-slate, softest contrast against the sky. */
+  /** Дальний слой скайлайна: более бледный сине-сланцевый, самый мягкий контраст с небом. */
   skylineFar: string;
-  /** Mid-distance skyline layer between the far haze and the foreground. */
+  /** Средний слой скайлайна между дальней дымкой и передним планом. */
   skylineMid: string;
-  /** Foreground skyline layer anchored on the bottom edge. */
+  /** Передний слой скайлайна, привязанный к нижнему краю. */
   skylineNear: string;
-  /** Sparse stars in the upper sky. */
+  /** Редкие звёзды в верхнем небе. */
   star: string;
-  /** Warm amber lit windows of the outer side margins. */
+  /** Тёплые янтарные светящиеся окна на внешних боковых полях. */
   window: string;
-  /** Softer gold window tint for a few panes. */
+  /** Более мягкий золотой оттенок окон у нескольких стёкол. */
   windowSoft: string;
-  /** Cool horizon mist rising from the base of the skyline. */
+  /** Прохладная дымка у горизонта, поднимающаяся от основания скайлайна. */
   horizonGlow: string;
 }
 
-/** Composition painted under the translucent plates of the glass and brand themes. */
+/** Композиция, нарисованная под полупрозрачными плашками стеклянных и фирменной тем. */
 export interface BackdropScene {
   base: string;
   orbs: readonly BackdropOrb[];
-  /** Stroke of the thin orbital arcs, drawn at `opacity: 0.08`. */
+  /** Штрих тонких орбитальных дуг, рисуется с `opacity: 0.08`. */
   arc: string;
-  /** Vector ribbons behind the content; Vesper and glass scenes stay empty. */
+  /** Векторные ленты за контентом; у Vesper и стеклянных сцен пусто. */
   ribbons?: readonly BackdropRibbon[] | null;
-  /** Neon styling of the arcs; `null` keeps the faint hairline circles. */
+  /** Неоновая стилизация дуг; `null` оставляет бледные волосяные окружности. */
   neon?: BackdropNeon | null;
-  /** Night-city composition; only the nocturnal glass scene carries one. */
+  /** Композиция ночного города; есть только у сцены «ночное стекло». */
   nightCity?: BackdropNightCity | null;
 }
 
 const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
   /**
-   * Vesper: balanced corner composition — two concentric neon arcs at the
-   * upper-right of the content column, one rising from its lower-left, and
-   * subtle sparkle/dot accents in the opposite corners. No ribbon sweep, so
-   * the scene stays predictable across screen aspect ratios. The payment list
-   * keeps one whisper of indigo.
+   * Vesper: сбалансированная композиция по углам — две концентрические неоновые
+   * дуги вверху справа от контентной колонки, одна поднимается снизу слева, и
+   * тонкие акценты-искры/точки в противоположных углах. Без размашистой ленты,
+   * чтобы сцена оставалась предсказуемой на любом соотношении сторон. Список
+   * платежей держит один шёпот индиго.
    */
   'vesper': {
     base: '#0C101D',
@@ -918,9 +921,9 @@ const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
       shadow: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.25))',
     },
     orbs: [
-      // One whisper of indigo rising from the bottom edge: a reflection of the
-      // sky, not a second light source over the rows. Deep violet-sapphire, so
-      // no electric blue ever lands under the period card.
+      // Один шёпот индиго, поднимающийся от нижнего края: отражение
+      // неба, а не второй источник света над строками. Глубокий фиолетово-сапфировый, чтобы
+      // под карточкой периода никогда не оказался электрический синий.
       { color: '#312E81', glow: '#1E1B4B', opacity: 0.14, cx: 0.5, cy: 1.02, rx: 0.95, ry: 0.34 },
     ],
     ribbons: [],
@@ -929,11 +932,11 @@ const GLASS_SCENES: Partial<Record<ThemeId, BackdropScene>> = {
     base: '#04060B',
     arc: 'rgba(255, 255, 255, 0.42)',
     orbs: [
-      // Cool high bloom behind the period card: distant city light on the sky.
+      // Прохладное высокое свечение за карточкой периода: далёкий свет города на небе.
       { color: '#1D3554', glow: '#0F1E33', opacity: 0.20, cx: 0.82, cy: 0.14, rx: 0.64, ry: 0.50 },
-      // Slate-blue haze under the payment list.
+      // Сланцево-синяя дымка под списком платежей.
       { color: '#183149', glow: '#0D2032', opacity: 0.15, cx: 0.14, cy: 0.54, rx: 0.60, ry: 0.44 },
-      // Quiet skyline glow along the bottom edge.
+      // Тихий отсвет скайлайна вдоль нижнего края.
       { color: '#1B2945', glow: '#111A31', opacity: 0.12, cx: 0.55, cy: 1.0, rx: 0.72, ry: 0.38 },
     ],
     nightCity: {
@@ -966,44 +969,44 @@ function buildPalette(spec: PaletteSpec) {
   const { accent, paid, danger, textPrimary, textSecondary } = spec;
   const accentLift = lighten(accent, isDark ? 0.32 : 0);
   const mono = spec.mono;
-  /** Compact overdue chip: a red wash on hued themes, inverted on the mono ones. */
+  /** Компактный чип просрочки: красная заливка в цветных темах, инвертированная в моно. */
   const dangerBadgeSurface =
     spec.badgeSurface ?? (spec.achromatic ? textPrimary : withAlpha(danger, 0.14));
   const dangerBadgeText =
     spec.badgeText ??
     (spec.achromatic ? spec.background : isDark ? lighten(danger, 0.3) : danger);
-  /** Soft red plate of a late row; the compact counter badge may sit on its own. */
+  /** Мягкая красная плашка просроченной строки; компактный бейдж-счётчик может стоять особняком. */
   const overduePlate =
     spec.overdueSurface ??
     (spec.achromatic
       ? withAlpha(textPrimary, isDark ? 0.16 : 0.07)
       : withAlpha(danger, isDark ? 0.1 : 0.08));
-  /** Ink of the late-row marker; the brand rail brightens it a step further. */
+  /** Чернила маркера просроченной строки; фирменная полоса делает их ещё на ступень ярче. */
   const overdueMark = spec.overdueAccent ?? (spec.achromatic ? textPrimary : danger);
 
   return {
-    /** App background, darkest layer. */
+    /** Фон приложения, самый тёмный слой. */
     background: spec.background,
     backgroundElevated: spec.backgroundElevated,
 
-    /** Canonical surface/border names used by the newer components. */
+    /** Канонические имена поверхностей/границ, которые используют новые компоненты. */
     surface: spec.surface,
     surfaceAlt: spec.surfaceAlt,
     border: spec.border,
     borderStrong: spec.borderStrong,
-    /** Hairline under the open hero inputs of the forms (#45). */
+    /** Разделитель под открытыми инпутами героя в формах (#45). */
     borderSubtle: spec.borderSubtle ?? withAlpha(textPrimary, isDark ? 0.16 : 0.12),
 
-    /** Uniform tactile fill of inputs, chips and calculator keys. */
+    /** Единая тактильная заливка инпутов, чипов и клавиш калькулятора. */
     controlFill: spec.controlFill ?? spec.inputFill,
     controlEdge: spec.controlEdge ?? spec.border,
 
-    /** Card surface: matte graphite or translucent glass. */
+    /** Поверхность карточки: матовый графит или полупрозрачное стекло. */
     glass: spec.surface,
     glassStrong: spec.surfaceStrong,
     glassBorder: spec.border,
     glassBorderStrong: spec.borderStrong,
-    /** Feed ink of the list on its surface. */
+    /** Чернила ленты списка на её поверхности. */
     textPrimary,
     textSecondary,
     textMuted: spec.textMuted,
@@ -1011,43 +1014,43 @@ function buildPalette(spec: PaletteSpec) {
     headerIcon: spec.headerIcon ?? mono?.plateIcon ?? textSecondary,
 
     accent,
-    /** Indicator bar of an open payment row (BWR keeps it white). */
+    /** Полоса-индикатор открытой строки платежа (в BWR остаётся белой). */
     rowAccent: spec.rowAccent ?? accent,
-    /** Brand rail: a brighter core over the deep ink of its halo. */
+    /** Фирменная полоса: более яркое ядро поверх глубоких чернил ореола. */
     rowAccentBright: spec.rowAccentBright ?? spec.rowAccent ?? accent,
     rowAccentDeep: spec.rowAccentDeep ?? spec.rowAccent ?? accent,
-    /** Incoming-money marker: the brand pairs a gold core with an amber halo. */
+    /** Маркер поступления: фирменная тема сочетает золотое ядро с янтарным ореолом. */
     incomeAccentBright: spec.incomeAccentBright ?? accent,
     incomeAccentDeep: spec.incomeAccentDeep ?? spec.incomeAccentBright ?? accent,
-    /** Indicator bar of a settled row; falls back to the paid cue. */
+    /** Полоса-индикатор оплаченной строки; по умолчанию сигнал paid. */
     rowSettledAccent: spec.rowSettledAccent ?? paid,
     accentStrong: isDark ? textSecondary : accent,
     accentSoft: withAlpha(accent, isDark ? 0.14 : 0.1),
     accentBorder: withAlpha(accent, 0.34),
-    /** Fill used for the calendar's active period band. */
+    /** Заливка активной полосы периода в календаре. */
     glassBand: withAlpha(accent, isDark ? 0.14 : 0.1),
 
-    /** Small and frequent accent marks: progress fill, switch, check fill. */
+    /** Мелкие и частые акцентные метки: заливка прогресса, переключатель, заливка галочки. */
     accentIndicator: accent,
     violet: textSecondary,
     sky: accent,
-    /** Superscript sparkle of the wordmark. */
+    /** Надстрочная искра вордмарка. */
     sparkle: spec.sparkle ?? (isDark ? lighten(textPrimary, 0) : accent),
     sparkleSoft: spec.sparkleSoft ?? textSecondary,
 
     positive: paid,
-    /** Reserved "paid" cue (#1): calendar days, checks, closed periods. */
+    /** Зарезервированный сигнал «оплачено» (#1): дни календаря, галочки, закрытые периоды. */
     paid,
     paidSoft: withAlpha(paid, 0.14),
     paidSurface: withAlpha(paid, isDark ? 0.12 : 0.1),
     paidBorder: withAlpha(paid, 0.32),
     pendingSurface: withAlpha(accent, isDark ? 0.1 : 0.07),
     pendingBorder: withAlpha(accent, 0.32),
-    /** Coral cue of the "Всего" total and overdue day marks. */
+    /** Коралловый сигнал итога «Всего» и отметок просроченных дней. */
     coral: danger,
-    /** Bright accent of open money: liquid day fill, "Оплачено" arrow. */
+    /** Яркий акцент открытых денег: заливка текущего дня, стрелка «Оплачено». */
     skyBright: accent,
-    /** Readable variant of the paid cue for small text and dots. */
+    /** Читаемый вариант сигнала paid для мелкого текста и точек. */
     emerald: isDark ? lighten(paid, 0.22) : paid,
     warning: spec.warning ?? (spec.achromatic
       ? isDark
@@ -1062,34 +1065,34 @@ function buildPalette(spec: PaletteSpec) {
       ? withAlpha(textPrimary, isDark ? 0.4 : 0.6)
       : withAlpha(danger, 0.32),
     /**
-     * Overdue plate (#14). Hued themes float a soft red wash; the two
-     * monochrome themes go achromatic and rely on contrast instead of red.
+     * Плашка просрочки (#14). Цветные темы кладут мягкую красную заливку; две
+     * монохромные уходят в ахроматику и держатся на контрасте, а не на красном.
      */
     overdueSurface: overduePlate,
-    /** Same plate under its canonical name (#43). */
+    /** Та же плашка под каноническим именем (#43). */
     overdueBg: overduePlate,
-    /** Compact "Просрочено: N" badge, content-sized instead of a full-width fold. */
+    /** Компактный бейдж «Просрочено: N» по ширине контента, а не на всю ширину. */
     overdueBadgeSurface: spec.overdueBadgeSurface ?? overduePlate,
     overdueBorder: spec.overdueBorder ??
       (spec.achromatic
         ? withAlpha(textPrimary, isDark ? 0.55 : 0.32)
         : withAlpha(danger, 0.28)),
     overdueAccent: overdueMark,
-    /** Brand rail of a late row: the bright core over the deep ruby ink. */
+    /** Фирменная полоса просроченной строки: яркое ядро поверх глубоких рубиновых чернил. */
     overdueAccentBright: spec.overdueAccentBright ?? overdueMark,
     overdueText:
       spec.overdueText ??
       (spec.achromatic ? textPrimary : isDark ? lighten(danger, 0.3) : danger),
-    /** Compact overdue counter: red wash on hued themes, inverted on mono. */
+    /** Компактный счётчик просрочки: красная заливка в цветных темах, инвертированный в моно. */
     dangerBadgeSurface,
     dangerBadgeText,
 
-    /** Form controls: switches, checkboxes and primary buttons. */
+    /** Контролы форм: переключатели, чекбоксы и основные кнопки. */
     switchTrackOn: accent,
     switchTrackOff:
       spec.switchTrackOff ?? withAlpha(textPrimary, isDark ? 0.1 : 0.08),
     switchThumb: spec.achromatic ? readableOn(accent) : '#FFFFFF',
-    /** Per-state knobs; the hued themes keep one shared white knob. */
+    /** Ручки для каждого состояния; цветные темы держат одну общую белую ручку. */
     switchThumbOn:
       spec.switchThumbOn ?? (spec.achromatic ? readableOn(accent) : '#FFFFFF'),
     switchThumbOff:
@@ -1097,42 +1100,42 @@ function buildPalette(spec: PaletteSpec) {
     checkboxBorder: spec.checkboxBorder ?? spec.borderStrong,
     checkboxChecked: spec.checkFill ?? paid,
     checkboxCheck: spec.checkInk ?? (spec.achromatic ? readableOn(paid) : '#FFFFFF'),
-    /** Paid-share rail of the period card (vesper: gold on a moon-white track). */
+    /** Трек доли оплаченного в карточке периода (vesper: золото на лунно-белом треке). */
     progressTrack: spec.progressTrack ?? spec.divider,
     progressFill: spec.progressFill ?? accent,
-    /** 40×40 header discs; the matte themes read the card fill by default. */
+    /** Диски шапки 40×40; матовые темы по умолчанию берут заливку карточки. */
     headerPlate: spec.headerPlate ?? spec.surface,
     headerPlateBorder: spec.headerPlateBorder ?? spec.border,
-    /** Top bevel of matte cards; other themes fall back to the plain hairline. */
+    /** Верхний скос матовых карточек; остальные темы берут обычный разделитель. */
     cardTopHighlight: spec.cardTopHighlight ?? spec.border,
     buttonPrimary: accent,
     buttonPrimaryText: spec.textOnAccent,
     buttonSecondarySurface: spec.surfaceAlt,
     buttonSecondaryBorder: spec.border,
 
-    /** Clear ring around a selected day. */
+    /** Чистое кольцо вокруг выбранного дня. */
     outline: textPrimary,
-    /** Floating add button: one step lighter than the cards. */
+    /** Плавающая кнопка добавления: на ступеньку светлее карточек. */
     fabSurface: spec.surfaceStrong,
     fabBorder: spec.borderStrong,
 
-    /** Compact chips: schedule units and other quiet toggles. */
+    /** Компактные чипы: единицы расписания и прочие тихие переключатели. */
     chipSurface: spec.wellFill ?? spec.controlFill ?? spec.inputFill,
-    /** Crisp hairline of a quiet chip, matching the surrounding well triggers. */
+    /** Чёткий разделитель тихого чипа, в тон окружающим триггерам-полям. */
     chipBorder: spec.chipBorder ?? spec.wellEdge ?? spec.controlEdge ?? spec.border,
     chipText: textSecondary,
-    /** Active chip: accent plate with a bright hairline. */
+    /** Активный чип: акцентная плашка с ярким разделителем. */
     chipActiveSurface: spec.chipActiveSurface ?? withAlpha(accent, isDark ? 0.16 : 0.1),
     chipActiveBorder: spec.chipActiveBorder ?? accent,
     chipActiveText: spec.chipActiveText ?? accentLift,
-    /** 40×40 icon plates sitting beside the period title. */
+    /** Плашки-иконки 40×40 рядом с заголовком периода. */
     controlSurface: spec.glass === true ? (spec.controlFill ?? spec.surfaceAlt) : spec.surfaceStrong,
     controlBorder: spec.glass === true ? (spec.controlEdge ?? spec.border) : spec.borderStrong,
 
     /**
-     * Monochrome chrome. Components read these only when `variant === 'mono'`,
-     * so the hued palettes keep harmless fallbacks instead of branching in
-     * the palette builder. Every value is a grey by construction.
+     * Монохромный хром. Компоненты читают его только при `variant === 'mono'`,
+     * так что цветные палитры держат безобидные фолбэки вместо ветвления в
+     * сборщике палитры. Каждое значение по построению — серый.
      */
     monoRowLeft: mono?.rowLeft ?? spec.surfaceAlt,
     monoRowRight: mono?.rowRight ?? spec.surfaceAlt,
@@ -1160,38 +1163,39 @@ function buildPalette(spec: PaletteSpec) {
     monoTabActiveInk: mono?.tabActiveInk ?? spec.textOnAccent,
     monoTabIdle: mono?.tabIdle ?? spec.surfaceAlt,
     monoTabIdleInk: mono?.tabIdleInk ?? textSecondary,
-    /** Custom switch of the monochrome themes; hued themes read the accent. */
+    /** Свой переключатель монохромных тем; цветные темы читают акцент. */
     monoSwitchOn: mono?.switchOn ?? accent,
     monoSwitchOff: mono?.switchOff ?? withAlpha(textPrimary, isDark ? 0.1 : 0.08),
     monoSwitchThumbOn: mono?.switchThumbOn ?? readableOn(accent),
     monoSwitchThumbOff: mono?.switchThumbOff ?? spec.textOnAccent,
 
-    /** Neutral black used for elevation shadows. */
+    /** Нейтральный чёрный для теней приподнятости. */
     shadow: '#000000',
-    /** Hairline separators. */
+    /** Волосяные разделители. */
     divider: spec.divider,
 
     /**
-     * One dense scrim under every modal, sheet and popover menu. Derived from
-     * the mode unless a theme supplies a warmer override, so no palette can
-     * drift back to a weak dim that lets the feed dots and text glare through.
+     * Одно плотное затемнение под каждой модалкой, шитом и меню-поповером.
+     * Выводится из режима, если тема не задаёт более тёплое переопределение, —
+     * так ни одна палитра не откатится к слабому затемнению, сквозь которое
+     * просвечивают точки ленты и текст.
      */
     overlay: spec.overlay ?? (isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(15, 23, 42, 0.56)'),
-    /** Opaque sheet surface (forms, period editor). */
+    /** Непрозрачная поверхность шита (формы, редактор периода). */
     sheetSurface: spec.sheetSurface,
     /**
-     * Glass pane of the sheets. Falls back to the sheet plate and its hairline,
-     * so the eight other palettes keep their exact chrome.
+     * Стеклянная панель шитов. Падает обратно на плашку шита и её разделитель,
+     * так что восемь остальных палитр сохраняют точный хром.
      */
     sheetGlass: spec.sheetGlass ?? spec.sheetSurface,
     sheetGlassBorder: spec.sheetGlassBorder ?? spec.borderStrong,
-    /** Wells inside a sheet: inputs, chips, calculator keys. */
+    /** Поля внутри шита: инпуты, чипы, клавиши калькулятора. */
     wellFill: spec.wellFill ?? spec.controlFill ?? spec.inputFill,
     wellEdge: spec.wellEdge ?? spec.controlEdge ?? spec.border,
-    /** Wells of the Settings / Account screens and the auth segment track. */
+    /** Поля экранов Настройки / Аккаунт и трек сегмента авторизации. */
     fieldFill: spec.fieldFill ?? spec.inputFill,
     fieldEdge: spec.fieldEdge ?? spec.border,
-    /** Fill for text inputs and quiet buttons. */
+    /** Заливка текстовых инпутов и тихих кнопок. */
     inputFill: spec.inputFill,
     grabber: spec.grabber,
     trackFill: withAlpha(textPrimary, isDark ? 0.1 : 0.07),
@@ -1224,9 +1228,9 @@ export function paletteFor(id: ThemeId): Colors {
 }
 
 /**
- * Fixed shades of the category charts: a category name hashes into this list,
- * so one category keeps one colour on every chart of the screen. The
- * monochrome palettes carry greys and their brand ink instead of a rainbow.
+ * Фиксированные оттенки графиков категорий: имя категории хешируется в этот
+ * список, так что одна категория держит один цвет на всех графиках экрана.
+ * Монохромные палитры несут серые и свои фирменные чернила вместо радуги.
  */
 const CHART_PALETTES = Object.fromEntries(
   SPECS.map((spec) => [

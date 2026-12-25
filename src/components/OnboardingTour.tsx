@@ -27,7 +27,7 @@ import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 import { AppButton } from './AppButton';
 import { HintCard } from './HintCard';
 
-/** Plate a badge points at: every one of them lives on the home screen. */
+/** Плашка, на которую указывает бейдж: все они живут на главном экране. */
 export type HintTargetId =
   | 'period'
   | 'categories'
@@ -51,51 +51,51 @@ interface TargetRect {
   height: number;
 }
 
-/** Corners of the spotlight: the real radius of the plate it hugs. */
+/** Скругления прожектора: реальный радиус плашки, которую он обнимает. */
 type HintShape = 'pill' | 'card' | 'control' | 'md' | 'sm';
 
 export interface HintItem {
   id: HintTargetId;
   shape: HintShape;
   title: string;
-  /** Living description of the plate: what it does, no filler. */
+  /** Живое описание плашки: что она делает, без воды. */
   text: string;
-  /** Everyday scenes: the card hides the link when the list is absent. */
+  /** Повседневные сцены: карточка прячет ссылку, если списка нет. */
   examples?: readonly string[];
 }
 
-/** Diameter of the round «?» badge on every plate. */
+/** Диаметр круглого бейджа «?» на каждой плашке. */
 const BADGE_SIZE = 28;
-/** Space between the plate and its accent frame. */
+/** Отступ между плашкой и её акцентной рамкой. */
 const SPOT_PAD = 5;
-/** Space between the frame and the explanation card. */
+/** Отступ между рамкой и карточкой с объяснением. */
 const CARD_GAP = 14;
-/** Card stays compact on a desktop instead of stretching over the window. */
+/** Карточка остаётся компактной на десктопе, а не растягивается на всё окно. */
 const CARD_MAX_WIDTH = 420;
-/** A card never crushes below this, even in a very tight spot. */
+/** Карточка никогда не сжимается ниже этого, даже в очень тесном месте. */
 const CARD_MIN_HEIGHT = 140;
-/** Height guess of the card before its first layout. */
+/** Примерная высота карточки до первой раскладки. */
 const CARD_RESERVE = 240;
-/** Height guess of the mode panel before its first layout. */
+/** Примерная высота панели режима до первой раскладки. */
 const PANEL_HEIGHT = 52;
-/** Air between the right edge of the panel and the floating «+» disc. */
+/** Зазор между правым краем панели и плавающей кнопкой «+». */
 const FAB_CLEARANCE = 68;
 /**
- * Idle dim of the mode: light enough to keep the whole feed readable, so the
- * user scans the screen instead of reading it through a blackout.
+ * Затемнение в обычном режиме: достаточно лёгкое, чтобы лента оставалась
+ * читаемой, а не просматривалась сквозь чёрную пелену.
  */
 const IDLE_SCRIM_DARK = 'rgba(0, 0, 0, 0.36)';
 const IDLE_SCRIM_LIGHT = 'rgba(15, 23, 42, 0.24)';
 /**
- * Inner light of the lit plate: the spotlight warms the block up instead of
- * only outlining it. Dark themes need a whisper, light ones a readable wash.
+ * Внутренний свет подсвеченной плашки: прожектор греет блок, а не только
+ * обводит его. Тёмным темам хватит шёпота, светлым — читаемой заливки.
  */
 const SPOT_GLOW_DARK = 'rgba(255, 255, 255, 0.09)';
 const SPOT_GLOW_LIGHT = 'rgba(255, 255, 255, 0.35)';
-/** One mask serves the single spotlight of the hint mode. */
+/** Одна маска на единственный прожектор режима подсказок. */
 const MASK_ID = 'vesper-hint-spot';
 
-/** Every hint of the home screen: the copy of the mode lives here. */
+/** Все подсказки главного экрана: тексты режима живут здесь. */
 export const HINT_ITEMS: readonly HintItem[] = [
   {
     id: 'period',
@@ -183,7 +183,7 @@ export const HINT_ITEMS: readonly HintItem[] = [
   },
 ];
 
-/** Real radius of a plate: the frame hugs the corner it explains. */
+/** Реальный радиус плашки: рамка повторяет скругление того, что объясняет. */
 function shapeRadius(shape: HintShape, theme: Theme): number {
   switch (shape) {
     case 'pill':
@@ -202,18 +202,18 @@ function shapeRadius(shape: HintShape, theme: Theme): number {
 interface HintOverlayProps {
   targets: HintTargets;
   /**
-   * Home feed: the badges follow it when the list scrolls. The mode blocks the
-   * touches of the screen itself, so the offset rarely moves — the polling just
-   * keeps every badge on its real plate after any programmatic scroll.
+   * Главная лента: бейджи едут за ней при прокрутке. Режим перекрывает касания
+   * экрана, так что смещение почти не меняется — опрос просто держит бейджи
+   * на их плашках после любой программной прокрутки.
    */
   scrollOffsetRef?: RefObject<number>;
 }
 
 /**
- * Hint mode of the home screen: the screen dims, a round «?» badge lands on
- * every key plate and a tap opens a dense card with a rounded spotlight of
- * that plate. Nothing is opened or navigated by the tour itself — the user
- * reads any hint in any order and leaves with one tap.
+ * Режим подсказок главного экрана: экран тёмнеет, на ключевых плашках
+ * появляются круглые бейджи «?», а тап открывает плотную карточку с прожектором
+ * вокруг плашки. Сам тур ничего не открывает и не ведёт — пользователь читает
+ * подсказки в любом порядке и выходит одним тапом.
  */
 export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
   const theme = useTheme();
@@ -236,13 +236,13 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
     activeId === null ? null : HINT_ITEMS.find((item) => item.id === activeId) ?? null;
   const activeRect = activeId === null ? null : rects[activeId] ?? null;
 
-  /** Control strip of the mode: bottom-left, clear of the floating «+» disc. */
+  /** Панель управления режима: снизу слева, подальше от плавающей кнопки «+». */
   const panelBottomOffset = Math.max(insets.bottom, 12) + 8;
   const panelTop = windowHeight - panelBottomOffset - panelHeight;
-  /** Its right edge stops short of the «+», so the add badge stays readable. */
+  /** Её правый край не доходит до «+», чтобы бейдж добавления оставался читаемым. */
   const panelRight = windowWidth - (responsive.columnInset + responsive.gutter + FAB_CLEARANCE);
 
-  /** Every plate is measured in window space: the badges sit on real pixels. */
+  /** Каждую плашку измеряем в координатах окна: бейджи сидят на реальных пикселях. */
   const measureAll = useCallback(() => {
     const found: Partial<Record<HintTargetId, TargetRect>> = {};
     let pending = 0;
@@ -267,7 +267,7 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
     }
   }, [targets]);
 
-  // First paint, then one late settle for the fonts and the feed layout.
+  // Сначала первая отрисовка, затем один поздний догон под шрифты и раскладку ленты.
   useEffect(() => {
     const first = setTimeout(measureAll, 60);
     const settle = setTimeout(measureAll, 420);
@@ -277,13 +277,13 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
     };
   }, [measureAll]);
 
-  // Rotation and window resizes move every plate under its badge.
+  // Поворот и изменение размера окна сдвигают плашки под бейджами.
   useEffect(() => {
     const timer = setTimeout(measureAll, 120);
     return () => clearTimeout(timer);
   }, [measureAll, windowHeight, windowWidth]);
 
-  // The dim fades in once, so the badges never blink on a cold frame.
+  // Затемнение проявляется один раз, так что бейджи не мигают на холодном кадре.
   useEffect(() => {
     const animation = Animated.timing(scrimOpacity, {
       toValue: 1,
@@ -295,7 +295,7 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
     return () => animation.stop();
   }, [scrimOpacity]);
 
-  // One shared pulse: every badge breathes in step.
+  // Одна общая пульсация: все бейджи дышат в такт.
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
@@ -317,7 +317,7 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
     return () => loop.stop();
   }, [pulse]);
 
-  // The badges follow a scrolling feed: the offset is polled, not re-rendered.
+  // Бейджи следуют за прокруткой ленты: смещение опрашивается, а не рендерится заново.
   useEffect(() => {
     if (!scrollOffsetRef) {
       return;
@@ -339,7 +339,7 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
     return () => cancelAnimationFrame(frame);
   }, [measureAll, scrollOffsetRef]);
 
-  /** Accent frame around the plate of the open hint, clipped to the window. */
+  /** Акцентная рамка вокруг плашки открытой подсказки, обрезанная по окну. */
   const spot = useMemo(() => {
     if (activeRect === null) {
       return null;
@@ -360,10 +360,10 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
   const cardWidth = Math.min(windowWidth - responsive.gutter * 2, CARD_MAX_WIDTH);
   const cardEstimate = cardHeight > 0 ? cardHeight : CARD_RESERVE;
 
-  /** Side of the frame the card takes and the height it may use there. */
+  /** Сторона рамки, которую занимает карточка, и доступная там высота. */
   const cardBox = useMemo(() => {
     const floor = insets.top + 12;
-    // The card never slides over the lit plate or the panel under the feed.
+    // Карточка никогда не наезжает на подсвеченную плашку или панель под лентой.
     const bottomCap = Math.max(panelTop - 10, floor + CARD_MIN_HEIGHT);
     if (spot === null) {
       const height = Math.min(cardEstimate, bottomCap - floor);
@@ -374,10 +374,10 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
     }
     const spaceBelow = bottomCap - CARD_GAP - (spot.top + spot.height);
     const spaceAbove = spot.top - CARD_GAP - floor;
-    // The card prefers the room under the plate, then the room above it.
+    // Карточка выбирает место под плашкой, а если нет — над ней.
     const below = spaceBelow >= Math.min(cardEstimate, spaceAbove);
     const space = Math.max(below ? spaceBelow : spaceAbove, 0);
-    // It scrolls inside its side instead of growing over the lit plate.
+    // Она прокручивается внутри своей стороны, а не растёт поверх подсвеченной плашки.
     const height = Math.min(cardEstimate, Math.max(space, CARD_MIN_HEIGHT));
     const raw = below ? spot.top + spot.height + CARD_GAP : spot.top - CARD_GAP - height;
     const ceiling = bottomCap - height;
@@ -405,7 +405,7 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: scrimOpacity }]}>
-      {/* Dim of the mode: a mask cuts the plate of the open hint out of it. */}
+      {/* Затемнение режима: маска вырезает из него плашку открытой подсказки. */}
       <View
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
@@ -442,7 +442,7 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
             y={0}
             width={windowWidth}
             height={windowHeight}
-            /* Choosing a badge keeps the feed readable; an open card dims it. */
+            /* Когда выбираешь бейдж, лента остаётся читаемой; открытая карточка затемняет её. */
             fill={
               activeId === null
                 ? isDark
@@ -472,7 +472,7 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
         />
       )}
 
-      {/* Round badges of the plates: hidden while one card is open. */}
+      {/* Круглые бейджи плашек: скрыты, пока открыта карточка. */}
       {activeId === null
         ? HINT_ITEMS.map((item) => {
             const rect = rects[item.id];
@@ -483,7 +483,7 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
               Math.max(rect.x + rect.width - BADGE_SIZE, 6),
               windowWidth - BADGE_SIZE - 6,
             );
-            /* Under the plate's corner, inside the window and clear of the panel. */
+            /* Под углом плашки, внутри окна и в стороне от панели. */
             let top = Math.min(
               Math.max(rect.y - BADGE_SIZE / 2, insets.top + 4),
               windowHeight - insets.bottom - BADGE_SIZE - 6,
@@ -515,7 +515,7 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
           })
         : null}
 
-      {/* Explanation of the open hint: strictly above or below its plate. */}
+      {/* Пояснение открытой подсказки: строго над или под её плашкой. */}
       {activeItem === null ? null : (
         <View
           style={[
@@ -537,7 +537,7 @@ export function HintOverlay({ targets, scrollOffsetRef }: HintOverlayProps) {
         </View>
       )}
 
-      {/* Control strip of the mode: bottom-left, clear of the floating «+». */}
+      {/* Панель управления режима: снизу слева, подальше от плавающей «+». */}
       <View
         onLayout={(event) => {
           const next = Math.round(event.nativeEvent.layout.height);
@@ -574,9 +574,9 @@ interface OnboardingWelcomeProps {
 }
 
 /**
- * First-launch invitation: one compact opaque card over the dimmed screen.
- * «Показать подсказки» turns the badge mode on, «Позже» stores the flag and
- * lets the feed be.
+ * Приглашение при первом запуске: одна компактная непрозрачная карточка поверх
+ * затемнённого экрана. «Показать подсказки» включает режим бейджей, «Позже»
+ * сохраняет флаг и оставляет ленту в покое.
  */
 export function OnboardingWelcome({ onStart, onDismiss }: OnboardingWelcomeProps) {
   const theme = useTheme();
@@ -626,7 +626,7 @@ export function OnboardingWelcome({ onStart, onDismiss }: OnboardingWelcomeProps
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    /** Accent frame of the lit plate: a hairline, a halo, no fill. */
+    /** Акцентная рамка подсвеченной плашки: тонкая линия и ореол, без заливки. */
     spotlight: {
       position: 'absolute',
       borderWidth: 2,
@@ -638,7 +638,7 @@ const createStyles = (theme: Theme) =>
       elevation: 6,
       ...(theme.accentGlow !== null ? { boxShadow: `0 0 18px ${theme.accentGlow}` } : {}),
     },
-    /** Lit plate: a translucent wash that raises the block out of the dim. */
+    /** Подсвеченная плашка: полупрозрачная заливка, поднимающая блок из затемнения. */
     spotGlowDark: {
       backgroundColor: SPOT_GLOW_DARK,
     },
@@ -650,7 +650,7 @@ const createStyles = (theme: Theme) =>
       width: BADGE_SIZE,
       height: BADGE_SIZE,
     },
-    /** The round «?»: one accent disc with a soft shadow over the plate. */
+    /** Круглый «?»: акцентный диск с мягкой тенью поверх плашки. */
     badge: {
       width: BADGE_SIZE,
       height: BADGE_SIZE,
@@ -664,7 +664,7 @@ const createStyles = (theme: Theme) =>
       shadowOffset: { width: 0, height: 2 },
       elevation: 5,
     },
-    /** Mono: the same silver primary disc as every mono action. */
+    /** Моно: тот же серебристый основной диск, что у любого моно-действия. */
     badgeMono: {
       backgroundColor: theme.colors.monoPrimary,
       shadowColor: theme.colors.monoPrimary,
@@ -679,11 +679,11 @@ const createStyles = (theme: Theme) =>
     badgeTextMono: {
       color: theme.colors.monoPrimaryInk,
     },
-    /** The card hangs from the overlay, never from the feed layout. */
+    /** Карточка висит на оверлее, а не в раскладке ленты. */
     cardAnchor: {
       position: 'absolute',
     },
-    /** Control strip: text left, the one action right. */
+    /** Панель управления: текст слева, единственное действие справа. */
     panel: {
       position: 'absolute',
       flexDirection: 'row',
@@ -714,7 +714,7 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.md,
       backgroundColor: theme.colors.overlay,
     },
-    /** Dense welcome plate: the feed shows through the scrim, never the card. */
+    /** Плотная приветственная плашка: сквозь затемнение видна лента, а не карточка. */
     welcomeCard: {
       gap: spacing.sm,
       padding: spacing.md,

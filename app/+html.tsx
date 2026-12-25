@@ -1,6 +1,6 @@
-// Root HTML for the web build.
-// Web-only: this component runs in Node.js during static rendering and never
-// in the browser, so it cannot touch DOM or browser APIs.
+// Корневой HTML для веб-сборки.
+// Только для веба: этот компонент выполняется в Node.js при статическом рендере и никогда
+// не попадает в браузер, поэтому ему недоступны DOM и браузерные API.
 
 import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
@@ -9,23 +9,23 @@ export default function Root({ children }: PropsWithChildren) {
   const { bodyAttributes, bodyNodes, htmlAttributes, headNodes } = useServerDocumentContext();
 
   return (
-    /** The UI ships in Russian only, so pin the document language and opt out of machine translation. */
+    /** Интерфейс есть только на русском, поэтому фиксируем язык документа и запрещаем машинный перевод. */
     <html {...htmlAttributes} lang="ru" translate="no" className="notranslate">
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-        {/* Google Translate honours this tag in Chrome, Safari and in-app browsers. */}
+        {/* Google Translate уважает этот тег в Chrome, Safari и встроенных браузерах. */}
         <meta name="google" content="notranslate" />
 
         {/*
-          Disable body scrolling on web. This makes ScrollView components work closer to how they do on native.
-          However, body scrolling is often nice to have for mobile web. If you want to enable it, remove this line.
+          Отключаем прокрутку body на вебе. Так ScrollView ведёт себя ближе к нативному поведению.
+          Но для мобильного веба прокрутка страницы часто бывает удобна. Если она нужна — удалите эту строку.
         */}
         <ScrollViewStyleReset />
 
-        {/* Native-feeling web chrome: no accidental selection or iOS callouts,
-            while inputs and RN Web `selectable` text remain copyable. */}
+        {/* Веб-оболочка как в нативном приложении: случайно не выделить текст и не вызвать системное меню iOS,
+            при этом поля ввода и `selectable`-текст RN Web по-прежнему можно копировать. */}
         <style id="vesper-selection">
           {`
             html,
@@ -44,7 +44,7 @@ export default function Root({ children }: PropsWithChildren) {
           `}
         </style>
 
-        {/* Native-like chrome: no system scrollbars over the dark glass UI. */}
+        {/* Как в нативе: системные полосы прокрутки скрыты поверх тёмного стеклянного интерфейса. */}
         <style id="vesper-scrollbars">
           {`
             * {

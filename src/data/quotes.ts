@@ -8,7 +8,7 @@ export interface Quote {
   text: string;
 }
 
-/** Calm, grounded daily notes and short quotes for Vesper (95 items ≈ 3 months). */
+/** Спокойные, приземлённые заметки дня и короткие цитаты для Vesper (95 штук ≈ 3 месяца). */
 export const QUOTES: readonly Quote[] = [
   // --- Спокойные микро-записки Vesper (без автора) ---
   { text: 'Порядок в счетах — порядок в голове.' },
@@ -110,7 +110,7 @@ export const QUOTES: readonly Quote[] = [
   { author: 'Японская пословица', text: 'Даже путь в тысячу ри начинается с первого шага.' },
 ];
 
-/** Stable quote for a given calendar day. */
+/** Стабильная цитата для заданного календарного дня. */
 export function quoteForDate(iso: string): Quote {
   const dayIndex = dayjs(iso).dayOfYear();
   return QUOTES[dayIndex % QUOTES.length] ?? QUOTES[0]!;

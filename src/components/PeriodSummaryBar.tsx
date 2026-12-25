@@ -11,27 +11,27 @@ import type { HintTarget } from './OnboardingTour';
 import { AppIconButton } from './AppIconButton';
 
 /**
- * From this window width on the three icon plates keep their 8 px step. A
- * narrower phone tightens it to 6 px, so the date line keeps its room.
+ * Начиная с этой ширины окна три плашки-иконки держат шаг 8 px. Более узкий
+ * телефон сжимает его до 6 px, чтобы у строки даты осталось место.
  */
 const NARROW_WIDTH = 390;
 
 interface PeriodSummaryBarProps {
   startDate: string;
   endDate: string;
-  /** Inclusive day count of the period. */
+  /** Число дней периода включительно. */
   days: number;
-  /** Opens `PeriodSheet` — the only place the window is edited. */
+  /** Открывает `PeriodSheet` — единственное место, где правится окно. */
   onEditPeriod: () => void;
-  /** Opens the month grid that filters the feed by day. */
+  /** Открывает сетку месяца, которая фильтрует ленту по дню. */
   onOpenCalendar: () => void;
-  /** Opens `CalculatorSheet` over the screen. */
+  /** Открывает `CalculatorSheet` поверх экрана. */
   onOpenCalculator: () => void;
-  /** Opens the extended statistics of the window. */
+  /** Открывает расширенную статистику окна. */
   onOpenStats: () => void;
-  /** A day filter is active, so the calendar button reads as pressed. */
+  /** Фильтр по дню активен, поэтому кнопка календаря выглядит нажатой. */
   isDayFiltered: boolean;
-  /** Spots of the hint badges: the date capsule and the three icon plates. */
+  /** Места бейджей подсказок: капсула даты и три плашки-иконки. */
   periodRef?: HintTarget;
   statsRef?: HintTarget;
   calculatorRef?: HintTarget;
@@ -39,9 +39,8 @@ interface PeriodSummaryBarProps {
 }
 
 /**
- * Header of the period plate: the tappable window title with its day count
- * and the three 38×38 icon plates that open the statistics, the calculator
- * and the month grid.
+ * Шапка плашки периода: нажимаемый заголовок окна с числом дней и три
+ * плашки-иконки 38×38, открывающие статистику, калькулятор и сетку месяца.
  */
 export function PeriodSummaryBar({
   startDate,
@@ -60,9 +59,9 @@ export function PeriodSummaryBar({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** BWR keeps every round control of the plate actually round. */
+  /** BWR держит все круглые контролы плашки действительно круглыми. */
   const isBwr = theme.id === 'bwr';
-  /** Kraft notebook: the toolbar backplates narrow the left column. */
+  /** Крафтовый блокнот: подложки панели сужают левую колонку. */
   const isLightMinimal = theme.id === 'light-minimal';
   const plateIcon = theme.colors.headerIcon;
   const activeIcon = isMono
@@ -70,7 +69,7 @@ export function PeriodSummaryBar({
     : isLightMinimal
       ? theme.colors.textPrimary
       : theme.colors.accent;
-  /** Three plates next to the date: a 360 px phone needs the tighter step. */
+  /** Три плашки рядом с датой: телефону 360 px нужен более тесный шаг. */
   const isNarrow = useWindowDimensions().width < NARROW_WIDTH;
 
   const periodSpoken = `Период ${formatDayMonth(startDate)} — ${formatDayMonth(
@@ -78,12 +77,12 @@ export function PeriodSummaryBar({
   )}, ${formatDaysShort(days)}`;
 
   return (
-    // Date and meta share the left column; the two compact plates hug the
-    // right edge on the axis of the date line.
+    // Дата и мета делят левую колонку; две компактные плашки прижаты к
+    // правому краю на оси строки даты.
     <View style={[styles.headRow, isLightMinimal && styles.headRowPaper]}>
       <View style={styles.headLeft}>
-        {/* Only the text block is tappable: the press area ends with the
-            subtitle instead of stretching over the empty space on the right. */}
+        {/* Нажимается только текстовый блок: зона нажатия заканчивается на
+            подзаголовке, а не растягивается по пустому месту справа. */}
         <Pressable
           ref={periodRef}
           onPress={() => {
@@ -112,8 +111,8 @@ export function PeriodSummaryBar({
             <Pencil size={11} color={theme.colors.textMuted} strokeWidth={2.4} />
           </View>
 
-          {/* Two lines instead of one ellipsized line: the label never eats
-              the day count on a narrow phone. */}
+          {/* Две строки вместо одной обрезанной: подпись никогда не съедает
+              число дней на узком телефоне. */}
           <View style={styles.metaLabelRow}>
             {isBwr ? <View style={styles.metaDot} /> : null}
             <Text style={styles.periodMetaLabel} numberOfLines={isLightMinimal ? undefined : 1}>
@@ -203,11 +202,11 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       minWidth: 0,
     },
-    /** Kraft notebook: tighter gutter so the full meta label fits beside the toolbar. */
+    /** Крафтовый блокнот: более тесное поле, чтобы полная мета-подпись влезла рядом с панелью. */
     headRowPaper: {
       gap: spacing.xxs,
     },
-    /** Content-sized hit area: date line plus the two subtitle lines only. */
+    /** Зона нажатия по контенту: только строка даты плюс две строки подзаголовка. */
     periodZone: {
       alignSelf: 'flex-start',
       maxWidth: '100%',
@@ -215,7 +214,7 @@ const createStyles = (theme: Theme) =>
       paddingRight: 8,
       borderRadius: radius.md,
     },
-    /** Kraft notebook: keeps the press area but yields the spare inset to the label. */
+    /** Крафтовый блокнот: сохраняет зону нажатия, но отдаёт лишний отступ подписи. */
     periodZonePaper: {
       paddingRight: spacing.xxs,
     },
@@ -235,13 +234,13 @@ const createStyles = (theme: Theme) =>
       letterSpacing: -0.3,
       color: theme.colors.textPrimary,
     },
-    /** The marker sits on the label's line; other themes keep a lone label. */
+    /** Маркер стоит на строке подписи; другие темы держат одинокую подпись. */
     metaLabelRow: {
       flexDirection: 'row',
       alignItems: 'center',
       marginTop: 2,
     },
-    /** BWR: a 5 px carmine marker opens the period label. */
+    /** BWR: маркер-кармин 5 px открывает подпись периода. */
     metaDot: {
       width: 5,
       height: 5,
@@ -267,11 +266,11 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
     },
-    /** Narrow phone: a 6 px step buys the date line its room back. */
+    /** Узкий телефон: шаг 6 px возвращает строке даты её место. */
     actionsNarrow: {
       gap: 6,
     },
-    /** Kraft notebook: the paper frames already add 3 px each. */
+    /** Крафтовый блокнот: бумажные рамки уже добавляют по 3 px. */
     actionsNarrowPaper: {
       gap: spacing.xxs,
     },

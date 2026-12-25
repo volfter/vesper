@@ -30,8 +30,8 @@ import {
 } from '@/utils/stats';
 
 /**
- * Calendar scales of the chart. Three equal segments of one shared control:
- * the week span lives in the chart header pill instead of a fourth tab.
+ * Календарные масштабы графика. Три равных сегмента одного общего контрола:
+ * длина недельного отрезка живёт в пилюле шапки графика, а не в четвёртой вкладке.
  */
 const SCALE_OPTIONS: readonly { value: StatsPeriodScale; label: string }[] = [
   { value: 'week', label: 'Неделя' },
@@ -39,16 +39,16 @@ const SCALE_OPTIONS: readonly { value: StatsPeriodScale; label: string }[] = [
   { value: 'year', label: 'Год' },
 ];
 
-/** «₽, $»: symbols of the currencies kept out of one chart. */
+/** «₽, $»: символы валют, скрытых из одного графика. */
 function currencyList(currencies: readonly Currency[]): string {
   return currencies.map((currency) => currencySymbol(currency)).join(', ');
 }
 
 /**
- * Extended statistics of the money flow: the dynamics of the chosen calendar
- * scale and the structure of one stretch. The scale picks the stretch itself —
- * one to four weeks picked in the chart header, a month or a year — and a tap
- * on a column moves the breakdown below to that stretch.
+ * Расширенная статистика денег: динамика выбранного календарного масштаба
+ * и структура одного отрезка. Масштаб сам выбирает отрезок — от одной до
+ * четырёх недель в шапке графика, месяц или год, — а тап по столбцу переносит
+ * разбивку ниже на этот отрезок.
  */
 export default function StatsScreen() {
   const styles = useThemedStyles(createStyles);
@@ -58,16 +58,16 @@ export default function StatsScreen() {
   const cycleStartDay = settings.cycleStartDay;
 
   const [scale, setScale] = useState<StatsPeriodScale>('month');
-  /** Week count picked in the «Динамика» header pill. */
+  /** Число недель, выбранное в пилюле шапки «Динамика». */
   const [weekSpan, setWeekSpan] = useState<WeekSpan>('week');
-  /** Manual column of the chart; `null` keeps the stretch holding today. */
+  /** Столбец, выбранный вручную; `null` оставляет отрезок с сегодняшним днём. */
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [cycleSheetOpen, setCycleSheetOpen] = useState(false);
   const chartScale = resolveStatsScale(scale, weekSpan);
-  /** Payroll pill belongs to the month scale; week mode owns the header slot. */
+  /** Пилюля расчётного периода относится к месячному масштабу; в недельном это место в шапке. */
   const usesCycle = chartScale === 'month';
 
-  /** Oldest active record: the chart reaches as far back as the book itself. */
+  /** Самая старая активная запись: график уходит в прошлое настолько, насколько есть история. */
   const earliest = useMemo(() => earliestActiveDate(payments), [payments]);
   const series = useMemo(
     () =>
@@ -83,13 +83,13 @@ export default function StatsScreen() {
     [chartScale, today, earliest, payments, withOverrides, cycleStartDay],
   );
 
-  /** A fresh week span rebuilds the history, so the pick returns to today. */
+  /** Новый недельный отрезок перестраивает историю, поэтому выбор возвращается к сегодня. */
   const handleWeekSpanChange = (span: WeekSpan) => {
     setWeekSpan(span);
     setSelectedKey(null);
   };
 
-  /** Saving a new payroll anchor recalculates the chart and closes the sheet. */
+  /** Сохранение новой точки отсчёта расчётного периода пересчитывает график и закрывает шторку. */
   const handleCycleSelect = (day: number) => {
     updateSettings({ cycleStartDay: day });
     setSelectedKey(null);
@@ -107,7 +107,7 @@ export default function StatsScreen() {
     [active, payments, withOverrides],
   );
 
-  /** The charts speak one currency: the loudest across the visible stretches. */
+  /** Графики говорят об одной валюте: самой громкой среди видимых отрезков. */
   const chartCurrency = useMemo(
     () =>
       primaryCurrency(series.map((entry) => entry.stats)) ??
@@ -119,7 +119,7 @@ export default function StatsScreen() {
     () => otherCurrencies(series.map((entry) => entry.stats), chartCurrency),
     [series, chartCurrency],
   );
-  /** The breakdown follows its own stretch, so a lone foreign sum still shows. */
+  /** Разбивка следует за своим отрезком, поэтому даже одинокая чужая сумма остаётся видна. */
   const breakdownCurrency = useMemo(
     () => primaryCurrency(active === null ? [] : [active.stats]) ?? chartCurrency,
     [active, chartCurrency],
@@ -178,8 +178,8 @@ export default function StatsScreen() {
           />
 
           {active !== null ? (
-            /* The card remounts on a column pick, so a fresh stretch fades
-               in instead of morphing its rails into the new numbers. */
+            /* При выборе столбца карточка монтируется заново, поэтому новый отрезок
+               проявляется плавно, а не перетекает старые полосы в новые цифры. */
             <StatsBreakdownCard
               key={`${scale}:${active.stretch.key}`}
               rows={activeRows}
@@ -212,7 +212,7 @@ const createStyles = (theme: Theme) =>
       flex: 1,
     },
     content: {
-      /** Vellum: matte cards breathe on the same 16 px step as their padding. */
+      /** Vellum: матовые карточки дышат с тем же шагом 16 px, что и их отступы. */
       gap: theme.id === 'vellum' ? spacing.md : spacing.sm,
       paddingTop: spacing.xxs,
       paddingBottom: spacing.xxxl,

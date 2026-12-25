@@ -2,27 +2,27 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { DEFAULT_THEME_ID, isThemeId, type ThemeId } from '@/theme/colors';
 
-/** Days before the due date when its reminder fires; 0 is the due day itself. */
+/** За сколько дней до срока срабатывает напоминание; 0 — сам день платежа. */
 export const MIN_REMIND_DAYS = 0;
 export const MAX_REMIND_DAYS = 30;
 
-/** Payroll month anchor: kept inside 1..28 so every month has the day. */
+/** Якорь зарплатного месяца: держим в пределах 1..28, чтобы день был в любом месяце. */
 export const MIN_CYCLE_START_DAY = 1;
 export const MAX_CYCLE_START_DAY = 28;
 
 export interface AppSettings {
-  /** One of the nine palettes (#36); `vesper` until the user picks another. */
+  /** Одна из девяти палитр (#36); `vesper`, пока пользователь не выберет другую. */
   themeId: ThemeId;
-  /** Mood-boosting quote of the day above the feed (#42). */
+  /** Поднимающая настроение цитата дня над лентой (#42). */
   quotesEnabled: boolean;
-  /** Local payment reminders (#15). */
+  /** Локальные напоминания о платежах (#15). */
   remindersEnabled: boolean;
   remindDaysBefore: number;
-  /** Local time of the reminder, "HH:mm". */
+  /** Локальное время напоминания, "HH:mm". */
   reminderTime: string;
-  /** Cloud sync toggle (#6/#7). */
+  /** Переключатель облачной синхронизации (#6/#7). */
   syncEnabled: boolean;
-  /** Day (1..28) the payroll month starts on, driving stats cycles. */
+  /** День (1..28), с которого начинается зарплатный месяц, задающий циклы статистики. */
   cycleStartDay: number;
 }
 
@@ -37,7 +37,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 const KEY = 'vesper/settings/v1';
-/** Which account already adopted its cloud reminder settings on this device. */
+/** Какой аккаунт уже перенял свои облачные настройки напоминаний на этом устройстве. */
 const CHANNELS_PULL_KEY = 'vesper/channels/pull/v1';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -58,7 +58,7 @@ export function clampCycleStartDay(value: number): number {
   return Math.min(MAX_CYCLE_START_DAY, Math.max(MIN_CYCLE_START_DAY, Math.trunc(value)));
 }
 
-/** Accepts "9:5", "09:05", "9.05" and returns "09:05"; `null` when invalid. */
+/** Принимает "9:5", "09:05", "9.05" и возвращает "09:05"; `null`, если неверно. */
 export function normalizeReminderTime(raw: string): string | null {
   const match = /^(\d{1,2})\s*[:.]\s*(\d{1,2})$/.exec(raw.trim());
   if (!match) {
@@ -75,16 +75,16 @@ export function normalizeReminderTime(raw: string): string | null {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
-/** Palettes that were renamed or dropped before release keep their stored choice. */
+/** Палитры, переименованные или удалённые до релиза, сохраняют свой выбор. */
 const LEGACY_THEME_IDS: Record<string, ThemeId> = {
   'warm-journal': 'vellum',
   'horizon-night': 'dark-minimal',
   'horizon-day': 'light-minimal',
-  /** The black / white / red palette shipped under a retired id. */
+  /** Чёрно-бело-красная палитра выходила под устаревшим id. */
   'nothing': 'bwr',
 };
 
-/** Old builds stored `dark | light | system`; map them onto the six themes. */
+/** Старые сборки хранили `dark | light | system`; маппим их на шесть тем. */
 function migrateTheme(parsed: Record<string, unknown>): ThemeId {
   if (isThemeId(parsed.themeId)) {
     return parsed.themeId;
@@ -138,13 +138,13 @@ export async function loadSettings(): Promise<AppSettings> {
           ? clampCycleStartDay(parsed.cycleStartDay)
           : DEFAULT_SETTINGS.cycleStartDay,
     };
-    // A renamed palette rewrites the blob once, so the old key never comes back
-    // and the chosen theme survives an upgrade.
+    // Переименованная палитра один раз переписывает блоб, чтобы старый ключ не вернулся
+    // и выбранная тема пережила обновление.
     if (parsed.themeId !== settings.themeId) {
       try {
         await AsyncStorage.setItem(KEY, JSON.stringify(settings));
       } catch {
-        // A failed rewrite must never cost the user their settings.
+        // Неудачная перезапись не должна стоить пользователю настроек.
       }
     }
     return settings;
@@ -157,14 +157,14 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   try {
     await AsyncStorage.setItem(KEY, JSON.stringify(settings));
   } catch {
-    // In-memory settings stay authoritative if the write fails.
+    // Настройки в памяти остаются главными, если запись не удалась.
   }
 }
 
 /**
- * Cloud reminder settings are adopted once per device and account: afterwards
- * this device is the source of truth and only pushes. A read or write failure
- * simply means the adoption happens again on the next launch.
+ * Облачные настройки напоминаний перенимаются один раз на устройство и аккаунт:
+ * потом это устройство — источник истины и только отправляет. Ошибка чтения
+ * или записи просто значит, что перенос повторится при следующем запуске.
  */
 export async function loadChannelsPullUserId(): Promise<string | null> {
   try {
@@ -179,6 +179,6 @@ export async function saveChannelsPullUserId(userId: string): Promise<void> {
   try {
     await AsyncStorage.setItem(CHANNELS_PULL_KEY, userId);
   } catch {
-    // The next launch repeats the one-time adoption.
+    // Следующий запуск повторит одноразовый перенос.
   }
 }

@@ -16,6 +16,7 @@ import {
   describeReminderMoment,
   parseReminderTime,
   previewReminder,
+  reminderIsEnabled,
   reminderPillMoment,
   requestNotificationPermission,
   rescheduleReminders,
@@ -23,7 +24,7 @@ import {
   shiftPinnedReminder,
 } from '@/utils/reminders';
 
-/** In-memory AsyncStorage: the paid registry is read by the scheduler. */
+/** AsyncStorage в памяти: планировщик читает реестр оплат. */
 jest.mock('@react-native-async-storage/async-storage', () => {
   const storage = new Map<string, string>();
   return {
@@ -72,7 +73,7 @@ const getPermissions = jest.mocked(Notifications.getPermissionsAsync);
 const setChannel = jest.mocked(Notifications.setNotificationChannelAsync);
 const setHandler = jest.mocked(Notifications.setNotificationHandler);
 const grantedPermission = { granted: true } as Notifications.NotificationPermissionsStatus;
-/** The mocked constants object is plain data, so tests rewrite it per case. */
+/** Замоканный объект констант — простые данные, так что тесты переписывают его под каждый случай. */
 const constants = Constants as unknown as { executionEnvironment: string };
 const flush = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
 
@@ -82,7 +83,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-/** iOS keeps 64 pending requests; the queue leaves a little headroom. */
+/** iOS держит 64 ожидающих запроса; очередь оставляет небольшой запас. */
 const IOS_PENDING_LIMIT = 60;
 
 const SETTINGS: AppSettings = {
@@ -114,7 +115,7 @@ function makePayment(overrides: Partial<Payment> & { id: string }): Payment {
   };
 }
 
-/** Charges are opt-in: without `remindEnabled` they never remind (#41). */
+/** Траты включаются вручную: без `remindEnabled` они не напоминают (#41). */
 function charge(id: string, startDate: string, overrides: Partial<Payment> = {}): Payment {
   return makePayment({
     id,
@@ -173,11 +174,31 @@ describe('parseReminderTime', () => {
   });
 
   it('falls back only for a broken value', () => {
-    // An empty string is not midnight: `Number('')` is 0 as well.
+    // Пустая строка — не полночь: `Number('')` тоже 0.
     expect(parseReminderTime('')).toEqual({ hour: 9, minute: 0 });
     expect(parseReminderTime('24:00')).toEqual({ hour: 9, minute: 0 });
     expect(parseReminderTime('12:60')).toEqual({ hour: 12, minute: 0 });
     expect(parseReminderTime('noon')).toEqual({ hour: 9, minute: 0 });
+  });
+});
+
+describe('reminderIsEnabled', () => {
+  it('suppresses income reminders while the date window is unconfirmed', () => {
+    expect(reminderIsEnabled({
+      kind: 'income',
+      remindOnDate: true,
+      remindEnabled: true,
+      windowStartDate: '2026-12-01',
+    })).toBe(false);
+  });
+
+  it('keeps legacy and explicit income flags after the window is cleared', () => {
+    expect(reminderIsEnabled({
+      kind: 'income', remindOnDate: true, windowStartDate: null,
+    })).toBe(true);
+    expect(reminderIsEnabled({
+      kind: 'income', remindOnDate: false, remindEnabled: true, windowStartDate: null,
+    })).toBe(true);
   });
 });
 
@@ -186,7 +207,7 @@ describe('sameDayReminderClock', () => {
 
   it('moves a spent same-day clock to the next full hour', () => {
     expect(sameDayReminderClock(new Date(2026, 11, 9, 9, 0, 0, 0), now)).toBe('15:00');
-    // The moment that equals "now" cannot fire either.
+    // Момент, равный «сейчас», тоже не может сработать.
     expect(sameDayReminderClock(new Date(2026, 11, 9, 14, 30, 0, 0), now)).toBe('15:00');
   });
 
@@ -222,7 +243,7 @@ describe('configureNotifications', () => {
     configureNotifications();
     await flush();
 
-    // Expo Go's native channel manager throws a NullPointerException on Android.
+    // Нативный менеджер каналов в Expo Go бросает NullPointerException на Android.
     expect(setChannel).not.toHaveBeenCalled();
     expect(setHandler).toHaveBeenCalledTimes(1);
   });
@@ -346,7 +367,7 @@ describe('rescheduleReminders', () => {
       [
         charge('pay_late', shiftISODate(today, 10)),
         receipt('pay_salary', shiftISODate(today, 2)),
-        // Due today with a 3-day lead: its moment has already passed.
+        // Срок сегодня с запасом в 3 дня: его момент уже прошёл.
         charge('pay_today', today, { remindDaysBefore: 3 }),
       ],
       SETTINGS,
@@ -410,7 +431,7 @@ describe('rescheduleReminders', () => {
     );
 
     expect(scheduled).toBe(3);
-    // Midnight must stay 00:05, while the record without a clock keeps 09:00.
+    // Полночь должна остаться 00:05, а запись без времени — 09:00.
     expect(scheduledTimes()).toEqual([
       `${shiftISODate(today, 7)} 00:05`,
       `${shiftISODate(today, 7)} 09:00`,
@@ -440,7 +461,7 @@ describe('rescheduleReminders', () => {
     )).toBe(1);
     expect(scheduledTimes()).toEqual([`${shiftISODate(today, 6)} 18:30`]);
 
-    // A moment that already passed never schedules; the preset lead takes over.
+    // Уже прошедший момент никогда не планируется; берёт верх пресетный запас.
     await rescheduleReminders(
       [charge('pay_rent', due, { remindAt: `${shiftISODate(today, -1)}T18:30` })],
       SETTINGS,
@@ -472,7 +493,7 @@ describe('rescheduleReminders', () => {
   });
 
   it('keeps the iOS budget for the nearest repeats, not the farthest ones', async () => {
-    // Two daily charges inside the 60-day horizon: far more than one queue holds.
+    // Две ежедневные траты внутри горизонта 60 дней: куда больше, чем вмещает одна очередь.
     const daily = (id: string, offset: number): Payment =>
       makePayment({
         id,
@@ -490,7 +511,7 @@ describe('rescheduleReminders', () => {
       SETTINGS,
     );
 
-    // 59 + 58 occurrences, each announced one day early.
+    // 59 + 58 вхождений, каждое объявлено за день.
     const offsets = [
       ...Array.from({ length: 59 }, (_, index) => index + 1),
       ...Array.from({ length: 58 }, (_, index) => index + 2),
@@ -501,7 +522,7 @@ describe('rescheduleReminders', () => {
     expect(limit).toBeLessThan(expected.length);
     expect(scheduled).toBe(limit);
     expect(scheduledTimes()).toEqual(expected.slice(0, limit));
-    // The farthest repeat is the one that got cut.
+    // Дальний повтор — тот, который обрезали.
     expect(scheduledTimes()).not.toContain(at(59));
   });
 });
@@ -541,7 +562,7 @@ describe('reminder preview', () => {
   });
 
   it('warns about a relative moment that is already past', () => {
-    // Due tomorrow with a 3-day lead: the nudge was two days ago.
+    // Срок завтра с запасом в 3 дня: напоминание было два дня назад.
     const preview = previewReminder({ ...base, startDate: shiftISODate(today, 1) }, '09:00');
     expect(preview.past).toBe(true);
     expect(preview.at).not.toBeNull();
@@ -583,12 +604,12 @@ describe('form reminder pills', () => {
     startDate: shiftISODate(today, 10),
     endDate: null,
   };
-  // Late enough for any same-day clock to be spent, so the pin is behind.
+  // Достаточно поздно, чтобы любое время в этот день было потрачено, так что закреплённый день позади.
   const now = dayjs(`${today}T23:59`).toDate();
 
   it('keeps the pinned day the note beneath the pills reads', () => {
-    // The picked moment is already behind, so the queue falls back to the
-    // lead; the pills keep showing the picked day, and the note follows.
+    // Выбранный момент уже позади, так что очередь падает обратно на
+    // запас; пилюли продолжают показывать выбранный день, а заметка следует за ними.
     const remindAt = `${today}T08:15`;
     const input = { ...base, remindAt };
     const preview = previewReminder(input, '09:00', now);
@@ -611,7 +632,7 @@ describe('form reminder pills', () => {
     const pinned = `${shiftISODate(from, -3)}T08:15`;
     const moved = shiftPinnedReminder(pinned, '08:15', from, shiftISODate(from, 5));
     expect(moved).toBe(`${shiftISODate(from, 2)}T08:15`);
-    // The lead stays three days, so the pinned day keeps its distance too.
+    // Запас остаётся три дня, так что закреплённый день держит свою дистанцию.
     expect(dayjs(moved!.slice(0, 10)).diff(shiftISODate(from, 5), 'day')).toBe(-3);
   });
 

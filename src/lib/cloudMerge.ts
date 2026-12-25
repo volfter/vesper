@@ -21,17 +21,17 @@ export interface MergeResult {
   payments: Payment[];
   paid: PaidRegistry;
   amounts: AmountRegistry;
-  /** Local records the cloud has never seen; they must be pushed next. */
+  /** Локальные записи, которых облако ещё не видело; их нужно отправить следующими. */
   forceUpload: string[];
   occurrenceChanges: OccurrenceVersions;
 }
 
-/** True when the cache holds records bound to a different cloud workspace. */
+/** `true`, когда кэш хранит записи, привязанные к другому облачному воркспейсу. */
 export function isForeignWorkspaceCache(payments: readonly Payment[], workspaceId: string): boolean {
   return payments.some((payment) => isUUID(payment.workspaceId) && payment.workspaceId !== workspaceId);
 }
 
-/** Automatic sign-in may adopt guest records, never another cloud budget. */
+/** Автоматический вход может подхватить гостевые записи, но никогда — чужой облачный бюджет. */
 export function assertWorkspaceBinding(payments: readonly Payment[], workspaceId: string): void {
   if (isForeignWorkspaceCache(payments, workspaceId)) {
     throw new Error('The local cache belongs to another workspace. Select that workspace or explicitly clear the local cache before switching.');
@@ -44,14 +44,14 @@ function paymentIdOf(occurrenceId: string): string {
 }
 
 /**
- * Last-write-wins merge of a cloud snapshot into the local cache.
+ * Слияние облачного снапшота с локальным кэшем по принципу last-write-wins.
  *
- * Rules:
- * - a record with a pending local edit (dirty) always wins until it is pushed;
- * - a tombstoned record is never resurrected from the cloud;
- * - a local record the cloud does not know yet is kept and queued for upload;
- * - occurrence overrides follow the cloud unless the local registry itself is
- *   queued for upload, in which case the pending local values survive.
+ * Правила:
+ * - запись с ожидающей локальной правкой (dirty) побеждает всегда, пока её не отправят;
+ * - надгробная запись никогда не воскресает из облака;
+ * - локальная запись, которой облако ещё не знает, остаётся и встаёт в очередь на загрузку;
+ * - переопределения occurrences следуют за облаком, если только сам локальный
+ *   реестр не стоит в очереди на загрузку — тогда выживают ожидающие локальные значения.
  */
 export function mergeRemote(
   local: CloudData,
@@ -81,7 +81,7 @@ export function mergeRemote(
       continue;
     }
     if (meta.remote[payment.id] === true && !dirty.has(payment.id)) {
-      // The cloud knew this record and no longer lists it: a partner deleted it.
+      // Облако знало эту запись и больше её не перечисляет: партнёр её удалил.
       continue;
     }
     seen.add(payment.id);
@@ -103,8 +103,8 @@ export function mergeRemote(
 }
 
 /**
- * Cloud registries are authoritative for records the cloud knows; overrides
- * that belong to a local-only payment must survive until that payment is pushed.
+ * Облачные реестры главнее для записей, которые облако знает; переопределения,
+ * относящиеся к чисто локальному платежу, должны выжить до отправки этого платежа.
  */
 function mergeOverrides<T>(
   field: OccurrenceField,
@@ -122,8 +122,8 @@ function mergeOverrides<T>(
     if (!known.has(paymentIdOf(id))) continue;
     const remoteStamp = snapshot.occurrenceVersions?.[id]?.[field];
     let localStamp = meta.occurrenceDirty[id]?.[field];
-    // Old global flags cannot identify deletions or conflicts. Recover only
-    // values absent from both the cloud and the acknowledged local clocks.
+    // Старые глобальные флаги не могут различить удаления и конфликты. Восстанавливаем
+    // только значения, которых нет ни в облаке, ни в подтверждённых локальных часах.
     if (!localStamp && local[id] !== undefined && remote[id] === undefined &&
       (!remoteStamp || Date.parse(remoteStamp) === 0) && !meta.occurrenceVersions[id]?.[field]) {
       localStamp = meta.stateUpdatedAt ?? '1970-01-01T00:00:00.001Z';
@@ -132,7 +132,7 @@ function mergeOverrides<T>(
       (!remoteStamp || Date.parse(localStamp) > Date.parse(remoteStamp));
     const value = localWins ? local[id] : remote[id];
     if (value !== undefined) next[id] = value;
-    // An absent local value is a deliberate clear only with its own dirty token.
+    // Отсутствующее локальное значение — намеренная очистка только при своём dirty-токене.
     if (localWins) (changes[id] ??= {})[field] = localStamp;
   }
   return next;

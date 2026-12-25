@@ -1,6 +1,6 @@
 /**
- * Telegram message text of a reminder. Kept apart from the dispatcher so the
- * wording can be unit-tested without a network call or a database row.
+ * Текст сообщения Telegram для напоминания. Отделён от диспетчера, чтобы
+ * формулировку можно было проверить юнит-тестом без сетевого вызова и строки базы.
  */
 
 import { parseISODate } from './schedule.ts';
@@ -36,9 +36,9 @@ export interface ReminderMessageInput {
   currency: string;
   variance: number | null;
   isApproximate: boolean;
-  /** Due date of the occurrence, `YYYY-MM-DD`. */
+  /** Срок вхождения, `YYYY-MM-DD`. */
   dueDate: string;
-  /** Calendar day of the user at send time, `YYYY-MM-DD`. */
+  /** Календарный день пользователя на момент отправки, `YYYY-MM-DD`. */
   today: string;
 }
 
@@ -76,7 +76,7 @@ export function formatMoney(amount: number, currency: string): string {
   return `${groupDigits(amount)}${NBSP}${symbol}`;
 }
 
-/** "42 000 ₽", "≈ 8 000 ₽ ± 500" or "без суммы". */
+/** «42 000 ₽», «≈ 8 000 ₽ ± 500» или «без суммы». */
 export function formatAmount(input: Pick<ReminderMessageInput, 'amount' | 'currency' | 'variance' | 'isApproximate'>): string {
   if (input.amount === null) {
     return 'без суммы';
@@ -120,7 +120,7 @@ function headline(input: ReminderMessageInput): string {
   return `${icon} ${noun} через ${days}${NBSP}${unit}: ${input.title}`;
 }
 
-/** Three short lines: what happens, how much, when. */
+/** Три короткие строки: что происходит, сколько, когда. */
 export function formatReminderMessage(input: ReminderMessageInput): string {
   return [
     headline(input),

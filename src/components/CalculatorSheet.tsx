@@ -53,23 +53,23 @@ interface CalculatorSheetProps {
   summary: OccurrenceSummary;
   nextIncome: NextIncome | null;
   /**
-   * Every occurrence of the active period. The checklist keeps one row per
-   * charge — a repeating payment with two dates in the period is two rows —
-   * and adds the ticked ones to the entry as one group.
+   * Все платежи активного периода. Чек-лист держит по строке на трату —
+   * повторяющийся платёж с двумя датами в периоде даёт две строки —
+   * и добавляет отмеченные в запись одной группой.
    */
   rows: readonly ScheduledPayment[];
   onClose: () => void;
 }
 
 interface ChecklistItem {
-  /** Occurrence id: the same template can appear twice in one period. */
+  /** Id платежа: один и тот же шаблон может встретиться в периоде дважды. */
   id: string;
   title: string;
   amount: number;
   isOverdue: boolean;
 }
 
-/** 4×5 grid: the row of functions, three digit rows, the wide zero block. */
+/** Сетка 4×5: ряд функций, три ряда цифр и широкий блок нуля. */
 const KEYPAD_ROWS = [
   ['C', '⌫', '%', '÷'],
   ['7', '8', '9', '×'],
@@ -78,17 +78,17 @@ const KEYPAD_ROWS = [
   ['00', '0', ',', '='],
 ] as const;
 
-/** Height of one quick-fill pill; two rows plus the gap reserve the pills seat. */
+/** Высота одной пилюли быстрого ввода; два ряда плюс зазор резервируют место под них. */
 const PILL_HEIGHT = 30;
 
-/** Currency presets of the calculator: one equal segment per currency symbol. */
+/** Пресеты валют калькулятора: по одному равному сегменту на символ валюты. */
 const CURRENCY_OPTIONS: readonly SegmentOption<Currency>[] = CURRENCY_PRESETS.map((preset) => ({
   value: preset.value,
   label: preset.symbol,
   accessibilityLabel: `Валюта ${preset.label}`,
 }));
 
-/** Display-only grouping: "1234.5" → "1 234,5", operators stay as they are. */
+/** Группировка только для отображения: "1234.5" → "1 234,5", операторы не трогаем. */
 function groupDigits(text: string): string {
   return text.replace(/\d+(?:[.,]\d+)?/g, (match) => {
     const [integer, fraction] = match.split(/[.,]/);
@@ -102,8 +102,8 @@ function roundCents(value: number): number {
 }
 
 /**
- * Readable history line: grouped thousands, one space on each side of every
- * operator and brackets hugging their contents — `334 − (456 + 44)`.
+ * Удобная для чтения строка истории: тысячи с пробелами, по пробелу вокруг
+ * каждого оператора и скобки вплотную к содержимому — `334 − (456 + 44)`.
  */
 function formatExpression(text: string): string {
   const spaced = text
@@ -113,12 +113,12 @@ function formatExpression(text: string): string {
     .replace(/\)/g, ') ')
     .replace(/\s+/g, ' ')
     .trim()
-    // A leading sign is unary: it hugs its number instead of floating alone.
+    // Знак в начале унарный: прилипает к числу, а не висит отдельно.
     .replace(/^([−+])\s+/, '$1');
   return groupDigits(spaced);
 }
 
-/** Ordinary money stays grouped; runaway results collapse into a short exponent. */
+/** Обычные суммы остаются сгруппированными; огромные результаты сворачиваются в короткую экспоненту. */
 function formatTotalAmount(value: number): string {
   const rounded = roundCents(value);
   if (Math.abs(rounded) >= 1e12) {
@@ -128,10 +128,9 @@ function formatTotalAmount(value: number): string {
 }
 
 /**
- * Calculator over the active period: quick pills pull the known totals in,
- * the checklist adds the ticked charges as one group, and the keypad does the
- * rest. Evaluation goes through the safe parser in `utils/expression` — never
- * `eval`.
+ * Калькулятор по активному периоду: быстрые пилюли подставляют известные итоги,
+ * чек-лист добавляет отмеченные траты одной группой, а клавиатура делает остальное.
+ * Вычисление идёт через безопасный парсер в `utils/expression` — никакого `eval`.
  */
 export function CalculatorSheet({
   summary,
@@ -143,13 +142,13 @@ export function CalculatorSheet({
   const styles = useThemedStyles(createStyles);
   const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
-  /** BWR: operator keys keep a calm graphite plate under the carmine ink. */
+  /** BWR: клавиши операторов держат спокойную графитовую плашку под карминовыми чернилами. */
   const isBwr = theme.id === 'bwr';
   const insets = useSafeAreaInsets();
-  /** A landscape phone cannot hold the pinned keypad: let it scroll with the sheet. */
+  /** Телефон в альбомной ориентации не вмещает закреплённую клавиатуру: пусть скроллится вместе со шторкой. */
   const isShort = useWindowDimensions().height < SHORT_WINDOW_HEIGHT;
 
-  /** Help of the «?» plate in the header: the same dense card of the mode. */
+  /** Подсказка для плашки «?» в шапке: та же плотная карточка режима. */
   const [isHelpOpen, setHelpOpen] = useState(false);
 
   const [currency, setCurrency] = useState(() =>
@@ -163,11 +162,11 @@ export function CalculatorSheet({
   const [isListOpen, setIsListOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   /**
-   * Set by "=" and the quick pills: the next digit starts a fresh number
-   * instead of appending to the just-calculated result (`492` then `5` → `5`).
+   * Ставится после "=" и быстрых пилюль: следующая цифра начинает новое число,
+   * а не дописывается к только что посчитанному результату (`492`, потом `5` → `5`).
    */
   const [awaitsNewNumber, setAwaitsNewNumber] = useState(false);
-  /** The entry line scrolls sideways: keep its tail in view while typing. */
+  /** Строка ввода прокручивается вбок: держим её хвост в поле зрения при наборе. */
   const entryScrollRef = useRef<ScrollViewInstance>(null);
   const attachEntryScroll = useWebScrollEnhancements('horizontal');
   const setEntryScrollRef = useCallback((instance: ScrollViewInstance | null) => {
@@ -176,11 +175,10 @@ export function CalculatorSheet({
   }, [attachEntryScroll]);
 
   /**
-   * Checklist of what can still be taken off the card balance: one row per
-   * occurrence of the period, priced, and not paid yet. Dedupe goes by the
-   * occurrence id, so a repeating payment with two dates in the period shows
-   * twice — "Аренда · 7 дек" and "Аренда · 14 дек" — instead of collapsing
-   * into one template row.
+   * Чек-лист того, что ещё можно снять с баланса карточки: по строке на платёж
+   * периода, с суммой и ещё не оплаченный. Дедупликация по id платежа, поэтому
+   * повторяющийся платёж с двумя датами в периоде показывается дважды — "Аренда · 7 дек"
+   * и "Аренда · 14 дек" — а не схлопывается в одну строку шаблона.
    */
   const items = useMemo<ChecklistItem[]>(() => {
     const list: ChecklistItem[] = [];
@@ -210,12 +208,12 @@ export function CalculatorSheet({
   const fullExpression = composeCheckedGroup(expression, checkedAmounts);
   const total = evaluateLiveExpression(fullExpression);
   const totalValue = total === null ? null : String(roundCents(total));
-  /** "=" commits only complete arithmetic; a dangling operator stays a preview. */
+  /** "=" фиксирует только законченную арифметику; висящий оператор остаётся предпросмотром. */
   const exactTotal = evaluateExpression(fullExpression);
-  /** The result line only earns its place once an operation is actually there. */
+  /** Строка результата появляется только когда операция уже реально есть. */
   const hasOperation = /[(+−×÷%]/.test(fullExpression);
   const displayEntry = fullExpression === '' ? '0' : formatExpression(fullExpression);
-  /** Blank while a single number is typed; the row keeps its height regardless. */
+  /** Пусто, пока вводится одно число; строка всё равно держит свою высоту. */
   const displayResult = !hasOperation
     ? ''
     : total === null
@@ -224,7 +222,7 @@ export function CalculatorSheet({
 
   const totalSum = roundMoney(remainingTotal + paidTotal);
   const incomeAmount = nextIncome?.currency === currency ? nextIncome.amount : null;
-  /** All four quick-fill seats stay present, with a calm zero on an empty currency. */
+  /** Все четыре места под быстрые пилюли на месте, на пустой валюте — спокойный ноль. */
   const quickFillPills = [
     { label: 'Осталось', amount: remainingTotal },
     { label: 'Всего', amount: totalSum },
@@ -233,22 +231,22 @@ export function CalculatorSheet({
   ] as const;
 
   /**
-   * Keypad input with the rules every system calculator shares: one operator
-   * between operands (a second one replaces the first), one comma per number,
-   * a leading comma becomes `0,`, and zeros never pile up in front.
+   * Ввод с клавиатуры по общим правилам всех системных калькуляторов: один
+   * оператор между операндами (второй заменяет первый), одна запятая на число,
+   * запятая в начале становится `0,`, а нули не копятся спереди.
    */
   const append = (chunk: string) => {
     hapticSelection();
     const isDigit = /^\d+$/.test(chunk);
-    // What is on screen is what gets edited: a checked group first moves into
-    // the manual chain, so the next key acts on the visible formula.
+    // На экране именно то, что редактируется: отмеченная группа сначала переносится в
+    // ручную цепочку, чтобы следующая клавиша действовала на видимую формулу.
     const hasChecked = checkedItems.length > 0;
     const checkedBase = hasChecked ? composeCheckedGroup(expression, checkedAmounts) : null;
     setExpression((current) => {
       const source = checkedBase ?? current;
       const trimmed = source.trimEnd();
       const operand = trimmed.split(/[+−×÷%]/).pop() ?? '';
-      /** A bracketed group is a finished operand: a digit joins it with `+`. */
+      /** Группа в скобках — готовый операнд: цифра присоединяется к ней через `+`. */
       const afterGroup = trimmed.endsWith(')');
 
       if (chunk === '%') {
@@ -259,11 +257,11 @@ export function CalculatorSheet({
         if (afterGroup) {
           return `${trimmed} + ${chunk === ',' ? '0,' : chunk.replace(/^0+/, '') || '0'}`;
         }
-        // After "=" or a pill the next digit opens a clean number.
+        // После "=" или пилюли следующая цифра открывает чистое число.
         const freshStart = awaitsNewNumber || operand.endsWith('%');
         if (chunk === ',') {
           if (freshStart) return '0,';
-          // One separator per number: a dot can arrive with a fractional pill.
+          // Один разделитель на число: точка может прийти с дробной пилюлей.
           if (operand.includes(',') || operand.includes('.')) return source;
           return operand === '' ? (trimmed === '' ? '0,' : `${trimmed} 0,`) : `${trimmed},`;
         }
@@ -274,7 +272,7 @@ export function CalculatorSheet({
         return `${trimmed}${chunk}`;
       }
 
-      // Operator: exactly one sign between operands.
+      // Оператор: ровно один знак между операндами.
       if (trimmed === '') return `0 ${chunk}`;
       if (endsWithOperator(trimmed)) {
         const last = trimmed.slice(-1);
@@ -289,10 +287,10 @@ export function CalculatorSheet({
   };
 
   /**
-   * Quick pill: drops its clean amount into the expression, no sign attached.
-   * After an operator it completes the pending operand (`25 +` → `25 + 1534`),
-   * otherwise it replaces the trailing number. The next digit starts a fresh
-   * number — the sign stays the user's call.
+   * Быстрая пилюля: вставляет свою чистую сумму в выражение без знака.
+   * После оператора дописывает ожидаемый операнд (`25 +` → `25 + 1534`),
+   * иначе заменяет последнее число. Следующая цифра начинает свежее число —
+   * знак оставляем на усмотрение пользователя.
    */
   const insertAmount = (amount: number) => {
     hapticSelection();
@@ -301,14 +299,14 @@ export function CalculatorSheet({
     const checkedBase = hasChecked ? composeCheckedGroup(expression, checkedAmounts) : null;
     setExpression((current) => {
       const trimmed = (checkedBase ?? current).trimEnd();
-      // A committed result is a clean slate: the pill starts a positive number.
+      // Зафиксированный результат — чистый лист: пилюля начинает положительное число.
       if (trimmed === '' || awaitsNewNumber) {
         return value;
       }
       if (endsWithOperator(trimmed)) {
         return `${trimmed} ${value}`;
       }
-      // A bracketed group is closed: the pill can only follow it with a plus.
+      // Группа в скобках закрыта: пилюля может идти только через плюс.
       if (trimmed.endsWith(')')) {
         return `${trimmed} + ${value}`;
       }
@@ -333,8 +331,8 @@ export function CalculatorSheet({
     }
     if (key === '⌫') {
       hapticSelection();
-      // The ticks live inside the composed entry: delete from the composed
-      // text and commit it, so a bracketed group leaves as a whole.
+      // Галочки живут внутри собранной записи: удаляем из собранного текста
+      // и фиксируем, чтобы группа в скобках ушла целиком.
       setExpression(backspaceExpression(composeCheckedGroup(expression, checkedAmounts)));
       if (checkedAmounts.length > 0) setChecked(new Set());
       setIsCopied(false);
@@ -358,8 +356,8 @@ export function CalculatorSheet({
     const next = new Set(checked);
     if (next.has(item.id)) {
       next.delete(item.id);
-      // Unticking the last charge drops the operator that introduced the
-      // group, so the entry falls back to its manual part alone.
+      // Снятие последней отмеченной траты убирает оператор, который открыл группу,
+      // и запись возвращается к своей ручной части.
       if (next.size === 0) {
         setExpression((current) => current.trimEnd().replace(/[+−×÷-]$/, '').trimEnd());
       }
@@ -384,13 +382,13 @@ export function CalculatorSheet({
 
   const checkedCount = checkedItems.length;
 
-  /** Display and keypad: pinned under the scroll, or inside it on a short window. */
+  /** Экран и клавиатура: закреплены под скроллом или внутри него на низком окне. */
   const consoleBlock = (
     <View style={styles.console}>
-      {/* Display sits flush above the keypad: digits land where the finger taps. */}
+      {/* Экран вплотную над клавиатурой: цифры появляются там, куда жмёт палец. */}
       <View style={[styles.display, isMono ? styles.displayMono : null]}>
         <View style={styles.displayText}>
-          {/* Active entry sits on top: digits never jump rows when an operator lands. */}
+          {/* Активная запись сверху: цифры не перепрыгивают строки, когда приходит оператор. */}
           <ScrollView
             ref={setEntryScrollRef}
             horizontal
@@ -460,7 +458,7 @@ export function CalculatorSheet({
           <View key={row.join('')} style={styles.keypadRow}>
             {row.map((key) => {
               const isAccent = key === '=' || key === '÷' || key === '×' || key === '−' || key === '+';
-              /** The four operator keys wear the theme accent ink, never a fill. */
+              /** Четыре клавиши операторов носят акцентные чернила темы, без заливки. */
               const isOperator = key === '÷' || key === '×' || key === '−' || key === '+';
               return (
                 <Pressable
@@ -704,12 +702,12 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.sheetGlassBorder,
       backgroundColor:
         theme.variant === 'glass' ? 'transparent' : theme.colors.sheetGlass,
-      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      /* Панель бренда: лунно-белый блеск основных карточек поверх сумеречного стекла. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
     },
-    /** Monochrome: matte graphite pane, no sheen, no blur. */
+    /** Монохром: матовая графитовая панель, без блеска и размытия. */
     sheetMono: {
       borderColor: theme.colors.monoInputBorder,
       backgroundColor: theme.colors.monoSheet,
@@ -733,16 +731,16 @@ const createStyles = (theme: Theme) =>
       paddingTop: spacing.sm,
       paddingBottom: spacing.xs,
     },
-    /** Amount pills and the checklist opener share one block. */
+    /** Пилюли сумм и открывашка чек-листа делят один блок. */
     tools: {
       gap: spacing.sm,
     },
-    /** Pinned console: the display and the keys never scroll out of reach. */
+    /** Закреплённая консоль: экран и клавиши никогда не уходят из-под пальца. */
     console: {
       gap: spacing.sm,
       marginTop: spacing.sm,
     },
-    /** Two-story right-aligned console: active entry above, live result below. */
+    /** Двухэтажная консоль с выравниванием вправо: активная запись сверху, живой результат снизу. */
     display: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -763,7 +761,7 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
       gap: spacing.xxs,
     },
-    /** The active entry, always the big top line; long chains scroll sideways. */
+    /** Активная запись всегда крупной верхней строкой; длинные цепочки скроллятся вбок. */
     entryScroll: {
       flexGrow: 0,
       flexShrink: 0,
@@ -785,7 +783,7 @@ const createStyles = (theme: Theme) =>
     entryNegative: {
       color: theme.colors.coral,
     },
-    /** Live result under the entry; blank (but reserved) until an operator lands. */
+    /** Живой результат под записью; пусто (но место зарезервировано), пока не появится оператор. */
     result: {
       minHeight: 20,
       fontSize: 16,
@@ -800,7 +798,7 @@ const createStyles = (theme: Theme) =>
     resultNegative: {
       color: theme.colors.coral,
     },
-    /** Always reserves two pill rows so currency switches keep the sheet steady. */
+    /** Всегда резервирует два ряда пилюль, чтобы смена валюты не дёргала шторку. */
     pills: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -809,7 +807,7 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
       minHeight: PILL_HEIGHT * 2 + spacing.xs,
     },
-    /** Same geometry and tokens as ChoiceChip sm. */
+    /** Та же геометрия и токены, что у ChoiceChip sm. */
     pill: {
       minHeight: PILL_HEIGHT,
       justifyContent: 'center',
@@ -819,7 +817,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.chipBorder,
       backgroundColor: theme.colors.chipSurface,
     },
-    /** Zero-amount pill keeps the same geometry, only calm and non-interactive. */
+    /** Нулевая пилюля держит ту же геометрию, только спокойная и неинтерактивная. */
     pillDisabled: {
       opacity: 0.45,
     },
@@ -828,14 +826,14 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.chipText,
     },
-    /** One shared card holds the trigger and its unfolded checklist. */
+    /** Одна общая карточка держит триггер и развёрнутый чек-лист. */
     checklistCard: {
       ...surfaceChrome(theme),
       borderRadius: 16,
       overflow: 'hidden',
       backgroundColor: theme.colors.surface,
     },
-    /** Trigger inside the shared card: no frame or fill of its own. */
+    /** Триггер внутри общей карточки: без своей рамки и заливки. */
     accordion: {
       minHeight: MIN_TOUCH,
       paddingHorizontal: 14,
@@ -876,7 +874,7 @@ const createStyles = (theme: Theme) =>
       marginBottom: 0,
       backgroundColor: 'transparent',
     },
-    /** Neighbouring rows are split by a hairline instead of their own cards. */
+    /** Соседние строки разделяет тонкая линия, а не собственные карточки. */
     checkRowDivider: {
       borderBottomWidth: 1,
       borderBottomColor: theme.colors.border,
@@ -937,7 +935,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.wellEdge,
       backgroundColor: theme.colors.wellFill,
     },
-    /** Operators get one step more weight than plain digits. */
+    /** Операторам даём на ступень больше жирности, чем обычным цифрам. */
     keyAccent: {
       backgroundColor: theme.colors.glassStrong,
     },
@@ -949,17 +947,17 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.monoPlateBorder,
       backgroundColor: theme.colors.monoPlate,
     },
-    /** BWR: the operator plate stays calm graphite under the carmine ink. */
+    /** BWR: плашка оператора остаётся спокойным графитом под карминовыми чернилами. */
     keyOperatorBwr: {
       backgroundColor: theme.colors.surfaceAlt,
     },
     keyEquals: {
       borderColor: theme.colors.chipActiveBorder,
       backgroundColor: theme.colors.chipActiveSurface,
-      /* Amber halo of the confirm key. */
+      /* Янтарный ореол клавиши подтверждения. */
       ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
-    /** The one white action of the monochrome keypad. */
+    /** Единственное белое действие монохромной клавиатуры. */
     keyEqualsMono: {
       borderColor: theme.colors.monoPrimary,
       backgroundColor: theme.colors.monoPrimary,
@@ -976,7 +974,7 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.chipActiveText,
       fontWeight: '700',
     },
-    /** Operators read as the accent: carmine on BWR, ink on kraft, theme hue elsewhere. */
+    /** Операторы читаются как акцент: кармин на BWR, чернила на крафте, оттенок темы в остальных. */
     keyLabelOperator: {
       color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.accent,
       fontWeight: '700',

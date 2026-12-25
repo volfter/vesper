@@ -5,27 +5,27 @@ import type { Theme } from '@/theme';
 import { typography } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 
-/** Base face of a sheet heading and the floor it may shrink to. */
+/** Базовая гарнитура заголовка шторки и минимум, до которого он может сжаться. */
 const BASE_SIZE = 18;
 const MIN_SIZE = 12;
-/** Wide enough that the measuring twin is never wrapped by its host. */
+/** Достаточно широко, чтобы измерительный двойник никогда не переносился своим хостом. */
 const MEASURE_WIDTH = 1000;
 
 interface SheetTitleProps {
-  /** Heading copy, always rendered on one line next to the close button. */
+  /** Текст заголовка, всегда в одну строку рядом с кнопкой закрытия. */
   text: string;
-  /** Optional small line above the heading, e.g. "СУММА ОПЛАТЫ". */
+  /** Необязательная маленькая строка над заголовком, например "СУММА ОПЛАТЫ". */
   overline?: string;
-  /** Optional quiet line under the heading. */
+  /** Необязательная тихая строка под заголовком. */
   subtitle?: string;
 }
 
 /**
- * Sheet heading that never truncates. `adjustsFontSizeToFit` is iOS-only, so
- * the longest schedule wording ("Добавить повторяющееся поступление") would
- * silently turn into an ellipsis on Android and web. Instead an invisible twin
- * reports the natural width at `BASE_SIZE` and the visible face is scaled to
- * the width the header actually has.
+ * Заголовок шторки, который никогда не обрезается. `adjustsFontSizeToFit` есть
+ * только на iOS, поэтому самое длинное название расписания ("Добавить повторяющееся
+ * поступление") молча превратилось бы в многоточие на Android и вебе. Вместо этого
+ * невидимый двойник сообщает натуральную ширину при `BASE_SIZE`, а видимое лицо
+ * масштабируется под фактическую ширину шапки.
  */
 export function SheetTitle({ text, overline, subtitle }: SheetTitleProps) {
   const styles = useThemedStyles(createStyles);
@@ -34,8 +34,8 @@ export function SheetTitle({ text, overline, subtitle }: SheetTitleProps) {
 
   const shrinks = boxWidth > 0 && naturalWidth > boxWidth;
   const scale = shrinks ? boxWidth / naturalWidth : 1;
-  // Tracking stays fixed while the face shrinks, so the linear estimate runs a
-  // few pixels wide; the margin keeps the last glyph off the edge.
+  // Трекинг остаётся фиксированным, пока лицо сжимается, поэтому линейная оценка
+  // даёт на пару пикселей шире; запас держит последний глиф от края.
   const fontSize = shrinks
     ? Math.max(MIN_SIZE, Math.round(BASE_SIZE * scale * 0.96 * 10) / 10)
     : BASE_SIZE;
@@ -101,7 +101,7 @@ const createStyles = (theme: Theme) =>
       lineHeight: 15,
       color: theme.colors.textMuted,
     },
-    /** Off-screen copy of the heading: it only exists to be measured. */
+    /** Копия заголовка вне экрана: существует только для измерения. */
     measure: {
       position: 'absolute',
       top: 0,
