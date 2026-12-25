@@ -150,7 +150,7 @@ interface KindTotals {
 const COUNT_FORMS: Record<KindFilter, readonly [string, string, string]> = {
   all: ['запись', 'записи', 'записей'],
   expense: ['платёж', 'платежа', 'платежей'],
-  income: ['поступление', 'поступления', 'поступлений'],
+  income: ['доход', 'дохода', 'доходов'],
 };
 
 interface DefinitionEntry {
@@ -375,7 +375,7 @@ function CompactPaymentCard({
                   accessibilityLabel="Указать дату"
                   style={styles.inlineDateAction}
                 >
-                  Указать дату ›
+                  {'Указать\u00A0дату\u00A0›'} ›
                 </Text>
               </>
             ) : null}
@@ -655,7 +655,7 @@ export default function AllPaymentsScreen() {
             options={[
               { value: 'all', label: 'Все' },
               { value: 'expense', label: 'Платежи' },
-              { value: 'income', label: 'Поступления' },
+              { value: 'income', label: 'Доходы' },
             ]}
             value={selectedSegment}
             onChange={selectSegment}
@@ -741,7 +741,7 @@ export default function AllPaymentsScreen() {
                           accessibilityLabel="Указать дату"
                           style={styles.inlineDateAction}
                         >
-                          Указать дату ›
+                          {'Указать\u00A0дату\u00A0›'} ›
                         </Text>
                       </>
                     ) : null}
