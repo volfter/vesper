@@ -10,7 +10,7 @@ interface IncomeDateActionProps {
 }
 
 /**
- * Компактное действие «указать дату ›» для поступления с открытым окном даты.
+ * Компактное действие «Указать дату ›» для поступления с открытым окном даты.
  * Живёт рядом с кликабельными плашками, а не внутри них: на вебе обе роли —
  * настоящие `<button>`, вложенные кнопки недопустимы.
  */
@@ -25,7 +25,7 @@ export function IncomeDateAction({ onPress, style }: IncomeDateActionProps) {
       hitSlop={spacing.xs}
       style={({ pressed }) => [styles.action, style, pressed && styles.pressed]}
     >
-      <Text style={styles.label}>указать дату ›</Text>
+      <Text style={styles.label}>Указать дату ›</Text>
     </Pressable>
   );
 }

@@ -92,7 +92,7 @@ type KindFilter = PaymentKind | 'all';
 /**
  * Мета-строка плашки: слово расписания, дата отдельным куском и произносимый
  * хвост. Открытое окно поступления показывает диапазон и ждёт точной даты
- * через действие «указать дату ›», а разовая запись не повторяет дату из
+ * через действие «Указать дату ›», а разовая запись не повторяет дату из
  * «разовый · <дата>».
  */
 function scheduleMeta(
@@ -525,7 +525,7 @@ export default function AllPaymentsScreen() {
     setDeleteTarget(payment);
   };
 
-  /** «указать дату ›» открывает компактный пикер, не полную форму поступления. */
+  /** «Указать дату ›» открывает компактный пикер, не полную форму поступления. */
   const requestDate = (payment: Payment) => {
     hapticSelection();
     setDateTarget(payment);
@@ -692,72 +692,110 @@ export default function AllPaymentsScreen() {
                 const isPaused = !payment.isActive;
                 const isIncome = payment.kind === 'income';
                 const meta = scheduleMeta(payment, next);
+                const openEditorFromRow = () => {
+                  hapticSelection();
+                  openEditor(payment);
+                };
+                const rowTitle = (
+                  <Text
+                    style={[styles.title, isPaused ? styles.titlePaused : null]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
+                    {payment.title}
+                  </Text>
+                );
+                const rowBadges = (
+                  <>
+                    {isIncome ? (
+                      <AppBadge label="Поступление" tone="paid" variant="tag" />
+                    ) : null}
+                    {isPaused ? (
+                      <AppBadge label="На паузе" tone="neutral" variant="tag" />
+                    ) : null}
+                  </>
+                );
+                const rowSchedule = (
+                  <Text style={styles.meta}>
+                    {meta.schedule}
+                    {meta.date !== null ? (
+                      <>
+                        <Text style={styles.metaMuted}> · </Text>
+                        {meta.date}
+                      </>
+                    ) : null}
+                  </Text>
+                );
+                const rowAmount = (
+                  <View style={styles.amountColumn}>
+                    <Text
+                      style={[
+                        styles.amount,
+                        isIncome ? styles.amountIncome : null,
+                        isPaused ? styles.amountPaused : null,
+                      ]}
+                    >
+                      {formatPaymentAmount(payment)}
+                    </Text>
+                    {monthly !== null && !isMonthlyRecord(payment) ? (
+                      <Text style={styles.monthly}>
+                        ≈ {formatMoney(Math.round(monthly), payment.currency)}/мес
+                      </Text>
+                    ) : null}
+                  </View>
+                );
                 return (
                   <View key={payment.id} style={[styles.cardBase, styles.cardWide]}>
                     <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
                     <View style={styles.wideMain}>
-                      <Pressable
-                        onPress={() => {
-                          hapticSelection();
-                          openEditor(payment);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel={paymentLabel(payment, next)}
-                        onLongPress={() => openEditor(payment)}
-                        accessibilityHint="Открыть форму"
-                        style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
-                      >
-                        <View style={styles.rowText}>
-                          {/* Заголовок занимает всю первую строку: бейджи живут ниже. */}
-                          <Text
-                            style={[styles.title, isPaused ? styles.titlePaused : null]}
-                            numberOfLines={1}
-                            ellipsizeMode="tail"
-                          >
-                            {payment.title}
-                          </Text>
-                          <View style={styles.metaRow}>
-                            {isIncome ? (
-                              <AppBadge label="Поступление" tone="paid" variant="tag" />
-                            ) : null}
-                            {isPaused ? (
-                              <AppBadge label="На паузе" tone="neutral" variant="tag" />
-                            ) : null}
-                            <Text style={styles.meta}>
-                              {meta.schedule}
-                              {meta.date !== null ? (
-                                <>
-                                  <Text style={styles.metaMuted}> · </Text>
-                                  {meta.date}
-                                </>
-                              ) : null}
-                            </Text>
-                          </View>
-                        </View>
-                        <View style={styles.amountColumn}>
-                          <Text
-                            style={[
-                              styles.amount,
-                              isIncome ? styles.amountIncome : null,
-                              isPaused ? styles.amountPaused : null,
-                            ]}
-                          >
-                            {formatPaymentAmount(payment)}
-                          </Text>
-                          {monthly !== null && !isMonthlyRecord(payment) ? (
-                            <Text style={styles.monthly}>
-                              ≈ {formatMoney(Math.round(monthly), payment.currency)}/мес
-                            </Text>
-                          ) : null}
-                        </View>
-                      </Pressable>
-
                       {meta.awaitingDate ? (
-                        <IncomeDateAction
-                          onPress={() => requestDate(payment)}
-                          style={styles.wideDateAction}
-                        />
-                      ) : null}
+                        <>
+                          {/* Окно даты: мета-строка с действием вынесена из
+                              кликабельной шапки, чтобы «Указать дату ›» не стала
+                              кнопкой внутри кнопки. */}
+                          <Pressable
+                            onPress={openEditorFromRow}
+                            accessibilityRole="button"
+                            accessibilityLabel={paymentLabel(payment, next)}
+                            onLongPress={() => openEditor(payment)}
+                            accessibilityHint="Открыть форму"
+                            style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
+                          >
+                            <View style={styles.rowText}>{rowTitle}</View>
+                            {rowAmount}
+                          </Pressable>
+                          <View style={[styles.metaRow, styles.metaRowInline]}>
+                            {rowBadges}
+                            {rowSchedule}
+                            <View style={styles.metaAction}>
+                              <Text style={styles.metaMuted}>·</Text>
+                              <IncomeDateAction
+                                onPress={() => requestDate(payment)}
+                                style={styles.wideDateAction}
+                              />
+                            </View>
+                          </View>
+                        </>
+                      ) : (
+                        <Pressable
+                          onPress={openEditorFromRow}
+                          accessibilityRole="button"
+                          accessibilityLabel={paymentLabel(payment, next)}
+                          onLongPress={() => openEditor(payment)}
+                          accessibilityHint="Открыть форму"
+                          style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
+                        >
+                          <View style={styles.rowText}>
+                            {/* Заголовок занимает всю первую строку: бейджи живут ниже. */}
+                            {rowTitle}
+                            <View style={styles.metaRow}>
+                              {rowBadges}
+                              {rowSchedule}
+                            </View>
+                          </View>
+                          {rowAmount}
+                        </Pressable>
+                      )}
                     </View>
 
                     <View style={styles.actions}>
@@ -1027,13 +1065,13 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
     },
-    /** Широкий текст и действие даты сидят в одной колонке рядом с кругами. */
+    /** Широкий текст и действие даты делят колонку рядом с кругами. */
     wideMain: {
       flex: 1,
       minWidth: 0,
     },
     wideDateAction: {
-      marginTop: spacing.xxs,
+      alignSelf: 'center',
     },
     /** Телефон: текстовая колонка и «⋮» — соседи, а не вложены друг в друга. */
     cardCompact: {
@@ -1131,10 +1169,21 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xxs,
     },
+    /** Открытое окно даты: мета-строка с действием переносится только на узком экране. */
+    metaRowInline: {
+      flexWrap: 'wrap',
+      marginTop: spacing.xxs,
+    },
+    /** Точка-разделитель и действие держатся одним куском при переносе. */
+    metaAction: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xxs,
+    },
     /** Расписание занимает всё место, что бейджи оставили на второй строке. */
     meta: {
       ...typography.caption,
-      flex: 1,
+      flexShrink: 1,
       minWidth: 0,
       fontSize: 12,
       color: theme.colors.textSecondary,

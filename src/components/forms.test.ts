@@ -1776,7 +1776,7 @@ describe('income date window actions', () => {
     await act(() => root.render(createElement(AllPaymentsScreen)));
     expect(root.container.queryAll((node) => typeof node.props.children === 'string' &&
       node.props.children.includes('ожидает дату'))).toHaveLength(0);
-    expect(root.container.queryAll((node) => node.props.children === 'указать дату ›'))
+    expect(root.container.queryAll((node) => node.props.children === 'Указать дату ›'))
       .toHaveLength(1);
     await act(() => byLabel('Указать дату').props.onPress());
     await act(() => byLabel('2026-12-27').props.onPress());

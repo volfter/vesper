@@ -273,7 +273,7 @@ export function PeriodStatsCard({
   const incomeNeighbor = nextIncome ?? lastIncome;
   const incomeWhenLabel = nextIncome ? 'Ближайшее' : lastIncome ? 'Последнее' : null;
   // Открытое окно даты показывает диапазон вместо жёсткого конца, а действие
-  // «указать дату ›» рядом открывает лёгкий пикер.
+  // «Указать дату ›» рядом открывает лёгкий пикер.
   const incomeWindow = incomeNeighbor ? incomeWindowLabel(incomeNeighbor.payment) : null;
   const incomeWindowPayment =
     incomeNeighbor && Boolean(incomeNeighbor.payment.windowStartDate)
@@ -752,7 +752,7 @@ export function PeriodStatsCard({
           {incomeWindowPayment ? (
             <>
               {/* Окно даты: низ карточки вынесен из кликабельной шапки, чтобы
-                  действие «указать дату ›» не стало кнопкой внутри кнопки. */}
+                  действие «Указать дату ›» не стало кнопкой внутри кнопки. */}
               <Pressable
                 onPress={onViewIncomes}
                 accessibilityRole="button"
