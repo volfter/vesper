@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { act, createElement, useState, type ReactNode, type Ref } from 'react';
+import { act, createElement, isValidElement, useState, type ReactNode, type Ref } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 
@@ -1776,7 +1776,7 @@ describe('income date window actions', () => {
     await act(() => root.render(createElement(AllPaymentsScreen)));
     expect(root.container.queryAll((node) => typeof node.props.children === 'string' &&
       node.props.children.includes('ожидает дату'))).toHaveLength(0);
-    expect(root.container.queryAll((node) => node.props.children === 'Указать дату ›'))
+    expect(root.container.queryAll((node) => node.props.children === 'Указать\u00A0дату\u00A0›'))
       .toHaveLength(1);
     await act(() => byLabel('Указать дату').props.onPress());
     await act(() => byLabel('2026-12-27').props.onPress());
@@ -1793,6 +1793,111 @@ describe('income date window actions', () => {
       }),
       { id: windowed.id },
     );
+  });
+
+  /** Видимый текст действия несёт неразрывные пробелы, а лейбл для скринридера — обычные. */
+  const actionNodes = () =>
+    root.container.queryAll((node) => node.props.children === 'Указать\u00A0дату\u00A0›');
+  /** Расписание и диапазон лежат вложенно во фрагментах мета-Text: ищем текст рекурсивно. */
+  const containsText = (children: unknown, value: string): boolean => {
+    if (children === value) return true;
+    if (Array.isArray(children)) return children.some((child) => containsText(child, value));
+    if (isValidElement(children)) {
+      return containsText((children.props as { children?: unknown }).children, value);
+    }
+    return false;
+  };
+  const textNodes = (value: string) =>
+    root.container.queryAll((node) => node.type === 'Text' && containsText(node.props.children, value));
+
+  /** Подтверждение даты в компактном пикере: день, затем «Сохранить» его Pressable. */
+  async function confirmDate(iso: string) {
+    await act(() => byLabel('Указать дату').props.onPress());
+    await act(() => byLabel(iso).props.onPress());
+    let save = root.container.queryAll((node) => node.props.children === 'Сохранить')[0]!;
+    while (save.type !== 'Pressable' && save.parent) {
+      save = save.parent;
+    }
+    await act(() => save.props.onPress());
+  }
+
+  it('renders the recurring monthly window as schedule word plus range with a plain spoken label', async () => {
+    mockPeriod.payments = [
+      { ...windowed, dayOfMonth: 27, startDate: '2026-12-27', windowStartDate: '2026-12-23' },
+    ];
+    root = createRoot();
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    expect(textNodes('27 числа')).toHaveLength(1);
+    expect(textNodes('23–27 дек')).toHaveLength(1);
+    expect(actionNodes()).toHaveLength(1);
+    const action = byLabel('Указать дату');
+    expect(action.props.accessibilityLabel).toBe('Указать дату');
+    expect(action.props.children).toBe('Указать\u00A0дату\u00A0›');
+    const entry = root.container.queryAll(
+      (node) => node.props.accessibilityHint === 'Открыть форму',
+    )[0]!;
+    expect(entry.props.accessibilityLabel).toContain('23–27 дек, укажите дату');
+  });
+
+  it('clears the window and the action after a one-off income confirms an exact date', async () => {
+    const onceWindowed: Payment = {
+      ...windowed, scheduleType: 'once', dayOfMonth: null, endDate: null,
+    };
+    mockPeriod.payments = [onceWindowed];
+    root = createRoot();
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    expect(textNodes('разовый')).toHaveLength(1);
+    expect(textNodes('25–30 дек')).toHaveLength(1);
+    expect(actionNodes()).toHaveLength(1);
+    await confirmDate('2026-12-28');
+    expect(mockPeriod.savePayment).toHaveBeenCalledWith(
+      expect.objectContaining({ startDate: '2026-12-28', dayOfMonth: null, windowStartDate: null }),
+      { id: onceWindowed.id },
+    );
+    mockPeriod.payments = [{ ...onceWindowed, startDate: '2026-12-28', windowStartDate: null }];
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    expect(actionNodes()).toHaveLength(0);
+    expect(textNodes('25–30 дек')).toHaveLength(0);
+    expect(textNodes(`разовый · ${formatDayMonth('2026-12-28')}`)).toHaveLength(1);
+  });
+
+  it('keeps the floating template after a recurring confirmation and refreshes the range', async () => {
+    mockPeriod.payments = [windowed];
+    root = createRoot();
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    expect(textNodes('25–30 дек')).toHaveLength(1);
+    await confirmDate('2026-12-27');
+    mockPeriod.payments = [{ ...windowed, startDate: '2026-12-27', dayOfMonth: 27 }];
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    expect(textNodes('27 числа')).toHaveLength(1);
+    expect(textNodes('25–27 дек')).toHaveLength(1);
+    expect(actionNodes()).toHaveLength(1);
+  });
+
+  it('keeps the interval schedule word next to the window range', async () => {
+    mockPeriod.payments = [
+      {
+        ...windowed, scheduleType: 'interval', intervalValue: 2, intervalUnit: 'week',
+        dayOfMonth: null,
+      },
+    ];
+    root = createRoot();
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    expect(textNodes('каждые 2 недели')).toHaveLength(1);
+    expect(textNodes('25–30 дек')).toHaveLength(1);
+    expect(actionNodes()).toHaveLength(1);
+  });
+
+  it('renders month-end and year-crossing windows without clipping the range', async () => {
+    mockPeriod.payments = [
+      { ...windowed, id: 'month-end', dayOfMonth: 31, startDate: '2027-01-31', windowStartDate: '2027-01-29' },
+      { ...windowed, id: 'new-year', dayOfMonth: 2, startDate: '2027-01-02', windowStartDate: '2026-12-29' },
+    ];
+    root = createRoot();
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    expect(textNodes('29–31 янв')).toHaveLength(1);
+    expect(textNodes('29 дек – 2 янв')).toHaveLength(1);
+    expect(actionNodes()).toHaveLength(2);
   });
 });
 
