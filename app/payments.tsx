@@ -1153,6 +1153,8 @@ const createStyles = (theme: Theme) =>
       flexShrink: 1,
       minWidth: 0,
       fontSize: 13,
+      lineHeight: 16,
+      includeFontPadding: false,
       color: theme.colors.textSecondary,
     },
     /** Кликабельный текстовый блок широкой строки: заголовок и мета. */
@@ -1198,11 +1200,11 @@ const createStyles = (theme: Theme) =>
       flexShrink: 1,
       minWidth: 0,
       fontSize: 12,
+      includeFontPadding: false,
       color: theme.colors.textSecondary,
     },
-    /** Инлайн-ссылка в мета-строке сидит на одной базовой линии с расписанием. */
+    /** Инлайн-ссылка в мета-строке наследует метрики родителя и сидит на его базовой линии. */
     inlineDateAction: {
-      ...typography.caption,
       fontWeight: '700',
       color:
         theme.variant === 'mono'
