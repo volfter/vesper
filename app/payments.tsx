@@ -27,6 +27,8 @@ import { AppTextInput } from '@/components/AppTextInput';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CurrencyFilterButton } from '@/components/CurrencyFilterButton';
 import { GlassBackdrop } from '@/components/GlassSurface';
+import { IncomeDateAction } from '@/components/IncomeDateAction';
+import { IncomeDatePickerSheet } from '@/components/IncomeDatePickerSheet';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -56,7 +58,7 @@ import {
 } from '@/utils/format';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
-import { toFormValues } from '@/utils/paymentValues';
+import { confirmedIncomeDateValues, toFormValues } from '@/utils/paymentValues';
 
 /** Все поддерживаемые валюты, которые предлагает фильтр. */
 const CURRENCY_OPTIONS: readonly Currency[] = CURRENCY_PRESETS.map((preset) => preset.value);
@@ -89,8 +91,9 @@ type KindFilter = PaymentKind | 'all';
 
 /**
  * Мета-строка плашки: слово расписания, дата отдельным куском и произносимый
- * хвост. Открытое окно поступления показывает диапазон с тихой пометкой
- * «ожидает дату», а разовая запись не повторяет дату из «разовый · <дата>».
+ * хвост. Открытое окно поступления показывает диапазон и ждёт точной даты
+ * через действие «указать дату ›», а разовая запись не повторяет дату из
+ * «разовый · <дата>».
  */
 function scheduleMeta(
   payment: Payment,
@@ -102,7 +105,7 @@ function scheduleMeta(
       schedule: payment.scheduleType === 'once' ? 'разовый' : formatScheduleLabel(payment),
       date: windowLabel,
       awaitingDate: true,
-      spoken: `${windowLabel}, ожидает дату`,
+      spoken: `${windowLabel}, укажите дату`,
     };
   }
   const schedule = formatScheduleLabel(payment);
@@ -290,6 +293,8 @@ interface CompactCardProps {
   onOpen: () => void;
   onTogglePause: () => void;
   onRequestDelete: () => void;
+  /** Открывает компактный пикер точной даты окна поступления. */
+  onRequestDate: () => void;
 }
 
 /**
@@ -304,6 +309,7 @@ function CompactPaymentCard({
   onOpen,
   onTogglePause,
   onRequestDelete,
+  onRequestDate,
 }: CompactCardProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -314,61 +320,66 @@ function CompactPaymentCard({
   return (
     <View style={[styles.cardBase, styles.cardCompact]}>
       <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-      <Pressable
-        onPress={onOpen}
-        onLongPress={onOpen}
-        accessibilityRole="button"
-        accessibilityLabel={paymentLabel(payment, next)}
-        accessibilityHint="Открыть форму"
-        style={({ pressed }) => [styles.compactBody, pressed && styles.pressed]}
-      >
-        <View style={styles.compactHead}>
-          <Text
-            style={[styles.compactTitle, isPaused ? styles.titlePaused : null]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {payment.title}
-          </Text>
-        </View>
+      <View style={styles.compactMain}>
+        <Pressable
+          onPress={onOpen}
+          onLongPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={paymentLabel(payment, next)}
+          accessibilityHint="Открыть форму"
+          style={({ pressed }) => [styles.compactBody, pressed && styles.pressed]}
+        >
+          <View style={styles.compactHead}>
+            <Text
+              style={[styles.compactTitle, isPaused ? styles.titlePaused : null]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {payment.title}
+            </Text>
+          </View>
 
-        <View style={styles.compactAmountRow}>
-          <Text
-            style={[
-              styles.compactAmount,
-              isIncome ? styles.amountIncome : null,
-              isPaused ? styles.amountPaused : null,
-            ]}
-          >
-            {formatPaymentAmount(payment)}
-          </Text>
-          {isIncome ? (
-            <AppBadge label="Поступление" tone="paid" variant="tag" />
-          ) : null}
-        </View>
+          <View style={styles.compactAmountRow}>
+            <Text
+              style={[
+                styles.compactAmount,
+                isIncome ? styles.amountIncome : null,
+                isPaused ? styles.amountPaused : null,
+              ]}
+            >
+              {formatPaymentAmount(payment)}
+            </Text>
+            {isIncome ? (
+              <AppBadge label="Поступление" tone="paid" variant="tag" />
+            ) : null}
+          </View>
 
-        <View style={styles.compactMetaRow}>
-          {isPaused ? (
-            <AppBadge label="На паузе" tone="neutral" variant="tag" />
-          ) : null}
-          <Text style={styles.compactMeta} numberOfLines={2}>
-            {meta.schedule}
-            {meta.date !== null ? (
-              <>
-                <Text style={styles.metaMuted}> · </Text>
-                {meta.date}
-              </>
+          <View style={styles.compactMetaRow}>
+            {isPaused ? (
+              <AppBadge label="На паузе" tone="neutral" variant="tag" />
             ) : null}
-            {meta.awaitingDate ? <Text style={styles.metaMuted}> · ожидает дату</Text> : null}
-            {monthly !== null && !isMonthlyRecord(payment) ? (
-              <>
-                <Text style={styles.metaMuted}> · </Text>
-                {`≈ ${formatMoney(Math.round(monthly), payment.currency)}/мес`}
-              </>
-            ) : null}
-          </Text>
-        </View>
-      </Pressable>
+            <Text style={styles.compactMeta} numberOfLines={2}>
+              {meta.schedule}
+              {meta.date !== null ? (
+                <>
+                  <Text style={styles.metaMuted}> · </Text>
+                  {meta.date}
+                </>
+              ) : null}
+              {monthly !== null && !isMonthlyRecord(payment) ? (
+                <>
+                  <Text style={styles.metaMuted}> · </Text>
+                  {`≈ ${formatMoney(Math.round(monthly), payment.currency)}/мес`}
+                </>
+              ) : null}
+            </Text>
+          </View>
+        </Pressable>
+
+        {meta.awaitingDate ? (
+          <IncomeDateAction onPress={onRequestDate} style={styles.compactDateAction} />
+        ) : null}
+      </View>
 
       {/* Рядом с кликабельной плашкой, а не внутри неё: веб рендерит обе роли как
           настоящие <button>, а кнопка не может быть вложена в кнопку. */}
@@ -420,6 +431,8 @@ export default function AllPaymentsScreen() {
   const [deleted, setDeleted] = useState<PaymentDeletionSnapshot | null>(null);
   /** Иконка корзины ждёт здесь подтверждения (#57). */
   const [deleteTarget, setDeleteTarget] = useState<Payment | null>(null);
+  /** Поступление с открытым окном даты ждёт компактного пикера. */
+  const [dateTarget, setDateTarget] = useState<Payment | null>(null);
 
   /** Подсветка сразу, список — отложенно: тап никогда не ждёт карточки. */
   const selectSegment = useCallback((value: KindFilter) => {
@@ -510,6 +523,17 @@ export default function AllPaymentsScreen() {
   const requestDelete = (payment: Payment) => {
     hapticSelection();
     setDeleteTarget(payment);
+  };
+
+  /** «указать дату ›» открывает компактный пикер, не полную форму поступления. */
+  const requestDate = (payment: Payment) => {
+    hapticSelection();
+    setDateTarget(payment);
+  };
+
+  const confirmRowDate = (payment: Payment, iso: string) => {
+    setDateTarget(null);
+    savePayment(confirmedIncomeDateValues(payment, iso), { id: payment.id });
   };
 
   const confirmRowDelete = () => {
@@ -661,6 +685,7 @@ export default function AllPaymentsScreen() {
                       }}
                       onTogglePause={() => togglePause(payment)}
                       onRequestDelete={() => requestDelete(payment)}
+                      onRequestDate={() => requestDate(payment)}
                     />
                   );
                 }
@@ -670,64 +695,70 @@ export default function AllPaymentsScreen() {
                 return (
                   <View key={payment.id} style={[styles.cardBase, styles.cardWide]}>
                     <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-                    <Pressable
-                      onPress={() => {
-                        hapticSelection();
-                        openEditor(payment);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={paymentLabel(payment, next)}
-                      onLongPress={() => openEditor(payment)}
-                      accessibilityHint="Открыть форму"
-                      style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
-                    >
-                      <View style={styles.rowText}>
-                        {/* Заголовок занимает всю первую строку: бейджи живут ниже. */}
-                        <Text
-                          style={[styles.title, isPaused ? styles.titlePaused : null]}
-                          numberOfLines={1}
-                          ellipsizeMode="tail"
-                        >
-                          {payment.title}
-                        </Text>
-                        <View style={styles.metaRow}>
-                          {isIncome ? (
-                            <AppBadge label="Поступление" tone="paid" variant="tag" />
-                          ) : null}
-                          {isPaused ? (
-                            <AppBadge label="На паузе" tone="neutral" variant="tag" />
-                          ) : null}
-                          <Text style={styles.meta}>
-                            {meta.schedule}
-                            {meta.date !== null ? (
-                              <>
-                                <Text style={styles.metaMuted}> · </Text>
-                                {meta.date}
-                              </>
-                            ) : null}
-                            {meta.awaitingDate ? (
-                              <Text style={styles.metaMuted}> · ожидает дату</Text>
-                            ) : null}
+                    <View style={styles.wideMain}>
+                      <Pressable
+                        onPress={() => {
+                          hapticSelection();
+                          openEditor(payment);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={paymentLabel(payment, next)}
+                        onLongPress={() => openEditor(payment)}
+                        accessibilityHint="Открыть форму"
+                        style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
+                      >
+                        <View style={styles.rowText}>
+                          {/* Заголовок занимает всю первую строку: бейджи живут ниже. */}
+                          <Text
+                            style={[styles.title, isPaused ? styles.titlePaused : null]}
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                          >
+                            {payment.title}
                           </Text>
+                          <View style={styles.metaRow}>
+                            {isIncome ? (
+                              <AppBadge label="Поступление" tone="paid" variant="tag" />
+                            ) : null}
+                            {isPaused ? (
+                              <AppBadge label="На паузе" tone="neutral" variant="tag" />
+                            ) : null}
+                            <Text style={styles.meta}>
+                              {meta.schedule}
+                              {meta.date !== null ? (
+                                <>
+                                  <Text style={styles.metaMuted}> · </Text>
+                                  {meta.date}
+                                </>
+                              ) : null}
+                            </Text>
+                          </View>
                         </View>
-                      </View>
-                      <View style={styles.amountColumn}>
-                        <Text
-                          style={[
-                            styles.amount,
-                            isIncome ? styles.amountIncome : null,
-                            isPaused ? styles.amountPaused : null,
-                          ]}
-                        >
-                          {formatPaymentAmount(payment)}
-                        </Text>
-                        {monthly !== null && !isMonthlyRecord(payment) ? (
-                          <Text style={styles.monthly}>
-                            ≈ {formatMoney(Math.round(monthly), payment.currency)}/мес
+                        <View style={styles.amountColumn}>
+                          <Text
+                            style={[
+                              styles.amount,
+                              isIncome ? styles.amountIncome : null,
+                              isPaused ? styles.amountPaused : null,
+                            ]}
+                          >
+                            {formatPaymentAmount(payment)}
                           </Text>
-                        ) : null}
-                      </View>
-                    </Pressable>
+                          {monthly !== null && !isMonthlyRecord(payment) ? (
+                            <Text style={styles.monthly}>
+                              ≈ {formatMoney(Math.round(monthly), payment.currency)}/мес
+                            </Text>
+                          ) : null}
+                        </View>
+                      </Pressable>
+
+                      {meta.awaitingDate ? (
+                        <IncomeDateAction
+                          onPress={() => requestDate(payment)}
+                          style={styles.wideDateAction}
+                        />
+                      ) : null}
+                    </View>
 
                     <View style={styles.actions}>
                       <AppIconButton
@@ -800,6 +831,20 @@ export default function AllPaymentsScreen() {
           onClose={() => setEditor(null)}
           onSubmit={submitEditor}
           onDelete={editor.payment ? deleteFromEditor : null}
+        />
+      ) : null}
+
+      {dateTarget ? (
+        <IncomeDatePickerSheet
+          visible
+          payment={dateTarget}
+          onClose={() => setDateTarget(null)}
+          onConfirm={(iso) => {
+            const payment = dateTarget;
+            if (payment) {
+              confirmRowDate(payment, iso);
+            }
+          }}
         />
       ) : null}
 
@@ -982,20 +1027,35 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
     },
-    /** Телефон: текстовая плашка и «⋮» — соседи, а не вложены друг в друга. */
+    /** Широкий текст и действие даты сидят в одной колонке рядом с кругами. */
+    wideMain: {
+      flex: 1,
+      minWidth: 0,
+    },
+    wideDateAction: {
+      marginTop: spacing.xxs,
+    },
+    /** Телефон: текстовая колонка и «⋮» — соседи, а не вложены друг в друга. */
     cardCompact: {
       flexDirection: 'row',
       alignItems: 'flex-start',
     },
-    /**
-     * На телефоне запись раскладывается на три строки, поэтому заголовок, сумма и
-     * расписание получают всю ширину карточки и ничего не нужно обрезать
-     * многоточием. Правый отступ не даёт заголовку наехать на «⋮».
-     */
-    compactBody: {
+    /** Текст и действие даты делят колонку; правый отступ не даёт наехать на «⋮». */
+    compactMain: {
       flex: 1,
       minWidth: 0,
       paddingRight: spacing.xs,
+    },
+    /**
+     * На телефоне запись раскладывается на три строки, поэтому заголовок, сумма и
+     * расписание получают всю ширину карточки и ничего не нужно обрезать
+     * многоточием.
+     */
+    compactBody: {
+      minWidth: 0,
+    },
+    compactDateAction: {
+      marginTop: spacing.xxs,
     },
     /** Первая строка держит высоту «⋮», чтобы заголовок оставался по центру рядом с ней. */
     compactHead: {
@@ -1038,7 +1098,6 @@ const createStyles = (theme: Theme) =>
     },
     /** Всё, кроме кнопки действия: вся плашка открывает форму. */
     cardBody: {
-      flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,

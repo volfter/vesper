@@ -15,6 +15,8 @@ import {
   typography,
 } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
+import type { Payment } from '@/types';
+import { incomeWindowLabel } from '@/utils/calendar';
 import type { OccurrenceSummary, UnpricedOccurrence } from '@/utils/dateEngine';
 import { formatDayMonth, formatIncomeTotals, formatMoney } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
@@ -25,6 +27,8 @@ import {
 } from '@/utils/periodSummary';
 
 import { GlassBackdrop } from './GlassSurface';
+import { IncomeDateAction } from './IncomeDateAction';
+import { IncomeDatePickerSheet } from './IncomeDatePickerSheet';
 import type { HintTarget } from './OnboardingTour';
 import { PeriodSummaryBar } from './PeriodSummaryBar';
 
@@ -150,6 +154,8 @@ interface PeriodStatsCardProps {
   /** Открывает `IncomeFormSheet` с пустой плашки поступлений. */
   onAddIncome: () => void;
   onViewIncomes: () => void;
+  /** Подтверждает точную дату поступления из компактного пикера окна. */
+  onConfirmIncomeDate?: (payment: Payment, iso: string) => void;
   /** Открывает `UnpricedSheet`: все неоплаченные вхождения без суммы (#52). */
   onOpenUnpriced: () => void;
   /** Места бейджей подсказок: капсула даты, плашки-иконки, сводка. */
@@ -184,6 +190,7 @@ export function PeriodStatsCard({
   lastIncome,
   onAddIncome,
   onViewIncomes,
+  onConfirmIncomeDate,
   onOpenUnpriced,
   periodRef,
   statsRef,
@@ -265,9 +272,20 @@ export function PeriodStatsCard({
   // Один тихий якорь: побеждает ближайшее поступление, последнее — запасной вариант.
   const incomeNeighbor = nextIncome ?? lastIncome;
   const incomeWhenLabel = nextIncome ? 'Ближайшее' : lastIncome ? 'Последнее' : null;
+  // Открытое окно даты показывает диапазон вместо жёсткого конца, а действие
+  // «указать дату ›» рядом открывает лёгкий пикер.
+  const incomeWindow = incomeNeighbor ? incomeWindowLabel(incomeNeighbor.payment) : null;
+  const incomeWindowPayment =
+    incomeNeighbor && Boolean(incomeNeighbor.payment.windowStartDate)
+      ? incomeNeighbor.payment
+      : null;
   // Дата живёт на своей строке: совмещённая подпись обрезается в
   // полуширинную плашку, а обрезанная дата хуже отсутствующей.
-  const incomeDate = incomeNeighbor ? formatDayMonth(incomeNeighbor.dueDate) : null;
+  const incomeDate = incomeNeighbor
+    ? incomeWindow ?? formatDayMonth(incomeNeighbor.dueDate)
+    : null;
+  /** Компактный пикер открывается поверх карточки без полной формы дохода. */
+  const [dateTarget, setDateTarget] = useState<Payment | null>(null);
   // Одинокое поступление, равное большой сумме выше, уже на экране: повторять
   // ту же сумму под датой — шум, поэтому остаётся только дата.
   const totalEntries = Object.entries(periodIncome.totals).filter(
@@ -292,6 +310,56 @@ export function PeriodStatsCard({
     hapticSelection();
     onOpenUnpriced();
   };
+
+  const incomeHead = (
+    <View style={styles.miniHead}>
+      <View style={styles.incomeHeader}>
+        <View style={styles.dotLabelRow}>
+          {isBwr ? <View style={styles.headDot} /> : null}
+          <Text style={styles.incomeHeaderText} numberOfLines={1}>
+            Поступления
+          </Text>
+        </View>
+        <ChevronRight size={typography.label.fontSize} color={theme.colors.textSecondary} />
+      </View>
+      <Text
+        style={styles.miniValue}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
+        {incomeValue}
+      </Text>
+    </View>
+  );
+
+  const incomeFacts = incomeNeighbor ? (
+    <View style={styles.bottomStack}>
+      {/* Подпись и дата делят переносимую строку: дата переезжает на
+          свою строку на узкой плашке, а не обрезается. */}
+      <View style={styles.bottomLine}>
+        <Text
+          style={[styles.bottomKicker, nextIncome ? styles.kickerNext : styles.kickerLast]}
+          numberOfLines={1}
+        >
+          {incomeWhenLabel}
+        </Text>
+        <Text style={styles.bottomDate} numberOfLines={1}>
+          {incomeDate}
+        </Text>
+      </View>
+      {showIncomeAmount ? (
+        <Text
+          style={styles.bottomValue}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+        >
+          {incomeAmount}
+        </Text>
+      ) : null}
+    </View>
+  ) : null;
 
   return (
     <View style={[styles.stack, isLightMinimal && styles.stackPaperStamp]}>
@@ -681,62 +749,41 @@ export function PeriodStatsCard({
           {theme.cardGlow ? (
             <CardGlow colors={theme.cardGlow} radius={theme.cardRadius} />
           ) : null}
-          <Pressable
-            onPress={onViewIncomes}
-            accessibilityRole="button"
-            accessibilityLabel="Поступления"
-            accessibilityHint="Открыть список поступлений"
-            style={({ pressed }) => [styles.incomeOpen, pressed && styles.pressed]}
-          >
-            <View style={styles.miniHead}>
-              <View style={styles.incomeHeader}>
-                <View style={styles.dotLabelRow}>
-                  {isBwr ? <View style={styles.headDot} /> : null}
-                  <Text style={styles.incomeHeaderText} numberOfLines={1}>
-                    Поступления
-                  </Text>
-                </View>
-                <ChevronRight size={typography.label.fontSize} color={theme.colors.textSecondary} />
-              </View>
-              <Text
-                style={styles.miniValue}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
+          {incomeWindowPayment ? (
+            <>
+              {/* Окно даты: низ карточки вынесен из кликабельной шапки, чтобы
+                  действие «указать дату ›» не стало кнопкой внутри кнопки. */}
+              <Pressable
+                onPress={onViewIncomes}
+                accessibilityRole="button"
+                accessibilityLabel="Поступления"
+                accessibilityHint="Открыть список поступлений"
+                style={({ pressed }) => [styles.incomeOpen, pressed && styles.pressed]}
               >
-                {incomeValue}
-              </Text>
-            </View>
-            {incomeNeighbor ? (
+                {incomeHead}
+              </Pressable>
               <View style={styles.miniBottom}>
-                <View style={styles.bottomStack}>
-                  {/* Подпись и дата делят переносимую строку: дата переезжает на
-                      свою строку на узкой плашке, а не обрезается. */}
-                  <View style={styles.bottomLine}>
-                    <Text
-                      style={[styles.bottomKicker, nextIncome ? styles.kickerNext : styles.kickerLast]}
-                      numberOfLines={1}
-                    >
-                      {incomeWhenLabel}
-                    </Text>
-                    <Text style={styles.bottomDate} numberOfLines={1}>
-                      {incomeDate}
-                    </Text>
-                  </View>
-                  {showIncomeAmount ? (
-                    <Text
-                      style={styles.bottomValue}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.8}
-                    >
-                      {incomeAmount}
-                    </Text>
-                  ) : null}
-                </View>
+                {incomeFacts}
+                <IncomeDateAction
+                  onPress={() => {
+                    hapticSelection();
+                    setDateTarget(incomeWindowPayment);
+                  }}
+                />
               </View>
-            ) : null}
-          </Pressable>
+            </>
+          ) : (
+            <Pressable
+              onPress={onViewIncomes}
+              accessibilityRole="button"
+              accessibilityLabel="Поступления"
+              accessibilityHint="Открыть список поступлений"
+              style={({ pressed }) => [styles.incomeOpen, pressed && styles.pressed]}
+            >
+              {incomeHead}
+              {incomeNeighbor ? <View style={styles.miniBottom}>{incomeFacts}</View> : null}
+            </Pressable>
+          )}
           {incomeNeighbor ? null : (
             <View style={styles.miniBottom}>
               <Pressable
@@ -761,6 +808,19 @@ export function PeriodStatsCard({
           )}
         </View>
       </View>
+
+      <IncomeDatePickerSheet
+        visible={dateTarget !== null}
+        payment={dateTarget}
+        onClose={() => setDateTarget(null)}
+        onConfirm={(iso) => {
+          const target = dateTarget;
+          setDateTarget(null);
+          if (target) {
+            onConfirmIncomeDate?.(target, iso);
+          }
+        }}
+      />
     </View>
   );
 }

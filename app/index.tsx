@@ -65,7 +65,7 @@ import {
 } from '@/utils/categories';
 import { hapticSelection, hapticSuccess } from '@/utils/haptics';
 import { summarizeOccurrences } from '@/utils/dateEngine';
-import { toFormValues } from '@/utils/paymentValues';
+import { confirmedIncomeDateValues, toFormValues } from '@/utils/paymentValues';
 import { resolveNewPeriodPlan, type NewPeriodPlan } from '@/utils/periodTransition';
 
 /** Запас снизу под лентой, чтобы помещалась плавающая кнопка добавления. */
@@ -467,6 +467,14 @@ export default function HomeScreen() {
     [savePayment],
   );
 
+  /** Точная дата из компактного пикера окна на плашке поступлений. */
+  const confirmIncomeDate = useCallback(
+    (payment: Payment, iso: string) => {
+      savePayment(confirmedIncomeDateValues(payment, iso), { id: payment.id });
+    },
+    [savePayment],
+  );
+
   /** Свайп строки влево «Удалить» (#31): запись ждёт подтверждения. */
   const requestDelete = useCallback((payment: Payment) => setDeleteTarget(payment), []);
 
@@ -686,6 +694,7 @@ export default function HomeScreen() {
             onOpenStats={() => router.push('/stats')}
             onAddIncome={startCreatingIncome}
             onViewIncomes={() => router.push({ pathname: '/payments', params: { kind: 'income' } })}
+            onConfirmIncomeDate={confirmIncomeDate}
             onOpenUnpriced={() => setUnpricedOpen(true)}
             isDayFiltered={!isSample && selectedDate !== null}
             periodRef={periodTargetRef}

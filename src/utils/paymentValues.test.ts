@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Payment } from '@/types';
 import {
+  confirmedIncomeDateValues,
   paymentAmountValues,
   paymentScheduleValues,
   toFormValues,
@@ -200,5 +201,36 @@ describe('editing and quick pause actions', () => {
     expect(values.endDate).toBe(payment.endDate);
     expect(values.currency).toBe('EUR');
     expect(payment.isActive).toBe(false);
+  });
+});
+
+describe('compact income date confirmation', () => {
+  const windowed: Payment = {
+    ...payment,
+    kind: 'income',
+    scheduleType: 'monthly_date',
+    dayOfMonth: 30,
+    startDate: '2026-12-30',
+    windowStartDate: '2026-12-25',
+    isActive: true,
+  };
+
+  it('updates the occurrence date while keeping the recurring floating-date template', () => {
+    expect(confirmedIncomeDateValues(windowed, '2026-12-27')).toMatchObject({
+      kind: 'income',
+      startDate: '2026-12-27',
+      dayOfMonth: 27,
+      windowStartDate: '2026-12-25',
+    });
+  });
+
+  it('clears the window on a one-off income after confirming the exact date', () => {
+    expect(
+      confirmedIncomeDateValues({ ...windowed, scheduleType: 'once', dayOfMonth: null }, '2026-12-28'),
+    ).toMatchObject({
+      startDate: '2026-12-28',
+      dayOfMonth: null,
+      windowStartDate: null,
+    });
   });
 });

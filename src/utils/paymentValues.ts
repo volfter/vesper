@@ -149,6 +149,23 @@ export function validatePaymentDraft(draft: PaymentDraft): PaymentFormErrors {
 }
 
 /**
+ * Точная дата из компактного пикера окна поступления. Разовая запись
+ * подтверждает дату и снимает окно, а повторяющийся шаблон сохраняет
+ * «Плавающую дату» (`windowStartDate`) нетронутой для следующих месяцев.
+ */
+export function confirmedIncomeDateValues(payment: Payment, iso: string): PaymentFormValues {
+  const recurring = payment.scheduleType !== 'once';
+  const values = toFormValues(payment);
+  return {
+    ...values,
+    startDate: iso,
+    windowStartDate: recurring ? payment.windowStartDate ?? null : null,
+    dayOfMonth:
+      payment.scheduleType === 'monthly_date' ? dayjs(iso).date() : values.dayOfMonth,
+  };
+}
+
+/**
  * Переводит сохранённое определение обратно в значения формы, чтобы та же
  * форма могла редактировать его и с главного экрана, и из «Все платежи» (#16).
  */

@@ -1736,6 +1736,66 @@ describe('income discovery', () => {
   });
 });
 
+describe('income date window actions', () => {
+  const windowed: Payment = {
+    ...payment,
+    isActive: true,
+    dayOfMonth: 30,
+    startDate: '2026-12-30',
+    windowStartDate: '2026-12-25',
+  };
+
+  it('shows the range on the home card and confirms an exact date in the compact picker', async () => {
+    const onConfirmIncomeDate = jest.fn();
+    root = createRoot();
+    await act(() => root.render(createElement(PeriodStatsCard, {
+      ...periodHeader,
+      summary: summarizeOccurrences([], '2026-12-09'),
+      periodIncome: { totals: {} },
+      nextIncome: { payment: windowed, currency: 'USD', amount: 1000, dueDate: '2026-12-30' },
+      lastIncome: null,
+      onAddIncome: jest.fn(), onViewIncomes: jest.fn(), onOpenUnpriced: jest.fn(),
+      onConfirmIncomeDate,
+    })));
+    expect(root.container.queryAll((node) => node.props.children === '25–30 дек')).toHaveLength(1);
+    expect(root.container.queryAll((node) => node.props.children === formatDayMonth('2026-12-30')))
+      .toHaveLength(0);
+    await act(() => byLabel('Указать дату').props.onPress());
+    await act(() => byLabel('2026-12-27').props.onPress());
+    let save = root.container.queryAll((node) => node.props.children === 'Сохранить')[0]!;
+    while (save.type !== 'Pressable' && save.parent) {
+      save = save.parent;
+    }
+    await act(() => save.props.onPress());
+    expect(onConfirmIncomeDate).toHaveBeenCalledWith(windowed, '2026-12-27');
+  });
+
+  it('replaces the passive caption on all entries and preserves the recurring window', async () => {
+    mockPeriod.payments = [windowed];
+    root = createRoot();
+    await act(() => root.render(createElement(AllPaymentsScreen)));
+    expect(root.container.queryAll((node) => typeof node.props.children === 'string' &&
+      node.props.children.includes('ожидает дату'))).toHaveLength(0);
+    expect(root.container.queryAll((node) => node.props.children === 'указать дату ›'))
+      .toHaveLength(1);
+    await act(() => byLabel('Указать дату').props.onPress());
+    await act(() => byLabel('2026-12-27').props.onPress());
+    let save = root.container.queryAll((node) => node.props.children === 'Сохранить')[0]!;
+    while (save.type !== 'Pressable' && save.parent) {
+      save = save.parent;
+    }
+    await act(() => save.props.onPress());
+    expect(mockPeriod.savePayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        startDate: '2026-12-27',
+        dayOfMonth: 27,
+        windowStartDate: '2026-12-25',
+      }),
+      { id: windowed.id },
+    );
+  });
+});
+
 describe('monthly overview end dates', () => {
   it('excludes ended expenses and income from monthly totals while keeping their rows', async () => {
     mockPeriod.payments = [
