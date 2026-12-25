@@ -1085,7 +1085,7 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xs,
     },
     wideDateAction: {
-      alignSelf: 'center',
+      alignSelf: 'baseline',
     },
     /** Телефон: текстовая колонка и «⋮» — соседи, а не вложены друг в друга. */
     cardCompact: {
@@ -1107,7 +1107,7 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
     },
     compactDateAction: {
-      alignSelf: 'center',
+      alignSelf: 'baseline',
     },
     /** Первая строка держит высоту «⋮», чтобы заголовок оставался по центру рядом с ней. */
     compactHead: {
@@ -1138,7 +1138,7 @@ const createStyles = (theme: Theme) =>
     /** Третья строка: расписание на всю ширину, максимум две строки. */
     compactMetaRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'baseline',
       flexWrap: 'wrap',
       gap: spacing.xxs,
       marginTop: 6,
@@ -1179,7 +1179,7 @@ const createStyles = (theme: Theme) =>
     /** Бейджи делят вторую строку с расписанием, но не строку заголовка. */
     metaRow: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'baseline',
       gap: spacing.xxs,
     },
     /** Открытое окно даты: мета-строка с действием переносится только на узком экране. */
@@ -1189,7 +1189,7 @@ const createStyles = (theme: Theme) =>
     /** Точка-разделитель и действие держатся одним куском при переносе. */
     metaAction: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'baseline',
       gap: spacing.xxs,
     },
     /** Расписание занимает всё место, что бейджи оставили на второй строке. */

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { Theme } from '@/theme';
-import { radius, spacing } from '@/theme';
+import { radius, spacing, typography } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 
 interface IncomeDateActionProps {
@@ -37,7 +37,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: radius.xs,
     },
     label: {
-      fontSize: 12,
+      ...typography.caption,
       fontWeight: '700',
       color:
         theme.variant === 'mono'
