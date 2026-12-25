@@ -27,7 +27,6 @@ import { AppTextInput } from '@/components/AppTextInput';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CurrencyFilterButton } from '@/components/CurrencyFilterButton';
 import { GlassBackdrop } from '@/components/GlassSurface';
-import { IncomeDateAction } from '@/components/IncomeDateAction';
 import { IncomeDatePickerSheet } from '@/components/IncomeDatePickerSheet';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
@@ -367,6 +366,19 @@ function CompactPaymentCard({
                 {meta.date}
               </>
             ) : null}
+            {meta.awaitingDate ? (
+              <>
+                <Text style={styles.metaMuted}> · </Text>
+                <Text
+                  onPress={onRequestDate}
+                  accessibilityRole="button"
+                  accessibilityLabel="Указать дату"
+                  style={styles.inlineDateAction}
+                >
+                  Указать дату ›
+                </Text>
+              </>
+            ) : null}
             {monthly !== null && !isMonthlyRecord(payment) ? (
               <>
                 <Text style={styles.metaMuted}> · </Text>
@@ -374,12 +386,6 @@ function CompactPaymentCard({
               </>
             ) : null}
           </Text>
-          {meta.awaitingDate ? (
-            <View style={styles.metaAction}>
-              <Text style={styles.metaMuted}>·</Text>
-              <IncomeDateAction onPress={onRequestDate} style={styles.compactDateAction} />
-            </View>
-          ) : null}
         </View>
       </View>
 
@@ -726,6 +732,19 @@ export default function AllPaymentsScreen() {
                         {meta.date}
                       </>
                     ) : null}
+                    {meta.awaitingDate ? (
+                      <>
+                        <Text style={styles.metaMuted}> · </Text>
+                        <Text
+                          onPress={() => requestDate(payment)}
+                          accessibilityRole="button"
+                          accessibilityLabel="Указать дату"
+                          style={styles.inlineDateAction}
+                        >
+                          Указать дату ›
+                        </Text>
+                      </>
+                    ) : null}
                   </Text>
                 );
                 const rowAmount = (
@@ -779,13 +798,6 @@ export default function AllPaymentsScreen() {
                             <View style={[styles.metaRow, styles.metaRowInline]}>
                               {rowBadges}
                               {rowSchedule}
-                              <View style={styles.metaAction}>
-                                <Text style={styles.metaMuted}>·</Text>
-                                <IncomeDateAction
-                                  onPress={() => requestDate(payment)}
-                                  style={styles.wideDateAction}
-                                />
-                              </View>
                             </View>
                           </>
                         ) : (
@@ -1084,9 +1096,6 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: spacing.xs,
     },
-    wideDateAction: {
-      alignSelf: 'baseline',
-    },
     /** Телефон: текстовая колонка и «⋮» — соседи, а не вложены друг в друга. */
     cardCompact: {
       flexDirection: 'row',
@@ -1105,9 +1114,6 @@ const createStyles = (theme: Theme) =>
      */
     compactBody: {
       minWidth: 0,
-    },
-    compactDateAction: {
-      alignSelf: 'baseline',
     },
     /** Первая строка держит высоту «⋮», чтобы заголовок оставался по центру рядом с ней. */
     compactHead: {
@@ -1186,12 +1192,6 @@ const createStyles = (theme: Theme) =>
     metaRowInline: {
       flexWrap: 'wrap',
     },
-    /** Точка-разделитель и действие держатся одним куском при переносе. */
-    metaAction: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      gap: spacing.xxs,
-    },
     /** Расписание занимает всё место, что бейджи оставили на второй строке. */
     meta: {
       ...typography.caption,
@@ -1199,6 +1199,17 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
       fontSize: 12,
       color: theme.colors.textSecondary,
+    },
+    /** Инлайн-ссылка в мета-строке сидит на одной базовой линии с расписанием. */
+    inlineDateAction: {
+      ...typography.caption,
+      fontWeight: '700',
+      color:
+        theme.variant === 'mono'
+          ? theme.colors.monoRingArc
+          : theme.id === 'light-minimal'
+            ? theme.colors.textPrimary
+            : theme.colors.accent,
     },
     metaMuted: {
       color: theme.colors.textMuted,
