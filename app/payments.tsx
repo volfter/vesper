@@ -353,32 +353,34 @@ function CompactPaymentCard({
               <AppBadge label="Поступление" tone="paid" variant="tag" />
             ) : null}
           </View>
-
-          <View style={styles.compactMetaRow}>
-            {isPaused ? (
-              <AppBadge label="На паузе" tone="neutral" variant="tag" />
-            ) : null}
-            <Text style={styles.compactMeta} numberOfLines={2}>
-              {meta.schedule}
-              {meta.date !== null ? (
-                <>
-                  <Text style={styles.metaMuted}> · </Text>
-                  {meta.date}
-                </>
-              ) : null}
-              {monthly !== null && !isMonthlyRecord(payment) ? (
-                <>
-                  <Text style={styles.metaMuted}> · </Text>
-                  {`≈ ${formatMoney(Math.round(monthly), payment.currency)}/мес`}
-                </>
-              ) : null}
-            </Text>
-          </View>
         </Pressable>
 
-        {meta.awaitingDate ? (
-          <IncomeDateAction onPress={onRequestDate} style={styles.compactDateAction} />
-        ) : null}
+        <View style={styles.compactMetaRow}>
+          {isPaused ? (
+            <AppBadge label="На паузе" tone="neutral" variant="tag" />
+          ) : null}
+          <Text style={styles.compactMeta} numberOfLines={2}>
+            {meta.schedule}
+            {meta.date !== null ? (
+              <>
+                <Text style={styles.metaMuted}> · </Text>
+                {meta.date}
+              </>
+            ) : null}
+            {monthly !== null && !isMonthlyRecord(payment) ? (
+              <>
+                <Text style={styles.metaMuted}> · </Text>
+                {`≈ ${formatMoney(Math.round(monthly), payment.currency)}/мес`}
+              </>
+            ) : null}
+          </Text>
+          {meta.awaitingDate ? (
+            <View style={styles.metaAction}>
+              <Text style={styles.metaMuted}>·</Text>
+              <IncomeDateAction onPress={onRequestDate} style={styles.compactDateAction} />
+            </View>
+          ) : null}
+        </View>
       </View>
 
       {/* Рядом с кликабельной плашкой, а не внутри неё: веб рендерит обе роли как
@@ -1105,7 +1107,7 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
     },
     compactDateAction: {
-      marginTop: spacing.xxs,
+      alignSelf: 'center',
     },
     /** Первая строка держит высоту «⋮», чтобы заголовок оставался по центру рядом с ней. */
     compactHead: {
@@ -1137,11 +1139,12 @@ const createStyles = (theme: Theme) =>
     compactMetaRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      flexWrap: 'wrap',
       gap: spacing.xxs,
       marginTop: 6,
     },
     compactMeta: {
-      flex: 1,
+      flexShrink: 1,
       minWidth: 0,
       fontSize: 13,
       color: theme.colors.textSecondary,
