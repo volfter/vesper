@@ -549,6 +549,15 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     (values: PaymentFormValues, options: SavePaymentOptions = {}) => {
       const id = options.id ?? createPaymentId();
       const existing = dataRef.current.payments.find((payment) => payment.id === id);
+      const requestedWindow =
+        values.windowStartDate === undefined ? existing?.windowStartDate : values.windowStartDate;
+      // Пауза и правка из списка не передают окно — оно сохраняется; явный `null` подтверждает дату.
+      const windowStartDate =
+        values.kind === 'income' &&
+        typeof requestedWindow === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(requestedWindow)
+          ? requestedWindow
+          : null;
       const next: Payment = {
         id,
         workspaceId:
@@ -570,6 +579,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         dayOfMonth:
           values.scheduleType === 'monthly_date' ? clampDayOfMonth(values.dayOfMonth) : null,
         startDate: values.startDate,
+        windowStartDate,
         endDate: values.scheduleType === 'once' ? null : values.endDate,
         // Пауза переживает редактирование (#12): переключателем владеет форма.
         isActive: values.isActive,

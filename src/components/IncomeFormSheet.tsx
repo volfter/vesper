@@ -71,6 +71,9 @@ const QUICK_DATES = [
   { label: '+7 дн.', offset: 7 },
 ] as const;
 
+/** Спокойная подсказка под переключателем плавающей даты. */
+const WINDOW_DATE_HINT = 'Сумма не войдёт в итоги периода, пока не указана точная дата';
+
 /** За сколько предупреждать о поступлении (#41); закреплённый день важнее этих пресетов. */
 const REMIND_PRESETS: readonly { days: number; label: string }[] = [
   { days: 0, label: 'В день поступления' },
@@ -95,6 +98,7 @@ interface FormErrors {
   variance?: string;
   step?: string;
   date?: string;
+  windowStart?: string;
 }
 
 function initialRepeat(income: Payment | null, fallback: RepeatMode): RepeatMode {
@@ -182,6 +186,13 @@ export function IncomeFormSheet({
   const [stepText, setStepText] = useState(() => String(initialStep(initialIncome)));
   const [date, setDate] = useState(initialIncome?.startDate ?? defaultDate);
   const [dateText, setDateText] = useState(() => formatDateInput(date));
+  const initialWindowStart = initialIncome?.windowStartDate ?? null;
+  /** Плавающая дата: `startDate` становится концом окна, а `windowStartDate` — его началом. */
+  const [hasWindow, setHasWindow] = useState(() => Boolean(initialWindowStart));
+  const [windowStart, setWindowStart] = useState(
+    () => initialWindowStart ?? initialIncome?.startDate ?? defaultDate,
+  );
+  const [windowStartText, setWindowStartText] = useState(() => formatDateInput(windowStart));
   // Напоминания о поступлениях: по умолчанию выключены, срабатывают в день платежа, если не сдвинуть на день раньше.
   const wasReminding = initialIncome !== null && reminderIsEnabled(initialIncome);
   const [remindEnabled, setRemindEnabled] = useState(wasReminding);
@@ -216,11 +227,13 @@ export function IncomeFormSheet({
   const amountFieldRef = useRef<ViewInstance>(null);
   const varianceFieldRef = useRef<ViewInstance>(null);
   const dateFieldRef = useRef<ViewInstance>(null);
+  const windowStartFieldRef = useRef<ViewInstance>(null);
   const stepFieldRef = useRef<ViewInstance>(null);
   const fieldRefs = {
     amount: amountFieldRef,
     variance: varianceFieldRef,
     date: dateFieldRef,
+    windowStart: windowStartFieldRef,
     step: stepFieldRef,
   };
 
@@ -239,7 +252,7 @@ export function IncomeFormSheet({
       ? String(initialIncome.dayOfMonth)
       : '';
 
-  const draft = { title, currency, amountText: amount.value, varianceText: variance.value, isApproximate, repeat, unit, stepText, dateText, remindEnabled, remindLead, remindDaysBefore, remindTime, remindAt };
+  const draft = { title, currency, amountText: amount.value, varianceText: variance.value, isApproximate, repeat, unit, stepText, dateText, hasWindow, windowStartText, remindEnabled, remindLead, remindDaysBefore, remindTime, remindAt };
 
   const buildValues = (): PaymentFormValues => {
     return {
@@ -252,13 +265,14 @@ export function IncomeFormSheet({
       isApproximate: amountValue !== null && isApproximate,
       ...paymentScheduleValues({ repeat, unit, stepText, dayOfMonthText }, date),
       startDate: date,
+      windowStartDate: hasWindow ? windowStart : null,
       endDate: repeat === 'once' ? null : initialIncome?.endDate ?? null,
       isActive: initialIncome?.isActive ?? true,
-      remindOnDate,
-      remindEnabled,
+      remindOnDate: hasWindow ? false : remindOnDate,
+      remindEnabled: hasWindow ? false : remindEnabled,
       remindDaysBefore,
       remindTime,
-      remindAt: remindEnabled ? remindAt : null,
+      remindAt: !hasWindow && remindEnabled ? remindAt : null,
     };
   };
 
@@ -276,6 +290,14 @@ export function IncomeFormSheet({
       next.variance = 'Вилка должна быть больше нуля';
     }
     const parsedDate = validateDateInput(dateText);
+    if (hasWindow) {
+      const parsedWindowStart = validateDateInput(windowStartText);
+      if (!parsedWindowStart.ok) {
+        next.windowStart = 'Введи дату в формате ДД.ММ.ГГГГ';
+      } else if (parsedDate.ok && parsedWindowStart.iso > parsedDate.iso) {
+        next.windowStart = 'Начало вилки не может быть позже конца вилки';
+      }
+    }
     if (!parsedDate.ok) {
       next.date = 'Введи дату в формате ДД.ММ.ГГГГ';
     } else if (repeat === 'recurring' && initialIncome?.endDate &&
@@ -400,6 +422,32 @@ export function IncomeFormSheet({
   const applyDate = (iso: string) => {
     setRemindAt(shiftPinnedReminder(remindAt, remindTime, date, iso));
     setDate(iso);
+  };
+
+  /** Новая дата начала вилки сразу снимает прежнюю ошибку диапазона. */
+  const applyWindowStart = (iso: string) => {
+    setWindowStart(iso);
+    if (errors.windowStart) {
+      setErrors((current) => ({ ...current, windowStart: undefined }));
+    }
+  };
+
+  /**
+   * Плавающая дата выключает напоминание — без точной даты планировщику нечего
+   * запускать, — а начало вилки подтягивается к выбранному концу, если оказалось позже.
+   */
+  const toggleWindow = (value: boolean) => {
+    hapticSelection();
+    setHasWindow(value);
+    setErrors((current) => ({ ...current, windowStart: undefined }));
+    if (!value) {
+      return;
+    }
+    if (windowStart > date) {
+      setWindowStart(date);
+      setWindowStartText(formatDateInput(date));
+    }
+    setRemindEnabled(false);
   };
 
   const applyRemindTime = (clock: string) => {
@@ -632,19 +680,61 @@ export function IncomeFormSheet({
                 ) : null}
               </View>
 
-              <View ref={dateFieldRef} collapsable={false}>
-                <DateField
-                  label={repeat === 'once' ? 'Дата поступления' : 'Первое поступление'}
-                  value={date}
-                  onChange={applyDate}
-                  draftValue={dateText}
-                  onDraftChange={setDateText}
-                  quickPicks={QUICK_DATES}
-                  defaultValue={defaultDate}
-                  onInputFocus={onInputFocus}
-                  error={errors.date}
-                  compact
+              <View style={styles.section}>
+                <SwitchRow
+                  title="Плавающая дата"
+                  hint={hasWindow ? WINDOW_DATE_HINT : undefined}
+                  value={hasWindow}
+                  onValueChange={toggleWindow}
+                  accessibilityLabel="Плавающая дата"
                 />
+
+                {hasWindow ? (
+                  <>
+                    <View ref={windowStartFieldRef} collapsable={false}>
+                      <DateField
+                        label="Начало вилки"
+                        value={windowStart}
+                        onChange={applyWindowStart}
+                        draftValue={windowStartText}
+                        onDraftChange={setWindowStartText}
+                        defaultValue={defaultDate}
+                        onInputFocus={onInputFocus}
+                        error={errors.windowStart}
+                        compact
+                      />
+                    </View>
+                    <View ref={dateFieldRef} collapsable={false}>
+                      <DateField
+                        label="Конец вилки"
+                        value={date}
+                        onChange={applyDate}
+                        draftValue={dateText}
+                        onDraftChange={setDateText}
+                        quickPicks={QUICK_DATES}
+                        defaultValue={defaultDate}
+                        onInputFocus={onInputFocus}
+                        error={errors.date}
+                        compact
+                      />
+                    </View>
+                  </>
+                ) : (
+                  <View ref={dateFieldRef} collapsable={false}>
+                    <DateField
+                      label={repeat === 'once' ? 'Дата поступления' : 'Первое поступление'}
+                      value={date}
+                      onChange={applyDate}
+                      draftValue={dateText}
+                      onDraftChange={setDateText}
+                      quickPicks={QUICK_DATES}
+                      defaultValue={defaultDate}
+                      onInputFocus={onInputFocus}
+                      error={errors.date}
+                      compact
+                    />
+                  </View>
+                )}
               </View>
 
               {repeat === 'recurring' ? (
@@ -676,12 +766,17 @@ export function IncomeFormSheet({
               <View style={styles.section}>
                 <SwitchRow
                   title="Напомнить о поступлении"
-                  value={remindEnabled}
-                  onValueChange={(value) => void toggleReminders(value)}
+                  value={hasWindow ? false : remindEnabled}
+                  onValueChange={(value) => {
+                    if (!hasWindow) {
+                      void toggleReminders(value);
+                    }
+                  }}
+                  disabled={hasWindow}
                   accessibilityLabel="Напомнить о поступлении"
                 />
 
-                {remindEnabled ? (
+                {!hasWindow && remindEnabled ? (
                   <>
                     <ReminderScheduleRow
                       leftLabel="Дата"

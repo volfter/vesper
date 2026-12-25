@@ -9,7 +9,7 @@ import { glassBackdropFilter, sheetShell, spacing, typography, useResponsive } f
 import { withAlpha } from '@/theme/colors';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment } from '@/types';
-import { buildDateMarks, monthRange } from '@/utils/calendar';
+import { buildDateMarks, incomeWindowLabel, monthRange } from '@/utils/calendar';
 import {
   overdueDays,
   schedulePayments,
@@ -78,15 +78,20 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
 
   const { payment, occurrence } = row;
   const isIncome = payment.kind === 'income';
-  const isPaid = occurrence.isPaid;
+  /** Неподтверждённое окно поступления показывает диапазон вместо одной даты. */
+  const windowLabel = incomeWindowLabel(payment);
+  const hasWindow = windowLabel !== null;
+  const isPaid = occurrence.isPaid && !hasWindow;
   const isOverdue = !isIncome && !isPaid && occurrence.dueDate < today;
   const amount = occurrence.actualAmount ?? payment.amount;
   const category = payment.category?.trim();
-  const meta = isIncome ? 'Поступление' : category ? category : 'Без категории';
+  const meta = isIncome ? windowLabel ?? 'Поступление' : category ? category : 'Без категории';
   const statusLabel = isIncome
-    ? isPaid
-      ? 'Получено'
-      : null
+    ? hasWindow
+      ? 'ожидает дату'
+      : isPaid
+        ? 'Получено'
+        : null
     : isPaid
       ? 'Оплачено'
       : isOverdue
@@ -97,20 +102,22 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
     ? isMono
       ? theme.colors.monoRingArc
       : theme.colors.overdueAccent
-    : isPaid || isIncome
-      ? isMono
-        ? theme.colors.monoRowDone
-        : theme.colors.emerald
-      : isMono || isLightMinimal
-        ? theme.colors.textPrimary
-        : theme.colors.skyBright;
+    : hasWindow
+      ? theme.colors.textSecondary
+      : isPaid || isIncome
+        ? isMono
+          ? theme.colors.monoRowDone
+          : theme.colors.emerald
+        : isMono || isLightMinimal
+          ? theme.colors.textPrimary
+          : theme.colors.skyBright;
   /**
    * Полоса бренда открытого дня: то же яркое ядро, что у строк ленты, —
    * золото для поступлений, индиго для предстоящей траты и рубин для долга.
    * Закрытые платежи держат плоский маркер, точно как на главном экране.
    */
   const brandCore =
-    isVesper && !isPaid
+    isVesper && !isPaid && !hasWindow
       ? isIncome
         ? theme.colors.incomeAccentBright
         : isOverdue
@@ -125,17 +132,20 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
         ? styles.indicatorGlowOverdue
         : styles.indicatorGlowUpcoming;
   /** Закрытое поступление садится на лунно-бирзовый — тот же сигнал, что в ленте. */
-  const barColor = brandCore ?? (isVesper && isIncome && isPaid ? theme.colors.paid : indicator);
-  const amountInk = isIncome || isPaid
-    ? isLightMinimal
-      ? theme.colors.textPrimary
-      : theme.colors.paid
-    : isOverdue
-      ? theme.colors.overdueText
-      : theme.colors.textPrimary;
+  const barColor =
+    brandCore ?? (isVesper && isIncome && isPaid && !hasWindow ? theme.colors.paid : indicator);
+  const amountInk = hasWindow
+    ? theme.colors.textPrimary
+    : isIncome || isPaid
+      ? isLightMinimal
+        ? theme.colors.textPrimary
+        : theme.colors.paid
+      : isOverdue
+        ? theme.colors.overdueText
+        : theme.colors.textPrimary;
   const statusInk = isOverdue
     ? theme.colors.overdueText
-    : isLightMinimal
+    : hasWindow || isLightMinimal
       ? theme.colors.textSecondary
       : theme.colors.paid;
 

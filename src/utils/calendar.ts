@@ -1,6 +1,9 @@
-import type { Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
+
+import type { Payment } from '@/types';
 
 import { toISODate, type DateRange, type ScheduledPayment } from './dateEngine';
+import { MONTHS_SHORT } from './format';
 
 export interface CalendarDay {
   /** ISO-дата (YYYY-MM-DD). */
@@ -57,6 +60,42 @@ export function monthRange(month: Dayjs): DateRange {
     start: toISODate(month.startOf('month')),
     end: toISODate(month.endOf('month')),
   };
+}
+
+/**
+ * Короткий диапазон неподтверждённого окна поступления: «23–27 дек»,
+ * «30 дек – 2 янв». Обратный порядок дат мягко упорядочивается.
+ */
+export function formatIncomeWindow(startIso: string, endIso: string): string {
+  const start = dayjs(startIso);
+  const end = dayjs(endIso);
+  if (!start.isValid() || !end.isValid()) {
+    return '';
+  }
+  const from = start.isAfter(end, 'day') ? end : start;
+  const to = start.isAfter(end, 'day') ? start : end;
+  const fromMonth = MONTHS_SHORT[from.month()] ?? '';
+  const toMonth = MONTHS_SHORT[to.month()] ?? '';
+  if (from.isSame(to, 'day')) {
+    return `${to.date()} ${toMonth}`;
+  }
+  if (from.year() === to.year() && from.month() === to.month()) {
+    return `${from.date()}–${to.date()} ${toMonth}`;
+  }
+  return `${from.date()} ${fromMonth} – ${to.date()} ${toMonth}`;
+}
+
+/**
+ * Подпись окна для календаря: возвращает диапазон только у поступления с
+ * открытым окном; точная дата и расходы остаются `null`.
+ */
+export function incomeWindowLabel(
+  payment: Pick<Payment, 'kind' | 'windowStartDate' | 'startDate'>,
+): string | null {
+  if (payment.kind !== 'income' || !payment.windowStartDate) {
+    return null;
+  }
+  return formatIncomeWindow(payment.windowStartDate, payment.startDate) || null;
 }
 
 /** Сворачивает запланированные строки в одну метку на календарный день. */

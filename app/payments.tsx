@@ -38,6 +38,7 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, cardSurface, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Currency, Payment, PaymentFormValues, PaymentKind, RepeatMode } from '@/types';
+import { incomeWindowLabel } from '@/utils/calendar';
 import {
   monthlyEquivalent,
   nextDueDate,
@@ -87,16 +88,49 @@ function isMonthlyRecord(payment: Payment): boolean {
 type KindFilter = PaymentKind | 'all';
 
 /**
+ * Мета-строка плашки: слово расписания, дата отдельным куском и произносимый
+ * хвост. Открытое окно поступления показывает диапазон с тихой пометкой
+ * «ожидает дату», а разовая запись не повторяет дату из «разовый · <дата>».
+ */
+function scheduleMeta(
+  payment: Payment,
+  next: string | null,
+): { schedule: string; date: string | null; awaitingDate: boolean; spoken: string | null } {
+  const windowLabel = incomeWindowLabel(payment);
+  if (windowLabel !== null) {
+    return {
+      schedule: payment.scheduleType === 'once' ? 'разовый' : formatScheduleLabel(payment),
+      date: windowLabel,
+      awaitingDate: true,
+      spoken: `${windowLabel}, ожидает дату`,
+    };
+  }
+  const schedule = formatScheduleLabel(payment);
+  if (payment.scheduleType === 'once') {
+    const tail = next === null ? 'дат больше нет' : null;
+    return { schedule, date: tail, awaitingDate: false, spoken: tail };
+  }
+  const date = next ? formatDayMonth(next) : 'дат больше нет';
+  return {
+    schedule,
+    date,
+    awaitingDate: false,
+    spoken: next ? `ближайшая дата ${date}` : date,
+  };
+}
+
+/**
  * Одна произносимая строка на запись. Оба варианта карточки читают одно и то же
  * предложение, так что скринридер никогда не озвучит не ту запись, что на экране.
  */
 function paymentLabel(payment: Payment, next: string | null): string {
+  const meta = scheduleMeta(payment, next);
   return [
     payment.title,
     payment.kind === 'income' ? 'Поступление' : 'Платёж',
     formatPaymentAmount(payment),
-    formatScheduleLabel(payment),
-    next ? `ближайшая дата ${formatDayMonth(next)}` : 'дат больше нет',
+    meta.schedule,
+    meta.spoken,
     payment.isActive ? null : 'на паузе',
   ]
     .filter((part): part is string => Boolean(part))
@@ -275,6 +309,7 @@ function CompactPaymentCard({
   const styles = useThemedStyles(createStyles);
   const isPaused = !payment.isActive;
   const isIncome = payment.kind === 'income';
+  const meta = scheduleMeta(payment, next);
 
   return (
     <View style={[styles.cardBase, styles.cardCompact]}>
@@ -317,9 +352,14 @@ function CompactPaymentCard({
             <AppBadge label="На паузе" tone="neutral" variant="tag" />
           ) : null}
           <Text style={styles.compactMeta} numberOfLines={2}>
-            {formatScheduleLabel(payment)}
-            <Text style={styles.metaMuted}> · </Text>
-            {next ? formatDayMonth(next) : 'дат больше нет'}
+            {meta.schedule}
+            {meta.date !== null ? (
+              <>
+                <Text style={styles.metaMuted}> · </Text>
+                {meta.date}
+              </>
+            ) : null}
+            {meta.awaitingDate ? <Text style={styles.metaMuted}> · ожидает дату</Text> : null}
             {monthly !== null && !isMonthlyRecord(payment) ? (
               <>
                 <Text style={styles.metaMuted}> · </Text>
@@ -626,6 +666,7 @@ export default function AllPaymentsScreen() {
                 }
                 const isPaused = !payment.isActive;
                 const isIncome = payment.kind === 'income';
+                const meta = scheduleMeta(payment, next);
                 return (
                   <View key={payment.id} style={[styles.cardBase, styles.cardWide]}>
                     <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
@@ -657,17 +698,16 @@ export default function AllPaymentsScreen() {
                             <AppBadge label="На паузе" tone="neutral" variant="tag" />
                           ) : null}
                           <Text style={styles.meta}>
-                            {formatScheduleLabel(payment)}
-                            {next ? (
+                            {meta.schedule}
+                            {meta.date !== null ? (
                               <>
                                 <Text style={styles.metaMuted}> · </Text>
-                                {formatDayMonth(next)}
+                                {meta.date}
                               </>
-                            ) : (
-                              <>
-                                <Text style={styles.metaMuted}> · </Text>дат больше нет
-                              </>
-                            )}
+                            ) : null}
+                            {meta.awaitingDate ? (
+                              <Text style={styles.metaMuted}> · ожидает дату</Text>
+                            ) : null}
                           </Text>
                         </View>
                       </View>
