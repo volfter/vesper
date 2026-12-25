@@ -6,7 +6,7 @@ import {
   loadCloudLink, saveCloudLink, clearCloudLink, markOccurrencesDirty, markPaymentsReplaced,
 } from '@/storage/syncStore';
 
-/** In-memory AsyncStorage: the queue lives there, so the tests need it. */
+/** AsyncStorage в памяти: очередь живёт там, поэтому тестам он нужен. */
 jest.mock('@react-native-async-storage/async-storage', () => {
   const storage = new Map<string, string>();
   return {
@@ -25,7 +25,7 @@ jest.mock('@react-native-async-storage/async-storage', () => {
   };
 });
 
-// Every test rewrites the whole meta, so leftover keys cannot leak between them.
+// Каждый тест переписывает всю мету целиком, так что лишние ключи не утекут между тестами.
 beforeEach(async () => {
   await saveSyncMeta(EMPTY_SYNC_META);
 });

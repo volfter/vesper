@@ -8,38 +8,38 @@ import type {
 } from '@/types';
 import { CURRENCY_PRESETS, DEFAULT_CURRENCY, normalizeCurrency, roundMoney } from './format';
 
-/** Canonical storage format for a calendar day. */
+/** Канонический формат хранения календарного дня. */
 export const ISO_DATE = 'YYYY-MM-DD';
 
-/** Safety valve for pathological ranges (e.g. a daily bill over decades). */
+/** Предохранитель от патологических диапазонов (например, ежедневный платёж на десятилетия). */
 const MAX_OCCURRENCES = 1000;
 
 /**
- * How far ahead of today upcoming unpaid charges are inspected (#23): next
- * occurrences after `range.end`. Overdue history has no horizon — a debt stays
- * visible until the user settles, deletes or ends it.
+ * На сколько вперёд от сегодня проверяются будущие неоплаченные траты (#23):
+ * следующие вхождения после `range.end`. У истории просрочек горизонта нет —
+ * долг остаётся виден, пока пользователь его не оплатит, не удалит или не завершит.
  */
 export const UPCOMING_HORIZON_DAYS = 60;
 
-/** Default window: 14 days from today, both bounds counted (#11). */
+/** Окно по умолчанию: 14 дней от сегодня, обе границы включительно (#11). */
 export const DEFAULT_PERIOD_DAYS = 14;
 
 export type ISODate = string;
 
 export interface DateRange {
-  /** Inclusive lower bound, ISO date. */
+  /** Включительная нижняя граница, ISO-дата. */
   start: ISODate;
-  /** Inclusive upper bound, ISO date. */
+  /** Включительная верхняя граница, ISO-дата. */
   end: ISODate;
 }
 
-/** An occurrence joined with the payment that produced it. */
+/** Вхождение вместе с платежом, который его породил. */
 export interface ScheduledPayment {
   payment: Payment;
   occurrence: PaymentOccurrence;
 }
 
-/** One unpaid occurrence without an amount, dated by its own due date (#52). */
+/** Одно неоплаченное вхождение без суммы, датированное своим сроком (#52). */
 export interface UnpricedOccurrence {
   title: string;
   dueDate: ISODate;
@@ -50,37 +50,37 @@ export interface CurrencyOccurrenceSummary {
   totalCount: number;
   paidCount: number;
   remainingCount: number;
-  /** Sum of unpaid occurrences with a known amount. */
+  /** Сумма неоплаченных вхождений с известной суммой. */
   remainingTotal: number;
-  /** Lower bound of `remainingTotal` once ± variances are applied. */
+  /** Нижняя граница `remainingTotal` после применения ± отклонений. */
   remainingMin: number;
-  /** Upper bound of `remainingTotal` once ± variances are applied. */
+  /** Верхняя граница `remainingTotal` после применения ± отклонений. */
   remainingMax: number;
-  /** Sum of already paid occurrences with a known amount. */
+  /** Сумма уже оплаченных вхождений с известной суммой. */
   paidTotal: number;
-  /** True when a remaining payment is approximate or has a variance. */
+  /** `true`, когда оставшийся платёж примерный или с отклонением. */
   hasApproximateAmounts: boolean;
-  /** True when at least one unpaid payment carries a ± variance. */
+  /** `true`, когда хотя бы один неоплаченный платёж имеет отклонение ±. */
   hasVariances: boolean;
-  /** Titles of unpaid payments without an amount ("+ коммуналка"). */
+  /** Названия неоплаченных платежей без суммы («+ коммуналка»). */
   unpricedTitles: string[];
   /**
-   * Every unpaid occurrence without an amount, one entry per due date (#52).
-   * Unlike `unpricedTitles` it is not deduplicated: the same name on two dates
-   * is two rows of the opened list.
+   * Все неоплаченные вхождения без суммы, по одной записи на дату (#52).
+   * В отличие от `unpricedTitles` не дедуплицируется: одно имя на двух датах —
+   * это две строки в раскрытом списке.
    */
   unpriced: UnpricedOccurrence[];
-  /** Unpaid occurrences due before `today` (#14). */
+  /** Неоплаченные вхождения со сроком раньше `today` (#14). */
   overdueCount: number;
-  /** Sum of overdue occurrences with a known amount (#14). */
+  /** Сумма просроченных вхождений с известной суммой (#14). */
   overdueTotal: number;
-  /** Overdue occurrences without an amount (#53). */
+  /** Просроченные вхождения без суммы (#53). */
   overdueUnpricedCount: number;
 }
 
 type MonetaryTotal = 'remainingTotal' | 'remainingMin' | 'remainingMax' | 'paidTotal' | 'overdueTotal';
 
-/** Scalar amounts are unavailable for mixed currencies; use the separate groups. */
+/** Скалярные суммы недоступны для смешанных валют; используй отдельные группы. */
 export type OccurrenceSummary = Omit<CurrencyOccurrenceSummary, 'currency' | MonetaryTotal> & {
   [K in MonetaryTotal]: number | null;
 } & { byCurrency: CurrencyOccurrenceSummary[] };
@@ -102,8 +102,8 @@ export function daysInMonth(reference: string | number | Date | Dayjs): number {
 }
 
 /**
- * Bank end-of-month rule: a payment anchored to the 31st lands on the 30th
- * in a 30-day month and on the 28th/29th in February.
+ * Банковское правило конца месяца: платёж, привязанный к 31-му, попадает на
+ * 30-е в 30-дневном месяце и на 28/29-е в феврале.
  */
 export function clampDayOfMonth(
   reference: string | number | Date | Dayjs,
@@ -114,7 +114,7 @@ export function clampDayOfMonth(
   return Math.min(Math.max(Number.isFinite(normalized) ? normalized : 1, 1), upper);
 }
 
-/** The due date inside the month of `reference`, clamped to its last day. */
+/** Срок оплаты в месяце `reference`, прижатый к последнему дню. */
 export function dueDateForDay(
   reference: string | number | Date | Dayjs,
   dayOfMonth: number,
@@ -123,7 +123,7 @@ export function dueDateForDay(
   return month.date(clampDayOfMonth(month, dayOfMonth)).startOf('day');
 }
 
-/** Anchor day of the month: explicit `dayOfMonth` or the start date's day. */
+/** Опорный день месяца: явный `dayOfMonth` или день даты начала. */
 export function resolveScheduleDay(payment: Payment): number {
   if (payment.scheduleType === 'monthly_date') {
     return payment.dayOfMonth ?? toDay(payment.startDate).date();
@@ -135,31 +135,31 @@ export function occurrenceId(paymentId: string, dueDate: ISODate): string {
   return `${paymentId}@${dueDate}`;
 }
 
-/** Whole days between two ISO dates (end − start). */
+/** Целые дни между двумя ISO-датами (конец − начало). */
 export function daysBetween(start: ISODate, end: ISODate): number {
   return toDay(end).diff(toDay(start), 'day');
 }
 
 /**
- * Inclusive length of a period: both bounds count, so 01.12…31.12 is 31 days.
- * Headers, presets and totals must all use this single rule (#11).
+ * Длина периода включительно: считаются обе границы, так что 01.12…31.12 — это
+ * 31 день. Шапки, пресеты и итоги должны использовать одно это правило (#11).
  */
 export function inclusiveDays(start: ISODate, end: ISODate): number {
   return Math.max(1, daysBetween(start, end) + 1);
 }
 
-/** Last day of a window that holds `days` days inclusively from `start` (#11). */
+/** Последний день окна, в котором от `start` включительно `days` дней (#11). */
 export function periodEnd(start: ISODate, days: number): ISODate {
   const span = Number.isFinite(days) ? Math.max(1, Math.trunc(days)) : 1;
   return shiftISODate(start, span - 1);
 }
 
-/** Whole days a due date is overdue, at least one (#44). */
+/** На сколько целых дней срок уже просрочен, минимум один (#44). */
 export function overdueDays(dueDate: ISODate, today: ISODate): number {
   return Math.max(1, daysBetween(dueDate, today));
 }
 
-/** Shifts an ISO date by whole days; negative values go back in time. */
+/** Сдвигает ISO-дату на целые дни; отрицательные значения уходят в прошлое. */
 export function shiftISODate(iso: ISODate, days: number): ISODate {
   return toISODate(toDay(iso).add(days, 'day'));
 }
@@ -178,8 +178,8 @@ export function createOccurrence(payment: Payment, due: Dayjs): PaymentOccurrenc
 
 function addMonthsClamped(anchor: Dayjs, months: number): Dayjs {
   const target = anchor.add(months, 'month');
-  // `add` already clamps Feb from the 31st; clamping again keeps longer
-  // chains (Jan 31 → Mar 31) honest.
+  // `add` уже прижимает февраль для 31-го; повторное прижатие держит
+  // честными длинные цепочки (31 янв → 31 мар).
   return target.date(Math.min(anchor.date(), target.daysInMonth())).startOf('day');
 }
 
@@ -223,7 +223,7 @@ function collectMonthlyDates(payment: Payment, anchor: Dayjs, from: Dayjs, to: D
     return [];
   }
   const span = lastMonth.diff(firstMonth, 'month') + 1;
-  // The cap keeps the newest months: an old unpaid charge must stay visible.
+  // Ограничение оставляет самые новые месяцы: старый неоплаченный платёж должен оставаться виден.
   let cursor = span > MAX_OCCURRENCES
     ? lastMonth.subtract(MAX_OCCURRENCES, 'month')
     : firstMonth;
@@ -245,13 +245,13 @@ function collectIntervalDates(payment: Payment, anchor: Dayjs, from: Dayjs, to: 
   const unit = payment.intervalUnit;
   const first = Math.max(0, Math.floor(unitDiff(from, anchor, unit) / step) - 1);
   const approxLast = Math.max(first, Math.floor(unitDiff(to, anchor, unit) / step) + 1);
-  // The cap keeps the newest occurrences: an old unpaid charge must stay visible.
+  // Ограничение оставляет самые новые вхождения: старая неоплаченная трата должна оставаться видна.
   let index = approxLast - first > MAX_OCCURRENCES
     ? approxLast - MAX_OCCURRENCES
     : first;
 
   const dates: Dayjs[] = [];
-  // A couple of extra steps cover rounding of `unitDiff` around month ends.
+  // Пары лишних шагов хватает на округление `unitDiff` у границ месяцев.
   while (dates.length < MAX_OCCURRENCES + 2) {
     const due = addUnits(anchor, index * step, unit);
     if (due.isAfter(to, 'day')) {
@@ -267,8 +267,8 @@ function collectIntervalDates(payment: Payment, anchor: Dayjs, from: Dayjs, to: 
 }
 
 /**
- * All due dates of a payment inside `[range.start, range.end]`, both inclusive.
- * Pure: depends only on the payment definition and the range.
+ * Все сроки платежа внутри `[range.start, range.end]`, обе границы
+ * включительно. Чистая: зависит только от определения платежа и диапазона.
  */
 export function scheduleDueDates(payment: Payment, range: DateRange): Dayjs[] {
   if (!payment.isActive) {
@@ -277,7 +277,7 @@ export function scheduleDueDates(payment: Payment, range: DateRange): Dayjs[] {
 
   const from = toDay(range.start);
   let to = toDay(range.end);
-  // "До даты" stops the schedule without deleting payment history (#12).
+  // «До даты» останавливает расписание, не удаляя историю платежа (#12).
   if (payment.endDate !== null) {
     const stop = toDay(payment.endDate);
     if (stop.isBefore(to, 'day')) {
@@ -320,8 +320,8 @@ export function scheduleDueDates(payment: Payment, range: DateRange): Dayjs[] {
 }
 
 /**
- * Occurrences for a whole workspace, sorted by due date.
- * Paid state is not known here — it lives in storage and is merged by the UI.
+ * Вхождения для всего воркспейса, отсортированные по сроку.
+ * Статус оплаты здесь неизвестен — он живёт в хранилище и подмешивается UI.
  */
 export function collectOccurrences(
   payments: readonly Payment[],
@@ -340,7 +340,7 @@ export function collectOccurrences(
   );
 }
 
-/** Joins occurrences with their payments and keeps the schedule order. */
+/** Соединяет вхождения с их платежами и сохраняет порядок расписания. */
 export function schedulePayments(
   payments: readonly Payment[],
   range: DateRange,
@@ -359,14 +359,15 @@ export function schedulePayments(
 }
 
 /**
- * Unpaid occurrences due before the period starts (#21). There is no horizon:
- * a debt stays in the list until the user settles, deletes or ends it. The
- * period itself keeps its meaning: these rows are an extra selection appended
- * to the feed, so a debt never silently drops out of sight when the default
- * window slides to today.
+ * Неоплаченные вхождения со сроком раньше начала периода (#21). Горизонта
+ * нет: долг остаётся в списке, пока пользователь его не оплатит, не удалит
+ * или не завершит. Сам период сохраняет смысл: эти строки — отдельная
+ * выборка, дописанная в ленту, так что долг не пропадает из вида, когда
+ * окно по умолчанию сдвигается к сегодня.
  *
- * Pause stops future charges only, so a paused record still reports its past
- * unpaid occurrences while keeping its original `payment` in the result.
+ * Пауза останавливает только будущие траты, поэтому приостановленная запись
+ * всё равно отдаёт свои прошлые неоплаченные вхождения, сохраняя исходный
+ * `payment` в результате.
  */
 export function scheduleOverdue(
   payments: readonly Payment[],
@@ -375,8 +376,8 @@ export function scheduleOverdue(
   isPaid: (occurrenceId: string) => boolean,
 ): ScheduledPayment[] {
   const periodEnd = shiftISODate(range.start, -1);
-  // The tail stops at the day before the period, or at yesterday when the
-  // period is still ahead: either way it never overlaps the feed itself.
+  // Хвост заканчивается днём перед периодом или вчерашним днём, если
+  // период ещё впереди: так он никогда не пересекается с самой лентой.
   const last = periodEnd < today ? periodEnd : shiftISODate(today, -1);
   const result: ScheduledPayment[] = [];
   for (const payment of payments) {
@@ -399,8 +400,8 @@ export function scheduleOverdue(
 }
 
 /**
- * Nearest unpaid occurrences after the period ends, inside the horizon (#23).
- * Paused payments are excluded by `scheduleDueDates`, paid ones here.
+ * Ближайшие неоплаченные вхождения после конца периода, внутри горизонта (#23).
+ * Приостановленные платежи отсекает `scheduleDueDates`, оплаченные — уже здесь.
  */
 export function scheduleUpcoming(
   payments: readonly Payment[],
@@ -408,7 +409,7 @@ export function scheduleUpcoming(
   today: ISODate,
   isPaid: (occurrenceId: string) => boolean,
 ): ScheduledPayment[] {
-  // A period that already ended: everything from today on is "next up".
+  // Период уже закончился: всё начиная с сегодня — «следующее».
   const start = range.end < today ? today : shiftISODate(range.end, 1);
   const end = shiftISODate(today, UPCOMING_HORIZON_DAYS);
   if (end < start) {
@@ -419,7 +420,7 @@ export function scheduleUpcoming(
   );
 }
 
-/** Income neighbors of today, independent of the selected period and paid state. */
+/** Соседи поступлений вокруг сегодня, независимо от выбранного периода и оплаты. */
 export function scheduleIncomeAroundToday(
   payments: readonly Payment[],
   today: ISODate,
@@ -444,7 +445,7 @@ export function scheduleIncomeAroundToday(
       const step = Math.max(1, Math.trunc(payment.intervalValue) || 1);
       const unit = payment.intervalUnit;
       const index = Math.max(0, Math.floor(unitDiff(reference, anchor, unit) / step) - 1);
-      // Inspect neighboring cycles, not the whole history or a fixed-day horizon.
+      // Смотрим соседние циклы, а не всю историю и не фиксированный горизонт в днях.
       range = {
         start: toISODate(addUnits(anchor, index * step, unit)),
         end: toISODate(addUnits(anchor, (index + 3) * step, unit)),
@@ -466,9 +467,10 @@ export function scheduleIncomeAroundToday(
 }
 
 /**
- * Up to `count` nearest receipt dates from `today`, soonest first. The stats
- * plate and the smart presets of the period sheet read the same sequence, so
- * money in never has to be re-scheduled inside a component.
+ * До `count` ближайших дат поступлений от `today`, сначала самые ранние.
+ * Плашка статистики и умные пресеты шита периода читают одну и ту же
+ * последовательность, так что пришедшие деньги не приходится пересчитывать
+ * внутри компонента.
  */
 export function scheduleIncomeSequence(
   payments: readonly Payment[],
@@ -482,9 +484,11 @@ export function scheduleIncomeSequence(
   const rows: ScheduledPayment[] = [];
   for (const payment of payments) {
     if (payment.kind !== 'income' || !payment.isActive) continue;
+    // Неподтверждённое окно даты не может быть якорем пресетов и автоперехода периода.
+    if (Boolean(payment.windowStartDate)) continue;
     const start = payment.startDate > today ? payment.startDate : today;
     if (start > horizon) continue;
-    // Every receipt lands exactly once: neighbors share the same schedule.
+    // Каждое поступление попадает ровно один раз: соседи делят одно расписание.
     rows.push(...schedulePayments([payment], { start, end: horizon }).slice(0, count));
   }
   return rows
@@ -497,7 +501,7 @@ export function scheduleIncomeSequence(
 }
 
 export interface SummarizeOptions {
-  /** Include paused records, e.g. the tail of debts that survived a pause. */
+  /** Включать приостановленные записи, например хвост долгов, переживших паузу. */
   includeInactive?: boolean;
 }
 
@@ -536,13 +540,13 @@ export function summarizeOccurrences(
     hasApproximateAmounts: byCurrency.some((group) => group.hasApproximateAmounts),
     hasVariances: byCurrency.some((group) => group.hasVariances),
     unpricedTitles: [...new Set(byCurrency.flatMap((group) => group.unpricedTitles))],
-    // Units never mix here: the list carries names and dates, not money (#52).
+    // Валюты здесь никогда не смешиваются: список несёт имена и даты, а не деньги (#52).
     unpriced: byCurrency.flatMap((group) => group.unpriced).sort(byDueDate),
     byCurrency,
   };
 }
 
-/** Oldest due date first; same-day rows keep a stable title order (#52). */
+/** Сначала самый старый срок; строки одного дня держат стабильный порядок по названию (#52). */
 function byDueDate(a: UnpricedOccurrence, b: UnpricedOccurrence): number {
   return a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title);
 }
@@ -613,7 +617,7 @@ function summarizeCurrencyOccurrences(
     totalCount,
     paidCount,
     remainingCount: totalCount - paidCount,
-    // Kopecks at every accumulation boundary: 0,10 + 0,20 stays 0,30 (#51).
+    // Копейки на каждой границе накопления: 0,10 + 0,20 остаётся 0,30 (#51).
     remainingTotal: roundMoney(knownRemaining),
     remainingMin: roundMoney(remainingMin),
     remainingMax: roundMoney(remainingMax),
@@ -629,8 +633,9 @@ function summarizeCurrencyOccurrences(
 }
 
 /**
- * Next due date at or after `from`, looking a year ahead.
- * Paused payments are inspected too so "Все платежи" can show their schedule (#16).
+ * Следующий срок в `from` или позже, с заглядыванием на год вперёд.
+ * Приостановленные платежи тоже осматриваются, чтобы «Все платежи» могли
+ * показать их расписание (#16).
  */
 export function nextDueDate(payment: Payment, from: ISODate): ISODate | null {
   const range: DateRange = { start: from, end: shiftISODate(from, 366) };
@@ -640,8 +645,8 @@ export function nextDueDate(payment: Payment, from: ISODate): ISODate | null {
 }
 
 /**
- * Rough monthly load of a payment definition for the "Все платежи" header.
- * `null` for unpriced payments; one-off payments contribute nothing recurring.
+ * Грубая месячная нагрузка определения платежа для шапки «Все платежи».
+ * `null` для платежей без суммы; разовые платежи ничего повторяющегося не дают.
  */
 export function monthlyEquivalent(payment: Payment, from: ISODate = todayISO()): number | null {
   if (payment.amount === null || !payment.isActive || payment.scheduleType === 'once' ||

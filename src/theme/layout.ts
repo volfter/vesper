@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useWindowDimensions, type ViewStyle } from 'react-native';
 
-/** 4pt spacing scale — the only source of margins and paddings. */
+/** Шкала отступов 4pt — единственный источник маргинов и паддингов. */
 export const spacing = {
   xxs: 4,
   xs: 8,
@@ -14,66 +14,65 @@ export const spacing = {
 } as const;
 
 /**
- * Smallest comfortable finger target (#5). Applied through `minWidth` /
- * `minHeight` or, where the visual size must stay small, through `hitSlop`.
+ * Самая маленькая комфортная цель для пальца (#5). Применяется через `minWidth` /
+ * `minHeight` или, где визуальный размер должен оставаться маленьким, через `hitSlop`.
  */
 export const MIN_TOUCH = 44;
 
-/** From this window width on tablets and the web get the wide layout (#38). */
+/** С этой ширины окна планшеты и веб получают широкую раскладку (#38). */
 export const BREAKPOINT_WIDE = 768;
 
 /**
- * Shortest window that still fits a pinned sheet footer. Below it — a landscape
- * phone — the calculator lets the keypad scroll with the rest of the sheet.
+ * Самое низкое окно, в котором ещё помещается закреплённый футер шторки. Ниже —
+ * телефон в ландшафте — калькулятор даёт клавиатуре скроллиться вместе с остальной шторкой.
  */
 export const SHORT_WINDOW_HEIGHT = 640;
 
 /**
- * Widest reading column. The feed, the screen headers and every secondary
- * screen centre their content inside this width, so nothing shifts sideways
- * when moving between screens on tablets.
+ * Самая широкая колонка чтения. Лента, шапки экранов и все второстепенные экраны
+ * центрируют контент внутри этой ширины, так что на планшетах ничего не съезжает
+ * вбок при переходе между экранами.
  */
 export const CONTENT_MAX_WIDE = 760;
 
 /**
- * Widest pane of a modal sheet. Calculators, calendars and forms stop growing
- * here, so their keys and grids keep real proportions on a desktop monitor.
+ * Самая широкая панель модальной шторки. Калькуляторы, календари и формы перестают
+ * расти здесь, так что их клавиши и сетки держат реальные пропорции на десктопном мониторе.
  */
 export const SHEET_MAX_WIDE = 560;
 
-/** Horizontal screen inset: tight on phones, one step airier on wide screens. */
+/** Горизонтальный отступ экрана: плотный на телефонах, на шаг просторнее на широких экранах. */
 const GUTTER_PHONE = 16;
 const GUTTER_WIDE = 24;
 
-/** Height cap of a bottom sheet: the dimmed backdrop stays visible above it. */
+/** Ограничение высоты нижней шторки: затемнённый фон остаётся виден над ней. */
 const SHEET_MAX_HEIGHT_PHONE = '92%' as const;
 const SHEET_MAX_HEIGHT_WIDE = '86%' as const;
 
 /**
- * One resolved grid for the current window: the breakpoint flags, the shared
- * widths and the style fragments that carry them. Screens, the floating "+"
- * and every modal sheet read their geometry from here instead of each keeping
- * its own copy of the numbers.
+ * Единая посчитанная сетка для текущего окна: флаги брейкпоинта, общие ширины
+ * и фрагменты стилей. Экраны, плавающая «+» и все модальные шторки читают геометрию
+ * отсюда, а не держат копию чисел у себя.
  */
 export interface ResponsiveLayout {
   isWide: boolean;
-  /** Horizontal screen inset, `16` on phones and `24` from the breakpoint on. */
+  /** Горизонтальный отступ экрана: `16` на телефонах и `24` с брейкпоинта. */
   gutter: number;
   contentMaxWidth: number;
   sheetMaxWidth: number;
-  /** Left edge of the centred reading column inside the window. */
+  /** Левый край центрированной колонки чтения внутри окна. */
   columnInset: number;
-  /** Height cap of a sheet on this screen. */
+  /** Ограничение высоты шторки на этом экране. */
   sheetMaxHeight: `${number}%`;
-  /** Centring column shared by every screen (`width: '100%'` up to the column). */
+  /** Центрирующая колонка для всех экранов (`width: '100%'` до ширины колонки). */
   screen: ViewStyle;
-  /** Width of a sheet shell: full width on a phone, a centred pane on wide. */
+  /** Ширина оболочки шторки: во всю ширину на телефоне, центрированная панель на широком. */
   sheet: ViewStyle;
 }
 
 /**
- * Pure grid maths: same input, same layout. Kept free of hooks so tests can
- * walk the whole device range without mounting React.
+ * Чистая математика сетки: тот же вход — та же раскладка. Без хуков, чтобы тесты
+ * могли пройти весь диапазон устройств без монтирования React.
  */
 export function getResponsiveLayout(width: number): ResponsiveLayout {
   const isWide = width >= BREAKPOINT_WIDE;
@@ -96,23 +95,22 @@ export function getResponsiveLayout(width: number): ResponsiveLayout {
 }
 
 /**
- * Reactive grid: re-resolved on rotation and on a window resize. Never uses
- * `onLayout` — it reports 0 on the first web pass and would collapse the
- * layout for a frame.
+ * Реактивная сетка: пересчитывается при повороте и ресайзе окна. Никогда не использует
+ * `onLayout` — на первом веб-проходе он отдаёт 0 и схлопнул бы раскладку на кадр.
  */
 export function useResponsive(): ResponsiveLayout {
   const { width } = useWindowDimensions();
   return useMemo(() => getResponsiveLayout(width), [width]);
 }
 
-/** Corner radii. `pill` is used for capsules and chips. */
+/** Радиусы скругления. `pill` используется для капсул и чипов. */
 export const radius = {
   xs: 8,
   sm: 12,
   md: 16,
   lg: 22,
   xl: 28,
-  /** Matte content cards (stats, settings sections, summaries). */
+  /** Матовые карточки контента (статистика, секции настроек, сводки). */
   card: 24,
   pill: 999,
 } as const;

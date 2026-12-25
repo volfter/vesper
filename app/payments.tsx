@@ -27,6 +27,7 @@ import { AppTextInput } from '@/components/AppTextInput';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CurrencyFilterButton } from '@/components/CurrencyFilterButton';
 import { GlassBackdrop } from '@/components/GlassSurface';
+import { IncomeDatePickerSheet } from '@/components/IncomeDatePickerSheet';
 import { IncomeFormSheet } from '@/components/IncomeFormSheet';
 import { PaymentFormSheet } from '@/components/PaymentFormSheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -38,6 +39,7 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, cardSurface, radius, sheetFrame, spacing, typography, useResponsive } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Currency, Payment, PaymentFormValues, PaymentKind, RepeatMode } from '@/types';
+import { incomeWindowLabel } from '@/utils/calendar';
 import {
   monthlyEquivalent,
   nextDueDate,
@@ -55,22 +57,22 @@ import {
 } from '@/utils/format';
 import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 import { goBackOrHome } from '@/utils/navigation';
-import { toFormValues } from '@/utils/paymentValues';
+import { confirmedIncomeDateValues, toFormValues } from '@/utils/paymentValues';
 
-/** Every supported currency, offered by the filter dropdown. */
+/** Все поддерживаемые валюты, которые предлагает фильтр. */
 const CURRENCY_OPTIONS: readonly Currency[] = CURRENCY_PRESETS.map((preset) => preset.value);
 
 /**
- * Side air of the record plates on a phone. The share is smaller than the
- * screen gutter on purpose: each card is a standalone plate, so the list may
- * reach closer to the edges and hand the difference to the title.
+ * Боковые отступы плашек записей на телефоне. Доля намеренно меньше
+ * экранного отступа: каждая карточка — отдельная плашка, поэтому список может
+ * подойти ближе к краям, отдав разницу заголовку.
  */
 const LIST_GUTTER = 12;
 
 /**
- * A record billed once a month already shows that sum on the right, so the
- * «≈ …/мес» tail would only repeat it. Weekly, yearly and multi-month
- * intervals still need the estimate.
+ * Запись раз в месяц уже показывает сумму справа, так что хвост
+ * «≈ …/мес» только повторил бы её. Недельным, годовым и многомесячным
+ * интервалам оценка всё ещё нужна.
  */
 function isMonthlyRecord(payment: Payment): boolean {
   if (payment.scheduleType === 'monthly_date') {
@@ -83,58 +85,92 @@ function isMonthlyRecord(payment: Payment): boolean {
   );
 }
 
-/** The kind switch: one record direction, or both at once. */
+/** Переключатель вида: одно направление записей или оба сразу. */
 type KindFilter = PaymentKind | 'all';
 
 /**
- * One spoken line per record. Both card layouts read the same sentence, so the
- * screen reader never hears a different record from the one on screen.
+ * Мета-строка плашки: слово расписания, дата отдельным куском и произносимый
+ * хвост. Открытое окно поступления показывает диапазон и ждёт точной даты
+ * через действие «Указать дату ›», а разовая запись не повторяет дату из
+ * «разовый · <дата>».
+ */
+function scheduleMeta(
+  payment: Payment,
+  next: string | null,
+): { schedule: string; date: string | null; awaitingDate: boolean; spoken: string | null } {
+  const windowLabel = incomeWindowLabel(payment);
+  if (windowLabel !== null) {
+    return {
+      schedule: payment.scheduleType === 'once' ? 'разовый' : formatScheduleLabel(payment),
+      date: windowLabel,
+      awaitingDate: true,
+      spoken: `${windowLabel}, укажите дату`,
+    };
+  }
+  const schedule = formatScheduleLabel(payment);
+  if (payment.scheduleType === 'once') {
+    const tail = next === null ? 'дат больше нет' : null;
+    return { schedule, date: tail, awaitingDate: false, spoken: tail };
+  }
+  const date = next ? formatDayMonth(next) : 'дат больше нет';
+  return {
+    schedule,
+    date,
+    awaitingDate: false,
+    spoken: next ? `ближайшая дата ${date}` : date,
+  };
+}
+
+/**
+ * Одна произносимая строка на запись. Оба варианта карточки читают одно и то же
+ * предложение, так что скринридер никогда не озвучит не ту запись, что на экране.
  */
 function paymentLabel(payment: Payment, next: string | null): string {
+  const meta = scheduleMeta(payment, next);
   return [
     payment.title,
     payment.kind === 'income' ? 'Поступление' : 'Платёж',
     formatPaymentAmount(payment),
-    formatScheduleLabel(payment),
-    next ? `ближайшая дата ${formatDayMonth(next)}` : 'дат больше нет',
+    meta.schedule,
+    meta.spoken,
     payment.isActive ? null : 'на паузе',
   ]
     .filter((part): part is string => Boolean(part))
     .join(', ');
 }
 
-/** One direction's monthly flow and its share of the period total. */
+/** Месячный поток одного направления и его доля в итоге периода. */
 interface KindTotals {
   monthly: Partial<Record<Currency, number>>;
   count: number;
   paused: number;
 }
 
-/** The noun the summary line borrows for the tab it speaks for. */
+/** Существительное, которое строка сводки берёт для своей вкладки. */
 const COUNT_FORMS: Record<KindFilter, readonly [string, string, string]> = {
   all: ['запись', 'записи', 'записей'],
   expense: ['платёж', 'платежа', 'платежей'],
-  income: ['поступление', 'поступления', 'поступлений'],
+  income: ['доход', 'дохода', 'доходов'],
 };
 
 interface DefinitionEntry {
   payment: Payment;
-  /** First upcoming due date, `null` when the schedule is over. */
+  /** Ближайшая будущая дата платежа, `null` — если расписание закончилось. */
   next: string | null;
   monthly: number | null;
 }
 
 interface EditorTarget {
-  /** `null` when creating a new entry. */
+  /** `null`, когда создаём новую запись. */
   payment: Payment | null;
-  /** Money direction chosen in the add menu. */
+  /** Направление денег, выбранное в меню добавления. */
   kind: PaymentKind;
-  /** Schedule the create form starts on. */
+  /** Расписание, с которого стартует форма создания. */
   repeat: RepeatMode;
 }
 
 interface RowActionsMenuProps {
-  /** Name of the record, spoken by both items. */
+  /** Название записи, которое озвучивают оба варианта. */
   title: string;
   isPaused: boolean;
   onTogglePause: () => void;
@@ -142,9 +178,9 @@ interface RowActionsMenuProps {
 }
 
 /**
- * Narrow-screen stand-in for the two action circles: a single 32 px «⋮» gives
- * the title and the sum back their width, while both actions stay one tap
- * away in a compact card docked above the home indicator.
+ * Замена двум круглым кнопкам на узком экране: одна компактная «⋮» на 32 px
+ * возвращает заголовку и сумме ширину, а оба действия остаются в одном тапе
+ * в компактной карточке над индикатором «домой».
  */
 function RowActionsMenu({
   title,
@@ -182,7 +218,7 @@ function RowActionsMenu({
         <MoreVertical size={16} color={theme.colors.textSecondary} strokeWidth={2.2} />
       </Pressable>
 
-      {/* Only the open row mounts a modal, so a long feed stays light. */}
+      {/* Модалку монтирует только открытая строка, поэтому длинная лента остаётся лёгкой. */}
       {isOpen ? (
         <Modal
           visible
@@ -249,19 +285,21 @@ function RowActionsMenu({
 
 interface CompactCardProps {
   payment: Payment;
-  /** First upcoming due date, `null` when the schedule is over. */
+  /** Ближайшая будущая дата платежа, `null` — если расписание закончилось. */
   next: string | null;
-  /** Monthly estimate, `null` when the schedule has no flow to average. */
+  /** Оценка в месяц, `null` — если у расписания нет потока для усреднения. */
   monthly: number | null;
   onOpen: () => void;
   onTogglePause: () => void;
   onRequestDelete: () => void;
+  /** Открывает компактный пикер точной даты окна поступления. */
+  onRequestDate: () => void;
 }
 
 /**
- * Phone card: three stacked lines instead of one crowded row. The title gets a
- * line of its own, the whole sum the next one, and the schedule keeps the full
- * card width — so nothing has to be cut with an ellipsis.
+ * Карточка на телефоне: три строки одна под другой вместо одной тесной строки.
+ * Заголовок получает свою строку, сумма — следующую, а расписание занимает всю
+ * ширину карточки, так что ничего не приходится обрезать многоточием.
  */
 function CompactPaymentCard({
   payment,
@@ -270,56 +308,64 @@ function CompactPaymentCard({
   onOpen,
   onTogglePause,
   onRequestDelete,
+  onRequestDate,
 }: CompactCardProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isPaused = !payment.isActive;
   const isIncome = payment.kind === 'income';
+  const meta = scheduleMeta(payment, next);
 
   return (
     <View style={[styles.cardBase, styles.cardCompact]}>
       <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-      <Pressable
-        onPress={onOpen}
-        onLongPress={onOpen}
-        accessibilityRole="button"
-        accessibilityLabel={paymentLabel(payment, next)}
-        accessibilityHint="Открыть форму"
-        style={({ pressed }) => [styles.compactBody, pressed && styles.pressed]}
-      >
-        <View style={styles.compactHead}>
-          <Text
-            style={[styles.compactTitle, isPaused ? styles.titlePaused : null]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {payment.title}
-          </Text>
-        </View>
+      <View style={styles.compactMain}>
+        <Pressable
+          onPress={onOpen}
+          onLongPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={paymentLabel(payment, next)}
+          accessibilityHint="Открыть форму"
+          style={({ pressed }) => [styles.compactBody, pressed && styles.pressed]}
+        >
+          <View style={styles.compactHead}>
+            <Text
+              style={[styles.compactTitle, isPaused ? styles.titlePaused : null]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {payment.title}
+            </Text>
+          </View>
 
-        <View style={styles.compactAmountRow}>
-          <Text
-            style={[
-              styles.compactAmount,
-              isIncome ? styles.amountIncome : null,
-              isPaused ? styles.amountPaused : null,
-            ]}
-          >
-            {formatPaymentAmount(payment)}
-          </Text>
-          {isIncome ? (
-            <AppBadge label="Поступление" tone="paid" variant="tag" />
-          ) : null}
-        </View>
+          <View style={styles.compactAmountRow}>
+            <Text
+              style={[
+                styles.compactAmount,
+                isIncome ? styles.amountIncome : null,
+                isPaused ? styles.amountPaused : null,
+              ]}
+            >
+              {formatPaymentAmount(payment)}
+            </Text>
+            {isIncome ? (
+              <AppBadge label="Поступление" tone="paid" variant="tag" />
+            ) : null}
+          </View>
+        </Pressable>
 
         <View style={styles.compactMetaRow}>
           {isPaused ? (
             <AppBadge label="На паузе" tone="neutral" variant="tag" />
           ) : null}
           <Text style={styles.compactMeta} numberOfLines={2}>
-            {formatScheduleLabel(payment)}
-            <Text style={styles.metaMuted}> · </Text>
-            {next ? formatDayMonth(next) : 'дат больше нет'}
+            {meta.schedule}
+            {meta.date !== null ? (
+              <>
+                <Text style={styles.metaMuted}> · </Text>
+                {meta.date}
+              </>
+            ) : null}
             {monthly !== null && !isMonthlyRecord(payment) ? (
               <>
                 <Text style={styles.metaMuted}> · </Text>
@@ -327,11 +373,21 @@ function CompactPaymentCard({
               </>
             ) : null}
           </Text>
+          {meta.awaitingDate ? (
+            <Text
+              onPress={onRequestDate}
+              accessibilityRole="button"
+              accessibilityLabel="Указать дату"
+              style={[styles.inlineDateAction, styles.compactInlineDateAction]}
+            >
+              {'Указать\u00A0дату\u00A0›'}
+            </Text>
+          ) : null}
         </View>
-      </Pressable>
+      </View>
 
-      {/* Beside the tappable plate, never inside it: web renders both roles as
-          real <button> elements, and a button may not nest another button. */}
+      {/* Рядом с кликабельной плашкой, а не внутри неё: веб рендерит обе роли как
+          настоящие <button>, а кнопка не может быть вложена в кнопку. */}
       <RowActionsMenu
         title={payment.title}
         isPaused={isPaused}
@@ -357,13 +413,13 @@ export default function AllPaymentsScreen() {
 
   const { kind } = useLocalSearchParams<{ kind?: string }>();
   const urlKind: KindFilter = kind === 'income' || kind === 'expense' ? kind : 'all';
-  /** The capsule flips in the first frame; the list filters a beat later. */
+  /** Капсула переключается ещё в первом кадре; список фильтруется чуть позже. */
   const [selectedSegment, setSelectedSegment] = useState<KindFilter>(urlKind);
   const [filteredSegment, setFilteredSegment] = useState<KindFilter>(urlKind);
-  /** The value the screen itself wrote to the URL; it must not bounce back. */
+  /** Значение, которое сам экран записал в URL; обратно оно прилетать не должно. */
   const appliedUrlKind = useRef<KindFilter>(urlKind);
 
-  // A deep link (the income shortcut, for one) lands on both at once.
+  // Диплинк (например, ярлык дохода) приходит сразу в оба места.
   useEffect(() => {
     if (urlKind === appliedUrlKind.current) {
       return;
@@ -374,14 +430,16 @@ export default function AllPaymentsScreen() {
   }, [urlKind]);
 
   const [query, setQuery] = useState('');
-  /** `null` keeps every record, whatever its currency. */
+  /** `null` оставляет все записи, независимо от валюты. */
   const [currencyFilter, setCurrencyFilter] = useState<Currency | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [deleted, setDeleted] = useState<PaymentDeletionSnapshot | null>(null);
-  /** The trash icon waits here for its confirmation (#57). */
+  /** Иконка корзины ждёт здесь подтверждения (#57). */
   const [deleteTarget, setDeleteTarget] = useState<Payment | null>(null);
+  /** Поступление с открытым окном даты ждёт компактного пикера. */
+  const [dateTarget, setDateTarget] = useState<Payment | null>(null);
 
-  /** Immediate highlight, deferred list: a tap never waits for the cards. */
+  /** Подсветка сразу, список — отложенно: тап никогда не ждёт карточки. */
   const selectSegment = useCallback((value: KindFilter) => {
     appliedUrlKind.current = value;
     setSelectedSegment(value);
@@ -414,7 +472,7 @@ export default function AllPaymentsScreen() {
       );
   }, [entries, query, filteredSegment, currencyFilter]);
 
-  /** Both directions are summed once, so the switch never triggers a second pass. */
+  /** Оба направления суммируются один раз, так что переключатель не запускает второй проход. */
   const totals = useMemo(() => {
     const blank = (): KindTotals => ({ monthly: {}, count: 0, paused: 0 });
     const byKind: Record<PaymentKind, KindTotals> = { expense: blank(), income: blank() };
@@ -435,8 +493,8 @@ export default function AllPaymentsScreen() {
   }, [entries]);
 
   /**
-   * The card speaks for the tab under it: «Все» keeps both directions, while
-   * one direction shows its own flow, so the numbers never fight the list.
+   * Карточка говорит за вкладку под собой: «Все» держит оба направления,
+   * а одно направление показывает свой поток, чтобы цифры не спорили со списком.
    */
   const summary = useMemo(() => {
     const both = filteredSegment === 'all';
@@ -466,10 +524,21 @@ export default function AllPaymentsScreen() {
     }
   };
 
-  /** Trash icon of a row: the confirmation comes before anything leaves. */
+  /** Иконка корзины у строки: перед удалением обязательно подтверждение. */
   const requestDelete = (payment: Payment) => {
     hapticSelection();
     setDeleteTarget(payment);
+  };
+
+  /** «Указать дату ›» открывает компактный пикер, не полную форму поступления. */
+  const requestDate = (payment: Payment) => {
+    hapticSelection();
+    setDateTarget(payment);
+  };
+
+  const confirmRowDate = (payment: Payment, iso: string) => {
+    setDateTarget(null);
+    savePayment(confirmedIncomeDateValues(payment, iso), { id: payment.id });
   };
 
   const confirmRowDelete = () => {
@@ -482,7 +551,7 @@ export default function AllPaymentsScreen() {
     handleDelete(payment);
   };
 
-  /** Editing keeps the direction of the record: a receipt stays a receipt. */
+  /** При редактировании сохраняется направление записи: поступление остаётся поступлением. */
   const openEditor = (payment: Payment) =>
     setEditor({
       payment,
@@ -517,7 +586,7 @@ export default function AllPaymentsScreen() {
           contentContainerStyle={[
             styles.content,
             responsive.screen,
-            /** A phone gives the plates 12 px of air instead of the full gutter. */
+            /** На телефоне плашки получают 12 px воздуха вместо полного отступа. */
             { paddingHorizontal: responsive.isWide ? responsive.gutter : LIST_GUTTER },
           ]}
           showsVerticalScrollIndicator={false}
@@ -537,7 +606,7 @@ export default function AllPaymentsScreen() {
               />
             </View>
             <View style={styles.summaryText}>
-              {/* One line on every tab, so the card keeps a single height. */}
+              {/* Одна строка на всех вкладках, поэтому карточка держит единую высоту. */}
               <Text
                 style={styles.summaryValue}
                 numberOfLines={1}
@@ -583,7 +652,7 @@ export default function AllPaymentsScreen() {
             options={[
               { value: 'all', label: 'Все' },
               { value: 'expense', label: 'Платежи' },
-              { value: 'income', label: 'Поступления' },
+              { value: 'income', label: 'Доходы' },
             ]}
             value={selectedSegment}
             onChange={selectSegment}
@@ -606,8 +675,8 @@ export default function AllPaymentsScreen() {
             <View style={styles.list}>
               {visible.map((entry) => {
                 const { payment, next, monthly } = entry;
-                // A phone stacks the record on three lines; a wide screen keeps
-                // the single row, where the side space is not scarce.
+                // На телефоне запись раскладывается на три строки; на широком экране остаётся
+                // одна строка, где бокового места хватает.
                 if (!responsive.isWide) {
                   return (
                     <CompactPaymentCard
@@ -621,73 +690,131 @@ export default function AllPaymentsScreen() {
                       }}
                       onTogglePause={() => togglePause(payment)}
                       onRequestDelete={() => requestDelete(payment)}
+                      onRequestDate={() => requestDate(payment)}
                     />
                   );
                 }
                 const isPaused = !payment.isActive;
                 const isIncome = payment.kind === 'income';
+                const meta = scheduleMeta(payment, next);
+                const openEditorFromRow = () => {
+                  hapticSelection();
+                  openEditor(payment);
+                };
+                const rowTitle = (
+                  <Text
+                    style={[styles.title, isPaused ? styles.titlePaused : null]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
+                    {payment.title}
+                  </Text>
+                );
+                const rowBadges = (
+                  <>
+                    {isIncome ? (
+                      <AppBadge label="Поступление" tone="paid" variant="tag" />
+                    ) : null}
+                    {isPaused ? (
+                      <AppBadge label="На паузе" tone="neutral" variant="tag" />
+                    ) : null}
+                  </>
+                );
+                const rowSchedule = (
+                  <Text style={styles.meta}>
+                    {meta.schedule}
+                    {meta.date !== null ? (
+                      <>
+                        <Text style={styles.metaMuted}> · </Text>
+                        {meta.date}
+                      </>
+                    ) : null}
+                  </Text>
+                );
+                const rowDateAction = meta.awaitingDate ? (
+                  <Text
+                    onPress={() => requestDate(payment)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Указать дату"
+                    style={styles.inlineDateAction}
+                  >
+                    {'Указать\u00A0дату\u00A0›'}
+                  </Text>
+                ) : null;
+                const rowAmount = (
+                  <Pressable
+                    onPress={openEditorFromRow}
+                    onLongPress={() => openEditor(payment)}
+                    accessible={false}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={({ pressed }) => [styles.amountColumn, pressed && styles.pressed]}
+                  >
+                    <Text
+                      style={[
+                        styles.amount,
+                        isIncome ? styles.amountIncome : null,
+                        isPaused ? styles.amountPaused : null,
+                      ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                    >
+                      {formatPaymentAmount(payment)}
+                    </Text>
+                    {monthly !== null && !isMonthlyRecord(payment) ? (
+                      <Text style={styles.monthly}>
+                        ≈ {formatMoney(Math.round(monthly), payment.currency)}/мес
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                );
                 return (
                   <View key={payment.id} style={[styles.cardBase, styles.cardWide]}>
                     <GlassBackdrop tone="card" radius={theme.cardRadius} corners="all" />
-                    <Pressable
-                      onPress={() => {
-                        hapticSelection();
-                        openEditor(payment);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={paymentLabel(payment, next)}
-                      onLongPress={() => openEditor(payment)}
-                      accessibilityHint="Открыть форму"
-                      style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
-                    >
+                    <View style={styles.wideMain}>
                       <View style={styles.rowText}>
-                        {/* The title owns the whole first line: badges live below. */}
-                        <Text
-                          style={[styles.title, isPaused ? styles.titlePaused : null]}
-                          numberOfLines={1}
-                          ellipsizeMode="tail"
-                        >
-                          {payment.title}
-                        </Text>
-                        <View style={styles.metaRow}>
-                          {isIncome ? (
-                            <AppBadge label="Поступление" tone="paid" variant="tag" />
-                          ) : null}
-                          {isPaused ? (
-                            <AppBadge label="На паузе" tone="neutral" variant="tag" />
-                          ) : null}
-                          <Text style={styles.meta}>
-                            {formatScheduleLabel(payment)}
-                            {next ? (
-                              <>
-                                <Text style={styles.metaMuted}> · </Text>
-                                {formatDayMonth(next)}
-                              </>
-                            ) : (
-                              <>
-                                <Text style={styles.metaMuted}> · </Text>дат больше нет
-                              </>
-                            )}
-                          </Text>
-                        </View>
+                        {meta.awaitingDate ? (
+                          <>
+                            {/* Окно даты: мета-строка с действием вынесена из
+                                кликабельной шапки, чтобы «Указать дату ›» не стала
+                                кнопкой внутри кнопки. */}
+                            <Pressable
+                              onPress={openEditorFromRow}
+                              accessibilityRole="button"
+                              accessibilityLabel={paymentLabel(payment, next)}
+                              onLongPress={() => openEditor(payment)}
+                              accessibilityHint="Открыть форму"
+                              style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
+                            >
+                              {rowTitle}
+                            </Pressable>
+                            <View style={[styles.metaRow, styles.metaRowInline]}>
+                              {rowBadges}
+                              {rowSchedule}
+                              {rowDateAction}
+                            </View>
+                          </>
+                        ) : (
+                          <Pressable
+                            onPress={openEditorFromRow}
+                            accessibilityRole="button"
+                            accessibilityLabel={paymentLabel(payment, next)}
+                            onLongPress={() => openEditor(payment)}
+                            accessibilityHint="Открыть форму"
+                            style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
+                          >
+                            {/* Заголовок занимает всю первую строку: бейджи живут ниже. */}
+                            {rowTitle}
+                            <View style={styles.metaRow}>
+                              {rowBadges}
+                              {rowSchedule}
+                            </View>
+                          </Pressable>
+                        )}
                       </View>
-                      <View style={styles.amountColumn}>
-                        <Text
-                          style={[
-                            styles.amount,
-                            isIncome ? styles.amountIncome : null,
-                            isPaused ? styles.amountPaused : null,
-                          ]}
-                        >
-                          {formatPaymentAmount(payment)}
-                        </Text>
-                        {monthly !== null && !isMonthlyRecord(payment) ? (
-                          <Text style={styles.monthly}>
-                            ≈ {formatMoney(Math.round(monthly), payment.currency)}/мес
-                          </Text>
-                        ) : null}
-                      </View>
-                    </Pressable>
+                      {rowAmount}
+                    </View>
 
                     <View style={styles.actions}>
                       <AppIconButton
@@ -763,6 +890,20 @@ export default function AllPaymentsScreen() {
         />
       ) : null}
 
+      {dateTarget ? (
+        <IncomeDatePickerSheet
+          visible
+          payment={dateTarget}
+          onClose={() => setDateTarget(null)}
+          onConfirm={(iso) => {
+            const payment = dateTarget;
+            if (payment) {
+              confirmRowDate(payment, iso);
+            }
+          }}
+        />
+      ) : null}
+
       {deleteTarget ? (
         <ConfirmDialog
           visible
@@ -796,7 +937,7 @@ const createStyles = (theme: Theme) =>
     safeArea: {
       flex: 1,
     },
-    /** The phone's «⋮»: compact on purpose, `hitSlop` keeps the target at 44. */
+    /** «⋮» для телефона намеренно компактная, `hitSlop` добивает цель до 44. */
     compactAction: {
       width: 32,
       height: 32,
@@ -808,7 +949,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.inputFill,
     },
-    /** Same dim as the filter dropdown: the feed never glares through the menu. */
+    /** Затемнение как у фильтра: лента не должна проглядывать сквозь меню. */
     scrim: {
       position: 'absolute',
       top: 0,
@@ -821,7 +962,7 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       justifyContent: 'flex-end',
     },
-    /** The card sits under the thumb, clear of the home indicator. */
+    /** Карточка под большим пальцем, с запасом от индикатора «домой». */
     menuDock: {
       alignItems: 'center',
       paddingHorizontal: spacing.md,
@@ -835,7 +976,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetSurface,
       ...theme.shadows.card,
     },
-    /** Names the record the menu acts on, so two rows never get mixed up. */
+    /** Называет запись, с которой работает меню, чтобы две строки не перепутались. */
     menuTitle: {
       paddingHorizontal: spacing.xs + 2,
       paddingTop: spacing.xxs,
@@ -869,9 +1010,9 @@ const createStyles = (theme: Theme) =>
       paddingBottom: spacing.xxxl + spacing.xxl,
     },
     /**
-     * One fixed height for all three tabs: the receipt tab shows two lines and
-     * «Все» three, yet the search row, the switch and the list below must not
-     * move a pixel when the tab flips.
+     * Одна фиксированная высота на все три вкладки: на вкладке поступлений две
+     * строки, на «Все» — три, но строка поиска, переключатель и список ниже не
+     * должны сдвинуться ни на пиксель при смене вкладки.
      */
     summary: {
       height: 96,
@@ -911,7 +1052,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
       color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.paid,
     },
-    /** Search and the currency filter share one row; nothing sits below it. */
+    /** Поиск и фильтр валют делят одну строку; ниже ничего нет. */
     filterRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -926,38 +1067,50 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
       fontWeight: '400',
     },
-    /** Each record is its own plate: an 8 px breather instead of hairlines. */
+    /** Каждая запись — своя плашка: дышит отступом 8 px вместо разделителей. */
     list: {
       gap: spacing.xs,
     },
-    /** The plate both layouts share: surface, hairline, rounding and padding. */
+    /** Общая плашка обоих вариантов: поверхность, тонкая обводка, скругление и отступы. */
     cardBase: {
       ...cardSurface(theme),
       paddingHorizontal: 14,
       paddingVertical: spacing.sm,
     },
-    /** Wide screens keep the single row: text, sum and the two circles. */
+    /** На широких экранах остаётся одна строка: текст, сумма и два круга. */
     cardWide: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
     },
-    /** Phone: the text plate and the «⋮» are siblings, so neither nests the other. */
+    /** Широкий текст и сумма центрируются по общей высоте блока рядом с кругами. */
+    wideMain: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    /** Телефон: текстовая колонка и «⋮» — соседи, а не вложены друг в друга. */
     cardCompact: {
       flexDirection: 'row',
       alignItems: 'flex-start',
     },
-    /**
-     * A phone stacks the record on three lines, so the title, the sum and the
-     * schedule each get the whole card width and none of them needs an
-     * ellipsis. The right inset keeps the title clear of the «⋮».
-     */
-    compactBody: {
+    /** Текст и действие даты делят колонку; правый отступ не даёт наехать на «⋮». */
+    compactMain: {
       flex: 1,
       minWidth: 0,
       paddingRight: spacing.xs,
     },
-    /** Line 1 keeps the «⋮» height, so the title stays centred beside it. */
+    /**
+     * На телефоне запись раскладывается на три строки, поэтому заголовок, сумма и
+     * расписание получают всю ширину карточки и ничего не нужно обрезать
+     * многоточием.
+     */
+    compactBody: {
+      minWidth: 0,
+    },
+    /** Первая строка держит высоту «⋮», чтобы заголовок оставался по центру рядом с ней. */
     compactHead: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -970,7 +1123,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.textPrimary,
     },
-    /** Line 2: the whole sum, with the receipt badge right after it. */
+    /** Вторая строка: вся сумма, а сразу за ней бейдж поступления. */
     compactAmountRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -983,28 +1136,29 @@ const createStyles = (theme: Theme) =>
       fontWeight: '700',
       color: theme.colors.textPrimary,
     },
-    /** Line 3: the schedule keeps the full width, two lines at most. */
+    /** Третья строка: расписание на всю ширину, максимум две строки. */
     compactMetaRow: {
       flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xxs,
+      alignItems: 'baseline',
+      flexWrap: 'wrap',
+      gap: spacing.xs,
+      columnGap: spacing.sm,
       marginTop: 6,
     },
     compactMeta: {
-      flex: 1,
+      flexShrink: 1,
       minWidth: 0,
       fontSize: 13,
+      lineHeight: 16,
+      includeFontPadding: false,
       color: theme.colors.textSecondary,
     },
-    /** Everything but the action button: the whole plate opens the form. */
+    /** Кликабельный текстовый блок широкой строки: заголовок и мета. */
     cardBody: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
       minWidth: 0,
+      gap: 3,
     },
-    /** Two 34 px circles side by side on wide screens. */
+    /** Два круга по 34 px рядом на широких экранах. */
     actions: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1022,35 +1176,57 @@ const createStyles = (theme: Theme) =>
       fontSize: 15,
       color: theme.colors.textPrimary,
     },
-    /** A paused record keeps its details, the ink drops to a secondary tone. */
+    /** У приостановленной записи детали остаются, а чернила уходят во вторичный тон. */
     titlePaused: {
       color: theme.colors.textMuted,
     },
-    /** Badges share the second line with the schedule, never the title's. */
+    /** Бейджи делят вторую строку с расписанием, но не строку заголовка. */
     metaRow: {
       flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xxs,
+      alignItems: 'baseline',
+      gap: spacing.sm,
     },
-    /** The schedule fills whatever the badges leave on the second line. */
+    /** Открытое окно даты: мета-строка с действием переносится только на узком экране. */
+    metaRowInline: {
+      flexWrap: 'wrap',
+      columnGap: spacing.xs,
+    },
+    /** Расписание занимает всё место, что бейджи оставили на второй строке. */
     meta: {
       ...typography.caption,
-      flex: 1,
+      flexShrink: 1,
       minWidth: 0,
       fontSize: 12,
+      includeFontPadding: false,
       color: theme.colors.textSecondary,
+    },
+    /** Инлайн-ссылка в мета-строке сидит на одной базовой линии с расписанием. */
+    inlineDateAction: {
+      ...typography.caption,
+      includeFontPadding: false,
+      flexShrink: 0,
+      fontWeight: '700',
+      color:
+        theme.variant === 'mono'
+          ? theme.colors.monoRingArc
+          : theme.id === 'light-minimal'
+            ? theme.colors.textPrimary
+            : theme.colors.accent,
+    },
+    compactInlineDateAction: {
+      fontSize: 13,
     },
     metaMuted: {
       color: theme.colors.textMuted,
     },
     /**
-     * The sum keeps its full width: a truncated `± …` tail is worse than a
-     * shorter title, so the title yields first and the sum never shrinks.
+     * Сумма держит всю ширину: обрезанный хвост «± …» хуже более короткого
+     * заголовка, поэтому первым сдаёт заголовок, а сумма не сжимается.
      */
     amountColumn: {
       alignItems: 'flex-end',
       gap: 2,
-      flexShrink: 1,
+      flexShrink: 0,
     },
     amount: {
       fontSize: 13.5,
@@ -1061,7 +1237,7 @@ const createStyles = (theme: Theme) =>
     amountIncome: {
       color: theme.id === 'light-minimal' ? theme.colors.textPrimary : theme.colors.paid,
     },
-    /** Paused sums step back with the title instead of shouting the amount. */
+    /** Суммы на паузе отходят назад вместе с заголовком и не кричат о себе. */
     amountPaused: {
       color: theme.colors.textMuted,
     },

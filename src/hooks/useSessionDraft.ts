@@ -1,7 +1,7 @@
 import { useCallback, useState, useSyncExternalStore, type SetStateAction } from 'react';
 
-// Route replacements unmount forms. Drafts survive only in this JS session;
-// credentials must never be written to AsyncStorage or cloud payment rows.
+// Замены маршрута размонтируют формы. Черновики живут только в этой JS-сессии;
+// учётные данные никогда не пишутся в AsyncStorage или в облачные строки платежей.
 const drafts = new Map<string, unknown>();
 const listeners = new Set<() => void>();
 function subscribe(listener: () => void) {

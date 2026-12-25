@@ -30,35 +30,35 @@ interface DateFieldProps {
   label: string;
   value: string;
   onChange: (iso: string) => void;
-  /** Quick offsets in days from today, e.g. 0 / 7 / 30. */
+  /** Быстрые сдвиги в днях от сегодня, например 0 / 7 / 30. */
   quickPicks?: readonly { label: string; offset: number }[];
-  /** Reports incomplete input as well, for unsaved-draft protection. */
+  /** Сообщает и о неполном вводе — для защиты несохранённого черновика. */
   onDraftChange?: (text: string) => void;
-  /** Controlled raw input survives hiding and reopening an optional field. */
+  /** Контролируемый сырой ввод переживает скрытие и повторное открытие необязательного поля. */
   draftValue?: string;
   hint?: string;
-  /** Validation message shown instead of the hint. */
+  /** Сообщение валидации, показывается вместо подсказки. */
   error?: string | null;
   onValidityChange?: (valid: boolean) => void;
-  /** Hides the native picker button (manual entry only). */
+  /** Скрывает кнопку нативного пикера (только ручной ввод). */
   withPicker?: boolean;
-  /** Earliest selectable day, ISO date. */
+  /** Самый ранний доступный день, ISO-дата. */
   minimumDate?: string | null;
-  /** ISO date the picker opens on when the field is empty; today when omitted. */
+  /** ISO-дата, на которой открывается пикер при пустом поле; если не передано — сегодня. */
   defaultValue?: string;
-  /** Scrolls the host form to this input when it takes focus (#32). */
+  /** Прокручивает форму-хост к этому полю при фокусе (#32). */
   onInputFocus?: InputFocusHandler;
   /**
-   * Dense layout of the forms (#45): the label, the date capsule and the
-   * quick chips share two tight rows instead of three loose ones.
+   * Плотная вёрстка форм (#45): подпись, капсула даты и быстрые чипы делят
+   * две тесные строки вместо трёх рыхлых.
    */
   compact?: boolean;
 }
 
 /**
- * Date entry with a native picker (#10) and manual "ДД.ММ.ГГГГ" as a fallback.
- * The text stays local so partially typed dates are visible; the parent only
- * receives fully parsed ISO dates.
+ * Ввод даты с нативным пикером (#10) и ручным вводом «ДД.ММ.ГГГГ» как запасной путь.
+ * Текст живёт локально, чтобы недопечатанные даты оставались видны; родитель получает
+ * только полностью разобранные ISO-даты.
  */
 export function DateField({
   label,
@@ -88,8 +88,8 @@ export function DateField({
   const [isPickerOpen, setPickerOpen] = useState(false);
   const lastValue = useRef(value);
 
-  // Parents can move `value` (reset, clamped end date); mirror it without
-  // clobbering a partially typed string on every keystroke.
+  // Родители могут сдвигать `value` (сброс, прижатая конечная дата); зеркалим его, не
+  // затирая частично набранную строку на каждом нажатии.
   useEffect(() => {
     if (value === lastValue.current) {
       return;
@@ -128,16 +128,16 @@ export function DateField({
     commitDate(dayjs(shiftISODate(todayIso, offset)).toDate());
   };
 
-  // Picker opens on the default day when no valid date has been entered yet (#43).
+  // Пикер открывается на дне по умолчанию, пока не введена валидная дата (#43).
   const todayIso = toISODate(dayjs().toDate());
   const defaultIso = defaultValue ?? todayIso;
   const pickerValue = dayjs(value).isValid() ? value : defaultIso;
 
   const openPicker = () => {
-    // A visible keyboard would cover the picker modal (#32).
+    // Видимая клавиатура перекрыла бы модалку пикера (#32).
     Keyboard.dismiss();
-    // One custom sheet on every platform: the native dialogs render a whole
-    // different control on iOS, Android and web.
+    // Один свой шит на всех платформах: нативные диалоги рисуют совершенно
+    // другой контрол на iOS, Android и вебе.
     setPickerOpen(true);
   };
 
@@ -147,7 +147,7 @@ export function DateField({
       : dateError === 'format'
         ? 'Введи дату в формате ДД.ММ.ГГГГ'
         : null;
-  // A concrete input problem is more useful than the form's generic message.
+  // Конкретная проблема ввода полезнее общего сообщения формы.
   const message = localMessage ?? error ?? null;
 
   const labelNode = <Text style={styles.label}>{label}</Text>;
@@ -224,7 +224,7 @@ export function DateField({
   return (
     <View style={styles.root}>
       {labelNode}
-      {/* The capsule sits left, the quick chips flow to its right on one line. */}
+      {/* Капсула стоит слева, быстрые чипы текут справа от неё в одну строку. */}
       <View style={styles.head}>
         {fieldNode}
         {quickRow}
@@ -311,22 +311,22 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.6,
       color: theme.colors.textSecondary,
     },
-    /** One row: the date capsule left, the quick chips flow to its right. */
+    /** Одна строка: капсула даты слева, быстрые чипы текут справа. */
     head: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'center',
       gap: 8,
     },
-    /** Content-sized capsule: the mask is never squeezed by a fixed width. */
+    /** Капсула по ширине контента: маску никогда не сжимает фиксированная ширина. */
     field: {
       alignSelf: 'flex-start',
       flexShrink: 0,
     },
     /**
-     * Native measures the mask itself, so a larger system font grows the
-     * capsule instead of scrolling the day digit out of view. Web inputs have
-     * no intrinsic width, so they keep an explicit one.
+     * Натив сам измеряет маску, так что более крупный системный шрифт растит
+     * капсулу, а не выталкивает цифру дня за край. У веб-инпутов нет
+     * собственной ширины, поэтому они держат явную.
      */
     input: {
       ...(Platform.OS === 'web' ? { width: 104 } : { minWidth: 84 }),

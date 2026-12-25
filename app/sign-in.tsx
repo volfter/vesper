@@ -15,9 +15,9 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { goBackOrHome } from '@/utils/navigation';
 
 /**
- * Guest-first sign-in (#7). The account is optional: without a session every
- * payment stays in the local cache, and signing in only adds the cloud
- * workspace on top of what is already on the device.
+ * Вход по гостевому сценарию (#7). Аккаунт необязателен: без сессии каждый
+ * платёж остаётся в локальном кеше, а вход лишь добавляет облачное
+ * пространство поверх того, что уже есть на устройстве.
  */
 export default function SignInScreen() {
   const theme = useTheme();

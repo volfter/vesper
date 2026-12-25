@@ -1,12 +1,13 @@
-# Supabase CLI configuration for Vesper.
+# Конфигурация Supabase CLI для Vesper.
 #
-# `verify_jwt` is what the platform checks before a function runs. The app
-# calls `telegram-test` with a user session, so it keeps the default; the other
-# two authenticate differently and must opt out:
-#   - telegram-webhook: Telegram sends no Supabase credential, the handler
-#     checks `X-Telegram-Bot-Api-Secret-Token` itself;
-#   - dispatch-telegram-reminders: pg_cron calls it with the `cron_key` secret
-#     on `apikey`, which `auth: 'secret:cron_key'` validates.
+# `verify_jwt` — это проверка платформы перед запуском функции. Приложение
+# вызывает `telegram-test` с пользовательской сессией, поэтому оставляем
+# значение по умолчанию; две другие функции аутентифицируются иначе и должны
+# его отключить:
+#   - telegram-webhook: Telegram не присылает учётные данные Supabase, обработчик
+#     сам проверяет `X-Telegram-Bot-Api-Secret-Token`;
+#   - dispatch-telegram-reminders: pg_cron вызывает её с секретом `cron_key`
+#     в `apikey`, который проверяет `auth: 'secret:cron_key'`.
 
 project_id = "ndtvjcdofegejnymakmx"
 

@@ -9,24 +9,24 @@ interface MoneySelection {
 }
 
 export interface MoneyInputController {
-  /** Grouped text the field renders ("3 487,50"). */
+  /** Отформатированный текст, который показывает поле («3 487,50»). */
   value: string;
   onChangeText: (text: string) => void;
-  /** One-commit caret override while grouping spaces shift (#51). */
+  /** Разовый ручной перехват курсора, пока сдвигаются пробелы группировки (#51). */
   selection: MoneySelection | undefined;
   onSelectionChange: (event: TextInputSelectionChangeEvent) => void;
 }
 
 /**
- * Controlled money field that groups thousands as the user types (#51).
+ * Контролируемое денежное поле, которое группирует тысячи прямо при вводе (#51).
  *
- * Expo's rule for controlled inputs: when `onChangeText` rewrites the text, the
- * caret must be written together with the value, or fast typing lands digits in
- * the wrong spot. The raw native edit is diffed against the last formatted
- * value, so the caret follows the same significant characters, never the
- * grouping spaces. Once the native field reports that same caret, the override
- * is dropped and the field is uncontrolled again, so a tap or drag is never
- * fought by a stale selection.
+ * Правило Expo для контролируемых инпутов: если `onChangeText` переписывает
+ * текст, курсор нужно выставлять вместе со значением, иначе при быстром вводе
+ * цифры улетят не туда. Сырое нативное изменение сравнивается с последним
+ * отформатированным значением, чтоб курсор шёл по тем же значащим символам, а
+ * не по пробелам группировки. Как только нативное поле сообщает тот же курсор,
+ * перехват снимается и поле снова становится неконтролируемым — так тап или
+ * перетаскивание не воюют с устаревшим выделением.
  */
 export function useMoneyInput(
   initialText: string,
@@ -34,8 +34,8 @@ export function useMoneyInput(
 ): MoneyInputController {
   const [value, setValue] = useState(initialText);
   const [selection, setSelection] = useState<MoneySelection | undefined>();
-  // Two keystrokes can reach the JS thread before React commits the first one,
-  // so the diff reads the last native result instead of the last render.
+  // Два нажатия могут долететь до JS-потока раньше, чем React закоммитит первое,
+  // поэтому диф читает последний нативный результат, а не прошлый рендер.
   const valueRef = useRef(initialText);
   const { maxIntegerDigits, maxDecimals } = options;
 

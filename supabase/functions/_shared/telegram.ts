@@ -1,11 +1,11 @@
 /**
- * Thin Telegram Bot API client shared by the three functions. `fetch` is a
- * global on Deno and on Node, so this file stays runtime-agnostic.
+ * Тонкий клиент Telegram Bot API, общий для трёх функций. `fetch` есть глобально
+ * и на Deno, и на Node, так что файл не зависит от рантайма.
  */
 
 export interface TelegramSendResult {
   ok: boolean;
-  /** HTTP status, 0 when the request never reached Telegram. */
+  /** HTTP-статус, 0 если запрос так и не дошёл до Telegram. */
   status: number;
   description: string;
 }
@@ -15,9 +15,9 @@ export async function sendTelegramMessage(
   chatId: number,
   text: string,
 ): Promise<TelegramSendResult> {
-  // A stray space or newline pasted into the secret leaks into the URL and
-  // makes `fetch` throw `TypeError: Invalid URL`, so the token is normalised
-  // at the single place it is used.
+  // Случайный пробел или перевод строки, вставленные в секрет, попадают в URL и
+  // заставляют `fetch` бросить `TypeError: Invalid URL`, поэтому токен нормализуется
+  // в единственном месте, где он используется.
   const botToken = token.trim();
   if (botToken === '') {
     return { ok: false, status: 0, description: 'TELEGRAM_BOT_TOKEN is not set' };
@@ -49,7 +49,7 @@ export async function sendTelegramMessage(
   }
 }
 
-/** Telegram answers 403 when the user blocked the bot or deleted the chat. */
+/** Telegram отвечает 403, когда пользователь заблокировал бота или удалил чат. */
 export function isChatUnreachable(result: TelegramSendResult): boolean {
   return result.status === 403 || (result.status === 400 && /chat not found/i.test(result.description));
 }

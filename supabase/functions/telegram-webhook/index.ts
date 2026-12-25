@@ -1,10 +1,11 @@
 /**
- * Telegram bot webhook: links a chat to a Vesper account and unlinks it on
- * `/stop`. Telegram cannot send a Supabase credential, so the function runs
- * with `auth: 'none'` and verifies the `X-Telegram-Bot-Api-Secret-Token`
- * header instead (`setWebhook` receives the same value as `secret_token`).
+ * Вебхук Telegram-бота: привязывает чат к аккаунту Vesper и отвязывает его по
+ * `/stop`. Telegram не может прислать учётные данные Supabase, поэтому функция
+ * работает с `auth: 'none'` и вместо этого проверяет заголовок
+ * `X-Telegram-Bot-Api-Secret-Token` (`setWebhook` получает то же значение как
+ * `secret_token`).
  *
- * Deploy: `supabase functions deploy telegram-webhook` (see TELEGRAM_SETUP.md).
+ * Деплой: `supabase functions deploy telegram-webhook` (см. TELEGRAM_SETUP.md).
  */
 
 import { withSupabase } from 'npm:@supabase/server@1';
@@ -22,7 +23,7 @@ async function sha256(value: string): Promise<Uint8Array> {
   return new Uint8Array(digest);
 }
 
-/** Constant-time equality for two equal-length byte arrays. */
+/** Сравнение двух байтовых массивов одинаковой длины за константное время. */
 function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) {
     return false;
@@ -35,9 +36,9 @@ function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 /**
- * Fails closed: a missing server secret or a missing/mismatched header is
- * always rejected. Both sides are hashed first so the comparison runs over
- * fixed-length buffers in constant time.
+ * Отказ по умолчанию: отсутствующий серверный секрет или отсутствующий/несовпадающий
+ * заголовок всегда отвергаются. Сначала хешируются обе стороны, чтобы сравнение
+ * шло по буферам фиксированной длины за константное время.
  */
 async function hasValidSecret(header: string | null): Promise<boolean> {
   if (WEBHOOK_SECRET === '' || header === null || header === '') {
@@ -76,12 +77,12 @@ interface TelegramUpdate {
 
 function commandOf(text: string): { command: string; argument: string } {
   const [raw = '', ...rest] = text.trim().split(/\s+/);
-  // "/start@vesper_bot" arrives when the bot is used inside a group.
+  // "/start@vesper_bot" приходит, когда бота используют внутри группы.
   const command = raw.toLowerCase().replace(/^\//, '').split('@')[0] ?? '';
   return { command, argument: rest.join(' ').trim() };
 }
 
-/** Telegram posts updates here; the secret-token header is the only guard. */
+/** Telegram присылает сюда апдейты; заголовок secret-token — единственная защита. */
 export default {
   fetch: withSupabase({ auth: 'none' }, async (request, ctx) => {
     if (request.method !== 'POST') {
@@ -98,8 +99,8 @@ export default {
     if (typeof chatId !== 'number' || !Number.isFinite(chatId)) {
       return new Response('ok');
     }
-    // Reminders are private: ignore group and channel updates so `/start <code>`
-    // can never attach an account to a shared chat.
+    // Напоминания приватные: игнорируем апдейты групп и каналов, чтобы `/start <code>`
+    // никогда не мог привязать аккаунт к общему чату.
     if (message?.chat?.type !== 'private') {
       return new Response('ok');
     }
@@ -108,7 +109,7 @@ export default {
     const db = ctx.supabaseAdmin;
 
     if (command === 'start') {
-      // A fresh press of "Start" without a code only explains the flow.
+      // Свежее нажатие "Start" без кода только объясняет процесс.
       if (!LINK_CODE_PATTERN.test(argument.toUpperCase())) {
         await sendTelegramMessage(BOT_TOKEN, chatId, HELP_TEXT);
         return new Response('ok');
@@ -138,16 +139,16 @@ export default {
         return new Response('ok');
       }
 
-      // One Telegram chat belongs to one account: a re-link moves it over.
-      // This runs before the claim below because `telegram_chat_id` is unique.
+      // Один чат Telegram принадлежит одному аккаунту: повторная привязка переносит его.
+      // Это выполняется до захвата ниже, потому что `telegram_chat_id` уникален.
       await db
         .from('user_notification_channels')
         .update({ telegram_chat_id: null, telegram_username: null })
         .eq('telegram_chat_id', chatId)
         .neq('user_id', channel.user_id);
-      // Consume the code atomically: the update only matches while the row still
-      // holds this exact code and it has not expired, so a concurrent request
-      // with the same code updates zero rows and is rejected below.
+      // Потребляем код атомарно: апдейт совпадает, только пока строка всё ещё
+      // держит этот точный код и он не истёк, так что параллельный запрос
+      // с тем же кодом обновляет ноль строк и отвергается ниже.
       const nowIso = new Date().toISOString();
       const { data: linked, error: linkError } = await db
         .from('user_notification_channels')

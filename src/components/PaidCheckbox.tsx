@@ -9,15 +9,15 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 interface PaidCheckboxProps {
   checked: boolean;
-  /** The row owns the press, so it hands the finger down as a flag. */
+  /** Нажатие обрабатывает строка, поэтому она передаёт касание вниз флагом. */
   pressed?: boolean;
 }
 
 /**
- * Filled-on-check control. The state itself is read straight from `checked`,
- * so the tick is painted on the very frame the data flips: no value starts at
- * zero, nothing fades in, nothing is replayed when the feed moves the strip.
- * The only motion left is the outline itself sinking a hair under the finger.
+ * Галочка заливается сразу при отметке. Состояние читается прямо из `checked`,
+ * так что галочка рисуется в тот же кадр, когда меняются данные: ничего не
+ * стартует с нуля, не проявляется и не повторяется, когда лента двигает полоску.
+ * Единственное движение — сама рамка слегка проседает под пальцем.
  */
 export function PaidCheckbox({ checked, pressed = false }: PaidCheckboxProps) {
   const theme = useTheme();
@@ -48,14 +48,14 @@ export function PaidCheckbox({ checked, pressed = false }: PaidCheckboxProps) {
       {checked ? (
         <View style={[styles.fillClip, isMono && styles.fillClipMono]}>
           {isMono ? (
-            // Flat chrome: a solid white (or ink) tile with an inverted check.
+            // Плоская отделка: белая (или чернильная) плитка с инверсной галочкой.
             <View style={[styles.fill, styles.fillMono]}>
               <Check size={12} color={theme.colors.monoCheckInk} strokeWidth={3.6} />
             </View>
           ) : (
             <LinearGradient
-              // "Оплачено" follows the paid cue of the theme (#1, #36): emerald on
-              // hued palettes, pure grey on the two monochrome ones.
+              // «Оплачено» следует цвету оплаты темы (#1, #36): изумрудный на
+              // цветных палитрах, чистый серый на двух монохромных.
               colors={theme.gradients.paid}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
@@ -72,7 +72,7 @@ export function PaidCheckbox({ checked, pressed = false }: PaidCheckboxProps) {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    /** Geometry comes from the theme: 28 px chip or a 22 px rounded tile. */
+    /** Геометрия из темы: чип 28 px или скруглённая плитка 22 px. */
     ring: {
       width: theme.checkSize,
       height: theme.checkSize,
@@ -85,7 +85,7 @@ const createStyles = (theme: Theme) =>
     ringChecked: {
       borderColor: 'transparent',
     },
-    /** Flat chrome: graphite outline instead of the hued checkbox ring. */
+    /** Плоская отделка: графитовая обводка вместо цветного кольца чекбокса. */
     ringMono: {
       borderColor: theme.colors.monoCheckBorder,
     },

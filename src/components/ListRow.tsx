@@ -22,15 +22,15 @@ interface SwitchRowProps {
   onValueChange: (value: boolean) => void;
   accessibilityLabel?: string;
   disabled?: boolean;
-  /** `warning` paints the paused state instead of the usual accent. */
+  /** `warning` красит состояние паузы вместо обычного акцента. */
   tone?: 'accent' | 'warning';
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * Settings-style toggle row: the text column on the left and the themed
- * `AppSwitch` on the right. One 44 px touch height and rhythm for every sheet
- * and settings card.
+ * Строка-переключатель в стиле настроек: текст слева и тематический
+ * `AppSwitch` справа. Одна высота нажатия 44 px и общий ритм для всех шторок
+ * и карточек настроек.
  */
 export function SwitchRow({
   title,
@@ -63,15 +63,15 @@ export function SwitchRow({
 
 interface LinkRowProps {
   title: string;
-  /** Optional second line under the title. */
+  /** Необязательная вторая строка под заголовком. */
   subtitle?: string;
-  /** Alias of `subtitle` for value-style rows. */
+  /** Псевдоним `subtitle` для строк со значением. */
   value?: string;
-  /** Leading icon; pass it at `size={16}` so every row shares the rhythm. */
+  /** Иконка слева; передавай с `size={16}`, чтобы все строки держали ритм. */
   icon?: ReactNode;
-  /** Custom trailing node; overrides the default chevron. */
+  /** Свой элемент справа; заменяет стандартный шеврон. */
   trailing?: ReactNode;
-  /** Hide the default trailing chevron (e.g. destructive end-of-list action). */
+  /** Скрыть стандартный шеврон справа (например, для удаления в конце списка). */
   showChevron?: boolean;
   danger?: boolean;
   onPress: () => void;
@@ -81,9 +81,9 @@ interface LinkRowProps {
 }
 
 /**
- * Navigational or action row: optional 16 px icon, title with a quiet subtitle
- * and either a custom trailing node or the shared 16 px chevron. Used alone in
- * cards or inside grouped lists with their own hairline separators.
+ * Строка навигации или действия: необязательная иконка 16 px, заголовок с тихим
+ * подзаголовком и либо свой элемент справа, либо общий шеврон 16 px. Используется
+ * одна в карточках или в сгруппированных списках со своими тонкими разделителями.
  */
 export function LinkRow({
   title,

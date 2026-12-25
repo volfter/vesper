@@ -83,19 +83,19 @@ const REMIND_PRESETS: readonly { days: number; label: string }[] = [
 
 const MIN_SETTINGS_REMIND_DAYS = 1;
 
-/** One push transition of the home screen, then the hint mode turns on. */
+/** Один переход домашнего экрана — и режим подсказок включается. */
 const TOUR_HANDOFF_DELAY = 350;
 
-/** One calm breath of the reminder halo, both ways. */
+/** Одно спокойное дыхание ореола напоминания в обе стороны. */
 const REMINDER_HALO_DURATION = 1400;
 const REMINDER_HALO_LOW = 0.25;
 const REMINDER_HALO_HIGH = 0.9;
-/** A little air above the card when the receipt form hands the screen over. */
+/** Немного воздуха над карточкой, когда форма поступления передаёт экран ей. */
 const REMINDER_SCROLL_MARGIN = 16;
 
 const THEME_GROUPS = ['Тёмные', 'Светлые'] as const;
 
-/** Active chip/tile tokens shared by the theme swatches. */
+/** Токены активной плитки/чипа, общие для свотчей темы. */
 function activeChipBorder(theme: Theme): string {
   return theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.chipActiveBorder;
 }
@@ -108,7 +108,7 @@ function activeChipInk(theme: Theme): string {
   return theme.variant === 'mono' ? theme.colors.monoTabActiveInk : theme.colors.chipActiveText;
 }
 
-/** "За 3 дня" / "За 5 дн." — compact label of the default reminder lead. */
+/** "За 3 дня" / "За 5 дн." — компактная подпись стандартного опережения напоминания. */
 function reminderDaysLabel(days: number): string {
   const preset = REMIND_PRESETS.find((item) => item.days === days);
   if (preset) {
@@ -136,15 +136,15 @@ export default function SettingsScreen() {
   const [isImportOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
-  /** A parsed bundle waits here until the user agrees to replace the records. */
+  /** Разобранный бэкап ждёт здесь, пока пользователь не согласится заменить записи. */
   const [pendingImport, setPendingImport] = useState<ExportBundle | null>(null);
   const [isClearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [isCategoriesOpen, setCategoriesOpen] = useState(false);
-  /** The default lead opens a compact card with presets and a custom input. */
+  /** Стандартное опережение открывает компактную карточку с пресетами и своим вводом. */
   const [daysPrompt, setDaysPrompt] = useState<string | null>(null);
   const [promptError, setPromptError] = useState<string | null>(null);
   const [isTimePickerOpen, setTimePickerOpen] = useState(false);
-  /** The receipt form can hand the screen over with the reminders card in focus. */
+  /** Форма поступления может передать экран с фокусом на карточке напоминаний. */
   const [highlightReminders, setHighlightReminders] = useState(focus === 'reminders');
   const [reminderHalo] = useState(() => new Animated.Value(REMINDER_HALO_LOW));
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -154,7 +154,7 @@ export default function SettingsScreen() {
     setHighlightReminders(false);
   }, []);
 
-  /** Leaving the screen ends the invitation; coming back does not replay it. */
+  /** Уход с экрана завершает приглашение; возврат его не повторяет. */
   useFocusEffect(
     useCallback(() => {
       return () => dismissReminderHighlight();
@@ -214,10 +214,10 @@ export default function SettingsScreen() {
     setPermissionDenied(false);
     applySettings(patch);
     if (next.remindersEnabled) {
-      // Asked here, on the explicit switch, not on app launch (#15).
+      // Спрашиваем здесь, на явном переключателе, а не при запуске приложения (#15).
       const granted = await requestNotificationPermission();
-      // The switch keeps the user's choice; the warning below explains what
-      // the system or the browser still blocks.
+      // Переключатель сохраняет выбор пользователя; предупреждение ниже объясняет, что
+      // всё ещё блокирует система или браузер.
       setPermissionDenied(!granted);
     }
     await rescheduleReminders(payments, next);
@@ -230,7 +230,7 @@ export default function SettingsScreen() {
     setDaysPrompt(String(settings.remindDaysBefore));
   };
 
-  /** One compact wheel on every platform instead of three different clocks. */
+  /** Одно компактное колесо на всех платформах вместо трёх разных часов. */
   const openTimePicker = () => {
     dismissReminderHighlight();
     hapticSelection();
@@ -266,7 +266,7 @@ export default function SettingsScreen() {
       setImportError('Это не похоже на резервную копию Vesper. Проверь файл.');
       return;
     }
-    // Replacing everything is irreversible, so the sheet hands over to a dialog.
+    // Замена всего необратима, поэтому шторка передаёт дело диалогу.
     setImportError(null);
     setImportOpen(false);
     setPendingImport(bundle);
@@ -290,8 +290,8 @@ export default function SettingsScreen() {
   };
 
   /**
-   * The hint mode lives on the home screen: come back first, then turn the
-   * badges on once the push has painted, so nothing is measured off screen.
+   * Режим подсказок живёт на домашнем экране: сначала возвращаемся туда, потом
+   * включаем бейджи после отрисовки перехода, чтобы ничего не мерилось вне экрана.
    */
   const handleTour = () => {
     hapticSelection();
@@ -303,8 +303,8 @@ export default function SettingsScreen() {
     setClearConfirmOpen(false);
     await cancelReminders();
     await clearAllData();
-    // Dropping the queue too: otherwise the wiped payments would be pushed as
-    // deletions and empty the cloud workspace on the next sync.
+    // Очередь тоже сбрасываем: иначе стёртые платежи улетели бы как удаления
+    // и очистили облачное пространство при следующей синхронизации.
     await resetSyncMeta();
     await reloadFromStorage();
     hapticImpactLight();
@@ -760,7 +760,7 @@ const createStyles = (theme: Theme) =>
       padding: spacing.md,
       ...cardSurface(theme),
     },
-    /** A breathing edge that points the receipt form's hand-off to this card. */
+    /** Дышащая рамка, указывающая на эту карточку при переходе из формы поступления. */
     reminderHalo: {
       position: 'absolute',
       top: 0,
@@ -778,7 +778,7 @@ const createStyles = (theme: Theme) =>
       gap: spacing.sm,
       marginBottom: 12,
     },
-    /** Section header: the loudest level of the card typography. */
+    /** Заголовок секции: самый громкий уровень типографики карточки. */
     cardTitle: {
       fontSize: 15,
       fontWeight: '700',
@@ -786,17 +786,17 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
       marginBottom: 12,
     },
-    /** Inside a header row the row itself carries the bottom margin. */
+    /** Внутри строки заголовка нижний отступ уже несёт сама строка. */
     cardTitleInRow: {
       marginBottom: 0,
     },
-    /** Group sub-header: middle level between the title and the notes. */
+    /** Подзаголовок группы: средний уровень между заголовком и примечаниями. */
     subLabel: {
       fontSize: 12,
       fontWeight: '600',
       color: theme.colors.textSecondary,
     },
-    /** Comments and explanations: the lightest level of the hierarchy. */
+    /** Комментарии и пояснения: самый лёгкий уровень иерархии. */
     hint: {
       flexShrink: 1,
       fontSize: 12,
@@ -804,11 +804,11 @@ const createStyles = (theme: Theme) =>
       lineHeight: 16,
       color: theme.colors.textMuted,
     },
-    /* ---------- Theme swatches ---------- */
+    /* ---------- Свотчи тем ---------- */
     themeGroup: {
       gap: 6,
     },
-    /** Two compact swatches per row: the whole picker is half as tall. */
+    /** Два компактных свотча в строке: весь выбор вдвое ниже. */
     themeGrid: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -828,13 +828,13 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.fieldFill,
     },
     themeCardActive: {
-      /* Standard active tile tokens; monochrome inverts instead of tinting. */
+      /* Стандартные токены активной плитки; монохром инвертирует, а не подкрашивает. */
       borderColor: activeChipBorder(theme),
       backgroundColor: activeChipSurface(theme),
-      /* Amber halo of the applied palette. */
+      /* Янтарный ореол применённой палитры. */
       ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
-    /** Kraft notebook: room for the 3 px ink backplate behind the active card. */
+    /** Крафтовый блокнот: место под 3 px чернильную подложку за активной карточкой. */
     themeCardPaperFrame: {
       width: '48.5%',
       position: 'relative',
@@ -842,7 +842,7 @@ const createStyles = (theme: Theme) =>
       paddingBottom: 3,
       overflow: 'visible',
     },
-    /** Kraft notebook: solid ink duplicate shifted down-right behind the active card. */
+    /** Крафтовый блокнот: сплошной чернильный дубль, сдвинутый вниз-вправо за активной карточкой. */
     themeCardPaperBackplate: {
       position: 'absolute',
       top: 3,
@@ -852,7 +852,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.controlRadius,
       backgroundColor: theme.colors.border,
     },
-    /** Kraft notebook: framed paper swatch inside the offset frame. */
+    /** Крафтовый блокнот: бумажный свотч в рамке внутри сдвинутого контура. */
     themeCardPaper: {
       width: 'auto',
       alignSelf: 'stretch',
@@ -891,13 +891,13 @@ const createStyles = (theme: Theme) =>
       color: activeChipInk(theme),
       fontWeight: '700',
     },
-    /* ---------- Reminder controls ---------- */
+    /* ---------- Напоминания ---------- */
     pills: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 8,
     },
-    /* ---------- Rows and data list ---------- */
+    /* ---------- Строки и список ---------- */
     dataList: {
       marginTop: spacing.xxs,
       borderRadius: theme.controlRadius,
@@ -906,7 +906,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.fieldFill,
       overflow: 'hidden',
     },
-    /** Grouped data rows keep their inset from the card border. */
+    /** Сгруппированные строки данных держат отступ от края карточки. */
     dataRow: {
       paddingHorizontal: spacing.sm,
       paddingVertical: spacing.sm,
@@ -925,7 +925,7 @@ const createStyles = (theme: Theme) =>
     pressed: {
       opacity: 0.7,
     },
-    /* ---------- Import sheet ---------- */
+    /* ---------- Шторка импорта ---------- */
     importOverlay: {
       flex: 1,
       justifyContent: 'flex-end',
@@ -944,7 +944,7 @@ const createStyles = (theme: Theme) =>
           : theme.variant === 'glass'
             ? 'transparent'
             : theme.colors.sheetGlass,
-      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      /* Панель бренда: лунно-белый блеск основных карточек поверх сумеречного стекла. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
@@ -979,7 +979,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.danger,
     },
-    /* ---------- Prompt (time / days) ---------- */
+    /* ---------- Запрос (время / дни) ---------- */
     promptOverlay: {
       flex: 1,
       alignItems: 'center',
@@ -996,7 +996,7 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.fieldEdge,
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoSheet : theme.colors.sheetGlass,
-      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      /* Панель бренда: лунно-белый блеск основных карточек поверх сумеречного стекла. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,

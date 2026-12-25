@@ -21,10 +21,10 @@ export interface TelegramChannelState {
   channel: TelegramChannel | null;
   isLinked: boolean;
   isLoading: boolean;
-  /** Action in flight, so only its own button shows a spinner. */
+  /** Действие выполняется, поэтому спиннер показывает только его кнопка. */
   action: TelegramAction | null;
   error: string | null;
-  /** One-time code waiting for the user to press Start in Telegram. */
+  /** Одноразовый код, ждущий, пока пользователь нажмёт Start в Telegram. */
   linkCode: string | null;
   botUsername: string;
   connect: () => Promise<boolean>;
@@ -38,10 +38,10 @@ function messageOf(caught: unknown, fallback: string): string {
 }
 
 /**
- * State of the Telegram card in the account screen: the channel row, the link
- * handshake and the test message. The row is re-read whenever the app returns
- * to the foreground, which is exactly when the user comes back from Telegram
- * after pressing Start.
+ * Состояние карточки Telegram на экране аккаунта: строка канала, привязка
+ * ссылки и тестовое сообщение. Строка перечитывается каждый раз, когда
+ * приложение возвращается в фокус — а именно тогда пользователь и приходит
+ * назад из Telegram после нажатия Start.
  */
 export function useTelegramChannel(): TelegramChannelState {
   const { user } = useAuth();
@@ -50,9 +50,9 @@ export function useTelegramChannel(): TelegramChannelState {
   const [channel, setChannel] = useState<TelegramChannel | null>(null);
   const [linkCode, setLinkCode] = useState<string | null>(null);
   /**
-   * Account whose row the two states above belong to. The spinner and the
-   * visible channel derive from it, so the first frame and every account switch
-   * stay honest without a synchronous `setState` inside an effect.
+   * Аккаунт, которому принадлежат два состояния выше. Спиннер и видимый канал
+   * выводятся из него, так что первый кадр и любое переключение аккаунта
+   * остаются честными без синхронного `setState` внутри эффекта.
    */
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [action, setAction] = useState<TelegramAction | null>(null);
@@ -70,14 +70,14 @@ export function useTelegramChannel(): TelegramChannelState {
     try {
       const next = await loadChannel(userId);
       setChannel(next);
-      // The row is the truth: an expired code disappears on the next refresh.
+      // Строка — источник правды: истёкший код исчезает при следующем обновлении.
       setLinkCode(next?.linkCode ?? null);
       setLoadedFor(userId);
       if (mode === 'initial') {
         setError(null);
       }
     } catch (caught) {
-      // A failed first load still ends the spinner, so the card can explain itself.
+      // Неудачная первая загрузка всё равно гасит спиннер, чтобы карточка могла объясниться.
       setLoadedFor(userId);
       if (mode === 'initial') {
         setError(messageOf(caught, 'Не удалось загрузить настройки уведомлений'));
@@ -86,8 +86,8 @@ export function useTelegramChannel(): TelegramChannelState {
   }, [userId]);
 
   useEffect(() => {
-    // The load only touches state after its own `await`, so the IIFE keeps the
-    // effect body itself free of a synchronous update.
+    // Загрузка трогает состояние только после своего `await`, поэтому IIFE держит
+    // тело эффекта свободным от синхронного обновления.
     void (async () => {
       await load('initial');
     })();
@@ -120,7 +120,7 @@ export function useTelegramChannel(): TelegramChannelState {
       setLinkCode(code);
       const opened = await Linking.openURL(url).then(() => true).catch(() => false);
       if (!opened) {
-        // No Telegram app: the link goes to the clipboard as a fallback.
+        // Нет приложения Telegram: ссылка уходит в буфер обмена как запасной вариант.
         await Clipboard.setStringAsync(url);
         setError('Telegram не открылся: ссылка скопирована — отправь её боту.');
       }
@@ -169,8 +169,8 @@ export function useTelegramChannel(): TelegramChannelState {
     }
   }, [action, load, userId]);
 
-  // The row of another account (or of a signed-out session) must never leak
-  // into the card: only what was loaded for this very account is shown.
+  // Строка другого аккаунта (или разлогиненной сессии) не должна протекать
+  // в карточку: показываем только то, что загружено для этого самого аккаунта.
   const isOwn = userId !== null && loadedFor === userId;
   const current = isOwn ? channel : null;
   const currentCode = isOwn ? linkCode : null;

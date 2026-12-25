@@ -10,21 +10,22 @@ import { SheetTitle } from './SheetTitle';
 
 interface SheetHeaderProps {
   title: string;
-  /** Optional quiet line under the heading. */
+  /** Необязательная тихая строка под заголовком. */
   subtitle?: string;
-  /** Optional small line above the heading. */
+  /** Необязательная маленькая строка над заголовком. */
   overline?: string;
   onClose: () => void;
-  /** Extra actions rendered left of the close plate, e.g. `<SheetHelpButton />`. */
+  /** Дополнительные действия слева от плашки закрытия, например `<SheetHelpButton />`. */
   actions?: ReactNode;
-  /** Accessible name of the close plate; "Закрыть" by default. */
+  /** Доступное имя плашки закрытия; по умолчанию "Закрыть". */
   closeLabel?: string;
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * One header for every sheet: auto-shrinking title, optional subtitle, any
- * extra action plates and the shared 36×36 pill close button.
+ * Одна шапка для всех шторок: самосжимающийся заголовок, необязательный
+ * подзаголовок, любые дополнительные плашки действий и общая круглая кнопка
+ * закрытия 36×36.
  */
 export function SheetHeader({
   title,
@@ -61,7 +62,7 @@ interface SheetHelpButtonProps {
   accessibilityHint?: string;
 }
 
-/** Round «?» next to a sheet's close plate: same 36×36 plate, quiet chrome. */
+/** Круглая «?» рядом с плашкой закрытия шторки: та же плашка 36×36, тихая оболочка. */
 export function SheetHelpButton({
   onPress,
   accessibilityLabel = 'Справка',

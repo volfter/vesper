@@ -4,17 +4,18 @@ import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
 import { hapticSelection, hapticWarning } from '@/utils/haptics';
 
 interface CategoryEditorHandlers {
-  /** Adds a category; returns an error text on failure. */
+  /** Добавляет категорию; возвращает текст ошибки при неудаче. */
   onAdd: (name: string) => string | null;
-  /** Renames a category and its payments; returns an error text on failure. */
+  /** Переименовывает категорию и её платежи; возвращает текст ошибки при неудаче. */
   onRename: (from: string, to: string) => string | null;
   onRemove: (name: string) => void;
 }
 
 /**
- * Shared state of the category editor: the add draft, the inline rename draft
- * and the delete confirmation. Both the manager sheet and the picker drive it,
- * so creating, renaming and deleting behave identically in every entry point.
+ * Общее состояние редактора категорий: черновик добавления, черновик
+ * переименования и подтверждение удаления. Его используют и шторка управления,
+ * и выбор категории, поэтому создание, переименование и удаление ведут себя
+ * одинаково во всех точках входа.
  */
 export function useCategoryEditor({ onAdd, onRename, onRemove }: CategoryEditorHandlers) {
   const [draft, setDraft] = useState('');

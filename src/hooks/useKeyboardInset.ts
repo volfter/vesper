@@ -1,30 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Dimensions, Keyboard, Platform, type LayoutChangeEvent } from 'react-native';
 
-/** Share of the host the sheet leaves free above its top edge. */
+/** Доля высоты хоста, которую шит оставляет свободной над своим верхним краем. */
 const TOP_GAP_RATIO = 0.14;
 
 /**
- * Keyboard geometry for the bottom sheets (#32/#33). The footer must sit right
- * above the keyboard while the top edge stays put, so the sheet is lifted by
- * `inset` and never by the raw keyboard height alone:
+ * Геометрия клавиатуры для нижних шитов (#32/#33). Футер должен сидеть прямо
+ * над клавиатурой, а верхний край оставаться на месте, поэтому шит поднимается
+ * ровно на `inset`, а не на сырую высоту клавиатуры:
  *
- * - iOS overlays the window, so the whole keyboard height is padding;
- * - Android runs with `softwareKeyboardLayoutMode: "resize"`, which already
- *   takes the keyboard away from the host, so whatever the layout lost is
- *   subtracted and the sheet is never lifted twice.
+ * - на iOS клавиатура перекрывает окно, так что вся её высота уходит в паддинг;
+ * - на Android стоит `softwareKeyboardLayoutMode: "resize"`: система сама
+ *   отъедает высоту у хоста, поэтому то, что потерял layout, вычитается — и шит
+ *   не поднимается дважды.
  *
- * `onLayout` is meant for the sheet host: its height tells both how much room
- * the keyboard actually ate and how tall the sheet may be.
+ * `onLayout` вешается на хост шита: его высота сразу говорит, сколько места
+ * реально съела клавиатура и какой максимальной высоты может быть сам шит.
  */
 export function useKeyboardInset() {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [hostHeight, setHostHeight] = useState(0);
-  // Reference height of a keyboard-free window; measured, not assumed.
+  // Эталонная высота окна без клавиатуры; замеряем, а не предполагаем.
   const [baselineHeight, setBaselineHeight] = useState(() => Dimensions.get('window').height);
 
   useEffect(() => {
-    // iOS reports the frame before it animates, Android only once it settled.
+    // iOS отдаёт кадр до анимации, Android — только когда всё устоялось.
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const show = Keyboard.addListener(showEvent, (event) => {
@@ -43,8 +43,8 @@ export function useKeyboardInset() {
     (event: LayoutChangeEvent) => {
       const { height } = event.nativeEvent.layout;
       setHostHeight(height);
-      // Only a keyboard-free pass redefines the baseline, so rotation or a
-      // resized window during typing never makes the sheet drift.
+      // Базовую линию задаёт только проход без клавиатуры, поэтому поворот или
+      // изменение размера окна во время набора не сдвигают шит.
       if (keyboardHeight === 0) {
         setBaselineHeight(height);
       }

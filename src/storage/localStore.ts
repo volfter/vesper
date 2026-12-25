@@ -4,7 +4,7 @@ import type { IntervalUnit, Payment, ScheduleType } from '@/types';
 import { normalizeReminderMoment, paymentDefaults } from '@/utils/paymentValues';
 import { normalizeReminderTime } from './settingsStore';
 
-/** Paid state is stored per occurrence id, so the schedule stays derivable. */
+/** Отметки оплаты хранятся по id вхождения, поэтому расписание всегда можно вывести. */
 export interface PaidOverride {
   isPaid: boolean;
   paidAt: string | null;
@@ -12,22 +12,22 @@ export interface PaidOverride {
 
 export type PaidRegistry = Record<string, PaidOverride>;
 
-/** Confirmed occurrence sums: occurrence id → actual amount in rubles. */
+/** Подтверждённые суммы вхождений: id вхождения → фактическая сумма в рублях. */
 export type AmountRegistry = Record<string, number>;
 
-/** Persisted period window. `null` start means data from before it was editable. */
+/** Сохранённое окно периода. Начало `null` означает данные до того, как оно стало редактируемым. */
 export interface StoredPeriod {
   start: string | null;
   end: string | null;
 }
 
-/** One-time onboarding hints already shown to the user (#9, #3). */
+/** Одноразовые подсказки онбординга, уже показанные пользователю (#9, #3). */
 export interface OnboardingFlags {
   rangeHintShown: boolean;
   rowEditHintShown: boolean;
 }
 
-/** Shape of the JSON export/import payload (#6). */
+/** Форма полезной нагрузки JSON-экспорта/импорта (#6). */
 export interface ExportBundle {
   version: 1;
   payments: Payment[];
@@ -51,7 +51,7 @@ const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const SCHEDULE_TYPES: readonly ScheduleType[] = ['once', 'interval', 'monthly_date'];
 const INTERVAL_UNITS: readonly IntervalUnit[] = ['day', 'week', 'month', 'year'];
 
-/** Records saved before `updatedAt` existed sort as "oldest" in sync. */
+/** Записи, сохранённые до появления `updatedAt`, сортируются как «самые старые» при синхронизации. */
 export const EPOCH_ISO = '1970-01-01T00:00:00.000Z';
 
 async function readJSON(key: string): Promise<unknown> {
@@ -59,7 +59,7 @@ async function readJSON(key: string): Promise<unknown> {
     const raw = await AsyncStorage.getItem(key);
     return raw === null ? null : (JSON.parse(raw) as unknown);
   } catch {
-    // Corrupted or unavailable storage must never break the screen.
+    // Повреждённое или недоступное хранилище никогда не должно ломать экран.
     return null;
   }
 }
@@ -68,7 +68,7 @@ async function writeJSON(key: string, value: unknown): Promise<void> {
   try {
     await AsyncStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore write failures: the in-memory state stays authoritative.
+    // Игнорируем ошибки записи: состояние в памяти остаётся главным.
   }
 }
 
@@ -94,7 +94,7 @@ export async function loadPeriod(): Promise<StoredPeriod | null> {
     }
   }
 
-  // Data written before the start date became editable stored only the end.
+  // Данные, записанные до редактируемости даты начала, хранили только конец.
   const legacyEnd = await readJSON(KEYS.legacyPeriodEnd);
   return isISODate(legacyEnd) ? { start: null, end: legacyEnd } : null;
 }
@@ -154,8 +154,8 @@ export async function saveOccurrenceAmounts(registry: AmountRegistry): Promise<v
 }
 
 /**
- * Validates the core fields strictly and the newer fields softly (#12):
- * records saved before `endDate`/`updatedAt` existed must keep loading.
+ * Строго проверяет основные поля и мягко — новые (#12): записи, сохранённые
+ * до появления `endDate`/`updatedAt`, должны продолжать загружаться.
  */
 function normalizePayment(value: unknown): Payment | null {
   if (!isRecord(value)) {
@@ -187,8 +187,8 @@ function normalizePayment(value: unknown): Payment | null {
       typeof value.category === 'string' && value.category.trim() !== ''
         ? value.category.trim()
         : undefined,
-    // Per-record reminder clock and moment stay optional: `undefined` keeps the
-    // settings fallback for records saved before these fields existed.
+    // Время и момент напоминания у записи остаются необязательными: `undefined` держит
+    // запасное значение из настроек для записей, сохранённых до появления этих полей.
     remindTime:
       typeof value.remindTime === 'string'
         ? normalizeReminderTime(value.remindTime) ?? undefined
@@ -197,13 +197,18 @@ function normalizePayment(value: unknown): Payment | null {
       typeof value.remindAt === 'string'
         ? normalizeReminderMoment(value.remindAt) ?? undefined
         : undefined,
+    // Начало окна даты остаётся необязательным: валидная ISO-дата или `null`.
+    windowStartDate:
+      typeof value.windowStartDate === 'string' && isISODate(value.windowStartDate)
+        ? value.windowStartDate
+        : null,
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : EPOCH_ISO,
   };
 }
 
 /**
- * Stored payments, or `null` when nothing was saved yet (first launch) —
- * an empty array is a deliberate state and must be kept.
+ * Сохранённые платежи или `null`, если ещё ничего не сохранялось (первый запуск) —
+ * пустой массив это осознанное состояние, и его нужно сохранить.
  */
 export async function loadPayments(): Promise<Payment[] | null> {
   const raw = await readJSON(KEYS.payments);
@@ -227,7 +232,7 @@ export async function savePayments(payments: readonly Payment[]): Promise<void> 
   })));
 }
 
-/** True while the stored list is the seeded demo workspace (#13). */
+/** True, пока сохранённый список — это засеянный демо-workspace (#13). */
 export async function loadDemoFlag(): Promise<boolean> {
   return (await readJSON(KEYS.demo)) === true;
 }
@@ -251,7 +256,7 @@ export async function saveOnboardingFlags(flags: OnboardingFlags): Promise<void>
   await writeJSON(KEYS.onboarding, flags);
 }
 
-/** Wipes user data but keeps settings and onboarding flags (#6). */
+/** Стирает данные пользователя, но оставляет настройки и флаги онбординга (#6). */
 export async function clearAllData(): Promise<void> {
   await AsyncStorage.multiRemove([
     KEYS.payments,
@@ -280,7 +285,7 @@ export async function buildExportBundle(): Promise<ExportBundle> {
   };
 }
 
-/** Parses and validates an import payload; returns `null` when unusable. */
+/** Разбирает и проверяет полезную нагрузку импорта; возвращает `null`, если она непригодна. */
 export function parseImportBundle(text: string): ExportBundle | null {
   let parsed: unknown;
   try {

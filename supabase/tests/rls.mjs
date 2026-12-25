@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * RLS regression checks for #24: "any signed-in user can add themselves as
- * owner to a foreign budget".
+ * Регрессионные проверки RLS для #24: «любой вошедший пользователь может
+ * добавить себя владельцем в чужой бюджет».
  *
- * Run after every change of `supabase/schema.sql`, against the real project:
+ * Запускать после каждого изменения `supabase/schema.sql` на реальном проекте:
  *
  *   SUPABASE_URL=https://<ref>.supabase.co \
  *   SUPABASE_ANON_KEY=<anon key> \
  *   SUPABASE_SERVICE_ROLE_KEY=<service role key> \
  *   node supabase/tests/rls.mjs
  *
- * The service role key creates two confirmed throwaway accounts and reads the
- * state the policies protect; every assertion itself is sent through the anon
- * client, exactly like the app would. Both accounts are deleted at the end, and
- * the test data cascades with them.
+ * Ключ service role создаёт два подтверждённых одноразовых аккаунта и читает
+ * состояние, которое защищают политики; сами проверки идут через anon-клиент,
+ * как и в приложении. В конце оба аккаунта удаляются, а тестовые данные
+ * уходят вместе с ними по каскаду.
  */
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
@@ -76,7 +76,7 @@ async function createUser(tag) {
   return { id: data.user.id, client };
 }
 
-/** The protected row, read past RLS on purpose. */
+/** Защищённая строка — читаем в обход RLS намеренно. */
 async function readWorkspace(workspaceId) {
   const { data, error } = await admin
     .from('workspaces')
@@ -89,7 +89,7 @@ async function readWorkspace(workspaceId) {
   return data;
 }
 
-/** The membership row, read past RLS on purpose. */
+/** Строка участника — читаем в обход RLS намеренно. */
 async function readMembership(workspaceId, userId) {
   const { data, error } = await admin
     .from('workspace_members')
@@ -238,8 +238,8 @@ async function main() {
         role: 'owner',
       }),
     );
-    // An insert blocked by a WITH CHECK raises 42501, but the row could still
-    // land if a future policy admitted it: read the table past RLS to be sure.
+    // Вставка, которую блокирует WITH CHECK, отдаёт 42501, но строка всё равно могла бы
+    // просочиться, если будущая политика её пропустит: читаем таблицу в обход RLS.
     const sneakPeek = await readMembership(workspaceA.workspace_id, b.id);
     if (sneakPeek === null) {
       ok('в чужом бюджете не появилось строки участника B');
@@ -274,7 +274,7 @@ async function main() {
       .update({ role: 'owner' })
       .eq('workspace_id', workspaceA.workspace_id)
       .eq('user_id', b.id);
-    // An UPDATE filtered by RLS succeeds with zero rows, so the role is read back.
+    // UPDATE, отфильтрованный RLS, проходит с нулём строк, поэтому роль перечитываем.
     const afterPromote = await readMembership(workspaceA.workspace_id, b.id);
     if (afterPromote?.role === 'member') {
       ok('B (member) не повышает себя до owner');
@@ -384,7 +384,7 @@ async function main() {
     );
     await checkOccurrenceMerge(a, b, workspaceA.workspace_id, workspaceB.workspace_id, paymentA, paymentB);
   } finally {
-    // Deleting the accounts cascades through workspaces → payments → occurrences.
+    // Удаление аккаунтов каскадом чистит workspaces → payments → occurrences.
     await admin.auth.admin.deleteUser(a.id);
     await admin.auth.admin.deleteUser(b.id);
   }

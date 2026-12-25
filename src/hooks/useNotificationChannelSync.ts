@@ -8,22 +8,23 @@ import { isSupabaseConfigured } from '@/lib/supabase';
 import { loadChannelsPullUserId, saveChannelsPullUserId } from '@/storage/settingsStore';
 
 /**
- * Keeps `user_notification_channels` in step with the reminder settings.
+ * Держит `user_notification_channels` в актуальном состоянии вслед за
+ * настройками напоминаний.
  *
- * The device is the source of truth: every change of the switch, the clock or
- * the lead time is pushed (debounced), and every return to the foreground
- * pushes again with the current time zone. One pull happens per device and
- * account, so a second phone starts from the settings of the first instead of
- * overwriting them with its defaults.
+ * Источник правды — устройство: любое изменение переключателя, времени или
+ * запаса дней уходит в облако (с дебаунсом), а каждый возврат в приложение
+ * отправляет всё заново с текущим часовым поясом. Один pull делается на
+ * связку устройство+аккаунт, чтобы второй телефон стартовал с настроек первого,
+ * а не затирал их своими значениями по умолчанию.
  *
- * Nothing here may block the app: a missing migration, an offline start or a
- * disabled sync switch simply leaves the row untouched.
+ * Здесь ничего не должно блокировать приложение: нет миграции, офлайн-старт
+ * или выключенная синхронизация — просто оставляем строку как есть.
  */
 export function useNotificationChannelSync(): void {
   const { user } = useAuth();
   const { settings, isLoaded, updateSettings } = useSettings();
   const userId = user?.id ?? null;
-  /** Account whose one-time adoption already finished in this session. */
+  /** Аккаунт, для которого однократное подхватывание уже завершено в этой сессии. */
   const [pulledFor, setPulledFor] = useState<string | null>(null);
 
   const settingsRef = useRef(settings);
@@ -55,7 +56,7 @@ export function useNotificationChannelSync(): void {
           await saveChannelsPullUserId(userId);
         }
       } catch {
-        // Schema not applied or offline: local settings stay authoritative.
+        // Схема не применена или нет сети: локальные настройки остаются главными.
       }
       if (!cancelled) {
         setPulledFor(userId);

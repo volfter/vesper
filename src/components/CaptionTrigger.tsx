@@ -15,18 +15,18 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 interface CaptionTriggerProps {
   label: string;
   onPress: () => void;
-  /** Turns the caret over while the month picker is open. */
+  /** Переворачивает стрелку, пока открыт выбор месяца. */
   expanded?: boolean;
   accessibilityLabel: string;
   accessibilityHint?: string;
-  /** Host typography: chart captions compact, calendar title headline-sized. */
+  /** Типографика хоста: подписи графика компактные, заголовок календаря как заголовок. */
   labelStyle?: StyleProp<TextStyle>;
 }
 
 /**
- * Date caption trigger shared by the stats chart and the calendar sheet: one
- * wrapper seat, one chevron and one press affordance so both month pickers
- * read as the same control.
+ * Триггер даты, общий для графика статистики и шторки календаря: одно
+ * место-обёртка, один шеврон и одно нажатие, чтобы оба выбора месяца
+ * выглядели как один контрол.
  */
 export function CaptionTrigger({
   label,
@@ -59,7 +59,7 @@ export function CaptionTrigger({
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    /** Fixed 170 px seat: the arrows keep one x on any caption name. */
+    /** Фиксированное место 170 px: стрелки стоят на одном x при любой подписи. */
     trigger: {
       width: 170,
       flexShrink: 1,
@@ -87,7 +87,7 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** Open wheel: the caret flips so the caption reads as a pressed control. */
+    /** Открытое колесо: стрелка переворачивается, и подпись читается как нажатый контрол. */
     chevronOpen: {
       transform: [{ rotate: '180deg' }],
     },

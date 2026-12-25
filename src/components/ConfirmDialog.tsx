@@ -21,9 +21,9 @@ import { AnimatedDialog } from './AnimatedSheet';
 import { AppButton } from './AppButton';
 
 /**
- * `destructive` paints the confirmation in the danger tone of the theme;
- * `neutral` uses the ordinary accent call-to-action for actions that are not a
- * data loss (signing out, moving records to the cloud, replacing them on import).
+ * `destructive` окрашивает подтверждение в опасный тон темы; `neutral` использует
+ * обычный акцентный призыв к действию для действий без потери данных (выход,
+ * перенос записей в облако, замена при импорте).
  */
 export type ConfirmTone = 'destructive' | 'neutral';
 
@@ -32,27 +32,27 @@ interface ConfirmDialogProps {
   title: string;
   message?: string;
   confirmLabel: string;
-  /** Safe action; also where the screen reader lands first. */
+  /** Безопасное действие; сюда же в первую очередь попадает фокус скринридера. */
   cancelLabel: string;
-  /** Optional third choice rendered between the safe and the confirm action. */
+  /** Необязательный третий выбор между безопасным и подтверждающим действием. */
   extraAction?: {
     label: string;
     onPress: () => void;
-    /** Danger tone for a choice that discards local data. */
+    /** Опасный тон для выбора, который выбрасывает локальные данные. */
     tone?: ConfirmTone;
   };
-  /** Danger tone by default: every existing caller confirmed a data loss. */
+  /** По умолчанию опасный тон: все существующие вызовы подтверждали потерю данных. */
   tone?: ConfirmTone;
-  /** Disables every action while an async resolution is in flight. */
+  /** Выключает все действия, пока идёт асинхронное разрешение. */
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 /**
- * In-app confirmation for destructive and irreversible actions (#30, #57).
- * Unlike the system `Alert`, it follows the tactile theme, never blocks the
- * web thread and keeps the safe action first for assistive technology.
+ * Подтверждение внутри приложения для разрушительных и необратимых действий (#30, #57).
+ * В отличие от системного `Alert`, следует тактильной теме, никогда не блокирует
+ * поток веба и ставит безопасное действие первым для вспомогательных технологий.
  */
 export function ConfirmDialog({
   visible,
@@ -71,12 +71,12 @@ export function ConfirmDialog({
   const safeAction = useRef<PressableInstance>(null);
 
   useEffect(() => {
-    // `findNodeHandle` throws on react-native-web, and there is no screen
-    // reader focus API to call anyway.
+    // `findNodeHandle` падает в react-native-web, да и API фокуса скринридера
+    // всё равно нет.
     if (!visible || Platform.OS === 'web') {
       return;
     }
-    // Move the screen-reader focus to "continue editing" once the modal mounts.
+    // Переводим фокус скринридера на "продолжить редактирование", как только модалка смонтирована.
     const timer = setTimeout(() => {
       const handle = findNodeHandle(safeAction.current);
       if (handle !== undefined) {
@@ -172,7 +172,7 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.lg,
       backgroundColor: theme.colors.overlay,
     },
-    /** Mono: the dialog is a matte plate with hairlines, never a lit card. */
+    /** Mono: диалог — матовая плашка с тонкими обводками, никогда не светящаяся карточка. */
     card: {
       gap: spacing.sm,
       minHeight: 0,

@@ -14,9 +14,9 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, radius } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
-/** Solid offset of the kraft ink stamp behind an icon plate. */
+/** Сплошной сдвиг крафтового штампа чернил позади плашки-иконки. */
 const PAPER_BACKPLATE_OFFSET = 3;
-/** Pressed kraft stamp travel toward its offset backplate. */
+/** Ход нажатого крафтового штампа к его сдвинутой подложке. */
 const PAPER_PRESS_SHIFT = 1.5;
 
 type AppIconButtonSize = 'sm' | 'md' | number;
@@ -26,13 +26,13 @@ type AppIconButtonVariant = 'default' | 'destructive' | 'ghost';
 export interface AppIconButtonProps {
   icon: ReactNode;
   onPress: () => void;
-  /** `sm` is 36 px, `md` is 44 px; a number keeps a legacy plate diameter. */
+  /** `sm` — 36 px, `md` — 44 px; число сохраняет легаси-диаметр плашки. */
   size?: AppIconButtonSize;
-  /** Circular nav buttons versus rounded square toolbar buttons. */
+  /** Круглые кнопки навигации против квадратных кнопок панели со скруглением. */
   shape?: AppIconButtonShape;
-  /** `default` bordered/surface plate, `destructive` danger plate, `ghost` unframed. */
+  /** `default` — плашка с рамкой/поверхностью, `destructive` — опасная, `ghost` — без рамки. */
   variant?: AppIconButtonVariant;
-  /** Accent plate for toggles such as the category edit mode. */
+  /** Акцентная плашка для переключателей вроде режима правки категорий. */
   active?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
@@ -40,16 +40,16 @@ export interface AppIconButtonProps {
   accessibilityState?: AccessibilityState;
   hitSlop?: PressableProps['hitSlop'];
   style?: StyleProp<ViewStyle>;
-  /** Ghost press feedback opacity on any theme (default 0.7). */
+  /** Непрозрачность отклика нажатия ghost на любой теме (по умолчанию 0.7). */
   pressedOpacity?: number;
 }
 
 /**
- * Shared icon-only button with three variants and two shapes. The Kraft
- * notebook (`light-minimal`) keeps its framed paper plate with the same hard
- * ink backplate and press-down travel as `AppButton`, so icon controls read
- * identically on every screen and sheet. `ghost` stays unframed everywhere and
- * only fades on press.
+ * Общая кнопка только с иконкой: три варианта и две формы. Крафтовый блокнот
+ * (`light-minimal`) держит свою плашку из бумаги в рамке с той же жёсткой
+ * чернильной подложкой и ходом вниз при нажатии, что у `AppButton`, так что
+ * иконочные контролы читаются одинаково на любом экране и шите. `ghost`
+ * везде остаётся без рамки и только затухает при нажатии.
  */
 export const AppIconButton = forwardRef<PressableInstance, AppIconButtonProps>(
   function AppIconButton(
@@ -163,7 +163,7 @@ const createStyles = (theme: Theme) =>
     shapeRounded: {
       borderRadius: radius.sm,
     },
-    /** Default plate on themes other than Kraft. */
+    /** Плашка по умолчанию для тем, кроме крафтовой. */
     plate: {
       borderWidth: 1,
       borderColor: theme.colors.wellEdge,
@@ -179,7 +179,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.monoTabActive : theme.colors.accentSoft,
     },
-    /** Kraft notebook: room for the solid ink backplate behind the plate. */
+    /** Крафтовый блокнот: место под сплошную чернильную подложку за плашкой. */
     paperFrame: {
       position: 'relative',
     },

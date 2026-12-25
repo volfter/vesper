@@ -9,7 +9,7 @@ import { glassBackdropFilter, sheetShell, spacing, typography, useResponsive } f
 import { withAlpha } from '@/theme/colors';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import type { Payment } from '@/types';
-import { buildDateMarks, monthRange } from '@/utils/calendar';
+import { buildDateMarks, incomeWindowLabel, monthRange } from '@/utils/calendar';
 import {
   overdueDays,
   schedulePayments,
@@ -40,17 +40,17 @@ import { SheetHeader, SheetHelpButton } from './SheetHeader';
 
 interface CalendarSheetProps {
   today: string;
-  /** Every record: the schedule is regenerated for the opened month. */
+  /** Все записи: расписание перегенерируется под открытый месяц. */
   payments: readonly Payment[];
-  /** Applies stored paid flags and confirmed sums to a scheduled row. */
+  /** Применяет сохранённые отметки оплаты и подтверждённые суммы к строке расписания. */
   withOverrides: (row: ScheduledPayment) => ScheduledPayment;
-  /** Day already filtered in the feed; seeds the day the sheet opens on. */
+  /** День, уже выбранный в ленте; задаёт день, на котором открывается шторка. */
   selectedDate: string | null;
-  /** Row tap: the sheet closes and the record opens for editing. */
+  /** Тап по строке: шторка закрывается, запись открывается на редактирование. */
   onEditRecord: (payment: Payment) => void;
-  /** Empty day: the create form opens on the inspected day. */
+  /** Пустой день: форма создания открывается на выбранном дне. */
   onAddForDate: (iso: string) => void;
-  /** «Показать в списке»: closes the sheet and filters the feed to the day. */
+  /** «Показать в списке»: закрывает шторку и фильтрует ленту по дню. */
   onFilterDate: (iso: string) => void;
   onClose: () => void;
 }
@@ -68,7 +68,7 @@ const LEGEND_ITEMS: readonly { tone: MarkTone; label: string }[] = [
   { tone: 'income', label: 'Поступление' },
 ];
 
-/** One occurrence of the opened day as a compact tactile row. */
+/** Один платёж открытого дня в виде компактной тактильной строки. */
 function DayRow({ row, today, onOpen }: DayRowProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -78,39 +78,46 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
 
   const { payment, occurrence } = row;
   const isIncome = payment.kind === 'income';
-  const isPaid = occurrence.isPaid;
+  /** Неподтверждённое окно поступления показывает диапазон вместо одной даты. */
+  const windowLabel = incomeWindowLabel(payment);
+  const hasWindow = windowLabel !== null;
+  const isPaid = occurrence.isPaid && !hasWindow;
   const isOverdue = !isIncome && !isPaid && occurrence.dueDate < today;
   const amount = occurrence.actualAmount ?? payment.amount;
   const category = payment.category?.trim();
-  const meta = isIncome ? 'Поступление' : category ? category : 'Без категории';
+  const meta = isIncome ? windowLabel ?? 'Поступление' : category ? category : 'Без категории';
   const statusLabel = isIncome
-    ? isPaid
-      ? 'Получено'
-      : null
+    ? hasWindow
+      ? 'ожидает дату'
+      : isPaid
+        ? 'Получено'
+        : null
     : isPaid
       ? 'Оплачено'
       : isOverdue
         ? `Просрочено ${formatDaysShort(overdueDays(occurrence.dueDate, today))}`
         : null;
-  // Mono palettes carry greys in these tokens, so no hue can leak in.
+  // Моно-палитры хранят серые в этих токенах, так что ни один оттенок не просочится.
   const indicator = isOverdue
     ? isMono
       ? theme.colors.monoRingArc
       : theme.colors.overdueAccent
-    : isPaid || isIncome
-      ? isMono
-        ? theme.colors.monoRowDone
-        : theme.colors.emerald
-      : isMono || isLightMinimal
-        ? theme.colors.textPrimary
-        : theme.colors.skyBright;
+    : hasWindow
+      ? theme.colors.textSecondary
+      : isPaid || isIncome
+        ? isMono
+          ? theme.colors.monoRowDone
+          : theme.colors.emerald
+        : isMono || isLightMinimal
+          ? theme.colors.textPrimary
+          : theme.colors.skyBright;
   /**
-   * Brand rail of the opened day: the same bright core the feed rows carry,
-   * with gold for money in, indigo for a charge ahead and ruby for debt.
-   * Settled occurrences keep their flat marker, exactly as on the main screen.
+   * Полоса бренда открытого дня: то же яркое ядро, что у строк ленты, —
+   * золото для поступлений, индиго для предстоящей траты и рубин для долга.
+   * Закрытые платежи держат плоский маркер, точно как на главном экране.
    */
   const brandCore =
-    isVesper && !isPaid
+    isVesper && !isPaid && !hasWindow
       ? isIncome
         ? theme.colors.incomeAccentBright
         : isOverdue
@@ -124,18 +131,21 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
       : isOverdue
         ? styles.indicatorGlowOverdue
         : styles.indicatorGlowUpcoming;
-  /** Settled money in lands on the moon teal, the same cue the feed uses. */
-  const barColor = brandCore ?? (isVesper && isIncome && isPaid ? theme.colors.paid : indicator);
-  const amountInk = isIncome || isPaid
-    ? isLightMinimal
-      ? theme.colors.textPrimary
-      : theme.colors.paid
-    : isOverdue
-      ? theme.colors.overdueText
-      : theme.colors.textPrimary;
+  /** Закрытое поступление садится на лунно-бирзовый — тот же сигнал, что в ленте. */
+  const barColor =
+    brandCore ?? (isVesper && isIncome && isPaid && !hasWindow ? theme.colors.paid : indicator);
+  const amountInk = hasWindow
+    ? theme.colors.textPrimary
+    : isIncome || isPaid
+      ? isLightMinimal
+        ? theme.colors.textPrimary
+        : theme.colors.paid
+      : isOverdue
+        ? theme.colors.overdueText
+        : theme.colors.textPrimary;
   const statusInk = isOverdue
     ? theme.colors.overdueText
-    : isLightMinimal
+    : hasWindow || isLightMinimal
       ? theme.colors.textSecondary
       : theme.colors.paid;
 
@@ -194,10 +204,10 @@ function DayRow({ row, today, onOpen }: DayRowProps) {
 }
 
 /**
- * The month behind the calendar button of the period row: charge load, receipt
- * markers and a live day organiser. Tapping a day moves the opened day only —
- * the sheet stays open, so several days can be inspected in a row — and only
- * «Показать в списке» narrows the feed.
+ * Месяц за кнопкой календаря в строке периода: нагрузка трат, маркеры
+ * поступлений и живой органайзер дня. Тап по дню переносит только открытый
+ * день — шторка остаётся открытой, так что можно подряд посмотреть несколько
+ * дней — и только «Показать в списке» сужает ленту.
  */
 export function CalendarSheet({
   today,
@@ -215,7 +225,7 @@ export function CalendarSheet({
   const insets = useSafeAreaInsets();
   const isBw = theme.id === 'dark-mono';
 
-  /** Help of the «?» plate in the header: the same dense card of the mode. */
+  /** Подсказка для плашки «?» в шапке: та же плотная карточка режима. */
   const [isHelpOpen, setHelpOpen] = useState(false);
 
   const [day, setDay] = useState(() => selectedDate ?? today);
@@ -226,9 +236,9 @@ export function CalendarSheet({
   const todayMonth = useMemo(() => dayjs(today).startOf('month'), [today]);
 
   /**
-   * The month owns its own schedule: occurrences are regenerated for the whole
-   * visible month from every record, so days outside the home period — past or
-   * future ones — stay inspectable.
+   * У месяца своё расписание: платежи перегенерируются на весь видимый месяц
+   * по всем записям, поэтому дни вне домашнего периода — прошлые или будущие —
+   * остаются доступными для просмотра.
    */
   const monthRows = useMemo(
     () => schedulePayments(payments, monthRange(visibleMonth)).map(withOverrides),
@@ -241,16 +251,16 @@ export function CalendarSheet({
     [monthRows, day],
   );
 
-  /** Compact month/year wheel: the grid area swaps for it on a title tap. */
+  /** Компактное колесо месяца/года: область сетки меняется на него по тапу в заголовок. */
   const [isPicking, setPicking] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => dayjs(selectedDate ?? today).year());
 
-  /** Moves the opened day into `month`, keeping its number when it fits. */
+  /** Переносит открытый день в `month`, сохраняя число, если оно помещается. */
   const moveDayToMonth = (month: Dayjs) => {
     setDay(toISODate(month.date(Math.min(dayjs(day).date(), month.daysInMonth()))));
   };
 
-  /** Keeps the opened day inside the month: 9 Dec → 9 Jan. */
+  /** Держит открытый день внутри месяца: 9 дек → 9 янв. */
   const changeMonth = (delta: number) => {
     hapticSelection();
     const next = visibleMonth.add(delta, 'month');
@@ -269,7 +279,7 @@ export function CalendarSheet({
     setPickerYear((current) => current + delta);
   };
 
-  /** Month tap of the wheel: straight back to the day grid of that month. */
+  /** Тап по месяцу в колесе: сразу назад к сетке дней этого месяца. */
   const pickMonth = (index: number) => {
     hapticSelection();
     const next = visibleMonth.year(pickerYear).month(index).startOf('month');
@@ -278,7 +288,7 @@ export function CalendarSheet({
     setPicking(false);
   };
 
-  /** Back to the current month with today's list opened. */
+  /** Возврат к текущему месяцу с открытым списком сегодняшнего дня. */
   const goToday = () => {
     hapticSelection();
     setVisibleMonth(todayMonth);
@@ -286,7 +296,7 @@ export function CalendarSheet({
     setPicking(false);
   };
 
-  /** The «Сегодня» pill has nothing to do once today already owns the sheet. */
+  /** Пилюле «Сегодня» нечего делать, когда сегодня уже владеет шторкой. */
   const isOnToday =
     !isPicking &&
     day === today &&
@@ -354,8 +364,8 @@ export function CalendarSheet({
             }
           />
 
-          {/* Calendar first, day list under it: on a short landscape screen the
-              whole column scrolls instead of squeezing the grid. */}
+          {/* Сначала календарь, под ним список дня: на низком альбомном экране вся
+              колонка скроллится, а не сжимает сетку. */}
           <ScrollView
             style={styles.body}
             contentContainerStyle={styles.bodyContent}
@@ -567,20 +577,20 @@ const createStyles = (theme: Theme) => {
           : theme.variant === 'glass'
             ? 'transparent'
             : theme.colors.sheetGlass,
-      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      /* Панель бренда: лунно-белый блеск основных карточек поверх сумеречного стекла. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
       ...theme.shadows.card,
     },
-    /** Short landscape screens scroll the grid and the day list together. */
+    /** Низкие альбомные экраны прокручивают сетку и список дня вместе. */
     body: {
       flexShrink: 1,
     },
     bodyContent: {
       gap: spacing.sm,
     },
-    /** Month navigation centred as one group, far from the close button. */
+    /** Навигация по месяцам выровнена одной группой, подальше от кнопки закрытия. */
     monthRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -588,17 +598,17 @@ const createStyles = (theme: Theme) => {
       gap: spacing.md,
     },
     /**
-     * Fixed seat of the month title shared with the stats caption trigger:
-     * the arrows keep the same x on every month name, whether it is «май
-     * 2027» or «сентябрь 2027». The seat gives way only on a 320 px screen,
-     * where the fixed width plus two arrows would push past the sheet edges.
+     * Фиксированное место заголовка месяца, общее с триггером подписи статистики:
+     * стрелки стоят на одном x при любом названии месяца, будь то «май 2027»
+     * или «сентябрь 2027». Место уступает только на 320 px, где фиксированная
+     * ширина плюс две стрелки вылезли бы за края шторки.
      */
     monthTitle: {
       ...typography.headline,
       fontSize: 16,
       color: theme.colors.textPrimary,
     },
-    /** Year of the compact picker; the same 170px seat as the month title. */
+    /** Год компактного выбора; то же место 170px, что у заголовка месяца. */
     yearTitle: {
       ...typography.headline,
       fontSize: 16,
@@ -608,7 +618,7 @@ const createStyles = (theme: Theme) => {
       textAlign: 'center',
       color: theme.colors.textPrimary,
     },
-    /** 3×4 month wheel that takes the grid area over. */
+    /** Колесо месяцев 3×4, занимающее область сетки. */
     picker: {
       gap: spacing.xs,
       paddingTop: spacing.xxs,
@@ -630,7 +640,7 @@ const createStyles = (theme: Theme) => {
       alignItems: 'center',
       gap: 6,
     },
-    /** Same dots as under the day numbers: one row, one horizontal axis. */
+    /** Те же точки, что под числами дня: одна строка, одна горизонтальная ось. */
     legendDot: {
       width: 5,
       height: 5,
@@ -640,7 +650,7 @@ const createStyles = (theme: Theme) => {
       backgroundColor:
         theme.variant === 'mono' ? theme.colors.overdueAccent : theme.colors.danger,
     },
-    /** Charge ahead keeps the open-row ink, never the debt red. */
+    /** Предстоящая трата остаётся чернилами открытой строки, никогда не красным долга. */
     legendCharge: {
       backgroundColor:
         theme.variant === 'mono'
@@ -649,11 +659,11 @@ const createStyles = (theme: Theme) => {
             ? theme.colors.textPrimary
             : theme.colors.accent,
     },
-    /** Paid charge: the same quiet neutral dot as under the day number. */
+    /** Оплаченная трата: та же тихая нейтральная точка, что под числом дня. */
     legendPaid: {
       backgroundColor: theme.colors.textMuted,
     },
-    /** Money in: mono draws the hollow receipt ring, colour themes the paid dot. */
+    /** Поступление: mono рисует полое кольцо, цветные темы — точку оплаты. */
     legendIncome:
       theme.variant === 'mono'
         ? {
@@ -673,15 +683,15 @@ const createStyles = (theme: Theme) => {
       fontSize: 11,
       color: theme.colors.textSecondary,
     },
-    /** Hairline that separates the month from the opened day. */
+    /** Тонкая линия, отделяющая месяц от открытого дня. */
     divider: {
       height: 1,
       backgroundColor: theme.colors.border,
     },
     /**
-     * Fixed footprint of the opened day: a record list, an empty day or a
-     * short single-row day all take the same 156px, so the sheet edge never
-     * moves when the day changes.
+     * Фиксированная высота открытого дня: список записей, пустой день или
+     * короткий день в одну строку занимают одни и те же 156px, поэтому край
+     * шторки не дёргается при смене дня.
      */
     selectedDaySection: {
       height: 156,
@@ -704,7 +714,7 @@ const createStyles = (theme: Theme) => {
       fontWeight: '500',
       color: theme.colors.textSecondary,
     },
-    /** The list owns whatever is left of the fixed section and scrolls. */
+    /** Список занимает всё оставшееся от фиксированной секции и скроллится. */
     dayScroll: {
       flex: 1,
     },
@@ -715,7 +725,7 @@ const createStyles = (theme: Theme) => {
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      /** Air between the status bar and the text block, same as inside PaymentRow. */
+      /** Воздух между строкой состояния и текстовым блоком, как в PaymentRow. */
       gap: spacing.sm,
       minHeight: 48,
       paddingLeft: spacing.sm,
@@ -734,15 +744,15 @@ const createStyles = (theme: Theme) => {
       height: 22,
       borderRadius: 2,
     },
-    /** Kraft: the pastel rail gets a dark hairline so it reads on the cream card. */
+    /** Крафт: пастельная полоса получает тёмную тонкую обводку, чтобы читаться на кремовой карточке. */
     indicatorOutline: {
       borderWidth: 1,
       borderColor: theme.colors.border,
     },
     /**
-     * Brand rail of the day list: a 3 px line still reads on the night plate
-     * because the marker lights itself — one shadow on native, two halos on
-     * web, exactly as the feed rows paint their own.
+     * Полоса бренда в списке дня: линия 3 px всё равно читается на ночной плашке,
+     * потому что маркер светится сам — одна тень в нативе, два ореола на вебе,
+     * точно как рисуют свои строки ленты.
      */
     indicatorGlowUpcoming: {
       ...(Platform.OS === 'web'
@@ -819,7 +829,7 @@ const createStyles = (theme: Theme) => {
       fontWeight: '600',
       letterSpacing: 0.1,
     },
-    /** Empty day: hint and button sit centred in the same 156px section. */
+    /** Пустой день: подсказка и кнопка стоят по центру в той же секции 156px. */
     dayEmpty: {
       flex: 1,
       justifyContent: 'center',

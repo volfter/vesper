@@ -8,20 +8,20 @@ interface AppSwitchProps {
   onValueChange: (value: boolean) => void;
   accessibilityLabel?: string;
   disabled?: boolean;
-  /** `warning` paints the paused state instead of the usual accent. */
+  /** `warning` рисует состояние паузы вместо обычного акцента. */
   tone?: 'accent' | 'warning';
 }
 
 const TRACK_WIDTH = 46;
 const TRACK_HEIGHT = 26;
 const THUMB_SIZE = 20;
-/** Track inset around the knob, so both states share one geometry. */
+/** Отступ трека вокруг ручки, чтобы оба состояния делили одну геометрию. */
 const TRACK_PADDING = 3;
 
 /**
- * Hand-drawn replacement for the platform `Switch` (#mono). React Native Web
- * ignores `trackColor` and paints the system teal, so the app owns the whole
- * control: one 46×26 track, one 20px knob and the colours of the active theme.
+ * Нарисованная вручную замена платформенному `Switch` (#mono). React Native Web
+ * игнорирует `trackColor` и красит системную бирюзу, поэтому приложение владеет
+ * всем контролом: один трек 46×26, одна ручка 20 px и цвета активной темы.
  */
 export function AppSwitch({
   value,

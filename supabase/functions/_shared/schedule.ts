@@ -1,14 +1,14 @@
 /**
- * Schedule and reminder rules of the Telegram dispatcher.
+ * Правила расписания и напоминаний для диспетчера Telegram.
  *
- * This file is deliberately dependency-free: it runs on Deno (Edge Functions)
- * and is imported by `src/utils/dateEngine.serverParity.test.ts`, which pins it
- * against `src/utils/dateEngine.ts`. If either side changes, the parity test
- * fails and the two engines can never drift apart silently.
+ * Этот файл намеренно без зависимостей: он работает на Deno (Edge Functions)
+ * и импортируется в `src/utils/dateEngine.serverParity.test.ts`, который держит
+ * его в согласии с `src/utils/dateEngine.ts`. Если одна сторона изменится, тест
+ * паритета упадёт, и два движка никогда не разойдутся молча.
  *
- * Calendar arithmetic runs on UTC day numbers, so daylight saving can never
- * shift a due date. Only the reminder clock is resolved against the user's
- * IANA time zone.
+ * Календарная арифметика работает на UTC-номерах дней, так что летнее время
+ * никогда не сдвинет срок. С часовым поясом пользователя IANA сверяется только
+ * время напоминания.
  */
 
 export type ScheduleType = 'once' | 'interval' | 'monthly_date';
@@ -29,7 +29,7 @@ export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-/** `YYYY-MM-DD` → parts; `null` for a malformed or impossible date. */
+/** `YYYY-MM-DD` → части; `null` для некорректной или невозможной даты. */
 export function parseISODate(value: string | null | undefined): CalendarDate | null {
   if (typeof value !== 'string') {
     return null;
@@ -68,7 +68,7 @@ export function addDays(parts: CalendarDate, days: number): CalendarDate {
   return partsFromUtc(utcFromParts(parts) + days * DAY_MS);
 }
 
-/** Month shift that keeps Feb 31 out of the calendar (bank end-of-month rule). */
+/** Сдвиг месяца, не пускающий 31 февраля в календарь (банковское правило конца месяца). */
 export function addMonthsClamped(parts: CalendarDate, months: number): CalendarDate {
   const total = parts.year * 12 + (parts.month - 1) + months;
   const year = Math.floor(total / 12);
@@ -76,7 +76,7 @@ export function addMonthsClamped(parts: CalendarDate, months: number): CalendarD
   return { year, month, day: Math.min(parts.day, daysInMonth(year, month)) };
 }
 
-/** Shifts an ISO date by whole days; an invalid input comes back untouched. */
+/** Сдвигает ISO-дату на целые дни; неверный ввод возвращается нетронутым. */
 export function shiftISO(value: string, days: number): string {
   const parts = parseISODate(value);
   return parts === null ? value : isoFromParts(addDays(parts, days));
@@ -87,8 +87,8 @@ function monthIndex(parts: CalendarDate): number {
 }
 
 /**
- * Everything the date engine needs from a payment row. `startDate` is the
- * anchor: no occurrence is generated before it.
+ * Всё, что движку дат нужно из строки платежа. `startDate` — якорь:
+ * до него вхождения не генерируются.
  */
 export interface ScheduleSpec {
   scheduleType: ScheduleType;
@@ -112,7 +112,7 @@ function addUnits(anchor: CalendarDate, amount: number, unit: IntervalUnit): Cal
   }
 }
 
-/** First step worth inspecting: never start after the first occurrence in range. */
+/** Первый шаг, который стоит проверить: никогда не стартуем после первого вхождения в диапазоне. */
 function estimateStep(anchor: CalendarDate, from: CalendarDate, step: number, unit: IntervalUnit): number {
   const days = Math.floor((utcFromParts(from) - utcFromParts(anchor)) / DAY_MS);
   let distance: number;
@@ -130,13 +130,13 @@ function estimateStep(anchor: CalendarDate, from: CalendarDate, step: number, un
       distance = Math.floor((monthIndex(from) - monthIndex(anchor)) / 12);
       break;
   }
-  // Two steps of headroom: a fractional estimate must never skip a date.
+  // Два шага запаса: дробная оценка никогда не должна перепрыгнуть дату.
   return Math.max(0, Math.floor(distance / step) - 2);
 }
 
 /**
- * All due dates inside `[fromISO, toISO]`, both inclusive, mirroring
- * `scheduleDueDates()` of the app. Sorted and deduplicated.
+ * Все сроки внутри `[fromISO, toISO]`, включительно, повторяющие
+ * `scheduleDueDates()` приложения. Отсортированы и без дублей.
  */
 export function scheduleDueDates(spec: ScheduleSpec, fromISO: string, toISO: string): string[] {
   const from = parseISODate(fromISO);
@@ -145,7 +145,7 @@ export function scheduleDueDates(spec: ScheduleSpec, fromISO: string, toISO: str
   if (from === null || to === null || anchor === null) {
     return [];
   }
-  // "До даты" stops the schedule without deleting payment history.
+  // «До даты» останавливает расписание, не удаляя историю платежей.
   const endISO = spec.endDate !== null && spec.endDate < toISO ? spec.endDate : toISO;
   const end = parseISODate(endISO);
   if (end === null || endISO < fromISO) {
@@ -199,7 +199,7 @@ export function scheduleDueDates(spec: ScheduleSpec, fromISO: string, toISO: str
 }
 
 // --------------------------------------------------------------------------
-// Time zones
+// Часовые пояса
 // --------------------------------------------------------------------------
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -223,7 +223,7 @@ function formatterFor(timeZone: string): Intl.DateTimeFormat {
   return formatter;
 }
 
-/** Falls back to UTC when the stored zone is not a valid IANA name. */
+/** Если сохранённая зона не валидное имя IANA, берётся UTC. */
 export function safeTimeZone(value: string | null | undefined): string {
   const candidate = typeof value === 'string' && value.trim() !== '' ? value.trim() : 'UTC';
   try {
@@ -259,13 +259,13 @@ function partsInZone(ms: number, timeZone: string): ZonedParts {
   };
 }
 
-/** Calendar day of `now` in the user's zone, `YYYY-MM-DD`. */
+/** Календарный день `now` в зоне пользователя, `YYYY-MM-DD`. */
 export function zonedTodayISO(now: number, timeZone: string): string {
   const { year, month, day } = partsInZone(now, timeZone);
   return isoFromParts({ year, month, day });
 }
 
-/** Offset of the zone at that instant: local wall clock minus UTC. */
+/** Смещение зоны в этот момент: локальные часы минус UTC. */
 export function timeZoneOffsetMs(ms: number, timeZone: string): number {
   const whole = Math.floor(ms / 1000) * 1000;
   const parts = partsInZone(whole, timeZone);
@@ -291,13 +291,13 @@ export function parseClock(value: string | null | undefined): { hour: number; mi
   return { hour, minute };
 }
 
-/** Canonical "HH:mm"; anything unusable becomes 09:00. */
+/** Каноническое "HH:mm"; всё непригодное становится 09:00. */
 export function normalizeClock(value: string | null | undefined): string {
   const clock = parseClock(value);
   return clock === null ? '09:00' : `${pad(clock.hour)}:${pad(clock.minute)}`;
 }
 
-/** The UTC instant of a wall-clock moment in the user's zone. */
+/** UTC-момент для настенного времени в зоне пользователя. */
 export function zonedWallTimeToMs(
   dateISO: string,
   clock: string,
@@ -309,15 +309,15 @@ export function zonedWallTimeToMs(
     return null;
   }
   const naive = Date.UTC(date.year, date.month - 1, date.day, time.hour, time.minute);
-  // The offset at the guessed instant is usually right; one correction pass
-  // covers the hours a DST switch moves.
+  // Смещение в угаданный момент обычно верное; одного прохода коррекции
+  // хватает на часы, которые сдвигает переход на летнее время.
   const guess = naive - timeZoneOffsetMs(naive, timeZone);
   const corrected = naive - timeZoneOffsetMs(guess, timeZone);
   return corrected === guess ? guess : corrected;
 }
 
 // --------------------------------------------------------------------------
-// Reminder planning
+// Планирование напоминаний
 // --------------------------------------------------------------------------
 
 export interface ChannelSettings {
@@ -327,7 +327,7 @@ export interface ChannelSettings {
   globalDaysBefore: number;
 }
 
-/** The reminder fields of a payment row, next to its schedule. */
+/** Поля напоминания строки платежа рядом с его расписанием. */
 export interface ReminderPayment extends ScheduleSpec {
   id: string;
   kind: 'expense' | 'income';
@@ -342,14 +342,14 @@ export interface ReminderCandidate {
   paymentId: string;
   dueDate: string;
   triggerKey: ReminderTriggerKey;
-  /** Moment the nudge was due, epoch milliseconds. */
+  /** Момент, к которому было приурочено напоминание, эпоха в миллисекундах. */
   fireAt: number;
 }
 
 export interface PlanRemindersOptions {
-  /** Current instant, epoch milliseconds. */
+  /** Текущий момент, эпоха в миллисекундах. */
   now: number;
-  /** How late a missed nudge may still be delivered. */
+  /** Насколько поздно ещё можно доставить пропущенное напоминание. */
   graceMs: number;
   channel: ChannelSettings;
   isPaid: (paymentId: string, dueDate: string) => boolean;
@@ -367,7 +367,7 @@ function clampLeadDays(value: number): number {
   return Math.min(MAX_LEAD_DAYS, Math.max(0, Math.trunc(value)));
 }
 
-/** Mirrors `reminderIsEnabled()`: receipts keep their legacy due-day flag. */
+/** Повторяет `reminderIsEnabled()`: поступления держат старый флаг дня платежа. */
 export function reminderIsEnabled(payment: Pick<ReminderPayment, 'kind' | 'remindEnabled' | 'remindOnDate'>): boolean {
   return payment.kind === 'income'
     ? payment.remindOnDate || payment.remindEnabled
@@ -375,9 +375,9 @@ export function reminderIsEnabled(payment: Pick<ReminderPayment, 'kind' | 'remin
 }
 
 /**
- * Mirrors `reminderLeadDays()`. A receipt keeps its due-day flag above any
- * stored lead time — that is what the app does, so the two must agree.
- * The channel lead time is the fallback of a record without its own.
+ * Повторяет `reminderLeadDays()`. Поступление ставит свой флаг дня платежа выше
+ * любого сохранённого срока — так делает приложение, и эти два места должны совпадать.
+ * Срок канала — запасное значение для записи без своего.
  */
 export function reminderLeadDays(
   payment: Pick<ReminderPayment, 'kind' | 'remindOnDate' | 'remindDaysBefore'>,
@@ -394,7 +394,7 @@ export function reminderLeadDays(
     : clampLeadDays(payment.remindDaysBefore);
 }
 
-/** "YYYY-MM-DDTHH:mm" → { date, clock }; `null` when the value is malformed. */
+/** "YYYY-MM-DDTHH:mm" → { date, clock }; `null`, если значение некорректно. */
 function splitReminderMoment(value: string | null): { date: string; clock: string } | null {
   if (typeof value !== 'string') {
     return null;
@@ -406,10 +406,10 @@ function splitReminderMoment(value: string | null): { date: string; clock: strin
 }
 
 /**
- * Every nudge that has come due inside the grace window and was not delivered
- * yet, sorted chronologically. Mirrors the rules of `planReminders()` in
- * `src/utils/reminders.ts`, with one addition: the channel settings decide the
- * default lead time and clock for records that carry none.
+ * Все напоминания, срок которых наступил внутри окна отсрочки и которые ещё не
+ * доставлены, по порядку времени. Повторяет правила `planReminders()` из
+ * `src/utils/reminders.ts`, с одним дополнением: настройки канала задают срок
+ * по умолчанию и время для записей без своих.
  */
 export function planReminders(
   payments: readonly ReminderPayment[],
@@ -429,8 +429,8 @@ export function planReminders(
     }
     const lead = reminderLeadDays(payment, channel.globalDaysBefore);
     const clock = normalizeClock(payment.remindTime ?? channel.globalReminderTime);
-    // One day behind (a nudge can arrive after midnight) and the lead plus two
-    // days ahead covers every trigger of this run.
+    // День назад (напоминание может прийти после полуночи) и срок плюс два
+    // дня вперёд покрывают каждый триггер этого запуска.
     const dues = scheduleDueDates(payment, shiftISO(today, -1), shiftISO(today, lead + 2))
       .filter((dueDate) => !options.isPaid(payment.id, dueDate));
     const firstDue = dues[0];
@@ -438,7 +438,7 @@ export function planReminders(
       continue;
     }
 
-    // «Своё» pins the nearest occurrence to one absolute moment.
+    // «Своё» привязывает ближайшее вхождение к одному абсолютному моменту.
     const moment = splitReminderMoment(payment.remindAt);
     const customAt = moment === null
       ? null

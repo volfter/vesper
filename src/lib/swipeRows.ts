@@ -1,40 +1,40 @@
 /**
- * Coordination of the swipeable payment rows (#31). Only one row of the feed
- * may stay open: starting a drag on another row folds the previous one, the
- * feed closes the open row as soon as it starts scrolling, and any press that
- * starts outside the opened actions folds it too. Rows register their own
- * `close` so the registry never has to know about gesture internals.
+ * Координация свайпаемых строк платежей (#31). Открытой может оставаться
+ * только одна строка ленты: начало перетаскивания другой сворачивает
+ * предыдущую, лента закрывает открытую строку, как только начинает скроллиться,
+ * и любой тап снаружи открытых действий тоже её сворачивает. Строки сами
+ * регистрируют свой `close`, так что реестру не нужно знать внутренности жестов.
  */
 
 type RowCloser = () => void;
 
-/** How long a panel press stays marked for the outside close (#31). */
+/** Сколько времени нажатие на панель остаётся помеченным для закрытия снаружи (#31). */
 const ACTION_TOUCH_WINDOW = 300;
 
 const closers = new Map<string, RowCloser>();
 let openRowId: string | null = null;
-/** When an action pill of an opened panel started its own press. */
+/** Когда кнопка действия в открытой панели начала своё нажатие. */
 let actionTouchAt = 0;
 
-/** DOM id of a row's swipe container; the web outside-close looks it up. */
+/** DOM-id свайп-контейнера строки; веб-закрытие снаружи ищет его. */
 export function swipeRowHostId(id: string): string {
   return `swipe-row-${id}`;
 }
 
-/** The row whose panel is pinned open, `null` when every strip is folded. */
+/** Строка, чья панель закреплена открытой; `null`, когда все полосы свёрнуты. */
 export function getOpenSwipeRowId(): string | null {
   return openRowId;
 }
 
-/** An action pill started a press: the outside close must not eat it (#31). */
+/** Кнопка действия начала нажатие: закрытие снаружи не должно его съесть (#31). */
 export function noteSwipeActionTouch(): void {
   actionTouchAt = Date.now();
 }
 
 /**
- * Reads and clears the action-press mark. The root handler runs right after
- * the panel's own touch start, so a short window is enough; a mark that never
- * reaches the root expires on its own instead of swallowing a later press.
+ * Читает и сбрасывает метку нажатия действия. Корневой обработчик срабатывает
+ * сразу после touch start панели, так что короткого окна хватает; метка,
+ * которая так и не дошла до корня, истекает сама, не проглатывая следующее нажатие.
  */
 export function consumeSwipeActionTouch(): boolean {
   const hit = Date.now() - actionTouchAt < ACTION_TOUCH_WINDOW;
@@ -42,7 +42,7 @@ export function consumeSwipeActionTouch(): boolean {
   return hit;
 }
 
-/** Registers a row; the returned function unregisters it on unmount. */
+/** Регистрирует строку; возвращённая функция снимает регистрацию при размонтировании. */
 export function registerSwipeRow(id: string, close: RowCloser): () => void {
   closers.set(id, close);
   return () => {
@@ -53,7 +53,7 @@ export function registerSwipeRow(id: string, close: RowCloser): () => void {
   };
 }
 
-/** Folds every other row and remembers this one as the open row. */
+/** Сворачивает все остальные строки и запоминает эту как открытую. */
 export function noteSwipeRowOpened(id: string): void {
   if (openRowId === id) {
     return;
@@ -62,15 +62,14 @@ export function noteSwipeRowOpened(id: string): void {
   openRowId = id;
 }
 
-/** The row folded itself: the feed no longer needs to close anything. */
+/** Строка свернулась сама: ленте больше нечего закрывать. */
 export function noteSwipeRowClosed(id: string): void {
   if (openRowId === id) {
     openRowId = null;
   }
 }
 
-/** Closes the open row, if any; used when the feed starts scrolling or a press
- * lands outside the opened actions. */
+/** Закрывает открытую строку, если она есть; используется, когда лента начинает скроллиться или нажатие пришлось снаружи открытых действий. */
 export function closeOpenSwipeRow(): void {
   if (openRowId === null) {
     return;

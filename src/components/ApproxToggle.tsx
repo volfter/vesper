@@ -5,7 +5,7 @@ import { MIN_TOUCH, radius } from '@/theme';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 
 interface ApproxToggleProps {
-  /** Whether the approximate-sum mode is on. */
+  /** Включён ли режим приблизительной суммы. */
   value: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
@@ -14,8 +14,8 @@ interface ApproxToggleProps {
 }
 
 /**
- * The "≈" switch beside the sum field: a 36 px pill on a full touch target
- * with the shared chip tokens and mono inversion while active.
+ * Переключатель «≈» рядом с полем суммы: пилюля 36 px на полном тач-таргете
+ * с общими токенами чипа и моно-инверсией при активности.
  */
 export function ApproxToggle({
   value,

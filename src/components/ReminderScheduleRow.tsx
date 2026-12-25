@@ -7,7 +7,7 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { SelectTrigger } from './SelectTrigger';
 
 interface ReminderScheduleRowProps {
-  /** Top label of the left selector, e.g. "Дата" or "Срок". */
+  /** Верхняя подпись левого селектора, например "Дата" или "Срок". */
   leftLabel: string;
   leftValue: string;
   rightLabel: string;
@@ -16,18 +16,18 @@ interface ReminderScheduleRowProps {
   onPressRight: () => void;
   leftAccessibilityLabel?: string;
   rightAccessibilityLabel?: string;
-  /** Rotates the left chevron while its picker is open. */
+  /** Поворачивает левый шеврон, пока его выбор открыт. */
   leftExpanded?: boolean;
-  /** Rotates the right chevron while its picker is open. */
+  /** Поворачивает правый шеврон, пока его выбор открыт. */
   rightExpanded?: boolean;
-  /** Single status line under the row, e.g. "Напомнит 14.12.2026 в 22:00". */
+  /** Одна строка статуса под рядом, например "Напомнит 14.12.2026 в 22:00". */
   summaryText?: string | null;
   isWarning?: boolean;
 }
 
 /**
- * One symmetric pair of reminder selectors shared by settings and both entry
- * forms: a day/lead pill with a calendar glyph and a clock pill with a time.
+ * Одна симметричная пара селекторов напоминания, общая для настроек и обеих форм
+ * записи: пилюля дня/опережения с иконкой календаря и пилюля часов со временем.
  */
 export function ReminderScheduleRow({
   leftLabel,
@@ -91,7 +91,7 @@ const createStyles = (theme: Theme) =>
       flex: 1,
       minWidth: 0,
     },
-    /** The day/lead label runs longer than the clock, so it gets extra room. */
+    /** Подпись дня/опережения длиннее часов, поэтому ей даём больше места. */
     leftColumn: {
       flex: 1.35,
     },
@@ -101,7 +101,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '500',
       color: theme.colors.textSecondary,
     },
-    /** The value takes the free room, so the chevron hugs the right edge. */
+    /** Значение занимает свободное место, поэтому шеврон прижат к правому краю. */
     triggerLabel: {
       flexGrow: 1,
     },

@@ -10,24 +10,24 @@ import { SheetHeader } from './SheetHeader';
 
 interface ReminderDatePickerProps {
   visible: boolean;
-  /** Picked day, ISO date; the grid opens on its month. */
+  /** Выбранный день, ISO-дата; сетка открывается на его месяце. */
   value: string;
-  /** Earliest selectable day, ISO date. */
+  /** Самый ранний доступный день, ISO-дата. */
   minimumDate: string | null;
-  /** Lead presets of the host form, drawn under the grid. */
+  /** Пресеты запаса формы-хоста, рисуются под сеткой. */
   quickPicks: readonly DayQuickPick[];
-  /** A preset means a lead, so the form sets it instead of pinning a day. */
+  /** Пресет означает запас, поэтому форма задаёт его, а не закрепляет день. */
   onQuickPick: (iso: string) => void;
-  /** ISO day of the active preset; `null` while a concrete day is pinned. */
+  /** ISO-день активного пресета; `null`, пока закреплён конкретный день. */
   activeQuickPick?: string | null;
   onClose: () => void;
-  /** A tapped day pins an absolute moment. */
+  /** Тап по дню закрепляет абсолютный момент. */
   onConfirm: (iso: string) => void;
 }
 
 /**
- * Custom reminder day (#9). The clock lives in its own sheet, so this card is
- * only the compact month grid plus the lead chips of the host form.
+ * Свой день напоминания (#9). Часы живут в своём шите, поэтому эта карточка —
+ * только компактная сетка месяца плюс чипы запаса формы-хоста.
  */
 export function ReminderDatePicker(props: ReminderDatePickerProps) {
   return props.visible ? <DateSheet {...props} /> : null;

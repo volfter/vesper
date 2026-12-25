@@ -6,21 +6,22 @@ export interface RekeyedPayments {
   payments: Payment[];
   paid: PaidRegistry;
   amounts: AmountRegistry;
-  /** `oldId → newId` for every replaced id; empty when nothing changed. */
+  /** `oldId → newId` для каждого заменённого id; пусто, если ничего не изменилось. */
   remap: ReadonlyMap<string, string>;
-  /** True when at least one id was replaced, so callers can persist/push. */
+  /** True, если хотя бы один id заменён, чтобы вызывающий код мог сохранить/отправить. */
   changed: boolean;
 }
 
 /**
- * Supabase stores ids as `uuid`, but the local cache can still hold legacy
- * slug ids (`pay_rent` from the demo fixtures, or an older JSON export).
- * Pushing one of those fails with `22P02 invalid input syntax for type uuid`,
- * so every id is checked here and replaced by a fresh v4 uuid — with every
- * occurrence key (`${paymentId}@${dueDate}`) following its payment.
+ * Supabase хранит id как `uuid`, но локальный кэш ещё может держать старые
+ * slug-id (`pay_rent` из демо-фикстур или старого JSON-экспорта). Отправка
+ * такого падает с `22P02 invalid input syntax for type uuid`, поэтому каждый id
+ * здесь проверяется и заменяется свежим v4 uuid — вместе со всеми ключами
+ * вхождений (`${paymentId}@${dueDate}`), которые следуют за своим платежом.
  *
- * The returned `remap` lets callers rewrite the sync queue in one go: the
- * dirty/tombstone/remote entries still point at the old ids until they do.
+ * Возвращаемый `remap` позволяет переписать очередь синхронизации за один раз:
+ * грязные/могильные/удалённые записи всё ещё указывают на старые id, пока это
+ * не сделано.
  */
 export function rekeyPaymentIds(
   payments: readonly Payment[],
@@ -60,8 +61,9 @@ export function rekeyPaymentIds(
 }
 
 /**
- * Payment part of a local occurrence key (`${paymentId}@${dueDate}`), rewritten
- * through `remap`. Keys of untouched payments (and plain ids) come back as-is.
+ * Часть платежа в локальном ключе вхождения (`${paymentId}@${dueDate}`),
+ * переписанная через `remap`. Ключи нетронутых платежей (и простые id)
+ * возвращаются как есть.
  */
 export function rekeyOccurrenceKey(key: string, remap: ReadonlyMap<string, string>): string {
   if (remap.size === 0) {

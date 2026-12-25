@@ -1,14 +1,14 @@
 import { pluralRu } from '@/utils/format';
 
 /**
- * Password rules follow NIST SP 800-63B (#20): a length floor plus a check
- * against well-known leaked passwords. No "one capital letter and one digit"
- * composition rules — they push people to `Password1!` and not to long
- * passphrases.
+ * Правила пароля следуют NIST SP 800-63B (#20): минимальная длина плюс
+ * проверка по известным слитым паролям. Без композиционных правил «одна
+ * заглавная и одна цифра» — они толкают людей к `Password1!`, а не к длинным
+ * парольным фразам.
  */
 export const MIN_PASSWORD_LENGTH = 8;
 
-/** Passwords that dominate breach dumps, lower-cased. */
+/** Пароли, доминирующие в сливах, в нижнем регистре. */
 const COMMON_PASSWORDS = new Set([
   '123456',
   '1234567',
@@ -132,12 +132,12 @@ const LEET: Record<string, string> = {
   '!': 'i',
 };
 
-/** `P@ss w0rd!` → `pssw0rd`: lower-case, letters and digits only. */
+/** `P@ss w0rd!` → `pssw0rd`: нижний регистр, только буквы и цифры. */
 function normalizePassword(password: string): string {
   return password.toLowerCase().replace(/[^a-z0-9а-яё]/g, '');
 }
 
-/** `P@ssw0rd!` → `password`: the same after undoing the usual swaps. */
+/** `P@ssw0rd!` → `password`: то же после отмены обычных замен. */
 function deLeetPassword(password: string): string {
   return password
     .toLowerCase()
@@ -146,8 +146,8 @@ function deLeetPassword(password: string): string {
 }
 
 /**
- * `true` for a breached password as-is (`password`) and for the usual padding
- * around it (`password123`, `qwerty2026`, `letmein!`, `p@ssw0rd`).
+ * `true` для слитого пароля как есть (`password`) и для обычных надставок
+ * вокруг него (`password123`, `qwerty2026`, `letmein!`, `p@ssw0rd`).
  */
 export function isCommonPassword(password: string): boolean {
   const plain = normalizePassword(password);
@@ -163,11 +163,11 @@ export function isCommonPassword(password: string): boolean {
       return true;
     }
   }
-  // `aaaaaaaa`, `11111111`: one repeated character.
+  // `aaaaaaaa`, `11111111`: один повторённый символ.
   return /^(.)\1+$/.test(plain);
 }
 
-/** Rejects a password built from the account's own e-mail local part. */
+/** Отклоняет пароль, собранный из локальной части собственного e-mail аккаунта. */
 function repeatsEmail(password: string, email: string): boolean {
   const local = (email.split('@')[0] ?? '').toLowerCase().replace(/[^a-z0-9а-яё]/g, '');
   if (local.length < 4) {
@@ -176,7 +176,7 @@ function repeatsEmail(password: string, email: string): boolean {
   return normalizePassword(password).includes(local);
 }
 
-/** 1–3 for the three-segment bar: length is the only lever NIST cares about. */
+/** 1–3 для полоски из трёх сегментов: длина — единственный рычаг, который важен NIST. */
 function strengthScore(password: string): number {
   const length = [...password].length;
   if (length >= 16) {
@@ -189,20 +189,20 @@ function strengthScore(password: string): number {
 }
 
 export interface PasswordAssessment {
-  /** May the form submit the password as-is. */
+  /** Можно ли отправлять форму с этим паролем как есть. */
   isValid: boolean;
-  /** 0–3, drives the strength bar. */
+  /** 0–3, управляет полоской силы. */
   score: number;
-  /** Why it was rejected, `null` once it passes. */
+  /** Почему пароль отклонён, `null` когда проходит. */
   problem: 'short' | 'common' | 'email' | null;
-  /** One line for under the field, or `null` while the field is empty. */
+  /** Одна строка под полем или `null`, пока поле пустое. */
   hint: string | null;
 }
 
 /**
- * Checks a password the way the sign-up form needs it: a verdict, a strength
- * score and a short reason. Sign-in is intentionally exempt — the rule may be
- * stricter than what an existing account was created with.
+ * Проверяет пароль так, как нужно форме регистрации: вердикт, оценка силы и
+ * короткая причина. Вход намеренно исключён — правило может быть строже того,
+ * с которым создавали существующий аккаунт.
  */
 export function assessPassword(password: string, email = ''): PasswordAssessment {
   if (password.length === 0) {

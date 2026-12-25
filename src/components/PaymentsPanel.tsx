@@ -30,71 +30,71 @@ import type { HintTarget } from './OnboardingTour';
 import { OverdueGroupRow } from './OverdueGroupRow';
 import { PaymentRow } from './PaymentRow';
 
-/** Dot-matrix backdrop of the monochrome empty state. */
+/** Точечный фон пустого состояния в монохромных темах. */
 const DOT_STEP = 16;
 const DOT_RADIUS = 1.5;
-/** BWR empty state: concentric rings over a field of micro dots. */
+/** BWR: более мелкое поле микро-точек в пустом состоянии. */
 const ARC_RINGS = 4;
 const ARC_DOT_STEP = 10;
 const ARC_DOT_RADIUS = 1;
-/** First paint before the layout pass reports the real block size. */
+/** Первый кадр до того, как layout сообщит реальный размер блока. */
 const FIELD_FALLBACK_WIDTH = 320;
 const FIELD_FALLBACK_HEIGHT = 168;
-/** Solid ink offset tucked behind the Kraft overdue bookmark strip. */
+/** Сплошной чернильный сдвиг, спрятанный за крафтовой полосой-закладкой просрочки. */
 const PAPER_PRIOR_OFFSET = 4;
-/** Pressed Kraft sticker travel toward its offset backplate. */
+/** Ход нажатой крафтовой наклейки к её сдвинутой подложке. */
 const PAPER_PRIOR_PRESS_SHIFT = 1.5;
 
-/** Local totals of the selected category tab (#47). */
+/** Локальные итоги выбранной вкладки категории (#47). */
 export interface CategorySummary {
   category: string;
-  /** Category totals and counts, with amounts separated by currency. */
+  /** Итоги и счётчики категорий, суммы разделены по валютам. */
   summary: OccurrenceSummary;
 }
 
 interface PaymentsPanelProps {
   rows: readonly ScheduledPayment[];
-  /** First day of the active window; rows before it are carried-over debts. */
+  /** Первый день активного окна; строки до него — перенесённые долги. */
   periodStart: string;
-  /** Today's ISO date, forwarded to the rows for overdue marks (#14). */
+  /** Сегодняшняя ISO-дата, передаётся строкам для отметок просрочки (#14). */
   today: string;
-  /** Day filter picked in the calendar, `null` for the whole period. */
+  /** Фильтр по дню из календаря, `null` — весь период. */
   selectedDate: string | null;
-  /** Set when the feed is narrowed to one category tab (#47). */
+  /** Ставится, когда лента сужена до одной вкладки категории (#47). */
   categorySummary: CategorySummary | null;
-  /** Seeded examples still in storage (#13). */
+  /** Демо-примеры всё ещё в хранилище (#13). */
   isDemoData: boolean;
   onToggle: (occurrenceId: string) => void;
   onEdit: (payment: Payment) => void;
   onEditAmount: (payment: Payment, occurrence: PaymentOccurrence) => void;
-  /** Row left swipe: pause or resume the record (#31). */
+  /** Свайп строки влево: пауза или возобновление записи (#31). */
   onTogglePause: (payment: Payment) => void;
-  /** Row left swipe: delete the record after a confirmation (#31). */
+  /** Свайп строки влево: удаление записи после подтверждения (#31). */
   onDelete: (payment: Payment) => void;
-  /** The swipe is still untaught: the first row peeks once (#31). */
+  /** Свайп ещё не показан: первая строка заглядывает один раз (#31). */
   peekEditHint: boolean;
   onPeekEditHintShown: () => void;
   onClearSelection: () => void;
   onOpenAllPayments: () => void;
-  /** Empty state: opens the payment form for the active period. */
+  /** Пустое состояние: открывает форму платежа для активного периода. */
   onAddPayment: (category?: string) => void;
-  /** Empty state: opens the receipt form for the active period. */
+  /** Пустое состояние: открывает форму поступления для активного периода. */
   onAddIncome: () => void;
   onClearDemo: () => void;
-  /** Closing line under the feed: the phrase of the day, when enabled. */
+  /** Завершающая строка под лентой: фраза дня, когда она включена. */
   footer?: ReactNode;
-  /** Spot of the tour: the first strip of the feed, or the empty block. */
+  /** Место тура: первая полоса ленты или пустой блок. */
   firstRowRef?: HintTarget;
-  /** Spot of the tour: the «Все записи» link above the feed. */
+  /** Место тура: ссылка «Все записи» над лентой. */
   allPaymentsRef?: HintTarget;
 }
 
 /**
- * Decorative field of the monochrome empty state. The dot grid (`mono`
- * themes) carries two bright accent dots; `bwr` swaps it for faint
- * concentric rings. The layer stretches over the whole empty block measured
- * by its layout, so tablets get a full-width backdrop instead of a small
- * stamp. Purely decorative: no pointer events, no labels.
+ * Декоративный фон пустого состояния в монохромных темах. Сетка точек (темы
+ * `mono`) несёт две яркие акцентные точки; `bwr` меняет её на более мелкое
+ * поле микро-точек с фирменной точкой в центре. Слой растягивается на весь
+ * пустой блок, измеренный по его layout, так что на планшетах получается фон
+ * на всю ширину, а не маленький штамп. Чисто декоративный: без pointer events и подписей.
  */
 function EmptyField({ arcs = false }: { arcs?: boolean }) {
   const theme = useTheme();
@@ -107,8 +107,6 @@ function EmptyField({ arcs = false }: { arcs?: boolean }) {
   const dotRadius = arcs ? ARC_DOT_RADIUS : DOT_RADIUS;
   const fieldInk = arcs ? theme.colors.textPrimary : theme.colors.monoDotGrid;
   const patternId = arcs ? 'vesper-empty-arcs' : 'vesper-empty-dots';
-  /** Rings sit evenly inside the block instead of spilling past its edges. */
-  const ringStep = Math.min(width, height) / 2 / ARC_RINGS;
 
   return (
     <View
@@ -125,8 +123,8 @@ function EmptyField({ arcs = false }: { arcs?: boolean }) {
         );
       }}
     >
-      {/* The ring field keeps its quiet 14 % opacity; the brand dot sits above it. */}
-      <Svg width={width} height={height} style={arcs ? styles.arcField : undefined}>
+      {/* Поле точек держит тихие 14 % прозрачности; фирменная точка лежит поверх него. */}
+      <Svg width={width} height={height} style={styles.arcField}>
         <Defs>
           <Pattern
             id={patternId}
@@ -140,19 +138,6 @@ function EmptyField({ arcs = false }: { arcs?: boolean }) {
           </Pattern>
         </Defs>
         <Rect x={0} y={0} width={width} height={height} fill={`url(#${patternId})`} />
-        {arcs ? (
-          Array.from({ length: ARC_RINGS }, (_, ring) => (
-            <Circle
-              key={`arc-${ring}`}
-              cx={width / 2}
-              cy={height / 2}
-              r={ringStep * (ring + 1)}
-              fill="none"
-              stroke={fieldInk}
-              strokeWidth={1}
-            />
-          ))
-        ) : null}
       </Svg>
       {arcs && isBwr ? <View style={styles.brandDot} /> : null}
     </View>
@@ -160,21 +145,21 @@ function EmptyField({ arcs = false }: { arcs?: boolean }) {
 }
 
 /**
- * Feed of the period: narrow matte graphite strips, open charges on top with
- * a slim accent bar, paid ones below on a muted emerald plate. The atmospheric
- * themes swap the strips for open rows on the continuous evening panel. Sorting
- * lives in `sortFeedRows` so the screen only decides which rows belong to the
- * active tab.
+ * Лента периода: узкие матовые графитовые полосы, открытые траты сверху с
+ * тонкой акцентной полосой, оплаченные ниже на приглушённой изумрудной плашке.
+ * Атмосферные темы меняют полосы на открытые строки на сплошной вечерней панели.
+ * Сортировка живёт в `sortFeedRows`, так что экран лишь решает, какие строки
+ * относятся к активной вкладке.
  *
- * The feed holds two different lists: the charges of the window itself and the
- * carried-over debts dated before `periodStart`. On the «Все» tab the debts
- * fold into one compact block above the period feed and the counter ignores
- * the tail. A narrowed category tab shows its overdue debts inline on top as
- * full cards, and both the counter and the category line include them.
+ * Лента держит два разных списка: траты самого окна и перенесённые долги датами
+ * раньше `periodStart`. На вкладке «Все» долги складываются в один компактный
+ * блок над лентой периода, а счётчик не учитывает хвост. Суженная вкладка
+ * категории показывает свои просроченные долги прямо сверху полными карточками,
+ * и счётчик, и строка категории включают их.
  *
- * Overdue rows of one payment collapse into a single expandable card: the
- * header carries the count and the total owed, a tap unfolds every due date
- * with its own sum and check.
+ * Просроченные строки одного платежа складываются в одну раскрываемую карточку:
+ * в шапке — количество и общая сумма долга, тап раскрывает каждую дату платежа
+ * со своей суммой и галочкой.
  */
 export function PaymentsPanel({
   rows,
@@ -202,22 +187,22 @@ export function PaymentsPanel({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const isMono = theme.variant === 'mono';
-  /** BWR swaps the dot field for concentric arcs in its empty state. */
+  /** BWR меняет поле точек на более мелкое поле микро-точек в пустом состоянии. */
   const isBwr = theme.id === 'bwr';
-  /** Vesper folds the late charges into one compact terracotta badge. */
+  /** Vesper сворачивает опоздавшие траты в один компактный терракотовый бейдж. */
   const isVesper = theme.id === 'vesper';
-  /** Warm paper: rows share one matte sheet separated by hairline rules. */
+  /** Тёплая бумага: строки делят один матовый лист, разделённый тонкими линиями. */
   const isLightMinimal = theme.id === 'light-minimal';
-  /** Chevrons share the overdue ink of the folded plate. */
+  /** Шевроны берут чернила просрочки сложенной плашки. */
   const overdueToggleInk = theme.colors.overdueText;
   const [isPriorOpen, setPriorOpen] = useState(false);
-  /** The demo banner clears the seeded examples only after a confirmation. */
+  /** Демо-баннер очищает демо-примеры только после подтверждения. */
   const [isClearDemoOpen, setClearDemoOpen] = useState(false);
 
   /**
-   * A tab or day swap replaces the whole feed. It dims and lifts back in once
-   * — opacity and one transform — so the header never moves and nothing else
-   * on the screen re-measures.
+   * Смена вкладки или дня заменяет всю ленту. Она гаснет и поднимается обратно
+   * один раз — прозрачность и один transform, — поэтому шапка не двигается,
+   * а остальной экран ничего не перемеряет.
    */
   const feedKey = `${selectedDate ?? ''}|${categorySummary?.category ?? ''}`;
   const [feedFade] = useState(() => new Animated.Value(1));
@@ -233,7 +218,7 @@ export function PaymentsPanel({
     ],
   };
 
-  /** The first paint already carries the right list, so it skips the reveal. */
+  /** Первый кадр уже несёт нужный список, поэтому он пропускает появление. */
   const feedSettled = useRef(false);
 
   useEffect(() => {
@@ -253,24 +238,24 @@ export function PaymentsPanel({
   }, [feedFade, feedKey]);
 
   const sorted = useMemo(() => sortFeedRows(rows), [rows]);
-  /** Carried-over debts dated before the window. */
+  /** Перенесённые долги датами раньше окна. */
   const priorRows = useMemo(
     () => sorted.filter((row) => row.occurrence.dueDate < periodStart),
     [sorted, periodStart],
   );
-  /** One card per payment: several overdue months never flood the feed. */
+  /** Одна карточка на платёж: несколько просроченных месяцев никогда не затапливают ленту. */
   const priorGroups = useMemo(() => groupRowsByPayment(priorRows), [priorRows]);
-  /** Charges inside the window, right below the overdue debts. */
+  /** Траты внутри окна, сразу под просроченными долгами. */
   const periodRows = useMemo(
     () => sorted.filter((row) => row.occurrence.dueDate >= periodStart),
     [sorted, periodStart],
   );
-  /** A narrowed feed gets its own empty copy and skips the receipt action. */
+  /** Суженная лента получает свой пустой текст и пропускает действие поступления. */
   const isCategoryFeed = categorySummary !== null;
   /**
-   * «Все» keeps the overdue debts behind a fold and speaks about the window
-   * only; a category tab shows them inline as full cards, so its counter and
-   * local summary match the visible list.
+   * «Все» держит просроченные долги за сгибом и говорит только про окно;
+   * вкладка категории показывает их прямо как полные карточки, поэтому её
+   * счётчик и локальная сводка совпадают с видимым списком.
    */
   const listRows = isCategoryFeed ? [...priorRows, ...periodRows] : periodRows;
 
@@ -279,7 +264,7 @@ export function PaymentsPanel({
     setPriorOpen((current) => !current);
   };
 
-  /** A lone overdue row stays a plain strip; two or more form one card. */
+  /** Одинокая просроченная строка остаётся обычной полосой; две и больше образуют одну карточку. */
   const renderPriorGroup = (
     group: PaymentRowGroup,
     options: { peekEdit?: boolean; spotlightRef?: HintTarget } = {},
@@ -324,7 +309,7 @@ export function PaymentsPanel({
     );
   };
 
-  // Local summary of the tab: what is still open inside this category (#47).
+  // Локальная сводка вкладки: что ещё открыто внутри этой категории (#47).
   const categoryLabels = categorySummary ? describePeriodSummary(categorySummary.summary) : null;
   const categoryLine = categorySummary && categoryLabels
     ? categoryLabels.totalLabel !== '—'
@@ -342,7 +327,7 @@ export function PaymentsPanel({
       ? 'Добавь первый счёт в эту категорию или переключись на «Все»'
       : 'Добавь ближайший платёж или укажи дату следующего поступления';
 
-  /** Stable row entries so the warm-paper sheet can wrap each row with a rule. */
+  /** Стабильные элементы строк, чтобы лист тёплой бумаги мог обернуть каждую строку линией. */
   const feedEntries: { key: string; node: ReactNode }[] = [];
   if (isCategoryFeed) {
     priorGroups.forEach((group, index) => {
@@ -378,7 +363,7 @@ export function PaymentsPanel({
           onEditAmount={onEditAmount}
           onTogglePause={onTogglePause}
           onDelete={onDelete}
-          /* The hint lives on the first strip of the feed, once (#31). */
+          /* Подсказка живёт на первой полосе ленты, один раз (#31). */
           peekEdit={isFirstVisual && peekEditHint}
           onPeekEditShown={onPeekEditHintShown}
           spotlightRef={isFirstVisual ? firstRowRef : undefined}
@@ -475,8 +460,8 @@ export function PaymentsPanel({
         </View>
       </View>
 
-      {/* «Все»: carried-over debts of the previous dates fold into one compact
-          plate above the period feed, so dates of different windows never mix. */}
+      {/* «Все»: перенесённые долги прошлых дат складываются в одну компактную
+          плашку над лентой периода, чтобы даты разных окон не смешивались. */}
       {!isCategoryFeed && priorRows.length > 0 ? (
         <View
           style={[
@@ -541,7 +526,7 @@ export function PaymentsPanel({
 
       {listRows.length === 0 ? (
         <>
-          {/* The empty plate carries no «?» badge: the hint of a row needs a row. */}
+          {/* Пустая плашка не несёт бейдж «?»: подсказке строки нужна строка. */}
           <Animated.View style={[styles.empty, feedMotion]}>
             {isMono ? <EmptyField arcs={isBwr} /> : null}
             <View style={styles.emptyBody}>
@@ -638,13 +623,13 @@ const createStyles = (theme: Theme) =>
       gap: spacing.xxs,
       paddingVertical: spacing.xxs,
     },
-    /** Title and its counter read as one block on the left of the header. */
+    /** Заголовок и его счётчик читаются одним блоком слева в шапке. */
     headerTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
     },
-    /** Vesper: a hair more air between the overline and its round counter. */
+    /** Vesper: чуть больше воздуха между надзаголовком и его круглым счётчиком. */
     headerTitleRowVesper: {
       gap: 8,
     },
@@ -655,7 +640,7 @@ const createStyles = (theme: Theme) =>
       letterSpacing: 0.6,
       color: theme.colors.textSecondary,
     },
-    /** Compact local summary right under the «ПЛАТЕЖИ ПЕРИОДА» overline. */
+    /** Компактная локальная сводка сразу под надзаголовком «ПЛАТЕЖИ ПЕРИОДА». */
     categoryLine: {
       fontSize: 11.5,
       fontWeight: '600',
@@ -665,13 +650,13 @@ const createStyles = (theme: Theme) =>
       color: theme.colors.textPrimary,
       fontWeight: '700',
     },
-    /** Date filter seat: content-sized chip floating under the header title. */
+    /** Место фильтра по дате: чип по размеру содержимого, парящий под заголовком шапки. */
     dateFilter: {
       alignSelf: 'flex-start',
       marginBottom: spacing.sm,
       paddingRight: spacing.xxs,
     },
-    /** Kraft notebook: the day filter becomes a blue sticker with ink copy. */
+    /** Крафтовый блокнот: фильтр дня становится синей наклейкой с чернильной копией. */
     dateFilterPaper: {
       borderWidth: theme.borderWidth,
       borderColor: theme.colors.border,
@@ -690,7 +675,7 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       gap: 6,
     },
-    /** Carried-over debts: one quiet plate folded above the period feed. */
+    /** Перенесённые долги: одна тихая плашка, сложенная над лентой периода. */
     priorBlock: {
       gap: spacing.xs,
       paddingHorizontal: spacing.xs,
@@ -700,7 +685,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.glassBorder,
       backgroundColor: theme.colors.surfaceAlt,
     },
-    /** The whole fold label is the toggle: chevron sits right of the count. */
+    /** Вся подпись сгиба — переключатель: шеврон стоит справа от счётчика. */
     priorToggle: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -708,18 +693,18 @@ const createStyles = (theme: Theme) =>
       minHeight: 28,
       paddingHorizontal: spacing.xxs,
     },
-    /** Long label wraps inside the plate; the chevron keeps its own width. */
+    /** Длинная подпись переносится внутри плашки; шеврон держит свою ширину. */
     priorChevron: {
       flexShrink: 0,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** BWR: a calm graphite fold — only its label keeps the muted red ink. */
+    /** BWR: спокойный графитовый сгиб — только его подпись сохраняет приглушённые красные чернила. */
     priorBlockBwr: {
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surface,
     },
-    /** Vesper: the strip carries its own fill, so the wrapper stays bare. */
+    /** Vesper: полоса несёт свою заливку, поэтому обёртка остаётся пустой. */
     priorBlockVesper: {
       paddingHorizontal: 0,
       paddingVertical: 0,
@@ -727,8 +712,8 @@ const createStyles = (theme: Theme) =>
       backgroundColor: 'transparent',
     },
     /**
-     * Warm paper: carried-over rows sit straight on the cream page under one
-     * compact terracotta bookmark bar with a solid ink backplate.
+     * Тёплая бумага: перенесённые строки лежат прямо на кремовой странице под
+     * одной компактной терракотовой полосой-закладкой со сплошной чернильной подложкой.
      */
     priorBlockPaper: {
       gap: spacing.sm,
@@ -740,7 +725,7 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.background,
       overflow: 'visible',
     },
-    /** Kraft notebook: room for the 4 px ink backplate behind the bookmark bar. */
+    /** Крафтовый блокнот: место под 4 px чернильную подложку за полосой-закладкой. */
     priorBarFrame: {
       position: 'relative',
       alignSelf: 'stretch',
@@ -748,7 +733,7 @@ const createStyles = (theme: Theme) =>
       paddingBottom: PAPER_PRIOR_OFFSET,
       overflow: 'visible',
     },
-    /** Kraft notebook: solid ink duplicate shifted down-right behind the bar. */
+    /** Крафтовый блокнот: сплошной чернильный дубль, сдвинутый вниз-вправо за полосой. */
     priorBarBackplate: {
       position: 'absolute',
       top: PAPER_PRIOR_OFFSET,
@@ -770,7 +755,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.overdueSurface,
     },
-    /** Kraft notebook: press down toward the backplate without dimming the bar. */
+    /** Крафтовый блокнот: при нажатии опускается к подложке, не затемняя полосу. */
     priorTogglePaperPressed: {
       backgroundColor: theme.colors.overdueSurface,
       transform: [
@@ -778,15 +763,15 @@ const createStyles = (theme: Theme) =>
         { translateY: PAPER_PRIOR_PRESS_SHIFT },
       ],
     },
-    /** Kraft notebook: ink copy keeps strong contrast on the terracotta bar. */
+    /** Крафтовый блокнот: чернильная копия держит сильный контраст на терракотовой полосе. */
     priorLabelPaper: {
       color: theme.colors.textPrimary,
     },
     /**
-     * Vesper: the fold label becomes a full-width strip. A lone chip on the
-     * left left the right half of the row empty, while a badge inside the
-     * header could not share the line with the title, the counter and the feed
-     * link on a 320–390 screen — the strip keeps all of them intact.
+     * Vesper: подпись сгиба становится полосой на всю ширину. Одинокая пилюля
+     * слева оставляла правую половину строки пустой, а бейдж внутри шапки не мог
+     * ужиться в одной строке с заголовком, счётчиком и ссылкой ленты на экране
+     * 320–390 — полоса сохраняет всё это целым.
      */
     priorToggleVesper: {
       alignSelf: 'stretch',
@@ -812,18 +797,18 @@ const createStyles = (theme: Theme) =>
     },
     list: {
       gap: spacing.xs,
-      /* Clears the floating "+" so the closing quote stays tappable. */
+      /* Освобождает место для плавающей «+», чтобы закрывающая цитата оставалась кликабельной. */
       paddingBottom: 104,
     },
     /**
-     * Warm paper feed: rows sit directly on the kraft page as independent cards
-     * with clear vertical air for their offset hard shadows.
+     * Лента тёплой бумаги: строки лежат прямо на крафтовой странице как независимые
+     * карточки с явным вертикальным воздухом под сдвинутые жёсткие тени.
      */
     paperSheet: {
       gap: spacing.sm,
       backgroundColor: theme.colors.background,
     },
-    /** Empty state sits straight on the feed background: no card, no noise. */
+    /** Пустое состояние лежит прямо на фоне ленты: ни карточки, ни шума. */
     empty: {
       position: 'relative',
       alignItems: 'center',
@@ -831,7 +816,7 @@ const createStyles = (theme: Theme) =>
       paddingVertical: spacing.lg,
       paddingHorizontal: spacing.md,
     },
-    /** Monochrome field stretched behind the copy and the buttons. */
+    /** Монохромное поле, растянутое за текстом и кнопками. */
     dotMatrix: {
       position: 'absolute',
       top: 0,
@@ -841,11 +826,11 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** BWR: the arcs stay a barely-there 14 % layer over the black page. */
+    /** BWR: поле микро-точек остаётся едва заметным слоем 14 % на чёрной странице. */
     arcField: {
       opacity: 0.14,
     },
-    /** BWR: one solid brand dot marks the centre of the ring field. */
+    /** BWR: одна сплошная фирменная точка отмечает центр поля точек. */
     brandDot: {
       position: 'absolute',
       top: '50%',

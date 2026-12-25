@@ -11,50 +11,49 @@ import type { Theme } from '@/theme';
 import { MIN_TOUCH, spacing, typography } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
-/** Solid offset of the kraft ink stamp behind a button. */
+/** Сплошной сдвиг крафтового штампа чернил позади кнопки. */
 const PAPER_BACKPLATE_OFFSET = 3;
-/** Pressed kraft stamp travel toward its offset backplate. */
+/** Ход нажатого крафтового штампа к его сдвинутой подложке. */
 const PAPER_PRESS_SHIFT = 1.5;
 
 type AppButtonVariant = 'primary' | 'secondary' | 'destructive' | 'link';
 type AppButtonSize = 'md' | 'sm';
 
 interface AppButtonProps {
-  /** Omitted only by icon-only buttons. */
+  /** Не передаётся только кнопками с одной иконкой. */
   label?: string;
   onPress: () => void;
-  /** `primary` carries the main action, `secondary` a quiet companion. */
+  /** `primary` несёт основное действие, `secondary` — тихое сопровождение. */
   variant?: AppButtonVariant;
-  /** `sm` is the compact 38 px variant used inside dense panels. */
+  /** `sm` — компактный вариант 38 px для плотных панелей. */
   size?: AppButtonSize;
   disabled?: boolean;
-  /** Skip the explicit disabled state for quiet companion actions. */
+  /** Пропустить явное состояние disabled для тихих кнопок-компаньонов. */
   omitDisabledState?: boolean;
-  /** Lets the button share a row equally with a sibling. */
+  /** Позволяет кнопке делить строку поровну с соседом. */
   flex?: boolean;
-  /** Compact square control with only an icon (add category). */
+  /** Компактный квадратный контрол только с иконкой (добавить категорию). */
   iconOnly?: boolean;
-  /** Pins a compact control to the leading edge instead of stretching. */
+  /** Прижимает компактный контрол к ведущему краю вместо растягивания. */
   selfStart?: boolean;
-  /** Leading icon, tinted with the resolved label ink. */
+  /** Ведущая иконка, окрашенная в итоговые чернила подписи. */
   icon?: (color: string) => ReactNode;
-  /** Trailing icon (for example a chevron on a quiet link). */
+  /** Завершающая иконка (например, шеврон у тихой ссылки). */
   iconRight?: (color: string) => ReactNode;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   numberOfLines?: number;
   adjustsFontSizeToFit?: boolean;
   minimumFontScale?: number;
-  /** Lets a dialog return screen-reader focus to the first action. */
+  /** Позволяет диалогу вернуть фокус скринридера на первое действие. */
   buttonRef?: Ref<PressableInstance>;
 }
 
 /**
- * Shared action button with four canonical variants and two sizes.
- * The Kraft notebook (`light-minimal`) keeps its ink-stamp treatment:
- * the primary action is a solid ink stamp with a paper label and the
- * secondary action is a framed paper plate, both with the same hard ink
- * backplate behind them.
+ * Общая кнопка действия с четырьмя каноническими вариантами и двумя размерами.
+ * Крафтовый блокнот (`light-minimal`) держит свою обработку штампа: основное
+ * действие — сплошной штамп чернил с бумажной подписью, а вторичное —
+ * бумажная плашка в рамке, обе с той же жёсткой чернильной подложкой позади.
  */
 export function AppButton({
   label,
@@ -235,7 +234,7 @@ const createStyles = (theme: Theme) =>
         theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
       ...(theme.controlGlowShadow ? { boxShadow: theme.controlGlowShadow } : {}),
     },
-    /** Compact primary keeps the same solid plate at the `sm` height. */
+    /** Компактный primary держит ту же сплошную плашку на высоте `sm`. */
     primarySm: {
       height: 38,
       minHeight: 38,
@@ -293,8 +292,8 @@ const createStyles = (theme: Theme) =>
       textAlign: 'center',
     },
     /**
-     * Kraft notebook: room for the solid offset backplate behind the plate;
-     * the frame stretches like the old full-width buttons did.
+     * Крафтовый блокнот: место под сплошную сдвинутую подложку за плашкой;
+     * рамка растягивается так же, как старые кнопки на всю ширину.
      */
     paperFrame: {
       position: 'relative',
@@ -317,7 +316,7 @@ const createStyles = (theme: Theme) =>
       borderRadius: theme.controlRadius,
       backgroundColor: theme.colors.border,
     },
-    /** Kraft primary stamp: kraft-page offset separates the dark face cleanly. */
+    /** Крафтовый primary-штамп: сдвиг цвета крафтовой страницы чисто отделяет тёмную лицевую сторону. */
     paperBackplatePrimary: {
       backgroundColor: theme.colors.background,
     },

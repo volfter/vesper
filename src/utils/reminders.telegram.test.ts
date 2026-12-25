@@ -14,16 +14,16 @@ import {
 } from '../../supabase/functions/_shared/messages';
 
 /**
- * The dispatcher decides on its own which records deserve a Telegram message.
- * These tests pin the rules it shares with `src/utils/reminders.ts`: which
- * records remind, when the window opens, and what the message says.
+ * Диспетчер сам решает, какие записи заслуживают сообщения в Telegram.
+ * Эти тесты фиксируют правила, которые он делит с `src/utils/reminders.ts`:
+ * какие записи напоминают, когда открывается окно и что говорит сообщение.
  */
 
 const MINUTE = 60_000;
 const HOUR = 3_600_000;
 const GRACE = 2 * HOUR;
 
-/** 12 December 2026, 09:00 in Moscow: the moment a "09:00" nudge is due. */
+/** 12 декабря 2026, 09:00 по Москве: момент, когда срабатывает напоминание на «09:00». */
 const NOW = Date.UTC(2026, 11, 12, 6, 0);
 
 const CHANNEL: ChannelSettings = {
@@ -76,7 +76,7 @@ describe('planReminders', () => {
   it('waits for the clock of the record instead of the settings one', () => {
     const evening = reminder({ id: 'rent', remindTime: '21:15' });
 
-    // 21:15 Moscow is 18:15 UTC, still ahead of the 09:00 run.
+    // 21:15 по Москве — это 18:15 UTC, всё ещё впереди прогона на 09:00.
     expect(plan([evening])).toEqual([]);
     expect(plan([evening], { now: NOW + 12 * HOUR + 20 * MINUTE })).toEqual([
       {
@@ -127,7 +127,7 @@ describe('planReminders', () => {
     const fallback = reminder({ id: 'rent', remindDaysBefore: null });
     expect(plan([fallback])).toHaveLength(1);
 
-    // A receipt without its flag reminds one day early by default.
+    // Поступление без своего флага по умолчанию напоминает за день.
     expect(
       plan([
         reminder({
@@ -162,7 +162,7 @@ describe('planReminders', () => {
   it('resolves the clock in the zone of the user, not of the server', () => {
     const payments = [reminder({ id: 'rent' })];
 
-    // 09:00 in New York is 14:00 UTC, five hours after this run.
+    // 09:00 в Нью-Йорке — это 14:00 UTC, на пять часов позже этого прогона.
     expect(plan(payments, { channel: { ...CHANNEL, timezone: 'America/New_York' } })).toEqual([]);
     expect(
       plan(payments, {

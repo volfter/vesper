@@ -11,7 +11,7 @@ import { hapticImpactLight, hapticSelection } from '@/utils/haptics';
 
 import type { HintTarget } from './OnboardingTour';
 
-/** What the dial picked: the form and its starting schedule. */
+/** Что выбрал циферблат: форма и её стартовое расписание. */
 export interface AddEntryChoice {
   kind: PaymentKind;
   repeat: RepeatMode;
@@ -33,15 +33,15 @@ const OPTIONS: readonly EntryOption[] = [
 
 interface AddEntryFabProps {
   onSelect: (choice: AddEntryChoice) => void;
-  /** Spot of the «?» badge: the floating «+» disc itself. */
+  /** Место бейджа «?»: сама плавающая кнопка «+». */
   fabRef?: HintTarget;
 }
 
 /**
- * Speed dial in the bottom-right corner: the "+" turns 45° into a cross and
- * four mini circles rise above it, each with a compact dark label on its left.
- * The same dense scrim as every sheet dims the screen — tapping it or any
- * option folds the dial.
+ * Скоростной циферблат в правом нижнем углу: «+» поворачивается на 45° в крестик,
+ * и над ним поднимаются четыре маленьких кружка, у каждого слева компактная тёмная подпись.
+ * Экран затемняет тот же плотный скрим, что и у всех шторок — тап по нему или по
+ * любому варианту сворачивает циферблат.
  */
 export function AddEntryFab({ onSelect, fabRef }: AddEntryFabProps) {
   const theme = useTheme();
@@ -49,9 +49,9 @@ export function AddEntryFab({ onSelect, fabRef }: AddEntryFabProps) {
   const insets = useSafeAreaInsets();
   const responsive = useResponsive();
   const isMono = theme.variant === 'mono';
-  /** Kraft notebook: dark ink icons over the cream circles. */
+  /** Крафтовый блокнот: тёмные чернильные иконки на кремовых кружках. */
   const isLightMinimal = theme.id === 'light-minimal';
-  /** Vesper: the amber-gold disc with the deep night cross on top. */
+  /** Vesper: янтарно-золотой диск с тёмно-синим крестиком поверх. */
   const isVesper = theme.id === 'vesper';
 
   const [isOpen, setOpen] = useState(false);
@@ -119,7 +119,7 @@ export function AddEntryFab({ onSelect, fabRef }: AddEntryFabProps) {
           {OPTIONS.map((option, index) => {
             const isIncome = option.kind === 'income';
             const Icon = option.icon;
-            // The top option rises the farthest, so the fan unfolds upwards.
+            // Верхний вариант поднимается выше всех, поэтому веер раскрывается вверх.
             const offset = 16 + (OPTIONS.length - 1 - index) * 6;
             return (
               <Animated.View
@@ -239,7 +239,7 @@ const createStyles = (theme: Theme) =>
     optionRowPressed: {
       opacity: 0.92,
     },
-    /** Dark compact caption; the circle on the right carries the icon. */
+    /** Тёмная компактная подпись; иконка стоит в кружке справа. */
     labelPill: {
       paddingHorizontal: 10,
       paddingVertical: 6,
@@ -252,7 +252,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.glassBorderStrong,
       backgroundColor: theme.colors.glassStrong,
     },
-    /** Mono: the caption is a graphite plate with a crisp hairline. */
+    /** Mono: подпись — графитовая плашка с чёткой тонкой обводкой. */
     labelPillMono: {
       borderColor: theme.colors.monoPlateBorder,
       backgroundColor: theme.colors.monoPlate,
@@ -302,7 +302,7 @@ const createStyles = (theme: Theme) =>
     fabPressed: {
       backgroundColor: theme.colors.glassStrong,
     },
-    /** Mono: the dial anchor is the inverse primary — white on OLED black. */
+    /** Mono: основа циферблата — инверсный основной цвет, белый на OLED-чёрном. */
     fabMono: {
       borderColor: theme.colors.monoPrimary,
       backgroundColor: theme.colors.monoPrimary,
@@ -312,7 +312,7 @@ const createStyles = (theme: Theme) =>
     fabPressedMono: {
       opacity: 0.78,
     },
-    /** Vesper: the one amber-gold control of the screen, without a neon halo. */
+    /** Vesper: единственный янтарно-золотой контрол на экране, без неонового ореола. */
     fabVesper: {
       borderColor: theme.colors.accent,
       backgroundColor: theme.colors.accent,

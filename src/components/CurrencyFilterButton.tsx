@@ -20,18 +20,18 @@ import { currencySymbol } from '@/utils/format';
 import { hapticSelection } from '@/utils/haptics';
 import { SelectTrigger } from './SelectTrigger';
 
-/** Smallest comfortable width of the dropdown card. */
+/** Наименьшая удобная ширина выпадающей карточки. */
 const MENU_MIN_WIDTH = 150;
 
 interface CurrencyFilterButtonProps {
-  /** `null` lists every record, whatever its currency. */
+  /** `null` перечисляет все записи, независимо от валюты. */
   value: Currency | null;
-  /** Currencies offered by the dropdown, in display order. */
+  /** Валюты, предложенные в выпадашке, в порядке показа. */
   options: readonly Currency[];
   onChange: (value: Currency | null) => void;
 }
 
-/** Where the dropdown card sits, in window coordinates. */
+/** Где сидит выпадающая карточка, в координатах окна. */
 interface MenuAnchor {
   top: number;
   right: number;
@@ -42,15 +42,15 @@ interface MenuAnchor {
 interface MenuItem {
   key: string;
   label: string;
-  /** `null` for the "all currencies" entry. */
+  /** `null` для пункта "все валюты". */
   value: Currency | null;
   selected: boolean;
 }
 
 /**
- * Compact currency filter that sits in the search row. The dropdown opens as a
- * `Modal` overlay so the list underneath never shifts, and the card is placed
- * under the button from measured window coordinates, flush with its right edge.
+ * Компактный фильтр валют в строке поиска. Выпадашка открывается оверлеем-`Modal`,
+ * чтобы список под ней не сдвигался, а карточка ставится под кнопку по измеренным
+ * координатам окна, заподлицо с её правым краем.
  */
 export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilterButtonProps) {
   const theme = useTheme();
@@ -78,8 +78,8 @@ export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilte
       return;
     }
     hapticSelection();
-    // Measure before opening: the card has to land on the button, and the
-    // records below it must stay exactly where they are.
+    // Измеряем до открытия: карточка должна попасть на кнопку, а записи под ней
+    // остаться на месте.
     node.measureInWindow((x, y, width, height) => {
       const menuHeight = (options.length + 1) * MIN_TOUCH + 2 * spacing.xxs;
       const topFloor = Math.max(insets.top, spacing.sm);
@@ -114,7 +114,7 @@ export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilte
         onPress={openMenu}
         expanded={anchor !== null}
         leading={
-          /* Idle state names the control: the page has no other currency cue. */
+          /* Покойное состояние называет контрол: другого намёка про валюту на странице нет. */
           value === null ? (
             <Coins size={15} color={theme.colors.textSecondary} strokeWidth={2.2} />
           ) : undefined
@@ -195,7 +195,7 @@ export function CurrencyFilterButton({ value, options, onChange }: CurrencyFilte
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    /** Same dense dim as every sheet: the feed never glares through the menu. */
+    /** Та же плотная затемнённость, что у всех шторок: лента не должна проглядывать сквозь меню. */
     scrim: {
       position: 'absolute',
       top: 0,
@@ -223,7 +223,7 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: spacing.xs + 2,
       borderRadius: theme.controlRadius - 4,
     },
-    /** Hairline above the currency group, under "Все валюты". */
+    /** Тонкая линия над группой валют, под "Все валюты". */
     menuItemFirstGroup: {
       marginTop: spacing.xxs,
       borderTopWidth: 1,

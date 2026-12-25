@@ -14,28 +14,28 @@ import { hapticSelection } from '@/utils/haptics';
 import { AppIconButton } from './AppIconButton';
 import { ChoiceChip } from './ChoiceChip';
 
-/** A one-tap day below the grid; the caller resolves the offsets it wants. */
+/** День в одно нажатие под сеткой; вызывающий сам решает нужные сдвиги. */
 export interface DayQuickPick {
   label: string;
-  /** ISO day the chip lands on. */
+  /** ISO-день, на который попадает чип. */
   date: string;
-  /** Past the picker's minimum, e.g. an end date before the start. */
+  /** Позади минимума пикера, например дата конца раньше начала. */
   disabled?: boolean;
 }
 
 interface DayGridPickerProps {
-  /** Picked day, the grid opens on its month. */
+  /** Выбранный день; сетка открывается на его месяце. */
   value: string;
-  /** Earliest selectable day, ISO date. */
+  /** Самый ранний доступный день, ISO-дата. */
   minimumDate: string | null;
   onSelect: (iso: string) => void;
-  /** Quick days drawn below the month grid, e.g. today / tomorrow / +7. */
+  /** Быстрые дни под сеткой месяца, например сегодня / завтра / +7. */
   quickPicks?: readonly DayQuickPick[];
-  /** A chip that means more than a date (a reminder lead) handles its own tap. */
+  /** Чип, который значит больше даты (запас напоминания), сам обрабатывает свой тап. */
   onQuickPick?: (iso: string) => void;
   /**
-   * ISO day of the chip whose preset is active, `null` while a concrete day is
-   * picked. Omitted keeps the plain "chip lands on the picked day" highlight.
+   * ISO-день чипа, у которого активен пресет, `null`, пока выбран конкретный
+   * день. Если не передано — обычная подсветка «чип попадает на выбранный день».
    */
   activeQuickPick?: string | null;
 }
@@ -48,9 +48,9 @@ function startOfMonth(iso: string): Dayjs {
 }
 
 /**
- * Month grid for a single date (#22). The native picker has no web build, so
- * the web entry point renders this instead — same month-grid look as the
- * period calendar, one month at a time, with the minimum day enforced.
+ * Сетка месяца для одной даты (#22). У нативного пикера нет веб-сборки,
+ * поэтому веб-точка входа рисует эту — тот же вид сетки месяца, что у
+ * календаря периода, по одному месяцу за раз, с соблюдением минимального дня.
  */
 export function DayGridPicker({
   value, minimumDate, onSelect, quickPicks, onQuickPick, activeQuickPick,
@@ -62,9 +62,9 @@ export function DayGridPicker({
   const [syncedValue, setSyncedValue] = useState(value);
   const weeks = useMemo(() => buildMonthWeeks(month), [month]);
 
-  // A quick pick can jump over a month edge: follow it instead of leaving the
-  // grid on a month that no longer holds the selected day. Derived during
-  // render, so no effect and no second paint are involved.
+  // Быстрый выбор может перескочить через край месяца: следуем за ним, а не
+  // оставляем сетку на месяце, где выбранного дня уже нет. Вычисляется во
+  // время рендера, без эффекта и второй отрисовки.
   if (value !== syncedValue) {
     setSyncedValue(value);
     const next = startOfMonth(value);
@@ -165,8 +165,8 @@ export function DayGridPicker({
       {quickPicks && quickPicks.length > 0 ? (
         <View style={styles.quickRow}>
           {quickPicks.map((pick) => {
-            // A chip stays lit only while its preset is the active mode: a
-            // pinned day keeps no preset selected, even on the same date.
+            // Чип горит, только пока его пресет — активный режим:
+            // у закреплённого дня не выбран ни один пресет, даже на ту же дату.
             const isSelected = activeQuickPick === undefined
               ? pick.date === value
               : activeQuickPick === pick.date;
@@ -202,7 +202,7 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'space-between',
       gap: spacing.xs,
     },
-    /** One-tap days sit under the grid, right above the sheet actions. */
+    /** Быстрые дни сидят под сеткой, прямо над действиями шита. */
     quickRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',

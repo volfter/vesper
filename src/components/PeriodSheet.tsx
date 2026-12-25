@@ -37,7 +37,7 @@ import { SheetHeader, SheetHelpButton } from './SheetHeader';
 import { SheetHint } from './HintCard';
 import { ChoiceChips, type SegmentOption } from './SegmentedControl';
 
-/** Which edge the next tap on the grid edits. */
+/** Какой край сетки редактирует следующий тап. */
 type Step = 'start' | 'end';
 type Preset =
   | '7'
@@ -52,7 +52,7 @@ interface PeriodSheetProps {
   startDate: string;
   endDate: string;
   today: string;
-  /** Receipt dates from today on, soonest first: two unlock the smart presets. */
+  /** Даты поступлений начиная с сегодня, ближайшие первыми: две разблокируют умные пресеты. */
   upcomingIncomeDates: readonly string[];
   onApply: (start: string, end: string) => void;
   onClose: () => void;
@@ -68,28 +68,28 @@ const PRESETS: readonly { value: Preset; label: string }[] = [
 
 const CELL_WIDTH = `${100 / 7}%` as `${number}%`;
 
-/** Spacing of the monochrome dot grid behind the period month. */
+/** Шаг монохромной сетки из точек за месяцем периода. */
 const DOT_STEP = 12;
 const DOT_RADIUS = 1;
 
-/** Peak of the day-circle pop and the duration of each half of it. */
+/** Пик подскока кружка дня и длительность каждой из его половин. */
 const PULSE_PEAK = 1.16;
 const PULSE_HALF_MS = 90;
-/** The band fades in when it appears, never blinks on a re-pick. */
+/** Полоса проявляется при появлении и не мигает при повторном выборе. */
 const BAND_FADE_MS = 180;
-/** Soft halo of the active footer chip: a calm breath while the bound is edited. */
+/** Мягкий ореол активного чипа в футере: спокойное дыхание, пока редактируется граница. */
 const HALO_PEAK_SCALE = 1.12;
 const HALO_PEAK_OPACITY = 0.7;
 const HALO_BREATH_MS = 1250;
-/** Rest state of a breath: expanded and fully faded, so the restart is seamless. */
+/** Состояние покоя дыхания: развёрнуто и полностью прозрачно, для бесшовного перезапуска. */
 const HALO_REST = 1;
 
 /**
- * Period editor in its own sheet (#11). Everything is a draft: the store is
- * written only by "Применить", so "Отмена" always restores the old range.
- * A ready period opens on its end edge; the footer switcher moves the focus
- * between the two bounds without dropping the other one. The active footer
- * chip keeps a soft continuous breath, and receipts lead the quick presets.
+ * Редактор периода в отдельной шторке (#11). Всё — черновик: в хранилище
+ * пишет только «Применить», поэтому «Отмена» всегда возвращает старый диапазон.
+ * Готовый период открывается на концевой границе; переключатель в футере
+ * переносит фокус между двумя границами, не сбрасывая вторую. Активный чип
+ * в футере мягко и непрерывно дышит, а поступления ведут быстрые пресеты.
  */
 export function PeriodSheet({
   startDate,
@@ -105,20 +105,20 @@ export function PeriodSheet({
   const insets = useSafeAreaInsets();
   const isMono = theme.variant === 'mono';
 
-  /** Help of the «?» plate in the header: the same dense card of the mode. */
+  /** Подсказка у кнопки «?» в шапке: та же плотная карточка, что и в режиме. */
   const [isHelpOpen, setHelpOpen] = useState(false);
 
   const [draftStart, setDraftStart] = useState(startDate);
   const [draftEnd, setDraftEnd] = useState<string | null>(endDate);
-  /** A ready period opens on its end edge: one tap moves the closing date. */
+  /** Готовый период открывается на концевой границе: один тап двигает дату закрытия. */
   const [step, setStep] = useState<Step>('end');
   const [pulseIso, setPulseIso] = useState<string | null>(null);
-  /** Scale of the pressed day circle; every other cell stays at rest. */
+  /** Масштаб нажатого кружка дня; остальные ячейки в покое. */
   const [pulseScale] = useState(() => new Animated.Value(1));
   const [bandFade] = useState(() => new Animated.Value(1));
-  /** Breath of the halo: 0 is collapsed and opaque, 1 expanded and gone. */
+  /** Дыхание ореола: 0 — сжато и непрозрачно, 1 — развёрнуто и исчезло. */
   const [haloBreath] = useState(() => new Animated.Value(HALO_REST));
-  /** Bumped on every focus switch, so the halo restarts its breath. */
+  /** Растёт при каждой смене фокуса, чтобы ореол начинал дышать заново. */
   const [focusPulse, setFocusPulse] = useState(0);
   const haloRun = useRef<Animated.CompositeAnimation | null>(null);
   const [visibleMonth, setVisibleMonth] = useState<Dayjs>(() =>
@@ -132,7 +132,7 @@ export function PeriodSheet({
   const nextIncomeDate = upcomingIncomeDates[0] ?? null;
   const followingIncomeDate = upcomingIncomeDates[1] ?? null;
 
-  /** Receipt-driven presets lead the row: money in defines the next window. */
+  /** Пресеты по поступлениям идут первыми: именно доходы определяют следующее окно. */
   const presetOptions = useMemo<SegmentOption<Preset>[]>(() => {
     const smart: SegmentOption<Preset>[] = [];
     if (nextIncomeDate !== null && nextIncomeDate > today) {
@@ -152,7 +152,7 @@ export function PeriodSheet({
     return smart.length > 0 ? [...smart, ...PRESETS] : [...PRESETS];
   }, [followingIncomeDate, nextIncomeDate, today]);
 
-  /** The halo only travels by transform and opacity, so it runs on the UI thread. */
+  /** Ореол двигается только через transform и opacity, поэтому работает на UI-потоке. */
   const haloStyle = useMemo(
     () => ({
       opacity: haloBreath.interpolate({
@@ -181,9 +181,9 @@ export function PeriodSheet({
   );
 
   /**
-   * The breathing halo: it pulses around the active footer chip from the moment
-   * the sheet opens and across focus switches, and stops for good on the first
-   * grid tap or preset. Unmounting the sheet stops and releases it as well.
+   * Дышащий ореол: пульсирует вокруг активного чипа в футере с момента открытия
+   * шторки и при смене фокуса, а после первого тапа по сетке или пресета
+   * останавливается навсегда. Закрытие шторки тоже его останавливает и освобождает.
    */
   useEffect(() => {
     haloBreath.setValue(HALO_REST);
@@ -206,14 +206,14 @@ export function PeriodSheet({
     };
   }, [focusPulse, haloBreath]);
 
-  /** A tap answers the question: the pulse stops at once and the ring rests. */
+  /** Тап отвечает на вопрос: пульс сразу замирает, а кольцо успокаивается. */
   const stopHalo = useCallback(() => {
     haloRun.current?.stop();
     haloRun.current = null;
     haloBreath.setValue(HALO_REST);
   }, [haloBreath]);
 
-  /** Short pop of the tapped circle, so the tap reads even with muted haptics. */
+  /** Короткий подскок выбранного кружка, чтобы тап читался даже при отключённой виброотдаче. */
   const pulseDay = (iso: string) => {
     setPulseIso(iso);
     pulseScale.stopAnimation();
@@ -238,7 +238,7 @@ export function PeriodSheet({
     });
   };
 
-  /** The band grows from zero only when it appears, never on a re-pick. */
+  /** Полоса растёт с нуля только при появлении, а не при повторном выборе. */
   const revealBand = () => {
     bandFade.setValue(0);
     Animated.timing(bandFade, {
@@ -255,7 +255,7 @@ export function PeriodSheet({
     pulseDay(iso);
 
     if (step === 'start') {
-      // The end survives while it still closes the range from the new start.
+      // Конец остаётся, пока ещё закрывает диапазон от нового начала.
       const keepsEnd = draftEnd !== null && iso <= draftEnd;
       setDraftStart(iso);
       setDraftEnd(keepsEnd ? draftEnd : null);
@@ -263,7 +263,7 @@ export function PeriodSheet({
       return;
     }
 
-    // A date before the start reopens the window from there; the end stays.
+    // Дата раньше начала открывает окно оттуда; конец остаётся.
     if (iso < draftStart) {
       setDraftStart(iso);
       return;
@@ -307,7 +307,7 @@ export function PeriodSheet({
       setVisibleMonth(first);
       return;
     }
-    // A receipt opens the window; its own month shows the closing edge.
+    // Поступление открывает окно; его месяц показывает закрывающий край.
     if (preset === 'next-income' && nextIncomeDate !== null) {
       setDraftStart(today);
       setDraftEnd(nextIncomeDate);
@@ -320,7 +320,7 @@ export function PeriodSheet({
       setVisibleMonth(dayjs(nextIncomeDate).startOf('month'));
       return;
     }
-    // "От сегодня" keeps the current duration and only moves the window.
+    // «От сегодня» сохраняет текущую длительность и только сдвигает окно.
     const span = preset === 'today' ? (days ?? 1) : Number(preset);
     setDraftStart(today);
     setDraftEnd(periodEnd(today, span));
@@ -466,8 +466,8 @@ export function PeriodSheet({
 
             <View style={[styles.grid, !isMono ? styles.gridPlate : null]}>
               {isMono ? (
-                // Same quiet dot-matrix backdrop as the month overview. The
-                // hide sits on the wrapper, so <svg> stays prop-clean on web.
+                // Та же тихая точечная сетка, что и в обзоре месяца. Скрытие
+                // висит на обёртке, чтобы <svg> оставался чистым по пропсам на вебе.
                 <View
                   style={[StyleSheet.absoluteFill, styles.gridTexture]}
                   pointerEvents="none"
@@ -614,7 +614,7 @@ const createStyles = (theme: Theme) =>
           : theme.variant === 'glass'
             ? 'transparent'
             : theme.colors.sheetGlass,
-      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      /* Брендовая панель: лунный блик главных карточек поверх сумеречного стекла. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
@@ -625,7 +625,7 @@ const createStyles = (theme: Theme) =>
       paddingTop: spacing.md,
       paddingBottom: spacing.xs,
     },
-    /** Shrinks inside the capped sheet so the footer never leaves the screen. */
+    /** Сжимается внутри ограниченной шторки, чтобы футер никогда не уходил за экран. */
     scroll: {
       flexShrink: 1,
       minHeight: 0,
@@ -661,10 +661,10 @@ const createStyles = (theme: Theme) =>
     week: {
       flexDirection: 'row',
     },
-    /** Colour themes: the grid rests on a matte plate instead of the bare sheet. */
+    /** Цветные темы: сетка лежит на матовой плашке, а не на голой шторке. */
     grid: {
       borderRadius: theme.cardRadius,
-      /** Clips the texture to the rounded plate. */
+      /** Обрезает текстуру по скруглению плашки. */
       overflow: 'hidden',
     },
     gridPlate: {
@@ -674,8 +674,8 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surfaceAlt,
     },
     /**
-     * Mono: light ink at 8 % reads as a visible micro-grid on the black sheet
-     * without competing with the day numbers.
+     * Моно: светлые чернила 8 % читаются как заметная микро-сетка на чёрной
+     * шторке и не спорят с числами дней.
      */
     gridTexture: {
       opacity: 0.08,
@@ -693,21 +693,21 @@ const createStyles = (theme: Theme) =>
       right: 0,
       top: 6,
       bottom: 6,
-      /* Monochrome keeps the range as two hairlines instead of a tint. */
+      /* Монохром хранит диапазон двумя тонкими линиями вместо заливки. */
       backgroundColor: theme.variant === 'mono' ? 'transparent' : theme.colors.glassBand,
       borderTopWidth: theme.variant === 'mono' ? 1 : 0,
       borderBottomWidth: theme.variant === 'mono' ? 1 : 0,
       borderColor: theme.colors.monoRowBorder,
     },
-    /** Starts under the middle of the start circle, so no stub sticks out. */
+    /** Начинается под серединой кружка начала, чтобы не торчал хвостик. */
     bandFromCenter: {
       left: '50%',
     },
-    /** Stops under the middle of the end circle, hiding its right edge. */
+    /** Заканчивается под серединой кружка конца, пряча его правый край. */
     bandToCenter: {
       right: '50%',
     },
-    /** Week wrap: the band turns the corner instead of a hard square cut. */
+    /** Перенос недели: полоса заворачивает за угол, а не обрезается квадратом. */
     bandRowStart: {
       borderTopLeftRadius: radius.xs,
       borderBottomLeftRadius: radius.xs,
@@ -724,16 +724,16 @@ const createStyles = (theme: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    /** Both bounds share one solid accent circle. */
+    /** Обе границы — один сплошной акцентный кружок. */
     dayBound: {
       backgroundColor: theme.variant === 'mono' ? theme.colors.monoPrimary : theme.colors.accent,
     },
-    /** Today keeps a thin contrasting ring while it stays outside the bounds. */
+    /** Сегодня — тонкое контрастное кольцо, пока остаётся вне границ. */
     dayToday: {
       borderWidth: 1.5,
       borderColor: theme.colors.textPrimary,
     },
-    /** Inside a solid bound circle today sinks to a tiny dot under the number. */
+    /** Внутри сплошного кружка границы сегодня опускается в маленькую точку под числом. */
     todayDot: {
       position: 'absolute',
       bottom: 3,
@@ -753,7 +753,7 @@ const createStyles = (theme: Theme) =>
     dayTextOnAccent: {
       fontSize: 14,
       fontWeight: '700',
-      /** Page ink on the solid accent plate, so both bounds read as cut-outs. */
+      /** Цвет страницы на сплошной акцентной плашке, так что обе границы читаются как вырезы. */
       color: theme.colors.background,
       letterSpacing: -0.2,
     },
@@ -769,18 +769,18 @@ const createStyles = (theme: Theme) =>
             ? 'transparent'
             : theme.colors.backgroundElevated,
     },
-    /** Light single line: both bounds and the span, no full-width plate. */
+    /** Светлая одиночная линия: обе границы и промежуток, без плашки на всю ширину. */
     status: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.xs,
     },
-    /** Seat of a status chip: anchors the breathing halo to the chip plate. */
+    /** Место для чипа статуса: привязывает дышащий ореол к плашке чипа. */
     statusSeat: {
       position: 'relative',
     },
-    /** Breathing ring of the active chip: it fills the plate exactly. */
+    /** Дышащее кольцо активного чипа: заполняет плашку точно по размеру. */
     statusHalo: {
       position: 'absolute',
       top: 0,
@@ -796,7 +796,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '500',
       color: theme.colors.textSecondary,
     },
-    /** Hairline that keeps the status line away from the action pair. */
+    /** Тонкая линия, отделяющая строку статуса от пары кнопок. */
     footerDivider: {
       height: 1,
       marginTop: spacing.sm,

@@ -40,6 +40,7 @@ yarn-error.*
 # personal AI tooling and rules (local only)
 .qoder/
 CLAUDE.md
+.docs/lessons-learned.md
 
 # generated native folders
 /ios

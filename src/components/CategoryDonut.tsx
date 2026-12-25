@@ -7,25 +7,25 @@ import type { Currency } from '@/types';
 import { formatMoney } from '@/utils/format';
 import { OTHER_SLICE, getCategoryChartColor, type DonutSlice } from '@/utils/stats';
 
-/** Compact 124 px ring: a thin arc over a hairline orbit, beside its legend. */
+/** Компактное кольцо 124 px: тонкая дуга над волосяной орбитой, рядом легенда. */
 const SIZE = 124;
 const STROKE = 5.5;
-/** Halo sleeve under every coloured arc: a soft neon without native shadows. */
+/** Слой ореола под каждой цветной дугой: мягкий неон без нативных теней. */
 const GLOW_STROKE = 11;
 const GLOW_OPACITY = 0.22;
 const ORBIT_STROKE = 2;
 const CENTER = SIZE / 2;
-/** The ring leaves room for the widest stroke of the halo inside the viewBox. */
+/** Кольцо оставляет место под самую широкую обводку ореола внутри viewBox. */
 const RING = CENTER - GLOW_STROKE / 2 - 1;
-/** Centre figure keeps this much air from the inner edge of the ring. */
+/** Центральная цифра держит столько воздуха от внутреннего края кольца. */
 const CENTER_PAD_X = 14;
 const VELLUM_CENTER_PAD_X = 16;
-/** Floor of the centre figure, matching `minimumFontScale` below. */
+/** Минимум центральной цифры, совпадает с `minimumFontScale` ниже. */
 const MIN_FONT_SCALE = 0.6;
-/** Flat-ended breather between neighbours: clean, even, never overlapping. */
+/** Плоский зазор между соседями: чисто, ровно, без наложений. */
 const GAP_ANGLE = 3;
 
-/** Vellum: airy editorial ring with a thin arc and no halo sleeve. */
+/** Vellum: воздушное редакторское кольцо с тонкой дугой и без слоя ореола. */
 const VELLUM_STROKE = 4;
 const VELLUM_ORBIT_STROKE = 1;
 const VELLUM_GAP_ANGLE = 2.4;
@@ -33,26 +33,27 @@ const VELLUM_RING = CENTER - VELLUM_STROKE / 2 - 3;
 
 interface CategoryDonutProps {
   slices: readonly DonutSlice[];
-  /** Priced money of the whole ring, printed in its centre. */
+  /** Сумма всего кольца, напечатанная в центре. */
   total: number;
   currency: Currency;
-  /** «Расходы» / «Оплачено» / «Поступления»: the quiet line under the figure. */
+  /** «Расходы» / «Оплачено» / «Поступления»: тихая строка под цифрой. */
   caption: string;
 }
 
 /**
- * Ring of the selected stretch. Every sector wears the fixed colour of its
- * category, the same one the bar chart and the compare list use; the tail of a
- * long list arrives as one «Другое» sector. Flat-ended arcs keep an even gap
- * between neighbours, tiny fractions stay off the ring, and hued palettes
- * paint a translucent twin of each arc as a halo without native shadows.
+ * Кольцо выбранного отрезка. Каждый сектор носит закреплённый цвет своей
+ * категории — тот же, что у столбчатого графика и списка сравнения; хвост
+ * длинного списка приходит одним сектором «Другое». Дуги с плоскими концами
+ * держат ровный зазор между соседями, крошечные доли не попадают на кольцо,
+ * а цветные палитры рисуют полупрозрачного двойника каждой дуги как ореол
+ * без нативных теней.
  */
 export function CategoryDonut({ slices, total, currency, caption }: CategoryDonutProps) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const colorFor = (category: string) =>
     category === OTHER_SLICE ? theme.colors.textMuted : getCategoryChartColor(category, theme);
-  /** The halo belongs to the coloured palettes; mono, Obsidian, glass and paper stay crisp. */
+  /** Ореол есть только у цветных палитр; mono, Obsidian, стекло и бумага остаются чёткими. */
   const isDarkMinimal = theme.id === 'dark-minimal';
   const isDarkGlass = theme.id === 'dark-glass';
   const isLightMinimal = theme.id === 'light-minimal';
@@ -64,7 +65,7 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
     !isLightMinimal &&
     !isVellum;
 
-  /** Vellum keeps the printed-paper proportions; other themes stay untouched. */
+  /** Vellum держит пропорции печатной бумаги; остальные темы не трогаем. */
   const ring = isVellum ? VELLUM_RING : RING;
   const stroke = isVellum ? VELLUM_STROKE : STROKE;
   const orbitStroke = isVellum ? VELLUM_ORBIT_STROKE : ORBIT_STROKE;
@@ -78,21 +79,21 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
   const gapLength = (gapAngle / 360) * circumference;
   const minVisibleShare = gapAngle / 360;
 
-  /** Tiny shares below one gap would read as dots, and zero segments never draw. */
+  /** Доли меньше одного зазора выглядели бы точками, а нулевые сегменты никогда не рисуются. */
   const visibleSlices = slices.filter(
     (slice) => slice.total > 0 && slice.share > 0 && slice.share >= minVisibleShare,
   );
-  /** Never blank a non-empty ring because every share was tiny. */
+  /** Никогда не оставляем непустое кольцо пустым, потому что все доли оказались крошечными. */
   const positiveSlices = slices.filter((slice) => slice.total > 0 && slice.share > 0);
   const ringSlices = visibleSlices.length > 0 ? visibleSlices : positiveSlices.slice(0, 1);
   const visibleShare = ringSlices.reduce(
     (sum, slice) => sum + Math.max(0, Math.min(1, slice.share)),
     0,
   );
-  /** A lone sector closes the whole ring, so it gets no gap and no split. */
+  /** Одинокий сектор замыкает всё кольцо, поэтому не получает ни зазора, ни разреза. */
   const gapCount = ringSlices.length > 1 ? ringSlices.length : 0;
   const usable = Math.max(0, circumference - gapCount * gapLength);
-  /** The first gap straddles twelve o'clock, so the ring stays symmetric. */
+  /** Первый зазор стоит на двенадцати часах, так что кольцо остаётся симметричным. */
   let cursor = gapCount > 0 ? -gapLength / 2 : 0;
   const sectors: { category: string; length: number; offset: number; color: string }[] = [];
   for (const slice of ringSlices) {
@@ -114,8 +115,8 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
   const centerPadX = isVellum ? VELLUM_CENTER_PAD_X : CENTER_PAD_X;
   const innerWidth = SIZE - centerPadX * 2;
   /**
-   * `adjustsFontSizeToFit` is iOS-only, so Android and web would ellipsize a
-   * long total; estimating glyphs keeps every digit visible on one line.
+   * `adjustsFontSizeToFit` есть только на iOS, поэтому Android и веб обрезали бы
+   * длинную сумму многоточием; оценка глифов держит все цифры видимыми в одну строку.
    */
   const totalEm = [...totalText].reduce(
     (sum, char) => sum + (char === '\u00A0' || char === ' ' ? 0.3 : 0.64),
@@ -134,7 +135,7 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
       importantForAccessibility="no-hide-descendants"
     >
       <Svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
-        {/* Hairline orbit under the arcs: the ring floats on its own track. */}
+        {/* Тонкая орбита под дугами: кольцо парит на своей собственной дорожке. */}
         <Circle
           cx={CENTER}
           cy={CENTER}
@@ -143,11 +144,11 @@ export function CategoryDonut({ slices, total, currency, caption }: CategoryDonu
           strokeWidth={orbitStroke}
           fill="none"
         />
-        {/* The ring starts at twelve o'clock; a plain SVG transform keeps the
-            web free of the `transform-origin` DOM warning. */}
+        {/* Кольцо начинается на двенадцати часах; обычный SVG transform избавляет
+            веб от предупреждения DOM про `transform-origin`. */}
         <G transform={`rotate(-90 ${CENTER} ${CENTER})`}>
-          {/* Halos first, arcs on top: every neon sleeve stays under its own
-              arc instead of muddying a neighbour. */}
+          {/* Сначала ореолы, сверху дуги: каждый неоновый слой остаётся под своей
+              дугой и не смешивается с соседом. */}
           {showGlow
             ? sectors.map((sector) => (
                 <Circle

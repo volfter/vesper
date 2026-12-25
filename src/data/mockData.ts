@@ -8,10 +8,10 @@ export const DEMO_USER_ID = 'user_rajan';
 
 const now = dayjs();
 
-/** Seeded records are created "now", so sync sees them as the oldest edits. */
+/** Засеянные записи создаются «сейчас», поэтому синхронизация видит их как самые старые правки. */
 const DEMO_UPDATED_AT = now.toISOString();
 
-/** Start of the month `monthsAgo` back, moved to `day` (kept ≤ 28 to stay safe). */
+/** Начало месяца `monthsAgo` назад, сдвинутое на `day` (держим ≤ 28, так надёжнее). */
 function monthsAgo(months: number, day: number): string {
   return toISODate(now.subtract(months, 'month').startOf('month').date(day));
 }
@@ -21,8 +21,8 @@ function inDays(days: number): string {
 }
 
 /**
- * Demo workspace. Dates are relative to "today" so the screen always has
- * something to show right after install.
+ * Демо-workspace. Даты относительны к «сегодня», чтобы экрану всегда было
+ * что показать сразу после установки.
  */
 export const DEMO_PAYMENTS: Payment[] = [
   {

@@ -1,16 +1,16 @@
 /**
- * A single expected charge of a `Payment` on a concrete date.
- * Occurrences are derived from the payment schedule for a date range.
+ * Один ожидаемый платёж `Payment` на конкретную дату.
+ * Вхождения выводятся из расписания платежа на диапазон дат.
  */
 export interface PaymentOccurrence {
-  /** Stable identity: `${paymentId}@${dueDate}`. */
+  /** Стабильный идентификатор: `${paymentId}@${dueDate}`. */
   id: string;
   paymentId: string;
-  /** ISO date (YYYY-MM-DD). */
+  /** ISO-дата (YYYY-MM-DD). */
   dueDate: string;
-  /** Confirmed sum, e.g. the actual utility bill. Falls back to `Payment.amount`. */
+  /** Подтверждённая сумма, например фактический счёт за коммуналку. Если нет, берётся `Payment.amount`. */
   actualAmount: number | null;
   isPaid: boolean;
-  /** ISO datetime when the mark was set, `null` while unpaid. */
+  /** ISO-дата и время, когда поставлена отметка; `null`, пока не оплачено. */
   paidAt: string | null;
 }

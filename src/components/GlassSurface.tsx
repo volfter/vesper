@@ -5,25 +5,25 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 
 interface GlassBackdropProps {
-  /** Sheets blur harder than the cards floating on the feed. */
+  /** Шиты размывают сильнее, чем карточки, парящие на ленте. */
   tone?: 'sheet' | 'card';
-  /** Corner radius of the pane, so blur and sheen stay inside the frame. */
+  /** Радиус углов панели, чтобы размытие и блик оставались внутри рамки. */
   radius?: number;
-  /** Bottom sheets round only their top edge; floating cards round all four. */
+  /** Нижние шиты скругляют только верхний край; парящие карточки — все четыре. */
   corners?: 'top' | 'all';
 }
 
 /**
- * Real glass optics for the two glass themes (#44): a blurred copy of the
- * colourful backdrop, the translucent tint plate, the light sheen along the
- * top edge and the glowing hairline. On web the blur comes from the CSS
- * `backdrop-filter` of the host style; on native this renders `BlurView`.
- * The brand palette keeps its own two-layer sheet pane further below.
+ * Настоящая стеклянная оптика для двух стеклянных тем (#44): размытая копия
+ * цветного фона, полупрозрачная тонированная плашка, световой блик вдоль
+ * верхнего края и светящийся разделитель. В вебе размытие берётся из CSS
+ * `backdrop-filter` стиля хоста; на нативе здесь рендерится `BlurView`.
+ * Фирменная палитра держит свою двухслойную панель шита ниже.
  */
 /**
- * Sunset wash of the brand sheets: amber, coral, indigo, then clear. The stops
- * are spaced so the last hue has a long way to dissolve instead of ending on a
- * visible edge.
+ * Закатная заливка фирменных шитов: янтарь, коралл, индиго, затем прозрачность.
+ * Стопы расставлены так, чтобы последнему оттенку было долго растворяться,
+ * а не обрываться видимым краем.
  */
 const VESPER_WASH = [
   'rgba(245, 158, 11, 0.14)',
@@ -32,10 +32,10 @@ const VESPER_WASH = [
   'transparent',
 ] as const;
 
-/** Positions of `VESPER_WASH`: the tail fades over the last 38 % of the band. */
+/** Позиции `VESPER_WASH`: хвост растворяется за последние 38 % полосы. */
 const VESPER_WASH_STOPS = [0, 0.34, 0.62, 1] as const;
 
-/** Neon hairline of the brand sheets: the same ramp as the arcs. */
+/** Неоновый разделитель фирменных шитов: тот же градиент, что у дуг. */
 const VESPER_EDGE = ['#F59E0B', '#F43F5E', '#818CF8'] as const;
 
 export function GlassBackdrop({ tone = 'card', radius = 0, corners = 'top' }: GlassBackdropProps) {
@@ -46,13 +46,13 @@ export function GlassBackdrop({ tone = 'card', radius = 0, corners = 'top' }: Gl
       : { borderTopLeftRadius: radius, borderTopRightRadius: radius };
 
   /**
-   * Brand palette: its sheets are dusk glass, so they borrow the sunset ramp
-   * of the ribbons behind the hero block — a soft wash falling from the top
-   * edge plus one neon hairline. The ramp runs top to bottom and ends in clear
-   * colour, so the pane never shows a hard seam where the band stops. Vesper
-   * rides the `minimal` variant, so it never reaches the frosted flow below and
-   * receives only these two layers; the eight other themes keep their exact
-   * optics.
+   * Фирменная палитра: её шиты — сумеречное стекло, поэтому они берут
+   * закатную заливку лент за блоком героя — мягкий градиент, падающий от
+   * верхнего края, плюс один неоновый разделитель. Градиент идёт сверху вниз
+   * и заканчивается прозрачностью, так что панель никогда не показывает
+   * резкий шов там, где заканчивается полоса. Vesper идёт по варианту
+   * `minimal`, поэтому не доходит до морозного потока ниже и получает только
+   * эти два слоя; восемь остальных тем сохраняют свою точную оптику.
    */
   if (theme.id === 'vesper') {
     if (tone !== 'sheet') {
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   clip: {
     overflow: 'hidden',
   },
-  /** Soft light falling from the top edge of every glass pane. */
+  /** Мягкий свет, падающий от верхнего края каждой стеклянной панели. */
   sheen: {
     position: 'absolute',
     top: 0,
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     right: 0,
     height: 96,
   },
-  /** Brand pane: the sunset ribbons bleeding through the top 200 px. */
+  /** Фирменная панель: закатные ленты просвечивают через верхние 200 px. */
   wash: {
     position: 'absolute',
     top: 0,
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     right: 0,
     height: 200,
   },
-  /** Brand pane: one neon hairline along the very top edge. */
+  /** Фирменная панель: один неоновый разделитель вдоль самого верхнего края. */
   neonEdge: {
     position: 'absolute',
     top: 0,

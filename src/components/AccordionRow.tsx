@@ -17,16 +17,16 @@ import { hapticSelection } from '@/utils/haptics';
 interface AccordionRowProps {
   open: boolean;
   onToggle: () => void;
-  /** Row content between the leading chevron and the trailing edge. */
+  /** Содержимое строки между шевроном слева и правым краем. */
   children: ReactNode;
-  /** Optional static content below the trigger (e.g. a summary note). */
+  /** Необязательный статичный блок под триггером (например, примечание-сводка). */
   below?: ReactNode;
-  /** Revealed block rendered under the trigger while `open`. */
+  /** Раскрываемый блок под триггером, пока `open`. */
   body?: ReactNode;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   disabled?: boolean;
-  /** Hide the chevron when the row has nothing to disclose. */
+  /** Скрыть шеврон, когда строке нечего раскрывать. */
   showChevron?: boolean;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
@@ -34,9 +34,10 @@ interface AccordionRowProps {
 }
 
 /**
- * Shared collapsible row: one 44 px trigger with a leading chevron rotating
- * 0° → 90° on the app's reveal timeline, an optional static note and a body
- * that enters by opacity and a short lift only, never by geometry.
+ * Общая сворачиваемая строка: один триггер на 44 px с шевроном слева, который
+ * поворачивается на 0° → 90° по таймлайну раскрытия приложения, необязательная
+ * статичная заметка и тело, которое появляется только через прозрачность и
+ * короткий подъём, без изменения геометрии.
  */
 export function AccordionRow({
   open,

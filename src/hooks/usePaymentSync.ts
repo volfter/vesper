@@ -40,8 +40,8 @@ import { isUUID } from '@/utils/uuid';
 export type SyncStatus = 'local' | 'disabled' | 'offline' | 'syncing' | 'synced' | 'error';
 
 /**
- * A blocked sync that needs an explicit user decision (#71). Nothing is
- * uploaded, merged or cleared while a conflict is active.
+ * Заблокированная синхронизация, которая ждёт явного решения пользователя (#71).
+ * Пока конфликт активен, ничего не загружается, не сливается и не очищается.
  */
 export interface MergeConflict {
   type: 'merge-conflict';
@@ -49,7 +49,7 @@ export interface MergeConflict {
   remoteCount: number;
 }
 
-/** The local cache belongs to a workspace this account cannot attach to. */
+/** Локальный кэш принадлежит воркспейсу, к которому этот аккаунт не может подключиться. */
 export interface WorkspaceMismatchConflict {
   type: 'workspace-mismatch';
   dirtyCount: number;
@@ -59,7 +59,7 @@ export interface WorkspaceMismatchConflict {
 
 export type SyncConflict = MergeConflict | WorkspaceMismatchConflict;
 
-/** Snapshot the provider adopts after a pull. */
+/** Снапшот, который провайдер принимает после pull. */
 export interface SyncSnapshot {
   payments: Payment[];
   paid: CloudData['paid'];
@@ -70,14 +70,14 @@ export interface PaymentSyncOptions {
   userId: string | null;
   syncEnabled: boolean;
   isHydrated: boolean;
-  /** Demo data never leaves the device until the user explicitly migrates it. */
+  /** Демо-данные не покидают устройство, пока пользователь сам не решит их перенести. */
   isDemoData: boolean;
   data: CloudData;
   applyRemote: (next: SyncSnapshot) => void;
   /**
-   * Re-stamps local records with the cloud workspace id (and re-keys legacy
-   * ids to uuid). Returns the stamped data so the caller can merge against it
-   * without waiting for a React commit, or `null` when nothing changed.
+   * Перештамповывает локальные записи id воркспейса из облака (и перевыпускает
+   * легаси-id в uuid). Возвращает размеченные данные, чтобы вызывающий мог
+   * слить их, не дожидаясь коммита React, либо `null`, если ничего не изменилось.
    */
   bindWorkspace: (workspaceId: string, userId: string, explicitTransfer?: boolean) => CloudData | null;
 }
@@ -90,18 +90,18 @@ export interface PaymentSync {
   role: string | null;
   lastSyncedAt: string | null;
   error: string | null;
-  /** Set while sync waits for the user to resolve a conflict (#71). */
+  /** Выставлено, пока синхронизация ждёт, когда пользователь разрулит конфликт (#71). */
   syncConflict: SyncConflict | null;
   syncNow: () => void;
   joinWorkspace: (code: string) => Promise<void>;
   markAllDirty: () => Promise<void>;
-  /** merge-conflict: adopt local guest records into the cloud workspace. */
+  /** merge-conflict: берём локальные гостевые записи в облачный воркспейс. */
   resolveWithMerge: () => Promise<void>;
-  /** merge-conflict: drop local guest records and use the cloud snapshot. */
+  /** merge-conflict: выбрасываем локальные гостевые записи и берём облачный снапшот. */
   resolveWithCloud: () => Promise<void>;
-  /** workspace-mismatch: wipe the foreign cache and connect to this account. */
+  /** workspace-mismatch: стираем чужой кэш и подключаемся к этому аккаунту. */
   resetAndConnectWorkspace: () => Promise<void>;
-  /** Dismiss the conflict and return the device to guest mode, keeping data. */
+  /** Закрыть конфликт и вернуть устройство в гостевой режим, сохранив данные. */
   cancelSyncConflict: () => Promise<void>;
 }
 
@@ -111,11 +111,11 @@ const PUSH_DEBOUNCE_MS = 600;
 const PULL_DEBOUNCE_MS = 700;
 
 /**
- * Local-first sync engine.
+ * Движок синхронизации с приоритетом локальных данных.
  *
- * Every mutation already lands in AsyncStorage immediately; this hook only
- * moves the pending-change queue to Supabase in the background and folds
- * partner edits back into the local cache. It never blocks the UI.
+ * Каждое изменение сразу ложится в AsyncStorage; этот хук только фоном
+ * отправляет очередь неотправленного в Supabase и подмешивает правки партнёра
+ * обратно в локальный кэш. Интерфейс он никогда не блокирует.
  */
 export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
   const [link, setLink] = useState<CloudLink | null>(null);
@@ -134,7 +134,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
   const selectionVersionRef = useRef(0);
   const selectingRef = useRef(false);
   const conflictRef = useRef<SyncConflict | null>(null);
-  /** Workspace resolved for the signed-in account while a mismatch is pending. */
+  /** Воркспейс, найденный для вошедшего аккаунта, пока висит несовпадение. */
   const mismatchLinkRef = useRef<CloudLink | null>(null);
 
   const updateConflict = useCallback((next: SyncConflict | null) => {
@@ -152,7 +152,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     optionsRef.current = options;
   }, [options, updateConflict]);
 
-  /** Pauses sync and reports that the cache belongs to a foreign workspace. */
+  /** Ставит синхронизацию на паузу и сообщает, что кэш принадлежит чужому воркспейсу. */
   const pauseForWorkspaceMismatch = useCallback(async (link: CloudLink) => {
     const meta = await loadSyncMeta();
     const dirtyCount = countPendingChanges(meta);
@@ -165,7 +165,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     });
   }, [updateConflict]);
 
-  /** One pass: ensure workspace → pull → merge → push the pending queue. */
+  /** Один проход: убедиться в воркспейсе → pull → merge → отправить очередь. */
   const performSync = useCallback(async (reason: SyncReason) => {
     const current = optionsRef.current;
     const userId = current.userId;
@@ -188,14 +188,14 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
 
     if (!sessionIsCurrent()) return;
     let activeLink = linkRef.current;
-    // A link kept in memory either belongs to a finished pass or to a conflict
-    // the user is resolving right now, so only a fresh account selection has
-    // to be checked against guest records below.
+    // Связка в памяти принадлежит либо уже завершённому проходу, либо конфликту,
+    // который пользователь как раз решает, поэтому сверять с гостевыми записями
+    // нужно только при новом выборе аккаунта.
     let linkRestored = activeLink !== null && activeLink.userId === userId;
     let pendingLink: CloudLink | null = null;
     if (activeLink === null || activeLink.userId !== userId) {
-      // Resolve after identity is known; an early guest render must not discard
-      // a shared workspace selection or race an owner-workspace bootstrap.
+      // Вычисляем после того, как известна личность: ранний гостевой рендер не должен
+      // сбрасывать выбранный общий воркспейс или гоняться с бутстрапом воркспейса владельца.
       const cached = await loadCloudLink(userId);
       if (!sessionIsCurrent()) return;
       const cachedBudgets = [...new Set(optionsRef.current.data.payments
@@ -209,8 +209,8 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
         try {
           info = await ensureWorkspace(userId, preferred);
         } catch (caught) {
-          // The cached budget of another account is not a dead end: resolve
-          // this account's own workspace and report the mismatch below.
+          // Закэшированный бюджет другого аккаунта — не тупик: находим собственный
+          // воркспейс этого аккаунта и ниже сообщаем о несовпадении.
           if (cached) throw caught;
           info = await ensureWorkspace(userId);
           if (!sessionIsCurrent()) return;
@@ -224,7 +224,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
       }
       const resolvedLink: CloudLink = { ...info, userId };
       if (isForeignWorkspaceCache(optionsRef.current.data.payments, info.workspaceId)) {
-        // Automatic sign-in never rebinds another workspace's cache.
+        // Автоматический вход никогда не перепривязывает кэш чужого воркспейса.
         await pauseForWorkspaceMismatch(resolvedLink);
         return;
       }
@@ -237,7 +237,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
 
     if (!sessionIsCurrent() || activeLink === null) return;
     if (optionsRef.current.isDemoData) {
-      // Restore the selection for explicit migration, without syncing demo data.
+      // Восстанавливаем выбор для ручной миграции, но демо-данные не синхронизируем.
       if (pendingLink !== null) await saveCloudLink(pendingLink);
       setPhase('idle');
       return;
@@ -248,7 +248,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     const remote = await fetchWorkspaceSnapshot(workspaceId);
     if (!isCurrent()) return;
 
-    // Capture after the network wait: edits made during the pull must win.
+    // Снимаем после ожидания сети: правки, сделанные во время pull, должны победить.
     const source = optionsRef.current.data;
     if (isForeignWorkspaceCache(source.payments, workspaceId)) {
       await pauseForWorkspaceMismatch({ ...activeLink, userId });
@@ -256,8 +256,8 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     }
     const guestCount = source.payments.filter((payment) => !isUUID(payment.workspaceId)).length;
     if (!linkRestored && guestCount > 0 && remote.payments.length > 0) {
-      // Never union guest records with a non-empty cloud budget behind the
-      // user's back: let the UI ask whether to merge or adopt the cloud.
+      // Никогда не объединяем гостевые записи с непустым облачным бюджетом за
+      // спиной пользователя: пусть UI спросит, слить или взять облако.
       updateConflict({
         type: 'merge-conflict',
         localCount: source.payments.length,
@@ -276,11 +276,11 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
         latest.amounts !== source.amounts;
     };
 
-    // Before uploading: a single non-uuid id (a legacy demo slug
-    // or an old JSON export) makes Postgres reject the whole batch with
-    // `22P02 invalid input syntax for type uuid`. Re-keying runs before the
-    // merge, so the queue entries that still address the old slug are rewritten
-    // as well instead of being dropped as "unknown id".
+    // Перед загрузкой: один не-uuid id (легаси-слаг демо
+    // или старый JSON-экспорт) заставит Postgres отклонить всю пачку с
+    // `22P02 invalid input syntax for type uuid`. Перевыпуск идёт до
+    // merge, поэтому элементы очереди, которые всё ещё ссылаются на старый слаг,
+    // тоже переписываются, а не отбрасываются как «неизвестный id».
     const rekeyed = rekeyPaymentIds(localData.payments, localData.paid, localData.amounts);
     if (rekeyed.changed) {
       localData = {
@@ -316,8 +316,8 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
       occurrenceSnapshot[id] = { ...occurrenceSnapshot[id], ...fields };
     }
     optionsRef.current.applyRemote(merged);
-    // Keep our own view in step before React commits: a follow-up pass (server
-    // occurrence winners) must merge against the data we just adopted.
+    // Держим своё представление в синхроне до коммита React: следующий проход
+    // (победители по occurrences от сервера) должен сливать с только что принятыми данными.
     optionsRef.current = {
       ...optionsRef.current,
       data: { payments: merged.payments, paid: merged.paid, amounts: merged.amounts },
@@ -330,9 +330,9 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
       .map((payment) => buildPaymentRow(payment, workspaceId, userId));
     await pushPayments(paymentRows);
     if (!isCurrent()) return;
-    // Legacy tombstones cannot address a cloud row: the ids were never valid
-    // uuids, so sending them would fail the same way. `applyPushResult` below
-    // still drops them from the queue.
+    // Старые надгробия не могут адресовать облачную строку: их id никогда не были
+    // валидными uuid, так что отправка упадёт так же. `applyPushResult` ниже
+    // всё равно уберёт их из очереди.
     const tombstoneIds = Object.keys(pushMeta.tombstones).filter((id) => isUUID(id));
     await softDeletePayments(tombstoneIds, workspaceId);
     if (!isCurrent()) return;
@@ -348,7 +348,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     );
     await saveRemotePayments(merged.payments.map((payment) => payment.id));
     setLastSyncedAt(finished.lastSyncedAt);
-    // Read back server conflict winners, including changes committed after our pull.
+    // Читаем обратно серверных победителей конфликтов, включая коммиты после нашего pull.
     if (hasOccurrenceChanges) rerunRef.current = true;
     setPhase('idle');
   }, [pauseForWorkspaceMismatch, updateConflict]);
@@ -356,7 +356,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
   const runSync = useCallback(
     async (reason: SyncReason) => {
       if (runningRef.current) {
-        // A change arrived mid-flight: run one more pass afterwards.
+        // Изменение пришло, пока запрос был в полёте: запускаем ещё один проход.
         rerunRef.current = true;
         return;
       }
@@ -398,7 +398,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     }, PULL_DEBOUNCE_MS);
   }, [runSync]);
 
-  // Cached link + last sync time + connectivity.
+  // Закэшированная связка + время последней синхронизации + наличие сети.
   useEffect(() => {
     let cancelled = false;
     void loadSyncMeta().then((meta) => {
@@ -419,7 +419,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     };
   }, [runSync]);
 
-  // Startup and sign-in: pull the workspace, then push whatever is queued.
+  // Старт и вход: тянем воркспейс, затем отправляем всё, что в очереди.
   useEffect(() => {
     if (!options.isHydrated || options.userId === null || !options.syncEnabled) {
       return;
@@ -427,7 +427,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     void Promise.resolve().then(() => runSync('manual'));
   }, [options.isHydrated, options.userId, options.syncEnabled, runSync]);
 
-  // Any local edit schedules a background push (the UI already updated).
+  // Любая локальная правка планирует фоновую отправку (UI уже обновлён).
   useEffect(() => {
     if (!options.isHydrated || options.userId === null || !options.syncEnabled) {
       return;
@@ -446,7 +446,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     runSync,
   ]);
 
-  // Partner edits arrive through Postgres Changes.
+  // Правки партнёра приходят через Postgres Changes.
   useEffect(() => {
     const workspaceId = link?.workspaceId;
     if (
@@ -468,7 +468,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     schedulePull,
   ]);
 
-  // Coming back to the foreground is the cheapest moment to catch up.
+  // Возврат в приложение — самый дешёвый момент догнать изменения.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
@@ -504,7 +504,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
           throw new Error('The account changed while selecting a workspace.');
         }
         const nextLink: CloudLink = { ...info, userId: current.userId };
-        // Joining by code is an explicit transfer; automatic sign-in never is.
+        // Вход по коду — явный перенос, автоматический вход — никогда.
         const bound = optionsRef.current.bindWorkspace(nextLink.workspaceId, current.userId, true);
         if (bound) optionsRef.current = { ...optionsRef.current, data: bound };
         linkRef.current = nextLink;
@@ -528,7 +528,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     await markAllPaymentsDirty(current.data.payments.map((payment) => payment.id));
   }, []);
 
-  /** Applies a cloud snapshot as the local state without queueing uploads. */
+  /** Применяет облачный снапшот как локальное состояние, не ставя загрузку в очередь. */
   const adoptRemoteSnapshot = useCallback(async (snapshot: WorkspaceSnapshot) => {
     const payments: Payment[] = snapshot.payments.map((payment) => ({
       ...payment,
@@ -566,7 +566,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     setPhase('syncing');
     setError(null);
     try {
-      // Pull first: a failed fetch must keep the guest records on the device.
+      // Сначала pull: при неудачном запросе гостевые записи должны остаться на устройстве.
       const snapshot = await fetchWorkspaceSnapshot(activeLink.workspaceId);
       if (optionsRef.current.userId !== userId) return;
       await clearAllData();
@@ -595,7 +595,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
         ? pending
         : await ensureWorkspace(userId);
       const link: CloudLink = { ...info, userId };
-      // Pull first: a failed fetch must keep the foreign cache on the device.
+      // Сначала pull: при неудачном запросе чужой кэш должен остаться на устройстве.
       const snapshot = await fetchWorkspaceSnapshot(link.workspaceId);
       if (optionsRef.current.userId !== userId) return;
       await clearAllData();
@@ -615,18 +615,18 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
   }, [adoptRemoteSnapshot, updateConflict]);
 
   const cancelSyncConflict = useCallback(async () => {
-    // Clearing the in-memory link keeps a racing pass from merging guest data
-    // after the user backed out: it would pause on the same conflict again.
+    // Сброс связки в памяти не даёт параллельному проходу слить гостевые данные
+    // после того, как пользователь отменил действие: иначе снова встанет на тот же конфликт.
     linkRef.current = null;
     setLink(null);
     mismatchLinkRef.current = null;
     updateConflict(null);
     if (!isSupabaseConfigured) return;
     try {
-      // Local scope only: other devices stay signed in, records stay intact.
+      // Только локальная область: другие устройства остаются в системе, записи целы.
       await supabase.auth.signOut({ scope: 'local' });
     } catch {
-      // Offline: the auth listener still drops the local session on its own.
+      // Офлайн: слушатель авторизации сам сбросит локальную сессию.
     }
   }, [updateConflict]);
 
@@ -637,7 +637,7 @@ export function usePaymentSync(options: PaymentSyncOptions): PaymentSync {
     if (!isSupabaseConfigured || options.userId === null || options.isDemoData) {
       return 'local';
     }
-    // A pending conflict pauses every upload, so the device is cloud-idle.
+    // Ожидающий конфликт останавливает любую загрузку, так что устройство в облаке простаивает.
     if (conflict !== null) {
       return 'local';
     }

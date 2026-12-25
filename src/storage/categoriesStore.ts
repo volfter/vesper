@@ -3,9 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CATEGORY_PRESETS } from '@/utils/categories';
 
 /**
- * Category tabs live per workspace, so a shared ledger keeps one list and a
- * signed-out guest keeps a private one. The version suffix allows a shape
- * change without touching payment records.
+ * Вкладки категорий живут для каждого workspace, так что общий журнал держит
+ * один список, а гость без входа — свой приватный. Суффикс версии позволяет
+ * менять форму без правки записей платежей.
  */
 const KEY_PREFIX = 'vesper/categories/v1';
 const MAX_NAME_LENGTH = 32;
@@ -14,13 +14,13 @@ function storageKey(workspaceId: string | null): string {
   return `${KEY_PREFIX}/${workspaceId ?? 'local'}`;
 }
 
-/** Trimmed, collapsed name; `null` when nothing is left. */
+/** Обрезанное и схлопнутое имя; `null`, когда ничего не осталось. */
 export function normalizeCategoryName(raw: string): string | null {
   const name = raw.trim().replace(/\s+/g, ' ');
   return name === '' ? null : name.slice(0, MAX_NAME_LENGTH);
 }
 
-/** Error text for a name that cannot join `existing`, `null` when it is free. */
+/** Текст ошибки для имени, которое не может войти в `existing`; `null`, если имя свободно. */
 export function validateCategoryName(raw: string, existing: readonly string[]): string | null {
   const name = normalizeCategoryName(raw);
   if (name === null) {
@@ -54,8 +54,9 @@ function cleanList(raw: readonly unknown[]): string[] {
 }
 
 /**
- * Stored categories of the workspace. A missing entry seeds the familiar
- * presets, so the tab row is never empty and later renames/deletions stick.
+ * Сохранённые категории workspace. Отсутствующая запись засевает привычные
+ * пресеты, так что строка вкладок никогда не пустая, а последующие
+ * переименования и удаления закрепляются.
  */
 export async function loadCategories(workspaceId: string | null): Promise<string[]> {
   try {
@@ -66,7 +67,7 @@ export async function loadCategories(workspaceId: string | null): Promise<string
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? cleanList(parsed) : [...CATEGORY_PRESETS];
   } catch {
-    // Corrupted or unavailable storage must never break the tab row.
+    // Повреждённое или недоступное хранилище никогда не должно ломать строку вкладок.
     return [...CATEGORY_PRESETS];
   }
 }
@@ -78,6 +79,6 @@ export async function saveCategories(
   try {
     await AsyncStorage.setItem(storageKey(workspaceId), JSON.stringify(categories));
   } catch {
-    // A failed write keeps the in-memory list alive until the next change.
+    // Неудачная запись оставляет список в памяти живым до следующего изменения.
   }
 }

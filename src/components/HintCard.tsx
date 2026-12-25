@@ -19,34 +19,35 @@ import { hapticSelection } from '@/utils/haptics';
 
 import { AppButton } from './AppButton';
 
-/** Widest the help card grows on a desktop window. */
+/** Наибольшая ширина, до которой растёт карточка помощи на десктопе. */
 const CARD_MAX_WIDTH = 420;
 
 export interface HintCardProps {
   title: string;
-  /** Living description of the plate: what it does, no filler. */
+  /** Живое описание плашки: что она делает, без воды. */
   text: string;
-  /** Everyday scenes of the feature: the link is hidden without them. */
+  /** Бытовые сцены функции: без них ссылка скрыта. */
   examples?: readonly string[];
-  /** «Понятно»: folds the card back to the badges of the screen. */
+  /** «Понятно»: сворачивает карточку обратно к бейджам экрана. */
   onClose: () => void;
-  /** «Выйти из подсказок»: only the hint mode offers the way out. */
+  /** «Выйти из подсказок»: выход предлагает только режим подсказок. */
   onExit?: () => void;
-  /** Width of the plate; the overlay and the sheet compute their own. */
+  /** Ширина плашки; оверлей и шит считают свою. */
   width?: number;
-  /** Height cap of the window: the body scrolls, the actions stay pinned. */
+  /** Потолок высоты окна: тело прокручивается, действия остаются прижаты. */
   maxHeight?: number;
-  /** Rendered height, so the overlay never lets the card cover the plate. */
+  /** Отрисованная высота, чтобы оверлей не давал карточке перекрыть плашку. */
   onHeight?: (height: number) => void;
-  /** The scenes block changed size: the overlay drops its old height cap. */
+  /** Блок сцен изменил размер: оверлей сбрасывает старый потолок высоты. */
   onExpanded?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * Dense card of the hint mode and of the sheet help: an opaque plate with the
- * description, the optional scenes block and the two closing actions. The body
- * scrolls, so long copy never pushes the actions off a short screen.
+ * Плотная карточка режима подсказок и помощи шита: непрозрачная плашка с
+ * описанием, необязательным блоком сцен и двумя закрывающими действиями.
+ * Тело прокручивается, так что длинный текст никогда не выталкивает действия
+ * за короткий экран.
  */
 export function HintCard({
   title,
@@ -74,7 +75,7 @@ export function HintCard({
 
   const lines = text.split('\n');
 
-  /** One line of copy: `**lead:**` becomes a primary-coloured bold lead-in. */
+  /** Одна строка текста: `**lead:**` становится выделением-зачином основного цвета. */
   const renderLine = (line: string) => {
     const match = line.match(/^(.*?)\*\*(.+?)\*\*(.*)$/);
     if (!match) {
@@ -214,8 +215,9 @@ export interface SheetHintProps {
 }
 
 /**
- * Help of one sheet: the same dense card over a full dim, mounted inside the
- * sheet's own `Modal` so it always stays above the sheet it explains.
+ * Помощь одного шита: та же плотная карточка на полном затемнении,
+ * смонтированная внутри собственного `Modal` шита, чтобы всегда оставаться
+ * поверх шита, который она объясняет.
  */
 export function SheetHint({ title, text, examples, onClose }: SheetHintProps) {
   const styles = useThemedStyles(createStyles);
@@ -249,7 +251,7 @@ export function SheetHint({ title, text, examples, onClose }: SheetHintProps) {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    /** Dense plate of the hint: opaque, so the text never reads through. */
+    /** Плотная плашка подсказки: непрозрачная, чтобы текст не просвечивал. */
     card: {
       gap: spacing.xs,
       padding: spacing.md,
@@ -259,12 +261,12 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.colors.surface,
       ...theme.shadows.card,
     },
-    /** Mono: matte graphite sheet with the crisp hairline. */
+    /** Моно: матовый графитовый шит с чётким разделителем. */
     cardMono: {
       borderColor: theme.colors.monoInputBorder,
       backgroundColor: theme.colors.monoSheet,
     },
-    /** Long copy scrolls instead of pushing the actions away. */
+    /** Длинный текст прокручивается вместо выталкивания действий. */
     body: {
       flexGrow: 0,
       flexShrink: 1,
@@ -307,7 +309,7 @@ const createStyles = (theme: Theme) =>
     bulletText: {
       flex: 1,
     },
-    /** Folded scenes of the feature: a quiet accent line, no plate. */
+    /** Свёрнутые сцены функции: тихая акцентная строка, без плашки. */
     link: {
       flexDirection: 'row',
       alignItems: 'center',

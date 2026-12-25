@@ -531,6 +531,27 @@ describe('real payment provider integration', () => {
     expect(latest.period!.rows).toHaveLength(1);
   });
 
+  it('excludes income with an unconfirmed date window from period income totals', async () => {
+    const today = todayISO();
+    const windowed: Payment = {
+      ...payment,
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      startDate: today,
+      windowStartDate: shiftISODate(today, -3),
+    };
+    const confirmed: Payment = {
+      ...payment,
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      startDate: today,
+      amount: 500,
+    };
+    await savePeriod({ start: today, end: shiftISODate(today, 13) });
+    await savePayments([windowed, confirmed]);
+    await renderProvider();
+
+    expect(latest.period!.periodIncome.totals).toEqual({ USD: 500 });
+  });
+
   it('restores a shared cache after sign-in without changing the partner’s creator', async () => {
     const sharedPayment = { ...payment, workspaceId: sharedId, userId: 'partner' };
     await savePayments([sharedPayment]);
@@ -560,7 +581,7 @@ describe('real payment provider integration', () => {
 
   it('adopts guest definitions and payment facts in the selected workspace', async () => {
     const id = `${payment.id}@2026-12-09`;
-    // Empty cloud on the first pull, then the uploaded row is returned.
+    // Сначала облако пустое, затем возвращается загруженная строка.
     jest.mocked(fetchWorkspaceSnapshot)
       .mockResolvedValueOnce({ ...remote, payments: [] })
       .mockResolvedValue(remote);
@@ -743,7 +764,7 @@ describe('sync conflicts (#71)', () => {
     expect(latest.sync?.syncConflict).toEqual({ type: 'merge-conflict', localCount: 1, remoteCount: 1 });
     expect(latest.sync?.status).toBe('local');
     expect(latest.sync?.error).toBeNull();
-    // No silent union: records stay guest-bound, nothing merged or uploaded.
+    // Никакого тихого объединения: записи остаются за гостем, ничего не сливаем и не выгружаем.
     expect(latest.period?.payments).toMatchObject([{ id: guestPayment.id, workspaceId: 'ws_local', userId: 'guest' }]);
     expect(jest.mocked(fetchWorkspaceSnapshot).mock.calls).toEqual([[workspaceId]]);
     expect(pushPayments).not.toHaveBeenCalled();

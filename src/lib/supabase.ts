@@ -6,14 +6,13 @@ import 'react-native-url-polyfill/auto';
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
-/** False when `.env` is missing: the app then stays fully local. */
+/** False, если нет `.env`: приложение тогда остаётся полностью локальным. */
 export const isSupabaseConfigured = SUPABASE_URL !== '' && SUPABASE_ANON_KEY !== '';
 
 /**
- * One client for the whole app. The session lives in AsyncStorage so the
- * signed-in state survives a restart without a network round-trip; the
- * placeholder credentials only exist so `createClient` never throws when the
- * environment is not configured.
+ * Один клиент на всё приложение. Сессия лежит в AsyncStorage, чтобы вход
+ * пережил перезапуск без сетевого запроса; фиктивные учётные данные нужны
+ * только чтобы `createClient` не падал при ненастроенном окружении.
  */
 export const supabase = createClient(
   isSupabaseConfigured ? SUPABASE_URL : 'https://placeholder.supabase.co',
@@ -29,8 +28,8 @@ export const supabase = createClient(
 );
 
 /**
- * Token refresh runs only while the app is in the foreground: a background
- * timer would keep the radio awake and drain the battery.
+ * Обновление токена идёт только когда приложение на переднем плане: фоновый
+ * таймер держал бы радио активным и сажал батарею.
  */
 if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (state) => {

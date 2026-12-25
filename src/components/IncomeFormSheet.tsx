@@ -59,10 +59,10 @@ import { SheetHeader, SheetHelpButton } from './SheetHeader';
 
 const AMOUNT_INPUT_MIN_WIDTH = 56;
 const AMOUNT_CONTROL_GAP = 6;
-/** Largest sum type size; the input drops below it only to stay on one line. */
+/** Самый крупный размер шрифта суммы; поле уменьшается только чтобы влезть в одну строку. */
 const AMOUNT_FONT_MAX = 28;
 
-/** Name a receipt gets when the user leaves the field empty. */
+/** Имя, которое получает поступление, если пользователь оставил поле пустым. */
 export const DEFAULT_INCOME_TITLE = 'Зачисление';
 
 const QUICK_DATES = [
@@ -71,22 +71,25 @@ const QUICK_DATES = [
   { label: '+7 дн.', offset: 7 },
 ] as const;
 
-/** Lead times of a receipt nudge (#41); a pinned day overrides them. */
+/** Спокойная подсказка под переключателем плавающей даты. */
+const WINDOW_DATE_HINT = 'Сумма не войдёт в итоги периода, пока не указана точная дата';
+
+/** За сколько предупреждать о поступлении (#41); закреплённый день важнее этих пресетов. */
 const REMIND_PRESETS: readonly { days: number; label: string }[] = [
   { days: 0, label: 'В день поступления' },
   { days: 1, label: 'За 1 день' },
 ];
 
 interface IncomeFormSheetProps {
-  /** `null` opens the form in create mode. */
+  /** `null` открывает форму в режиме создания. */
   initialIncome: Payment | null;
-  /** Pre-selected date for new receipts (picked day or today). */
+  /** Дата, заранее выбранная для нового поступления (выбранный день или сегодня). */
   defaultDate: string;
-  /** Starting regularity for new receipts; the add menu decides it. */
+  /** Начальная регулярность нового поступления — её задаёт меню добавления. */
   initialRepeat?: RepeatMode;
   onClose: () => void;
   onSubmit: (values: PaymentFormValues) => void;
-  /** Only present when an existing receipt is being edited. */
+  /** Передаётся только при редактировании существующего поступления. */
   onDelete: (() => void) | null;
 }
 
@@ -95,6 +98,7 @@ interface FormErrors {
   variance?: string;
   step?: string;
   date?: string;
+  windowStart?: string;
 }
 
 function initialRepeat(income: Payment | null, fallback: RepeatMode): RepeatMode {
@@ -119,10 +123,10 @@ function initialStep(income: Payment | null): number {
 }
 
 /**
- * Receipt form ("поступление"): the date is the main field, the name and the
- * sum are optional — an empty name becomes "Зачисление" and an empty sum just
- * marks the money without a figure. `remindOnDate` nudges on the receipt day
- * itself. Editing keeps the same entry, only the money direction is fixed.
+ * Форма поступления: дата — главное поле, название и сумма необязательны —
+ * пустое имя становится «Зачислением», а пустая сумма просто отмечает деньги
+ * без цифры. `remindOnDate` напоминает в сам день поступления. При
+ * редактировании остаётся та же запись, зафиксировано только направление денег.
  */
 export function IncomeFormSheet({
   initialIncome,
@@ -139,7 +143,7 @@ export function IncomeFormSheet({
   const { settings, updateSettings } = useSettings();
   const isEditing = initialIncome !== null;
 
-  /** Help of the «?» plate in the header: the same dense card of the mode. */
+  /** Подсказка у кнопки «?» в шапке: та же плотная карточка, что и в режиме. */
   const [isHelpOpen, setHelpOpen] = useState(false);
 
   const [currency, setCurrency] = useState(() => normalizeCurrency(initialIncome?.currency));
@@ -169,10 +173,10 @@ export function IncomeFormSheet({
   const [isApproximate, setApproximate] = useState(
     initialIncome?.isApproximate === true || Boolean(initialIncome?.variance),
   );
-  // The "+" menu and the widget row decide the regularity; the form never
-  // re-asks it (#46).
+  // Регулярность выбирают меню «+» и строка виджета; форма
+  // её больше не спрашивает (#46).
   const repeat = initialRepeat(initialIncome, startingRepeat);
-  /** The heading names the schedule, so it matches the record being saved. */
+  /** Заголовок называет расписание, так что совпадает с сохраняемой записью. */
   const sheetTitleText = isEditing
     ? 'Изменить поступление'
     : repeat === 'recurring'
@@ -182,7 +186,14 @@ export function IncomeFormSheet({
   const [stepText, setStepText] = useState(() => String(initialStep(initialIncome)));
   const [date, setDate] = useState(initialIncome?.startDate ?? defaultDate);
   const [dateText, setDateText] = useState(() => formatDateInput(date));
-  // Receipt reminders: off by default, on the due day unless moved a day early.
+  const initialWindowStart = initialIncome?.windowStartDate ?? null;
+  /** Плавающая дата: `startDate` становится концом окна, а `windowStartDate` — его началом. */
+  const [hasWindow, setHasWindow] = useState(() => Boolean(initialWindowStart));
+  const [windowStart, setWindowStart] = useState(
+    () => initialWindowStart ?? initialIncome?.startDate ?? defaultDate,
+  );
+  const [windowStartText, setWindowStartText] = useState(() => formatDateInput(windowStart));
+  // Напоминания о поступлениях: по умолчанию выключены, срабатывают в день платежа, если не сдвинуть на день раньше.
   const wasReminding = initialIncome !== null && reminderIsEnabled(initialIncome);
   const [remindEnabled, setRemindEnabled] = useState(wasReminding);
   const [remindLead, setRemindLead] = useState<0 | 1>(
@@ -192,35 +203,37 @@ export function IncomeFormSheet({
     const lead = wasReminding && initialIncome?.remindOnDate === false ? 1 : 0;
     return lead === 1 ? 1 : initialIncome?.remindDaysBefore ?? 1;
   });
-  /** Own clock; older records have none and keep the settings time. */
+  /** Своё время; у старых записей его нет — берётся время из настроек. */
   const [remindTime, setRemindTime] = useState(
     initialIncome?.remindTime ?? settings.reminderTime,
   );
-  /** A pinned day overrides the presets and keeps the clock from the time row. */
+  /** Закреплённый день важнее пресетов, а время берётся из строки времени. */
   const [remindAt, setRemindAt] = useState<string | null>(initialIncome?.remindAt ?? null);
-  /** The clock and the pinned day live in their own compact sheets. */
+  /** Время и закреплённый день выбираются в отдельных компактных шторках. */
   const [isTimePickerOpen, setTimePickerOpen] = useState(false);
   const [isDatePickerOpen, setDatePickerOpen] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isConfirmOpen, setConfirmOpen] = useState(false);
-  /** The delete button asks first; the discard dialog above keeps the draft. */
+  /** Кнопка удаления сначала спрашивает; диалог сброса выше сохраняет черновик. */
   const [isDeleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  /** The whole sum line focuses the digits, not just the rendered text. */
+  /** Тап по всей строке суммы переводит фокус на цифры, а не только по нарисованному тексту. */
   const amountInputRef = useRef<TextInputInstance>(null);
   const { ref: scrollRef, onInputFocus } = useKeyboardScroll();
-  /** Footer rides above the keyboard while the sheet top stays put (#32). */
+  /** Футер едет над клавиатурой, а верх шторки остаётся на месте (#32). */
   const { inset: keyboardInset, topGap, onLayout: onHostLayout } = useKeyboardInset();
 
   const formContentRef = useRef<ViewInstance>(null);
   const amountFieldRef = useRef<ViewInstance>(null);
   const varianceFieldRef = useRef<ViewInstance>(null);
   const dateFieldRef = useRef<ViewInstance>(null);
+  const windowStartFieldRef = useRef<ViewInstance>(null);
   const stepFieldRef = useRef<ViewInstance>(null);
   const fieldRefs = {
     amount: amountFieldRef,
     variance: varianceFieldRef,
     date: dateFieldRef,
+    windowStart: windowStartFieldRef,
     step: stepFieldRef,
   };
 
@@ -233,13 +246,13 @@ export function IncomeFormSheet({
     : AMOUNT_FONT_MAX;
   const step = Number(stepText);
   const remindOnDate = remindLead === 0;
-  // Preserve a clamped 29–31 anchor only while the original date is unchanged.
+  // Сохраняем ограниченный якорь 29–31, только пока исходная дата не изменилась.
   const dayOfMonthText =
     date === initialIncome?.startDate && initialIncome.dayOfMonth != null
       ? String(initialIncome.dayOfMonth)
       : '';
 
-  const draft = { title, currency, amountText: amount.value, varianceText: variance.value, isApproximate, repeat, unit, stepText, dateText, remindEnabled, remindLead, remindDaysBefore, remindTime, remindAt };
+  const draft = { title, currency, amountText: amount.value, varianceText: variance.value, isApproximate, repeat, unit, stepText, dateText, hasWindow, windowStartText, remindEnabled, remindLead, remindDaysBefore, remindTime, remindAt };
 
   const buildValues = (): PaymentFormValues => {
     return {
@@ -252,18 +265,19 @@ export function IncomeFormSheet({
       isApproximate: amountValue !== null && isApproximate,
       ...paymentScheduleValues({ repeat, unit, stepText, dayOfMonthText }, date),
       startDate: date,
+      windowStartDate: hasWindow ? windowStart : null,
       endDate: repeat === 'once' ? null : initialIncome?.endDate ?? null,
       isActive: initialIncome?.isActive ?? true,
-      remindOnDate,
-      remindEnabled,
+      remindOnDate: hasWindow ? false : remindOnDate,
+      remindEnabled: hasWindow ? false : remindEnabled,
       remindDaysBefore,
       remindTime,
-      remindAt: remindEnabled ? remindAt : null,
+      remindAt: !hasWindow && remindEnabled ? remindAt : null,
     };
   };
 
   const [baseline] = useState(() => JSON.stringify(draft));
-  // Raw input includes incomplete dates and steps, not only saved values.
+  // Сырой ввод включает неполные даты и шаги, а не только сохранённые значения.
   const isDirty = JSON.stringify(draft) !== baseline;
 
   const validate = (): FormErrors => {
@@ -276,6 +290,14 @@ export function IncomeFormSheet({
       next.variance = 'Вилка должна быть больше нуля';
     }
     const parsedDate = validateDateInput(dateText);
+    if (hasWindow) {
+      const parsedWindowStart = validateDateInput(windowStartText);
+      if (!parsedWindowStart.ok) {
+        next.windowStart = 'Введи дату в формате ДД.ММ.ГГГГ';
+      } else if (parsedDate.ok && parsedWindowStart.iso > parsedDate.iso) {
+        next.windowStart = 'Начало вилки не может быть позже конца вилки';
+      }
+    }
     if (!parsedDate.ok) {
       next.date = 'Введи дату в формате ДД.ММ.ГГГГ';
     } else if (repeat === 'recurring' && initialIncome?.endDate &&
@@ -322,7 +344,7 @@ export function IncomeFormSheet({
     onSubmit(buildValues());
   };
 
-  /** The same inputs the scheduler will read once the form is submitted. */
+  /** Те же данные, которые планировщик прочитает после отправки формы. */
   const reminderInput = {
     kind: 'income' as const,
     remindOnDate,
@@ -336,35 +358,35 @@ export function IncomeFormSheet({
   };
   const remindPreview = previewReminder(reminderInput, settings.reminderTime);
   /**
-   * One moment feeds both pills and the note under them: a pinned day keeps
-   * the clock of the time row, so picking a date can never leave the note on
-   * the old relative lead.
+   * Один момент питает обе кнопки и подпись под ними: закреплённый день сохраняет
+   * время из строки времени, так что выбор даты не оставит подпись со старым
+   * относительным сроком.
    */
   const remindMoment = reminderPillMoment(reminderInput, remindTime, remindPreview);
-  /** "Напомнит 07.12.2026 в 09:00", red only when that moment is already down. */
+  /** «Напомнит 07.12.2026 в 09:00», красный только когда этот момент уже в прошлом. */
   const remindSummary = remindEnabled && remindMoment !== null
     ? {
         text: `Напомнит ${describeReminderMoment(remindMoment)}`,
-        // The preview flags say exactly whether the shown moment is behind:
-        // a spent pin raises `customPast`, a spent lead raises `past`.
+        // Флаги превью точно говорят, когда показанный момент уже прошёл:
+        // потраченный закреплённый день ставит `customPast`, потраченный срок — `past`.
         warn: remindPreview.past || remindPreview.customPast,
       }
     : null;
-  /** At most one compact line below the summary; a blocked permission wins. */
+  /** Под сводкой не больше одной компактной строки; заблокированное разрешение важнее. */
   const reminderNotice = permissionDenied
     ? Platform.OS === 'web'
       ? 'Браузер не дал разрешение на уведомления'
       : 'Нет разрешения на уведомления'
     : null;
-  /** The global switch is the only thing left to fix, so offer it right here. */
+  /** Остаётся только общий переключатель — предлагаем включить его прямо здесь. */
   const remindersOff = !settings.remindersEnabled;
   const today = dayjs().format('YYYY-MM-DD');
-  /** The date sheet opens on the pinned day, or on the first day still ahead. */
+  /** Календарь открывается на закреплённом дне или на первом дне впереди. */
   const customDateValue =
     remindAt !== null ? remindAt.slice(0, 10) : date > today ? date : today;
-  /** The day pill reads the very same moment as the note beneath it. */
+  /** Кнопка дня показывает тот же момент, что и подпись под ней. */
   const remindDay = remindMoment !== null ? toISODate(remindMoment) : customDateValue;
-  /** Lead chips live under the calendar grid and stay relative days. */
+  /** Чипы срока лежат под сеткой календаря и остаются относительными днями. */
   const dueDate = remindPreview.dueDate;
   const reminderQuickPicks = dueDate === null
     ? []
@@ -373,45 +395,71 @@ export function IncomeFormSheet({
         date: shiftISODate(dueDate, -preset.days),
       }));
 
-  /** A tapped day pins that exact moment, so the pills and the note share it. */
+  /** Выбранный день закрепляет этот момент, так что кнопки и подпись совпадают. */
   const applyRemindDate = (iso: string) => {
     setDatePickerOpen(false);
     setRemindAt(`${iso}T${remindTime}`);
-    // Later repeats keep the nearest preset the picked day implies.
+    // При следующих повторах остаётся ближайший пресет, который подразумевает выбранный день.
     const lead = dueDate !== null && dayjs(dueDate).isAfter(dayjs(iso), 'day') ? 1 : 0;
     setRemindLead(lead);
     setRemindDaysBefore(lead);
   };
 
-  /** A lead chip stores the relative day, so later repeats keep the same lead. */
+  /** Чип срока хранит относительный день, поэтому следующие повторы сохраняют тот же срок. */
   const applyRemindPreset = (iso: string) => {
     setDatePickerOpen(false);
     setRemindAt(null);
-    // A receipt nudge only knows «on the day» and «a day earlier».
+    // Напоминание о поступлении знает только «в день» и «на день раньше».
     const lead = dueDate !== null && dayjs(dueDate).isAfter(dayjs(iso), 'day') ? 1 : 0;
     setRemindLead(lead);
     setRemindDaysBefore(lead);
   };
 
   /**
-   * A moved receipt date drags its reminder along: a pinned day keeps the same
-   * distance from the new date, a relative lead is recomputed by the preview.
+   * Сдвиг даты поступления тянет за собой напоминание: закреплённый день сохраняет
+   * ту же дистанцию от новой даты, а относительный срок пересчитывает превью.
    */
   const applyDate = (iso: string) => {
     setRemindAt(shiftPinnedReminder(remindAt, remindTime, date, iso));
     setDate(iso);
   };
 
+  /** Новая дата начала вилки сразу снимает прежнюю ошибку диапазона. */
+  const applyWindowStart = (iso: string) => {
+    setWindowStart(iso);
+    if (errors.windowStart) {
+      setErrors((current) => ({ ...current, windowStart: undefined }));
+    }
+  };
+
+  /**
+   * Плавающая дата выключает напоминание — без точной даты планировщику нечего
+   * запускать, — а начало вилки подтягивается к выбранному концу, если оказалось позже.
+   */
+  const toggleWindow = (value: boolean) => {
+    hapticSelection();
+    setHasWindow(value);
+    setErrors((current) => ({ ...current, windowStart: undefined }));
+    if (!value) {
+      return;
+    }
+    if (windowStart > date) {
+      setWindowStart(date);
+      setWindowStartText(formatDateInput(date));
+    }
+    setRemindEnabled(false);
+  };
+
   const applyRemindTime = (clock: string) => {
     setTimePickerOpen(false);
     setRemindTime(clock);
-    // A pinned moment keeps its day and takes the new clock.
+    // Закреплённый момент сохраняет день и берёт новое время.
     if (remindAt !== null) {
       setRemindAt(`${remindAt.slice(0, 10)}T${clock}`);
     }
   };
 
-  /** Turns the global switch on from the form; the provider reschedules itself. */
+  /** Включает общий переключатель прямо из формы; провайдер сам пересоздаёт расписание. */
   const enableGlobalReminders = async () => {
     hapticSelection();
     setPermissionDenied(false);
@@ -427,8 +475,8 @@ export function IncomeFormSheet({
     if (!value) {
       return;
     }
-    // The default 09:00 is already spent on some days: a nudge that lands
-    // today moves to the next free hour instead of a red "already passed".
+    // Время по умолчанию 09:00 уже прошло в некоторые дни: напоминание, которое
+    // выпадает на сегодня, сдвигается на следующий свободный час вместо красного «уже прошло».
     const moment = previewReminder({ ...reminderInput, remindEnabled: true }, settings.reminderTime);
     const pinned = parseReminderMoment(remindAt);
     const clock = sameDayReminderClock(pinned ?? moment.at);
@@ -438,10 +486,10 @@ export function IncomeFormSheet({
         setRemindAt(`${remindAt.slice(0, 10)}T${clock}`);
       }
     }
-    // The permission prompt belongs to this explicit switch, not to launch (#15).
+    // Запрос разрешения относится к этому явному переключателю, а не к запуску (#15).
     const granted = await requestNotificationPermission();
-    // The choice stays saved even when delivery is blocked: the notes below
-    // explain what the system or the browser still needs.
+    // Выбор сохраняется даже при заблокированной доставке: заметки ниже
+    // объясняют, что ещё нужно системе или браузеру.
     setPermissionDenied(!granted);
   };
 
@@ -502,7 +550,7 @@ export function IncomeFormSheet({
               showsHorizontalScrollIndicator={false}
             >
               <View ref={formContentRef} collapsable={false} style={styles.scrollContent}>
-              {/* Two open lines: the name and the sum share one underline (#45). */}
+              {/* Две открытые строки: название и сумма на одной линии подчёркивания (#45). */}
               <View style={styles.hero}>
                 <View style={styles.heroField}>
                   <AppTextInput
@@ -511,7 +559,7 @@ export function IncomeFormSheet({
                       setTitle(text);
                     }}
                     placeholder="Название"
-                    /* Muted ink drops to ~2.9:1 on the dark palettes; secondary reads. */
+                    /* Приглушённые чернила дают ~2.9:1 на тёмных палитрах; вторичный текст читается. */
                     placeholderTextColor={theme.colors.textSecondary}
                     maxLength={64}
                     autoCorrect={false}
@@ -530,8 +578,8 @@ export function IncomeFormSheet({
                     setCurrencyLayout((current) => ({ ...current, row: width }))}
                   style={[styles.heroField, errors.amount ? styles.heroFieldInvalid : null]}
                 >
-                  {/* The hit area spans the whole line, so any tap opens the
-                      keyboard instead of only the rendered digits. */}
+                  {/* Зона нажатия — вся строка, поэтому любой тап открывает
+                      клавиатуру, а не только по нарисованным цифрам. */}
                   <Pressable
                     onPress={() => amountInputRef.current?.focus()}
                     style={styles.amountHit}
@@ -632,19 +680,61 @@ export function IncomeFormSheet({
                 ) : null}
               </View>
 
-              <View ref={dateFieldRef} collapsable={false}>
-                <DateField
-                  label={repeat === 'once' ? 'Дата поступления' : 'Первое поступление'}
-                  value={date}
-                  onChange={applyDate}
-                  draftValue={dateText}
-                  onDraftChange={setDateText}
-                  quickPicks={QUICK_DATES}
-                  defaultValue={defaultDate}
-                  onInputFocus={onInputFocus}
-                  error={errors.date}
-                  compact
+              <View style={styles.section}>
+                <SwitchRow
+                  title="Плавающая дата"
+                  hint={hasWindow ? WINDOW_DATE_HINT : undefined}
+                  value={hasWindow}
+                  onValueChange={toggleWindow}
+                  accessibilityLabel="Плавающая дата"
                 />
+
+                {hasWindow ? (
+                  <>
+                    <View ref={windowStartFieldRef} collapsable={false}>
+                      <DateField
+                        label="Начало вилки"
+                        value={windowStart}
+                        onChange={applyWindowStart}
+                        draftValue={windowStartText}
+                        onDraftChange={setWindowStartText}
+                        defaultValue={defaultDate}
+                        onInputFocus={onInputFocus}
+                        error={errors.windowStart}
+                        compact
+                      />
+                    </View>
+                    <View ref={dateFieldRef} collapsable={false}>
+                      <DateField
+                        label="Конец вилки"
+                        value={date}
+                        onChange={applyDate}
+                        draftValue={dateText}
+                        onDraftChange={setDateText}
+                        quickPicks={QUICK_DATES}
+                        defaultValue={defaultDate}
+                        onInputFocus={onInputFocus}
+                        error={errors.date}
+                        compact
+                      />
+                    </View>
+                  </>
+                ) : (
+                  <View ref={dateFieldRef} collapsable={false}>
+                    <DateField
+                      label={repeat === 'once' ? 'Дата поступления' : 'Первое поступление'}
+                      value={date}
+                      onChange={applyDate}
+                      draftValue={dateText}
+                      onDraftChange={setDateText}
+                      quickPicks={QUICK_DATES}
+                      defaultValue={defaultDate}
+                      onInputFocus={onInputFocus}
+                      error={errors.date}
+                      compact
+                    />
+                  </View>
+                )}
               </View>
 
               {repeat === 'recurring' ? (
@@ -676,12 +766,17 @@ export function IncomeFormSheet({
               <View style={styles.section}>
                 <SwitchRow
                   title="Напомнить о поступлении"
-                  value={remindEnabled}
-                  onValueChange={(value) => void toggleReminders(value)}
+                  value={hasWindow ? false : remindEnabled}
+                  onValueChange={(value) => {
+                    if (!hasWindow) {
+                      void toggleReminders(value);
+                    }
+                  }}
+                  disabled={hasWindow}
                   accessibilityLabel="Напомнить о поступлении"
                 />
 
-                {remindEnabled ? (
+                {!hasWindow && remindEnabled ? (
                   <>
                     <ReminderScheduleRow
                       leftLabel="Дата"
@@ -860,8 +955,8 @@ const createStyles = (theme: Theme) =>
       justifyContent: 'flex-end',
     },
     /**
-     * Pinned between the fixed top gap and the keyboard: the scroll area gives
-     * way, the header and the footer stay exactly where they are.
+     * Закреплено между фиксированным верхним отступом и клавиатурой: прокрутка уступает,
+     * а шапка и футер стоят на месте.
      */
     sheet: {
       flex: 1,
@@ -869,14 +964,14 @@ const createStyles = (theme: Theme) =>
       borderWidth: 1,
       borderColor:
         theme.variant === 'mono' ? theme.colors.monoInputBorder : theme.colors.sheetGlassBorder,
-      /* Monochrome panes are matte graphite; glass stays transparent. */
+      /* Монохромные панели — матовый графит; стеклянные остаются прозрачными. */
       backgroundColor:
         theme.variant === 'mono'
           ? theme.colors.monoSheet
           : theme.variant === 'glass'
             ? 'transparent'
             : theme.colors.sheetGlass,
-      /* Brand pane: the moon-white sheen of the main cards over the dusk glass. */
+      /* Брендовая панель: лунный блик главных карточек поверх сумеречного стекла. */
       ...(theme.sheetHighlight ? { borderTopColor: theme.sheetHighlight } : {}),
       overflow: 'hidden',
       ...glassBackdropFilter(theme, theme.sheetBackdropBlur),
@@ -897,12 +992,12 @@ const createStyles = (theme: Theme) =>
       paddingTop: 0,
       paddingBottom: 24,
     },
-    /* ---------- Hero: the name and the sum are two open underline lines ---------- */
+    /* ---------- Герой: название и сумма — две открытые строки с подчёркиванием ---------- */
     hero: {
       gap: 14,
       paddingBottom: 2,
     },
-    /** Open row: no frame, only the hairline that closes the line. */
+    /** Открытая строка: без рамки, только тонкая линия, закрывающая строку. */
     heroField: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -925,7 +1020,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 16,
       fontWeight: '500',
     },
-    /** The sum keeps a real hit width, so the caret is never squeezed to "0". */
+    /** У суммы настоящая ширина для нажатия, так что курсор не сжимается до «0». */
     heroAmountShell: {
       flex: 1,
       minWidth: 0,
@@ -948,7 +1043,7 @@ const createStyles = (theme: Theme) =>
       minWidth: 0,
       flexShrink: 1,
     },
-    /** Shared variance field configuration, mirrored by the payment form. */
+    /** Общая настройка поля «Вилка», как в форме платежа. */
     varianceBlock: {
       maxWidth: 180,
       width: '100%',
@@ -964,7 +1059,7 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
       color: theme.colors.textSecondary,
     },
-    /** Whole line left of the edge: a tap here focuses the input. */
+    /** Вся строка до края: тап по ней фокусирует поле. */
     amountHit: {
       flex: 1,
       flexShrink: 1,
@@ -996,7 +1091,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 14,
       color: theme.colors.textPrimary,
     },
-    /* ---------- Receipt reminder ---------- */
+    /* ---------- Напоминание о поступлении ---------- */
     remindNote: {
       ...typography.caption,
       fontSize: 11.5,
@@ -1014,7 +1109,7 @@ const createStyles = (theme: Theme) =>
     permissionText: {
       flexShrink: 1,
     },
-    /** A quiet accent line that fixes the global switch without leaving the form. */
+    /** Тихая акцентная строка, которая чинит общий переключатель, не выходя из формы. */
     reminderLink: {
       alignSelf: 'flex-start',
     },

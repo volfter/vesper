@@ -1,9 +1,9 @@
 <!doctype html>
 <!--
-  Root HTML template for the SPA web build. Expo CLI fills in the title and
-  injects the bundled scripts. The document is intentionally pinned to Russian
-  and opted out of machine translation so browsers never offer to translate
-  the Vesper UI.
+  Корневой HTML-шаблон для веб-сборки SPA. Expo CLI подставляет заголовок и
+  вставляет собранные скрипты. Документ намеренно закреплён на русском и
+  выведен из машинного перевода, чтобы браузеры никогда не предлагали
+  перевести интерфейс Vesper.
 -->
 <html lang="ru" translate="no" class="notranslate">
   <head>
@@ -12,18 +12,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <meta name="google" content="notranslate" />
     <title>%WEB_TITLE%</title>
-    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <!-- Рекомендованный сброс стилей от `react-native-web`: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
-      /* These styles make the body full-height */
+      /* Эти стили растягивают body на всю высоту */
       html,
       body {
         height: 100%;
       }
-      /* These styles disable body scrolling if you are using <ScrollView> */
+      /* Эти стили отключают прокрутку body, если вы используете <ScrollView> */
       body {
         overflow: hidden;
       }
-      /* These styles make the root element full-height */
+      /* Эти стили растягивают корневой элемент на всю высоту */
       #root {
         display: flex;
         height: 100%;
@@ -31,7 +31,7 @@
       }
     </style>
     <style id="vesper-selection">
-      /* App chrome behaves like native UI: no accidental text selection or iOS callouts. */
+      /* Оболочка приложения ведёт себя как нативная: никакого случайного выделения и контекстных меню iOS. */
       html,
       body,
       #root {
@@ -39,7 +39,7 @@
         -webkit-user-select: none;
         -webkit-touch-callout: none;
       }
-      /* Editable fields and RN Web `selectable` text stay copyable. */
+      /* Поля ввода и `selectable`-текст RN Web по-прежнему можно копировать. */
       input,
       textarea,
       [contenteditable="true"] {
@@ -48,7 +48,7 @@
       }
     </style>
     <style id="vesper-scrollbars">
-      /* Hide system scrollbars everywhere; wheel, trackpad and touch still scroll. */
+      /* Скрываем системные полосы прокрутки везде; колесо, трекпад и касания работают как раньше. */
       * {
         scrollbar-width: none;
         -ms-overflow-style: none;
@@ -62,9 +62,9 @@
   </head>
 
   <body>
-    <!-- Use static rendering with Expo Router to support running without JavaScript. -->
+    <!-- Включите статический рендеринг через Expo Router, чтобы приложение работало без JavaScript. -->
     <noscript> You need to enable JavaScript to run this app. </noscript>
-    <!-- The root element for your Expo app. -->
+    <!-- Корневой элемент вашего приложения Expo. -->
     <div id="root"></div>
   </body>
 </html>

@@ -1,60 +1,60 @@
 import { DEFAULT_PERIOD_DAYS, periodEnd, type DateRange, type ISODate } from './dateEngine';
 
-/** Which next window the plate under the stats block offers. */
+/** Какое следующее окно предлагает плашка под блоком статистики. */
 export type NewPeriodMode = 'start' | 'extend' | 'fresh';
 
-/** One charge row of the feed: only its date and its paid mark matter here. */
+/** Одна строка траты в ленте: здесь важны только её дата и отметка оплаты. */
 export interface ChargeWindowRow {
   dueDate: ISODate;
   isPaid: boolean;
 }
 
-/** What the plate says and what one tap writes into the store. */
+/** Что говорит плашка и что одно нажатие записывает в хранилище. */
 interface NewPeriodPlanBase {
-  /** Bounds the tap stores, whatever the copy says. */
+  /** Границы, которые сохраняет нажатие, что бы ни говорил текст. */
   targetStart: ISODate;
   targetEnd: ISODate;
-  /** The closing day is unknown: the sheet opens on its end edge. */
+  /** День закрытия неизвестен: шит открывается на его конечной границе. */
   opensSheet: boolean;
 }
 
 export type NewPeriodPlan =
   | (NewPeriodPlanBase & {
-      /** A receipt landed before the window start: open the window from it. */
+      /** Поступление пришло раньше начала окна: открываем окно с него. */
       mode: 'start';
       incomeDate: ISODate;
       followingIncomeDate: ISODate | null;
     })
   | (NewPeriodPlanBase & {
-      /** The window already starts on the receipt: stretch it to the next one. */
+      /** Окно уже начинается с поступления: растягиваем его до следующего. */
       mode: 'extend';
       incomeDate: ISODate;
       followingIncomeDate: ISODate;
     })
   | (NewPeriodPlanBase & {
-      /** Everything is settled or the window ended: restart from today. */
+      /** Всё оплачено или окно закончилось: начинаем заново с сегодня. */
       mode: 'fresh';
     });
 
 export interface NewPeriodInput {
   today: ISODate;
   range: DateRange;
-  /** Nearest receipt from today on, when the user receives money at all. */
+  /** Ближайшее поступление начиная с сегодня, если пользователь вообще получает деньги. */
   nextIncomeDate: ISODate | null;
-  /** Receipt after it, when the schedule already knows one. */
+  /** Следующее за ним поступление, если расписание уже его знает. */
   followingIncomeDate: ISODate | null;
   /**
-   * Every charge row of the feed, overdue debts included. Only the rows inside
-   * `[range.start .. range.end]` decide whether the window itself is settled.
+   * Все строки трат ленты, включая просроченные долги. Только строки внутри
+   * `[range.start .. range.end]` решают, закрыто ли само окно.
    */
   charges: readonly ChargeWindowRow[];
 }
 
 /**
- * The plate under the stats block: the window has served its purpose.
- * A receipt landed — open the window from it or stretch it to the next one;
- * every charge of the window is settled or the window itself is over —
- * restart from today. Overdue debts from earlier periods never hold it back.
+ * Плашка под блоком статистики: окно сделало своё дело.
+ * Пришло поступление — открыть окно с него или растянуть до следующего;
+ * все траты окна оплачены или само окно закончилось — начать заново с сегодня.
+ * Просроченные долги прошлых периодов её никогда не сдерживают.
  */
 export function resolveNewPeriodPlan({
   today,

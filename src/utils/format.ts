@@ -18,7 +18,7 @@ export function currencySymbol(currency: Currency = DEFAULT_CURRENCY): string {
   return CURRENCY_PRESETS.find((preset) => preset.value === normalizeCurrency(currency))!.symbol;
 }
 
-/** Totals retain their units; no exchange rate or implicit conversion is applied. */
+/** Итоги сохраняют свои валюты; курс и неявная конвертация не применяются. */
 export function formatCurrencyTotals(
   totals: Partial<Record<Currency, number>>,
   separator = ' · ',
@@ -30,8 +30,8 @@ export function formatCurrencyTotals(
 }
 
 /**
- * "+488 ₽" for money in, one label per currency; "0 ₽" while nothing priced
- * landed inside the period.
+ * «+488 ₽» для пришедших денег, по одной подписи на валюту; «0 ₽», пока за
+ * период не пришло ничего с суммой.
  */
 export function formatIncomeTotals(
   totals: Partial<Record<Currency, number>>,
@@ -45,12 +45,12 @@ export function formatIncomeTotals(
 
 const THIN_SPACE = '\u00A0';
 
-/** "1 234 567" — digits split into groups of three, right to left (#51). */
+/** «1 234 567» — цифры разбиты на группы по три справа налево (#51). */
 function groupIntegerDigits(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, THIN_SPACE);
 }
 
-/** Short months of a day range: "9–15 дек". */
+/** Короткие месяцы диапазона дней: «9–15 дек». */
 export const MONTHS_SHORT = [
   'янв',
   'фев',
@@ -81,10 +81,10 @@ const MONTHS_FULL = [
   'декабрь',
 ] as const;
 
-/** Monday-first weekday labels. */
+/** Подписи дней недели с понедельника. */
 export const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const;
 
-/** Capitalised short months of the compact month picker. */
+/** Короткие месяцы с заглавной для компактного выбора месяца. */
 export const MONTHS_PICKER = [
   'Янв',
   'Фев',
@@ -100,15 +100,15 @@ export const MONTHS_PICKER = [
   'Дек',
 ] as const;
 
-/** Two-decimal money rounding: 0.1 + 0.2 → 0.3, never 0.30000000000004 (#51). */
+/** Округление денег до двух знаков: 0.1 + 0.2 → 0.3, никогда не 0.30000000000004 (#51). */
 export function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
 /**
- * "14 500" — grouped digits without a currency sign (#51). A sum is rounded to
- * kopecks first; zero kopecks stay hidden ("1 200"), non-zero ones always
- * keep two digits ("1 200,50", "0,05").
+ * «14 500» — сгруппированные цифры без знака валюты (#51). Сумма сначала
+ * округляется до копеек; нулевые копейки скрываются («1 200»), ненулевые
+ * всегда держат два знака («1 200,50», «0,05»).
  */
 export function formatNumber(value: number): string {
   const rounded = roundMoney(value);
@@ -120,24 +120,24 @@ export function formatNumber(value: number): string {
   return fraction === 0 ? `${sign}${grouped}` : `${sign}${grouped},${String(fraction).padStart(2, '0')}`;
 }
 
-/** "14 500 ₽" */
+/** «14 500 ₽» */
 export function formatMoney(value: number, currency: Currency = DEFAULT_CURRENCY): string {
   return `${formatNumber(value)}\u00A0${currencySymbol(currency)}`;
 }
 
-/** "2 300 ₽ — 2 700 ₽" */
+/** «2 300 ₽ — 2 700 ₽» */
 export function formatMoneyRange(min: number, max: number, currency: Currency = DEFAULT_CURRENCY): string {
   return `${formatMoney(min, currency)} — ${formatMoney(max, currency)}`;
 }
 
-/** "± 500" */
+/** «± 500» */
 export function formatVariance(variance: number): string {
   return `±\u00A0${formatNumber(variance)}`;
 }
 
 /**
- * Money label for any amount:
- * "42 000 ₽", "≈ 8 000 ₽ ± 500", "без суммы".
+ * Денежная подпись для любой суммы:
+ * «42 000 ₽», «≈ 8 000 ₽ ± 500», «без суммы».
  */
 export function formatAmountLabel(
   amount: number | null,
@@ -153,7 +153,7 @@ export function formatAmountLabel(
   return `${approx}${formatMoney(amount, options.currency)}${variance}`;
 }
 
-/** Money label for a whole payment definition; income is marked with "+". */
+/** Денежная подпись для всего определения платежа; поступление помечается «+». */
 export function formatPaymentAmount(payment: Payment): string {
   const label = formatAmountLabel(payment.amount, {
     currency: payment.currency,
@@ -169,7 +169,7 @@ export function formatDayMonth(iso: string): string {
   return `${date.date()}\u00A0${MONTHS_SHORT[date.month()] ?? ''}`;
 }
 
-/** Genitive months of a spoken day: "14 декабря". */
+/** Родительные месяцы дня словами: «14 декабря». */
 export const MONTHS_GENITIVE = [
   'января',
   'февраля',
@@ -191,7 +191,7 @@ export function formatMonthTitle(iso: string): string {
   return `${MONTHS_FULL[date.month()] ?? ''} ${date.year()}`;
 }
 
-/** Prepositional months of a spoken month: "в октябре 2026". */
+/** Предложные месяцы для месяца словами: «в октябре 2026». */
 const MONTHS_PREPOSITIONAL = [
   'январе',
   'феврале',
@@ -207,19 +207,19 @@ const MONTHS_PREPOSITIONAL = [
   'декабре',
 ] as const;
 
-/** "в октябре 2026" — the base of a comparison line. */
+/** «в октябре 2026» — основа строки сравнения. */
 export function formatMonthPhrase(iso: string): string {
   const date = dayjs(iso);
   return `в ${MONTHS_PREPOSITIONAL[date.month()] ?? ''} ${date.year()}`;
 }
 
-/** "14 декабря" — the spoken day of the calendar block header. */
+/** «14 декабря» — день словами в шапке календарного блока. */
 export function formatDayMonthLong(iso: string): string {
   const date = dayjs(iso);
   return `${date.date()}\u00A0${MONTHS_GENITIVE[date.month()] ?? ''}`;
 }
 
-/** Russian pluralisation: plural(3, ['день', 'дня', 'дней']) → "дня". */
+/** Русская плюрализация: plural(3, ['день', 'дня', 'дней']) → «дня». */
 export function pluralRu(count: number, forms: readonly [string, string, string]): string {
   const abs = Math.abs(count) % 100;
   const last = abs % 10;
@@ -240,12 +240,12 @@ export function formatDays(count: number): string {
   return `${count} ${pluralRu(count, ['день', 'дня', 'дней'])}`;
 }
 
-/** "21 дн." — the compact duration used by the period capsule. */
+/** «21 дн.» — компактная длительность для капсулы периода. */
 export function formatDaysShort(count: number): string {
   return `${count}\u00A0дн.`;
 }
 
-/** "26.11.2026" — the shape used by manual date inputs. */
+/** «26.11.2026» — формат ручного ввода даты. */
 export function formatDateInput(iso: string): string {
   return dayjs(iso).format('DD.MM.YYYY');
 }
@@ -254,9 +254,10 @@ export type DateInputError = 'format' | 'calendar';
 export type DateInputResult = { ok: true; iso: string } | { ok: false; reason: DateInputError };
 
 /**
- * Groups typed digits as ДД.ММ.ГГГГ (#48). Dots the user typed are kept while
- * every segment fits, so "1.1.2026" stays readable; an overflowing segment
- * (a third day/month digit) is regrouped instead of being accepted.
+ * Группирует введённые цифры как ДД.ММ.ГГГГ (#48). Точки, которые ввёл
+ * пользователь, сохраняются, пока помещается каждый сегмент, так что
+ * «1.1.2026» остаётся читаемым; переполненный сегмент (третья цифра дня или
+ * месяца) перегруппировывается, а не принимается.
  */
 export function maskDateInput(text: string): string {
   const build = (day: string, month: string, year: string, withMonth: boolean, withYear: boolean) => {
@@ -290,7 +291,7 @@ export function maskDateInput(text: string): string {
   }
   const lastFilled = raw.reduce((last, part, index) => (part.length > 0 ? index : last), 0);
   if (overflow < lastFilled) {
-    // A pasted "123.05.2026": clamp the segment instead of shifting digits.
+    // Вставленное «123.05.2026»: прижимаем сегмент вместо сдвига цифр.
     return build(
       (raw[0] ?? '').slice(0, 2),
       (raw[1] ?? '').slice(0, 2),
@@ -299,13 +300,13 @@ export function maskDateInput(text: string): string {
       parts.length > 2,
     );
   }
-  // Overflow in the segment being typed (auto-dots): regroup so digits keep flowing.
+  // Переполнение в сегменте, который сейчас печатают (автоточки): перегруппировываем, чтобы цифры продолжали идти.
   return maskDateInput(text.replace(/[^0-9]/g, ''));
 }
 
 /**
- * Distinguishes "not a date shape" from "no such calendar day" (#49), so the
- * field can explain the actual problem instead of always blaming the format.
+ * Различает «не похоже на дату» и «такого календарного дня нет» (#49), чтобы
+ * поле могло объяснить настоящую проблему, а не всегда винить формат.
  */
 export function validateDateInput(text: string): DateInputResult {
   const match = /^(\d{1,2})[.\-/,\s](\d{1,2})[.\-/,\s](\d{4})$/.exec(text.trim());
@@ -323,8 +324,8 @@ export function validateDateInput(text: string): DateInputResult {
 }
 
 /**
- * Parses a manual date entry ("26.11.2026", "26/11/2026", "26 11 2026").
- * Returns an ISO date only for a real calendar day, otherwise `null`.
+ * Разбирает ручной ввод даты («26.11.2026», «26/11/2026», «26 11 2026»).
+ * Возвращает ISO-дату только для реального календарного дня, иначе `null`.
  */
 export function parseDateInput(text: string): string | null {
   const result = validateDateInput(text);
@@ -332,20 +333,20 @@ export function parseDateInput(text: string): string | null {
 }
 
 export interface MoneyInputOptions {
-  /** Digits of the whole part; the fraction is limited separately. */
+  /** Цифры целой части; дробь ограничена отдельно. */
   maxIntegerDigits: number;
-  /** Fraction digits kept, two by default (kopecks). */
+  /** Сколько цифр дроби оставить, по умолчанию две (копейки). */
   maxDecimals?: number;
 }
 
 /**
- * Keeps a money field readable while the user types (#51): any paste
- * ("1 234,56 ₽", "12.34") collapses to digits and one decimal separator, a
- * dot becomes a comma, a leading separator grows a zero ("0,5"), leading zeros
- * of the whole part drop, and each side is bounded on its own. The whole part
- * is grouped as it is typed ("3 487"), while a trailing comma survives, so
- * "1200," reads as "1 200,". The digit limit counts digits only, spaces,
- * the comma and the fraction aside.
+ * Держит денежное поле читаемым прямо при вводе (#51): любая вставка
+ * («1 234,56 ₽», «12.34») схлопывается в цифры и один десятичный разделитель,
+ * точка становится запятой, ведущий разделитель получает ноль («0,5»),
+ * ведущие нули целой части отбрасываются, а каждая сторона ограничена
+ * отдельно. Целая часть группируется по мере ввода («3 487»), а запятая в
+ * конце переживает, так что «1200,» читается как «1 200,». Лимит цифр
+ * считает только цифры — пробелы, запятая и дробь отдельно.
  */
 export function normalizeMoneyInput(text: string, options: MoneyInputOptions): string {
   const { maxIntegerDigits, maxDecimals = 2 } = options;
@@ -358,7 +359,7 @@ export function normalizeMoneyInput(text: string, options: MoneyInputOptions): s
   const rawFraction = separator === -1
     ? null
     : cleaned.slice(separator + 1).replace(/,/g, '');
-  // A lone separator keeps a zero in front, so ",5" reads as "0,5".
+  // Одинокий разделитель держит ноль впереди, так что «,5» читается как «0,5».
   const integer =
     rawInteger.replace(/^0+(?=\d)/, '').slice(0, Math.max(0, maxIntegerDigits)) || '0';
   const grouped = groupIntegerDigits(integer);
@@ -370,8 +371,8 @@ export function normalizeMoneyInput(text: string, options: MoneyInputOptions): s
 }
 
 /**
- * Rounds a parsed sum to kopecks and rejects empty or malformed input (#51).
- * Every kind of blank — grouping spaces, non-breaking spaces — is dropped.
+ * Округляет разобранную сумму до копеек и отклоняет пустой или кривой ввод (#51).
+ * Любого вида пробелы — группирующие, неразрывные — отбрасываются.
  */
 export function parseMoneyInput(text: string): number | null {
   const cleaned = text.replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.');
@@ -383,8 +384,9 @@ export function parseMoneyInput(text: string): number | null {
 }
 
 /**
- * Field text of a stored sum: comma decimals with grouped thousands
- * ("1 200,50"), so an edited record opens exactly as it would be typed (#51).
+ * Текст поля для сохранённой суммы: десятичная запятая и сгруппированные
+ * тысячи («1 200,50»), так что редактируемая запись открывается ровно так,
+ * как её и набрали бы (#51).
  */
 export function formatMoneyInput(value: number): string {
   const cents = Math.round(Math.abs(value) * 100);
@@ -394,18 +396,19 @@ export function formatMoneyInput(value: number): string {
   return fraction === 0 ? `${sign}${whole}` : `${sign}${whole},${String(fraction).padStart(2, '0')}`;
 }
 
-/** Money characters a caret can sit next to: digits, the comma and a raw dot. */
+/** Символы денег, рядом с которыми может стоять курсор: цифры, запятая и сырая точка. */
 function isRawMoneyChar(char: string): boolean {
   return (char >= '0' && char <= '9') || char === ',' || char === '.';
 }
 
 /**
- * Caret of a money field after its text is rewritten with grouping spaces
- * (#51). `previous` is the last formatted value, `rawNext` the native edit and
- * `formattedNext` the normalized result. The edit is located by its common
- * prefix and suffix, then the same number of significant characters — digits,
- * separators, never grouping spaces — picks the spot in the new string, so a
- * digit typed mid-number keeps the caret beside it instead of the end.
+ * Позиция курсора денежного поля после перезаписи текста пробелами
+ * группировки (#51). `previous` — последнее отформатированное значение,
+ * `rawNext` — нативное изменение, `formattedNext` — нормализованный результат.
+ * Правка находится по общему префиксу и суффиксу, затем то же число значащих
+ * символов — цифр, разделителей, но не пробелов группировки — выбирает место
+ * в новой строке, чтобы цифра, введённая в середину числа, оставляла курсор
+ * рядом с собой, а не в конце.
  */
 export function moneyCaretAfterFormat(
   previous: string,
@@ -417,7 +420,7 @@ export function moneyCaretAfterFormat(
   while (prefix < shortest && previous[prefix] === rawNext[prefix]) {
     prefix += 1;
   }
-  // A suffix never overlaps the prefix, so a repeated digit is not counted twice.
+  // Суффикс никогда не пересекается с префиксом, так что повторная цифра не считается дважды.
   let suffix = 0;
   const tail = shortest - prefix;
   while (suffix < tail && previous[previous.length - 1 - suffix] === rawNext[rawNext.length - 1 - suffix]) {
@@ -446,12 +449,12 @@ export function moneyCaretAfterFormat(
   return formattedNext.length;
 }
 
-/** Digits from a money input, `null` when nothing was typed. */
+/** Цифры из денежного ввода, `null`, когда ничего не введено. */
 export function parseAmountInput(text: string): number | null {
   return parseMoneyInput(text);
 }
 
-/** Human schedule summary for the "Все платежи" list (#16). */
+/** Человеческая сводка расписания для списка «Все платежи» (#16). */
 export function formatScheduleLabel(payment: Payment): string {
   const day = payment.dayOfMonth ?? dayjs(payment.startDate).date();
   switch (payment.scheduleType) {

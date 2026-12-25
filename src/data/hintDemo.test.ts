@@ -19,7 +19,7 @@ describe('buildHintDemo', () => {
     ]);
     expect(demo.rows).toHaveLength(4);
     expect(demo.rows.every(({ payment }) => payment.kind === 'expense')).toBe(true);
-    // The amountless bill keeps the «+ N без суммы» plate of the stats alive.
+    // Платёж без суммы держит живой плашку «+ N без суммы» в статистике.
     expect(demo.summary.totalCount).toBe(4);
     expect(demo.summary.unpriced).toHaveLength(1);
     expect(demo.periodIncome.totals).toEqual({ RUB: 86_200 });

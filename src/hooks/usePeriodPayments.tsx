@@ -68,27 +68,27 @@ import {
   type ScheduledPayment,
 } from '@/utils/dateEngine';
 
-/** Scheduled receipt with its resolved amount, shown by the stats card. */
+/** Запланированное поступление с итоговой суммой, его показывает карточка статистики. */
 export interface NextIncome {
   payment: Payment;
   currency: Currency;
   dueDate: string;
-  /** Declared sum; `null` when the receipt is an amountless "Зачисление". */
+  /** Заявленная сумма; `null`, когда у поступления нет суммы («Зачисление»). */
   amount: number | null;
 }
 
-/** Receipts landing inside the active period, summed per currency. */
+/** Поступления внутри активного периода, суммы по валютам. */
 export interface PeriodIncome {
-  /** Priced receipts of the window, grouped by currency. */
+  /** Поступления окна с суммой, сгруппированные по валютам. */
   totals: Partial<Record<Currency, number>>;
 }
 
 export interface SavePaymentOptions {
-  /** Existing payment to update; omit to create a new one. */
+  /** Существующий платёж для правки; не передавай, чтобы создать новый. */
   id?: string;
 }
 
-/** Everything needed to bring a deleted payment back (#19). */
+/** Всё нужное, чтобы вернуть удалённый платёж (#19). */
 export interface PaymentDeletionSnapshot {
   payment: Payment;
   paid: PaidRegistry;
@@ -100,31 +100,31 @@ export interface PeriodState {
   range: DateRange;
   startDate: string;
   endDate: string;
-  /** True once the user moved the start away from today. */
+  /** `true`, если пользователь сдвинул начало периода не с сегодня. */
   isStartShifted: boolean;
-  /** Date picked in view mode, `null` shows the whole period. */
+  /** День, выбранный в обычном режиме; `null` показывает весь период. */
   selectedDate: string | null;
   payments: readonly Payment[];
-  /** All occurrences inside the period, charges and receipts alike. */
+  /** Все вхождения периода, и траты, и поступления. */
   rows: ScheduledPayment[];
-  /** `rows` narrowed to `selectedDate` when a day is picked. */
+  /** `rows`, суженные до `selectedDate`, когда выбран день. */
   visibleRows: ScheduledPayment[];
-  /** Nearest income from today on, kept out of the expense totals. */
+  /** Ближайшее поступление начиная с сегодня; в итоги расходов не входит. */
   nextIncome: NextIncome | null;
-  /** Most recent income strictly before today. */
+  /** Последнее поступление строго до сегодня. */
   lastIncome: NextIncome | null;
-  /** Nearest receipts from today on, soonest first: window presets read it. */
+  /** Ближайшие поступления начиная с сегодня, сначала самые ранние: их читают пресеты окна. */
   upcomingIncomes: NextIncome[];
-  /** Money in over the period, kept out of the expense summary. */
+  /** Деньги пришли за период; в сводку расходов не входят. */
   periodIncome: PeriodIncome;
-  /** Window charges only: the carried-over tail has its own `overdueSummary`. */
+  /** Только траты окна: у перенесённого хвоста свой `overdueSummary`. */
   summary: OccurrenceSummary;
-  /** Unpaid charges dated before the window, paused debts included. */
+  /** Неоплаченные траты раньше окна, включая приостановленные долги. */
   overdueSummary: OccurrenceSummary;
-  /** Inclusive day count of the period (#11). */
+  /** Число дней периода включительно (#11). */
   remainingDays: number;
   isHydrated: boolean;
-  /** Stored list is still the seeded demo workspace (#13). */
+  /** В хранилище всё ещё засеянное демо-пространство (#13). */
   isDemoData: boolean;
   hints: OnboardingFlags;
   selectDate: (iso: string) => void;
@@ -132,28 +132,28 @@ export interface PeriodState {
   setPeriod: (start: string, end: string) => void;
   resetToToday: () => void;
   togglePaid: (occurrenceId: string) => void;
-  /** Applies stored paid flags and confirmed sums to a scheduled row. */
+  /** Накладывает сохранённые отметки оплаты и подтверждённые суммы на строку расписания. */
   withOverrides: (row: ScheduledPayment) => ScheduledPayment;
-  /** Direct override write, used by undo (#19). */
+  /** Прямая запись переопределения, нужна для undo (#19). */
   setPaidOverride: (occurrenceId: string, override: PaidOverride | null) => void;
-  /** Confirmed sum of one occurrence, edited outside the payment form (#10). */
+  /** Подтверждённая сумма одного вхождения, правленная вне формы платежа (#10). */
   setOccurrenceAmount: (occurrenceId: string, amount: number | null) => void;
   savePayment: (values: PaymentFormValues, options?: SavePaymentOptions) => void;
-  /** Renames the tab and every payment filed under it. */
+  /** Переименовывает вкладку и все платежи под ней. */
   renameCategory: (from: string, to: string) => void;
-  /** Drops the tab; its payments fall back to "Без категории". */
+  /** Удаляет вкладку; её платежи возвращаются в «Без категории». */
   clearCategory: (name: string) => void;
   deletePayment: (paymentId: string) => PaymentDeletionSnapshot | null;
   restorePayment: (snapshot: PaymentDeletionSnapshot) => void;
   clearDemo: () => void;
   markHintShown: (hint: keyof OnboardingFlags) => void;
-  /** Replace everything from an import/sync bundle and mark it for push. */
+  /** Заменяет всё из пакета импорта/синка и помечает для отправки. */
   applyBundle: (bundle: ExportBundle) => Promise<void>;
-  /** Re-read storage after an external write (sync pull). */
+  /** Перечитывает хранилище после внешней записи (pull синхронизации). */
   reloadFromStorage: () => Promise<void>;
-  /** Cloud status, workspace and manual sync actions (#7). */
+  /** Статус облака, воркспейс и ручные действия синхронизации (#7). */
   sync: PaymentSync;
-  /** Upload local/demo records into the personal cloud workspace (#7). */
+  /** Загружает локальные/демо-записи в личный облачный воркспейс (#7). */
   migrateLocalToCloud: () => void;
 }
 
@@ -166,16 +166,16 @@ interface DataState {
 }
 
 function defaultRangeEnd(today: string): string {
-  // Same inclusive rule as the period presets: 14 days, not 14 days ahead.
+  // То же правило включительно, что у пресетов периода: 14 дней, а не «на 14 дней вперёд».
   return periodEnd(today, DEFAULT_PERIOD_DAYS);
 }
 
 function createPaymentId(): string {
-  // Supabase stores ids as uuid, so every new record is born cloud-ready.
+  // Supabase хранит id как uuid, так что каждая новая запись сразу готова к облаку.
   return randomUUID();
 }
 
-/** Drops every registry entry that belongs to a deleted payment. */
+/** Удаляет все записи реестра, относящиеся к удалённому платежу. */
 function purgeKeys<T>(registry: Record<string, T>, prefix: string): Record<string, T> {
   let changed = false;
   const next: Record<string, T> = {};
@@ -190,9 +190,9 @@ function purgeKeys<T>(registry: Record<string, T>, prefix: string): Record<strin
 }
 
 /**
- * Supabase stores ids as uuid. Demo fixtures and older JSON exports carry
- * readable ids, so they are re-keyed before they can reach the cloud, with
- * every occurrence override following its payment.
+ * Supabase хранит id как uuid. У демо-фикстур и старых JSON-экспортов id
+ * читаемые, поэтому перед отправкой в облако их перевыпускают — вместе с
+ * переопределениями каждого вхождения, следующими за своим платежом.
  */
 function clampDayOfMonth(day: number | null): number | null {
   if (day === null) {
@@ -206,9 +206,9 @@ const DEMO_IDS = new Set(DEMO_PAYMENTS.map((payment) => payment.id));
 const PeriodContext = createContext<PeriodState | null>(null);
 
 /**
- * Single source of truth for payments, period and per-occurrence overrides,
- * shared by every screen. The schedule is always recomputed from the pure
- * date engine; only user decisions are persisted.
+ * Единственный источник правды для платежей, периода и переопределений
+ * вхождений, общий для всех экранов. Расписание всегда пересчитывается чистым
+ * движком дат; сохраняются только решения пользователя.
  */
 export function PaymentsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -224,9 +224,9 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   /**
-   * Visible window of the home screen: a day picked outside the stored period
-   * widens it only for as long as the day filter stays on, so the feed never
-   * opens on an empty window and clearing the chip returns the original period.
+   * Видимое окно главного экрана: день, выбранный вне сохранённого периода,
+   * расширяет его только пока включён фильтр дня, так что лента никогда не
+   * открывается на пустом окне, а снятие чипа возвращает исходный период.
    */
   const range = useMemo<DateRange>(() => {
     if (selectedDate === null) {
@@ -249,8 +249,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   const dataRef = useRef(data);
   const todayRef = useRef(today);
 
-  // Callbacks read the latest state through refs; mirroring happens in an
-  // effect because writing refs during render is not allowed.
+  // Колбэки читают актуальное состояние через рефы; синхронизация идёт в
+  // эффекте, потому что писать в рефы во время рендера нельзя.
   useEffect(() => {
     dataRef.current = data;
     todayRef.current = today;
@@ -292,18 +292,18 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         };
       }
 
-      // One batched write: no intermediate frame with default or demo data (#17).
-      // Stored legacy ids are re-keyed here so the very first push is valid.
+      // Одна пакетная запись: нет промежуточного кадра с дефолтными или демо-данными (#17).
+      // Сохранённые легаси-id перевыпускаются здесь, чтобы самая первая отправка была валидной.
       const storedPayments = snapshot.payments ?? [];
       let normalized: { payments: Payment[]; paid: PaidRegistry; amounts: AmountRegistry };
       if (snapshot.demoFlag) {
-        // Demo fixtures keep their readable ids: they are never uploaded.
+        // Демо-фикстуры сохраняют читаемые id: их никогда не загружают.
         normalized = { payments: storedPayments, paid: snapshot.paid, amounts: snapshot.amounts };
       } else {
         const rekeyed = rekeyPaymentIds(storedPayments, snapshot.paid, snapshot.amounts);
         normalized = { payments: rekeyed.payments, paid: rekeyed.paid, amounts: rekeyed.amounts };
         if (rekeyed.changed) {
-          // One-time migration at load: the queue may still address the slugs.
+          // Разовая миграция при загрузке: очередь может всё ещё ссылаться на слаги.
           void rekeySyncEntries(rekeyed.remap);
         }
       }
@@ -335,9 +335,9 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, [applySnapshot, loadSnapshot]);
 
   /**
-   * Re-stamps local records with the cloud workspace id and re-keys legacy
-   * ids to uuid. Returns the stamped data so the sync engine can merge against
-   * it without waiting for a React commit.
+   * Перештамповывает локальные записи id воркспейса из облака и перевыпускает
+   * легаси-id в uuid. Возвращает размеченные данные, чтобы движок синхронизации
+   * мог слить их, не дожидаясь коммита React.
    */
   const bindWorkspace = useCallback(
     (workspaceId: string, userId: string, explicitTransfer = false): SyncSnapshot | null => {
@@ -382,10 +382,10 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  /** The cloud snapshot is already merged; adopt it without re-marking dirty. */
+  /** Облачный снапшот уже слит; принимаем его, не помечая заново как грязный. */
   const applyRemote = useCallback((next: SyncSnapshot) => {
-    // Mirror into the ref right away: a pass launched right after a conflict
-    // resolution must not bind the cleared guest snapshot.
+    // Сразу зеркалим в реф: проход, запущенный сразу после разрешения конфликта,
+    // не должен привязаться к очищенному гостевому снапшоту.
     dataRef.current = {
       ...dataRef.current,
       payments: next.payments,
@@ -413,8 +413,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   });
 
   /**
-   * Re-reads the calendar day and keeps an untouched window anchored to it,
-   * so the header and the schedule never keep yesterday (#2, #17).
+   * Перечитывает календарный день и держит нетронутое окно привязанным к нему,
+   * чтобы шапка и расписание никогда не оставались на вчера (#2, #17).
    */
   const refreshToday = useCallback(() => {
     const previous = todayRef.current;
@@ -438,7 +438,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         refreshToday();
       }
     });
-    // A timer covers the app being left open across midnight.
+    // Таймер на случай, когда приложение оставили открытым через полночь.
     const timer = setInterval(refreshToday, 60_000);
     return () => {
       subscription.remove();
@@ -466,8 +466,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (isHydrated && settingsLoaded) {
-      // Use live facts immediately, including offline toggles and undo, without
-      // waiting for storage writes or requiring the home screen to be mounted.
+      // Сразу используем живые факты, включая офлайн-переключатели и undo, без
+      // ожидания записи в хранилище и без требования смонтированного главного экрана.
       void rescheduleReminders(data.payments, { remindersEnabled, reminderTime }, data.paid);
     }
   }, [data.payments, data.paid, isHydrated, settingsLoaded, remindersEnabled, reminderTime]);
@@ -549,6 +549,15 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     (values: PaymentFormValues, options: SavePaymentOptions = {}) => {
       const id = options.id ?? createPaymentId();
       const existing = dataRef.current.payments.find((payment) => payment.id === id);
+      const requestedWindow =
+        values.windowStartDate === undefined ? existing?.windowStartDate : values.windowStartDate;
+      // Пауза и правка из списка не передают окно — оно сохраняется; явный `null` подтверждает дату.
+      const windowStartDate =
+        values.kind === 'income' &&
+        typeof requestedWindow === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(requestedWindow)
+          ? requestedWindow
+          : null;
       const next: Payment = {
         id,
         workspaceId:
@@ -570,22 +579,23 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
         dayOfMonth:
           values.scheduleType === 'monthly_date' ? clampDayOfMonth(values.dayOfMonth) : null,
         startDate: values.startDate,
+        windowStartDate,
         endDate: values.scheduleType === 'once' ? null : values.endDate,
-        // Pause survives editing (#12): the form owns the switch.
+        // Пауза переживает редактирование (#12): переключателем владеет форма.
         isActive: values.isActive,
         remindOnDate: values.remindOnDate,
-        // Per-payment reminders (#41): off unless the form says otherwise.
+        // Напоминания по платежам (#41): выключены, если форма не говорит обратного.
         remindEnabled: values.remindEnabled ?? existing?.remindEnabled ?? false,
         remindDaysBefore: Math.min(
           30,
           Math.max(1, Math.trunc(values.remindDaysBefore ?? existing?.remindDaysBefore ?? 3) || 3),
         ),
-        // Per-record clock: a malformed value falls back to the settings time.
+        // Своё время для записи: кривое значение падает обратно на время из настроек.
         remindTime:
           typeof values.remindTime === 'string'
             ? normalizeReminderTime(values.remindTime) ?? existing?.remindTime
             : existing?.remindTime,
-        // «Своё» stores an absolute moment; presets clear it.
+        // «Своё» хранит абсолютный момент; пресеты его сбрасывают.
         remindAt: normalizeReminderMoment(values.remindAt) ?? undefined,
         updatedAt: new Date().toISOString(),
       };
@@ -604,7 +614,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     [user, sync.workspaceId],
   );
 
-  /** Renames a tab: every payment filed under the old name moves with it. */
+  /** Переименовывает вкладку: все платежи под старым именем переезжают вместе с ней. */
   const renameCategory = useCallback((from: string, to: string) => {
     const source = from.trim();
     const target = to.trim();
@@ -629,7 +639,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  /** Deletes a tab: affected payments return to "Без категории". */
+  /** Удаляет вкладку: затронутые платежи возвращаются в «Без категории». */
   const clearCategory = useCallback((name: string) => {
     const source = name.trim();
     if (source === '') {
@@ -698,7 +708,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   const clearDemo = useCallback(() => {
     void saveDemoFlag(false);
     for (const id of DEMO_IDS) {
-      // Legacy fixture ids were never in the cloud: nothing to tombstone.
+      // Легаси-id фикстур никогда не были в облаке: надгробить нечего.
       if (isUUID(id)) {
         void markPaymentDeleted(id);
       }
@@ -735,14 +745,14 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     const current = dataRef.current;
     const rekeyed = rekeyPaymentIds(bundle.payments, bundle.paid, bundle.amounts);
     if (rekeyed.changed) {
-      // An old export still carries slug ids: migrate the queue with them.
+      // Старый экспорт всё ещё несёт slug-id: мигрируем очередь вместе с ними.
       void rekeySyncEntries(rekeyed.remap);
     }
     const replacement = markPaymentsReplaced(
       current.isDemoData ? [] : current.payments.map((payment) => rekeyed.remap.get(payment.id) ?? payment.id),
       rekeyed.payments.map((payment) => payment.id),
     );
-    // Only explicitly imported records and known local clears become edits.
+    // Правками становятся только явно импортированные записи и известные локальные очистки.
     const importedIds = new Set(rekeyed.payments.map((payment) => payment.id));
     const importedOccurrence = (id: string) => importedIds.has(id.slice(0, id.lastIndexOf('@')));
     const occurrences = markOccurrencesDirty(
@@ -773,19 +783,19 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     }
     void saveDemoFlag(false);
     setData((state) => ({ ...state, isDemoData: false }));
-    // Binds (and re-keys) every local record and queues it for upload.
+    // Привязывает (и перевыпускает) каждую локальную запись и ставит её в очередь на загрузку.
     bindWorkspace(workspaceId, user.id);
     void sync.markAllDirty();
     sync.syncNow();
   }, [bindWorkspace, sync, user]);
 
-  /** True for occurrences the user already settled, used by the tail queries. */
+  /** `true` для вхождений, которые пользователь уже закрыл; нужно запросам хвоста. */
   const isPaidOccurrence = useCallback(
     (occurrenceId: string) => data.paid[occurrenceId]?.isPaid === true,
     [data.paid],
   );
 
-  /** Applies the local paid/amount overrides to a scheduled row. */
+  /** Накладывает локальные переопределения оплаты/суммы на строку расписания. */
   const withOverrides = useCallback(
     ({ payment, occurrence }: ScheduledPayment): ScheduledPayment => {
       const paidOverride = data.paid[occurrence.id];
@@ -806,15 +816,15 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     [data.paid, data.amounts],
   );
 
-  /** Every occurrence of the visible window, receipts included: the calendar shows both. */
+  /** Все вхождения видимого окна, включая поступления: календарь показывает и те и другие. */
   const periodRows = useMemo(
     () => schedulePayments(data.payments, range).map(withOverrides),
     [data.payments, range, withOverrides],
   );
 
   /**
-   * Charges only: income is money in, so it never becomes a debt and never
-   * joins the "осталось оплатить" tail queries or the period totals.
+   * Только траты: поступление — это деньги пришли, оно никогда не становится
+   * долгом и не попадает в хвост «осталось оплатить» или в итоги периода.
    */
   const expensePayments = useMemo(
     () => data.payments.filter((payment) => payment.kind !== 'income'),
@@ -822,23 +832,23 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   );
 
   /**
-   * Unpaid charges behind the period start (#21). The window itself is not
-   * widened: these rows are an extra selection appended to the feed, so the
-   * header, the summary window and `refreshToday` keep their behaviour while a
-   * debt can no longer drop out of sight when "today" advances.
+   * Неоплаченные траты за началом периода (#21). Само окно не расширяется:
+   * эти строки — отдельная выборка, дописанная в ленту, так что шапка, сводка
+   * окна и `refreshToday` работают как прежде, а долг больше не может выпасть
+   * из вида, когда «сегодня» шагает вперёд.
    */
   const overdueRows = useMemo(
     () => scheduleOverdue(expensePayments, range, today, isPaidOccurrence).map(withOverrides),
     [expensePayments, range, today, isPaidOccurrence, withOverrides],
   );
 
-  /** Charges of the window itself: receipts never join the debt totals. */
+  /** Траты самого окна: поступления в итоги долгов не входят. */
   const periodExpenseRows = useMemo(
     () => periodRows.filter(({ payment }) => payment.kind !== 'income'),
     [periodRows],
   );
 
-  /** The feed is charges only: receipts live in the stats card and the calendar. */
+  /** Лента только из трат: поступления живут в карточке статистики и календаре. */
   const rows = useMemo(
     () => [...overdueRows, ...periodExpenseRows],
     [overdueRows, periodExpenseRows],
@@ -851,19 +861,19 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     return rows.filter((row) => row.occurrence.dueDate === selectedDate);
   }, [rows, selectedDate]);
 
-  /** Window totals only: the tail before `range.start` is reported separately. */
+  /** Только итоги окна: хвост до `range.start` считается отдельно. */
   const summary = useMemo(
     () => summarizeOccurrences(periodExpenseRows, today),
     [periodExpenseRows, today],
   );
 
-  /** Carried-over debts before the window; paused records still owe history. */
+  /** Перенесённые долги до окна; приостановленные записи всё равно должны историю. */
   const overdueSummary = useMemo(
     () => summarizeOccurrences(overdueRows, today, { includeInactive: true }),
     [overdueRows, today],
   );
 
-  /** Scheduled row with its confirmed sum and currency, ready for the UI. */
+  /** Строка расписания с подтверждённой суммой и валютой, готова для UI. */
   const resolveIncome = useCallback(
     (row: ScheduledPayment | null): NextIncome | null => {
       if (!row) return null;
@@ -879,9 +889,9 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   );
 
   /**
-   * Nearest receipt still ahead of the user, starting today. It is resolved
-   * apart from `rows` on purpose: the stats card must never mix money in with
-   * the remaining expense total.
+   * Ближайшее поступление впереди пользователя, начиная с сегодня. Считается
+   * отдельно от `rows` намеренно: карточка статистики не должна смешивать
+   * пришедшие деньги с оставшейся суммой расходов.
    */
   const { nextIncome, lastIncome } = useMemo(() => {
     const neighbors = scheduleIncomeAroundToday(data.payments, today);
@@ -892,8 +902,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }, [data.payments, resolveIncome, today]);
 
   /**
-   * The receipts right after today, soonest first. Two of them are enough for
-   * the "до/между поступлениями" presets and for the plate under the stats.
+   * Поступления сразу после сегодня, сначала ближайшие. Двух хватает для
+   * пресетов «до/между поступлениями» и для плашки под статистикой.
    */
   const upcomingIncomes = useMemo(
     () =>
@@ -904,13 +914,15 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   );
 
   /**
-   * Receipts of the selected window. They stay apart from `summary`, so money
-   * in is never read as a remaining debt or a paid share.
+   * Поступления выбранного окна. Держатся отдельно от `summary`, чтобы
+   * пришедшие деньги не читались как оставшийся долг или доля оплаченного.
    */
   const periodIncome = useMemo<PeriodIncome>(() => {
     const totals: Partial<Record<Currency, number>> = {};
     for (const { payment, occurrence } of periodRows) {
       if (payment.kind !== 'income') continue;
+      // Поступление с неподтверждённым окном даты не входит в итоги, пока дата не уточнена.
+      if (Boolean(payment.windowStartDate)) continue;
       const amount = occurrence.actualAmount ?? payment.amount;
       if (amount === null) continue;
       const currency = normalizeCurrency(payment.currency);

@@ -12,9 +12,9 @@ interface KeyboardAwareViewProps {
 }
 
 /**
- * One keyboard strategy for every host (#32/#33): iOS lifts the content with
- * padding, Android resizes it. Bottom sheets keep their footer inside, so the
- * save button stays above the keyboard on both platforms.
+ * Одна стратегия клавиатуры для всех экранов (#32/#33): iOS поднимает контент
+ * отступом, Android меняет размер. Нижние шторки держат футер внутри, так что
+ * кнопка сохранения остаётся над клавиатурой на обеих платформах.
  */
 export function KeyboardAwareView({
   style,

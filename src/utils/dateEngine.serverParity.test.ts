@@ -13,10 +13,10 @@ import {
 } from '../../supabase/functions/_shared/schedule';
 
 /**
- * The Telegram dispatcher runs with no device online, so it carries its own
- * copy of the schedule rules. These tests pin both engines to the same answers:
- * a change on one side without the other fails here instead of shipping a nudge
- * on a date the app never shows.
+ * Диспетчер Telegram работает без онлайн-устройства, поэтому несёт свою копию
+ * правил расписания. Эти тесты фиксируют оба движка на одинаковых ответах:
+ * изменение с одной стороны без другой упадёт здесь, а не отправит напоминание
+ * на дату, которой приложение не показывает.
  */
 
 const HOUR = 3_600_000;
@@ -33,7 +33,7 @@ function spec(
   };
 }
 
-/** The app reads a whole payment; only the schedule half matters here. */
+/** Приложение читает весь платёж; здесь важна только половина с расписанием. */
 function payment(schedule: ScheduleSpec): Payment {
   return {
     id: 'pay_parity',
@@ -167,7 +167,7 @@ describe('schedule parity between the app and the dispatcher', () => {
 
 describe('dispatcher time zone helpers', () => {
   it('resolves a wall clock to the right instant, DST included', () => {
-    // Moscow keeps UTC+3 all year; Berlin moves between +1 and +2.
+    // Москва держит UTC+3 весь год; Берлин переходит между +1 и +2.
     expect(zonedWallTimeToMs('2026-12-15', '09:00', 'Europe/Moscow')).toBe(
       Date.UTC(2026, 11, 15, 6, 0),
     );
@@ -180,7 +180,7 @@ describe('dispatcher time zone helpers', () => {
   });
 
   it('reads the calendar day of the user, not of the server', () => {
-    // 22:30 UTC is already the next day in Moscow and still the same day in New York.
+    // 22:30 UTC в Москве уже следующий день, а в Нью-Йорке всё ещё тот же.
     expect(zonedTodayISO(Date.UTC(2026, 11, 14, 22, 30), 'Europe/Moscow')).toBe('2026-12-15');
     expect(zonedTodayISO(Date.UTC(2026, 11, 15, 2, 30), 'Europe/Moscow')).toBe('2026-12-15');
     expect(zonedTodayISO(Date.UTC(2026, 11, 14, 22, 30), 'America/New_York')).toBe('2026-12-14');

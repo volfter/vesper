@@ -21,11 +21,11 @@ import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 interface SelectTriggerProps {
   label: string;
   onPress: () => void;
-  /** Rotates the chevron to point up while the picker is open. */
+  /** Поворачивает шеврон вверх, пока выбор открыт. */
   expanded?: boolean;
-  /** Optional leading glyph before the label. */
+  /** Необязательный ведущий глиф перед подписью. */
   leading?: ReactNode;
-  /** Hide the chevron for action plates that borrow the trigger chrome. */
+  /** Скрывает шеврон у плашек-действий, заимствующих оболочку триггера. */
   showChevron?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
@@ -38,9 +38,9 @@ interface SelectTriggerProps {
 }
 
 /**
- * One pill trigger for dropdowns and pickers: 36 px tall, quiet well fill and
- * hairline, a single-line 13 px label and the chevron that turns over while
- * the menu is expanded.
+ * Один триггер-пилюля для выпадашек и выборов: высота 36 px, тихая заливка
+ * и тонкая обводка, однострочная подпись 13 px и шеврон, который переворачивается,
+ * пока меню развёрнуто.
  */
 export const SelectTrigger = forwardRef<PressableInstance, SelectTriggerProps>(
   function SelectTrigger(

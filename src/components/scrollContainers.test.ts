@@ -51,7 +51,7 @@ afterEach(async () => {
 const scrollViews = () => root.container.queryAll((node) => node.type === 'RCTScrollView');
 const flatStyle = (node: TestInstance) => StyleSheet.flatten(node.props.style) ?? {};
 
-/** Every horizontal strip must opt into nested scrolling inside vertical hosts. */
+/** Каждая горизонтальная полоса должна включать вложенный скролл внутри вертикальных родителей. */
 function expectNestedHorizontalStrips() {
   const strips = scrollViews().filter((node) => node.props.horizontal === true);
   expect(strips.length).toBeGreaterThan(0);

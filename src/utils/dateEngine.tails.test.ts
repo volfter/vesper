@@ -77,7 +77,7 @@ describe('scheduleOverdue', () => {
       today,
       neverPaid,
     );
-    // January 2020 through December 2026: 7 years of monthly debts.
+    // С января 2020 по декабрь 2026: 7 лет ежемесячных долгов.
     const dates = dueDates(rows);
     expect(dates).toHaveLength(84);
     expect(dates[0]).toBe('2020-01-15');
@@ -120,7 +120,7 @@ describe('scheduleOverdue', () => {
       today,
       neverPaid,
     );
-    // The tail ends at yesterday, so it never reaches into that future period.
+    // Хвост заканчивается вчера, поэтому никогда не заходит в тот будущий период.
     expect(dueDates(rows)).toEqual([
       '2026-08-15',
       '2026-09-15',
@@ -478,7 +478,7 @@ describe('month-end and leap-year roll', () => {
       ],
       { start: '2026-01-01', end: '2026-04-30' },
     );
-    // 31 → 28 → 31 → 30: the anchor day, not the previous clamp, is reused.
+    // 31 → 28 → 31 → 30: повторно используется якорный день, а не предыдущее прижатие.
     expect(dueDates(rows)).toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
   });
 
@@ -568,9 +568,9 @@ describe('overdue tail versus the period itself', () => {
     const today = '2026-12-10';
     const overdue = scheduleOverdue([fifth], range, today, neverPaid);
     const period = schedulePayments([fifth], range);
-    // The tail stops the day before the period…
+    // Хвост останавливается за день до периода…
     expect(dueDates(overdue)).toEqual(['2026-10-05', '2026-11-05']);
-    // …while December's own days stay in the period, past ones included.
+    // …а собственные дни декабря остаются в периоде, включая прошедшие.
     expect(dueDates(period)).toEqual(['2026-12-05']);
     expect(summarizeOccurrences(period, today).overdueCount).toBe(1);
   });

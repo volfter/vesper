@@ -86,7 +86,7 @@ describe('period bounds and the overdue tail', () => {
       '2026-11-09',
       '2026-12-09',
     ]);
-    // The window itself sees no charge, so its counters stay at zero.
+    // В самом окне нет ни одного платежа, так что его счётчики остаются нулём.
     const windowRows = schedulePayments([beforeStart], range);
     expect(windowRows).toEqual([]);
     expect(summarizeOccurrences(windowRows, today)).toMatchObject({
@@ -96,7 +96,7 @@ describe('period bounds and the overdue tail', () => {
   });
 
   it('keeps the due date on the window end out of the tail', () => {
-    // The 31st clamps to the short month ends before the window and stops there.
+    // 31-е число прижимается к коротким концам месяцев до окна и там останавливается.
     const tail = dueDates(scheduleOverdue([monthEnd], range, today, neverPaid));
     expect(tail).toEqual([
       '2026-01-31',
@@ -127,7 +127,7 @@ describe('period bounds and the overdue tail', () => {
     expect(windowSummary.overdueCount).toBe(1);
     expect(tailSummary.totalCount).toBe(34);
     expect(tailSummary.overdueCount).toBe(34);
-    // The summed total of both halves counts every charge exactly once.
+    // Сумма обеих половин считает каждый платёж ровно один раз.
     expect(tailSummary.totalCount + windowSummary.totalCount).toBe(
       windowRows.length + tailRows.length,
     );
@@ -152,6 +152,19 @@ describe('income sequence ahead of today', () => {
       '2027-01-10',
     ]);
     expect(scheduleIncomeSequence([paused, charge], '2026-12-10', 2)).toEqual([]);
+  });
+
+  it('skips receipts with an unconfirmed date window until it is cleared', () => {
+    const windowed = makePayment({
+      id: 'pay_salary',
+      kind: 'income',
+      dayOfMonth: 10,
+      startDate: '2026-01-10',
+      windowStartDate: '2026-01-05',
+    });
+    expect(scheduleIncomeSequence([windowed], '2026-12-10', 2)).toEqual([]);
+    expect(dueDates(scheduleIncomeSequence([{ ...windowed, windowStartDate: null }], '2026-12-10', 2)))
+      .toEqual(['2026-12-10', '2027-01-10']);
   });
 
   it('clamps the 31st to the end of February', () => {

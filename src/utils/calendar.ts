@@ -1,24 +1,27 @@
-import type { Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
+
+import type { Payment } from '@/types';
 
 import { toISODate, type DateRange, type ScheduledPayment } from './dateEngine';
+import { MONTHS_SHORT } from './format';
 
 export interface CalendarDay {
-  /** ISO date (YYYY-MM-DD). */
+  /** ISO-дата (YYYY-MM-DD). */
   iso: string;
-  /** Day of month, 1–31. */
+  /** День месяца, 1–31. */
   day: number;
 }
 
-/** Monday-first week: 7 slots, empty leading/trailing cells are `null`. */
+/** Неделя с понедельника: 7 слотов, пустые ячейки в начале и конце — `null`. */
 export type CalendarWeek = readonly (CalendarDay | null)[];
 
 /**
- * Builds the month grid as whole weeks so the view can render a stable
- * 7-column layout without extra offset math.
+ * Собирает сетку месяца целыми неделями, чтобы вид рендерил стабильную
+ * раскладку в 7 колонок без лишней математики смещений.
  */
 export function buildMonthWeeks(month: Dayjs): CalendarWeek[] {
   const first = month.startOf('month');
-  const leadingBlanks = (first.day() + 6) % 7; // Sunday (0) → 6, Monday (1) → 0
+  const leadingBlanks = (first.day() + 6) % 7; // Воскресенье (0) → 6, понедельник (1) → 0
   const totalDays = month.daysInMonth();
   const cellCount = Math.ceil((leadingBlanks + totalDays) / 7) * 7;
 
@@ -40,18 +43,18 @@ export function buildMonthWeeks(month: Dayjs): CalendarWeek[] {
   return weeks;
 }
 
-/** Per-day event marks behind the dots of one month grid. */
+/** Метки событий по дням под точками одной сетки месяца. */
 export interface DateMark {
-  /** Charges due that day; receipts are counted apart. */
+  /** Платежи к оплате в этот день; поступления считаются отдельно. */
   total: number;
   paid: number;
-  /** Unpaid occurrences due before today (#14). */
+  /** Неоплаченные вхождения со сроком до сегодня (#14). */
   overdue: number;
-  /** Receipts landing that day — money in, never a debt. */
+  /** Поступления в этот день — деньги пришли, а не долг. */
   income: number;
 }
 
-/** Inclusive boundaries of the month that owns `month`. */
+/** Границы месяца, которому принадлежит `month`, включительно. */
 export function monthRange(month: Dayjs): DateRange {
   return {
     start: toISODate(month.startOf('month')),
@@ -59,7 +62,43 @@ export function monthRange(month: Dayjs): DateRange {
   };
 }
 
-/** Folds scheduled rows into one mark per calendar day. */
+/**
+ * Короткий диапазон неподтверждённого окна поступления: «23–27 дек»,
+ * «30 дек – 2 янв». Обратный порядок дат мягко упорядочивается.
+ */
+export function formatIncomeWindow(startIso: string, endIso: string): string {
+  const start = dayjs(startIso);
+  const end = dayjs(endIso);
+  if (!start.isValid() || !end.isValid()) {
+    return '';
+  }
+  const from = start.isAfter(end, 'day') ? end : start;
+  const to = start.isAfter(end, 'day') ? start : end;
+  const fromMonth = MONTHS_SHORT[from.month()] ?? '';
+  const toMonth = MONTHS_SHORT[to.month()] ?? '';
+  if (from.isSame(to, 'day')) {
+    return `${to.date()} ${toMonth}`;
+  }
+  if (from.year() === to.year() && from.month() === to.month()) {
+    return `${from.date()}–${to.date()} ${toMonth}`;
+  }
+  return `${from.date()} ${fromMonth} – ${to.date()} ${toMonth}`;
+}
+
+/**
+ * Подпись окна для календаря: возвращает диапазон только у поступления с
+ * открытым окном; точная дата и расходы остаются `null`.
+ */
+export function incomeWindowLabel(
+  payment: Pick<Payment, 'kind' | 'windowStartDate' | 'startDate'>,
+): string | null {
+  if (payment.kind !== 'income' || !payment.windowStartDate) {
+    return null;
+  }
+  return formatIncomeWindow(payment.windowStartDate, payment.startDate) || null;
+}
+
+/** Сворачивает запланированные строки в одну метку на календарный день. */
 export function buildDateMarks(
   rows: readonly ScheduledPayment[],
   today: string,
@@ -69,7 +108,7 @@ export function buildDateMarks(
     const current =
       result.get(occurrence.dueDate) ?? { total: 0, paid: 0, overdue: 0, income: 0 };
     if (payment.kind === 'income') {
-      // Receipts get their own marker and never turn a day red.
+      // Поступления получают свою метку и никогда не делают день красным.
       result.set(occurrence.dueDate, { ...current, income: current.income + 1 });
       continue;
     }

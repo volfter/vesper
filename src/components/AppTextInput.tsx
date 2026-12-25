@@ -14,37 +14,38 @@ import { MIN_TOUCH, radius, spacing, webInputReset } from '@/theme';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 
 type AppTextInputVariant = 'default' | 'inline';
-/** Field plate kept from each legacy form on themes other than Kraft. */
+/** Плашка поля из каждой легаси-формы для тем, кроме крафтовой. */
 type AppTextInputSurface = 'well' | 'field' | 'glass' | 'mono' | 'bare';
-/** Corner radius of the field shell; `inline` defaults to a pill. */
+/** Радиус углов оболочки поля; `inline` по умолчанию — пилюля. */
 type AppTextInputShape = 'control' | 'sm' | 'md' | 'pill';
 
 export interface AppTextInputProps extends TextInputProps {
-  /** Leading glyph rendered inside the shell (mail, lock, search, prefix). */
+  /** Ведущий глиф внутри оболочки (почта, замок, поиск, префикс). */
   leftIcon?: ReactNode;
-  /** Trailing content rendered inside the shell (suffix, picker, clear button). */
+  /** Завершающее содержимое внутри оболочки (суффикс, пикер, кнопка очистки). */
   rightSlot?: ReactNode;
-  /** `inline` is the compact 36 px numeric/step field. */
+  /** `inline` — компактное числовое/шаговое поле 36 px. */
   variant?: AppTextInputVariant;
-  /** Paints the border with the danger token. */
+  /** Красит границу токеном опасности. */
   hasError?: boolean;
   /**
-   * Field plate. When omitted the palette picks its own default: `mono`
-   * tokens on monochrome themes and the `field` plate everywhere else
-   * (Kraft always paints its flat paper field). `bare` keeps the
-   * open-underline hero lines frameless everywhere.
+   * Плашка поля. Если не передана, палитра выбирает свою: `mono`-токены на
+   * монохромных темах и `field` везде остальном (крафт всегда рисует своё
+   * плоское бумажное поле). `bare` держит открытые линии-подчёркивания героя
+   * без рамки на всех темах.
    */
   surface?: AppTextInputSurface;
   shape?: AppTextInputShape;
-  /** Layout overrides for the field shell (flex, width, gaps). */
+  /** Переопределения вёрстки для оболочки поля (flex, width, gaps). */
   containerStyle?: StyleProp<ViewStyle>;
 }
 
 /**
- * Shared text input. On the Kraft notebook (`light-minimal`) every framed
- * input is a flat paper field: lighter sheet fill, crisp 1 px ink outline and
- * no offset backplate, so fields read distinct from the ink-stamp buttons.
- * All other themes keep their original fills, edges, radii and typography.
+ * Общий текстовый инпут. В крафтовом блокноте (`light-minimal`) каждый
+ * обрамлённый инпут — плоское бумажное поле: более светлая заливка шита,
+ * чёткий контур чернил 1 px и без сдвинутой подложки, чтобы поля читались
+ * отлично от кнопок-штампов. Все остальные темы сохраняют свои заливки,
+ * границы, радиусы и типографику.
  */
 export const AppTextInput = forwardRef<TextInputInstance, AppTextInputProps>(
   function AppTextInput(
@@ -65,7 +66,7 @@ export const AppTextInput = forwardRef<TextInputInstance, AppTextInputProps>(
     const styles = useThemedStyles(createStyles);
     const isLightMinimal = theme.id === 'light-minimal';
     const hasSlots = leftIcon !== undefined || rightSlot !== undefined;
-    /** Omitted fields follow the palette: mono ink on mono themes, field plate elsewhere. */
+    /** Непереданные поля следуют палитре: чернила mono на моно-темах, плашка field в остальных. */
     const resolvedSurface: AppTextInputSurface =
       surface ?? (theme.variant === 'mono' ? 'mono' : 'field');
     const isBare = resolvedSurface === 'bare';
@@ -119,7 +120,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.wellEdge,
       backgroundColor: theme.colors.wellFill,
     },
-    /** Slot rows centre glyphs and inputs; slotless rows let the input stretch. */
+    /** Строки со слотом центрируют глифы и инпуты; строки без слота дают инпуту растянуться. */
     shellRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -131,7 +132,7 @@ const createStyles = (theme: Theme) =>
       paddingHorizontal: 0,
       borderRadius: radius.pill,
     },
-    /** Slotted inline fields keep the pill but pad glyphs like a regular field. */
+    /** Инлайн-поля со слотом держат пилюлю, но паддинги как у обычного поля. */
     shellInlineSlots: {
       paddingHorizontal: spacing.sm,
       gap: spacing.xs,
@@ -157,7 +158,7 @@ const createStyles = (theme: Theme) =>
       borderColor: theme.colors.monoInputBorder,
       backgroundColor: theme.colors.monoInput,
     },
-    /** Open hero lines: no frame, no padding — the host draws its underline. */
+    /** Открытые линии героя: без рамки, без паддинга — хост рисует своё подчёркивание. */
     surfaceBare: {
       minHeight: 0,
       paddingHorizontal: 0,
@@ -165,7 +166,7 @@ const createStyles = (theme: Theme) =>
       borderWidth: 0,
       backgroundColor: 'transparent',
     },
-    /** Kraft notebook: flat recessed paper field, crisp 1 px ink outline. */
+    /** Крафтовый блокнот: плоское утопленное бумажное поле, чёткий контур чернил 1 px. */
     paperShell: {
       borderWidth: 1,
       borderColor: theme.colors.border,
@@ -198,7 +199,7 @@ const createStyles = (theme: Theme) =>
       fontSize: 14,
       fontWeight: '600',
     },
-    /** Slotless inline fields are narrow numeric boxes: digits sit centred. */
+    /** Инлайн-поля без слота — узкие числовые коробки: цифры по центру. */
     inputInlineCentered: {
       textAlign: 'center',
     },
