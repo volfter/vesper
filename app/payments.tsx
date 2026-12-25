@@ -366,19 +366,6 @@ function CompactPaymentCard({
                 {meta.date}
               </>
             ) : null}
-            {meta.awaitingDate ? (
-              <>
-                <Text style={styles.metaMuted}> · </Text>
-                <Text
-                  onPress={onRequestDate}
-                  accessibilityRole="button"
-                  accessibilityLabel="Указать дату"
-                  style={styles.inlineDateAction}
-                >
-                  {'Указать\u00A0дату\u00A0›'} ›
-                </Text>
-              </>
-            ) : null}
             {monthly !== null && !isMonthlyRecord(payment) ? (
               <>
                 <Text style={styles.metaMuted}> · </Text>
@@ -386,6 +373,16 @@ function CompactPaymentCard({
               </>
             ) : null}
           </Text>
+          {meta.awaitingDate ? (
+            <Text
+              onPress={onRequestDate}
+              accessibilityRole="button"
+              accessibilityLabel="Указать дату"
+              style={[styles.inlineDateAction, styles.compactInlineDateAction]}
+            >
+              {'Указать\u00A0дату\u00A0›'}
+            </Text>
+          ) : null}
         </View>
       </View>
 
@@ -732,21 +729,18 @@ export default function AllPaymentsScreen() {
                         {meta.date}
                       </>
                     ) : null}
-                    {meta.awaitingDate ? (
-                      <>
-                        <Text style={styles.metaMuted}> · </Text>
-                        <Text
-                          onPress={() => requestDate(payment)}
-                          accessibilityRole="button"
-                          accessibilityLabel="Указать дату"
-                          style={styles.inlineDateAction}
-                        >
-                          {'Указать\u00A0дату\u00A0›'} ›
-                        </Text>
-                      </>
-                    ) : null}
                   </Text>
                 );
+                const rowDateAction = meta.awaitingDate ? (
+                  <Text
+                    onPress={() => requestDate(payment)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Указать дату"
+                    style={styles.inlineDateAction}
+                  >
+                    {'Указать\u00A0дату\u00A0›'}
+                  </Text>
+                ) : null;
                 const rowAmount = (
                   <Pressable
                     onPress={openEditorFromRow}
@@ -798,6 +792,7 @@ export default function AllPaymentsScreen() {
                             <View style={[styles.metaRow, styles.metaRowInline]}>
                               {rowBadges}
                               {rowSchedule}
+                              {rowDateAction}
                             </View>
                           </>
                         ) : (
@@ -1147,6 +1142,7 @@ const createStyles = (theme: Theme) =>
       alignItems: 'baseline',
       flexWrap: 'wrap',
       gap: spacing.xxs,
+      columnGap: spacing.xs,
       marginTop: 6,
     },
     compactMeta: {
@@ -1193,6 +1189,7 @@ const createStyles = (theme: Theme) =>
     /** Открытое окно даты: мета-строка с действием переносится только на узком экране. */
     metaRowInline: {
       flexWrap: 'wrap',
+      columnGap: spacing.xs,
     },
     /** Расписание занимает всё место, что бейджи оставили на второй строке. */
     meta: {
@@ -1203,8 +1200,11 @@ const createStyles = (theme: Theme) =>
       includeFontPadding: false,
       color: theme.colors.textSecondary,
     },
-    /** Инлайн-ссылка в мета-строке наследует метрики родителя и сидит на его базовой линии. */
+    /** Инлайн-ссылка в мета-строке сидит на одной базовой линии с расписанием. */
     inlineDateAction: {
+      ...typography.caption,
+      includeFontPadding: false,
+      flexShrink: 0,
       fontWeight: '700',
       color:
         theme.variant === 'mono'
@@ -1212,6 +1212,9 @@ const createStyles = (theme: Theme) =>
           : theme.id === 'light-minimal'
             ? theme.colors.textPrimary
             : theme.colors.accent,
+    },
+    compactInlineDateAction: {
+      fontSize: 13,
     },
     metaMuted: {
       color: theme.colors.textMuted,
